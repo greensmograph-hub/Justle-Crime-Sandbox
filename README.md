@@ -326,6 +326,8 @@ The player's needs, for the rest of the city. Rules are in `src/sim/wellbeing.ts
 
 ## Walking and chatter
 
+What people say is in text files under `src/dialogue/`; see `docs/dialogue.md`.
+
 - **Walkers** follow straight lines along the pavement. When something solid is on the line (after running off, or coming out somewhere unusual) they go round by `Paths`, the same way officers do (`detour` in `src/game/actors.ts`). Anybody moving within 50 m is pushed out of walls, so nothing that moves people can put them through one.
 - **Lines over heads** are picked in `src/game/chatter.ts` and drawn in `src/ui/chatter.ts`. `say(g, actor, text, tone)` puts one over somebody from any feature. At most `CHATTER.most` show at once, only from people near enough and in plain view. Nothing is saved.
 

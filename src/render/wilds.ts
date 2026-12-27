@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import type { City } from '../world/city';
-import { PLANTS, wilds, type Plant, type PlantKind } from '../world/wilds';
+import { PLANTS, wilds, hillCover, type Hillside, type Plant, type PlantKind } from '../world/wilds';
 import { HAZE, LIGHT } from './light';
 import { uniforms } from './psx';
 
 /**
- * The county's grass and bushes: flat pixel pictures that turn to face the camera about the upright, all drawn in one
+ * Hillside and county grass and bushes: flat pixel pictures that turn to face the camera about the upright, all drawn in one
  * call. Only those near the player are handed to the card, and they thin away with distance so that none of them pops.
  */
 /** Fully there up to `NEAR` metres and gone at `FAR`. */
@@ -103,23 +103,41 @@ export class WildView {
   private at = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4); private look = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4); private shade = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1);
   private clear = Array.from({ length: CLEAR }, () => new THREE.Vector3(0, -99, 0));
   /** How many there are altogether, and how many the last picking took. */
-  readonly total: number; drawn = 0;
-  constructor(city: City) {
-    const all = wilds(city); this.total = all.length;
-    for (const p of all) { const k = key(Math.floor(p.x / CELL), Math.floor(p.z / CELL)), c = this.cells.get(k); if (c) c.push(p); else this.cells.set(k, [p]); }
+  total = 0; drawn = 0;
+  private planted = new Set<Hillside>();
+
+  private add(all: Plant[]) {
+    this.total += all.length;
+    for (const p of all) {
+      const k = key(Math.floor(p.x / CELL), Math.floor(p.z / CELL)), c = this.cells.get(k);
+      if (c) c.push(p); else this.cells.set(k, [p]);
+    }
+  }
+
+  constructor(city: City, private hills: readonly Hillside[] = []) {
+    this.add(wilds(city));
     this.geo.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); this.geo.setIndex([0, 1, 2, 0, 2, 3]);
     for (const [name, a] of [['aAt', this.at], ['aLook', this.look], ['aShade', this.shade]] as const) { a.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute(name, a); }
     this.geo.instanceCount = 0;
-    this.mesh = new THREE.Mesh(this.geo, material(all.length ? pictures() : new THREE.Texture(), this.clear)); this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.visible = false;
+    this.mesh = new THREE.Mesh(this.geo, material(this.total || hills.length ? pictures() : new THREE.Texture(), this.clear)); this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.visible = false;
   }
   /** `away` is whether the eye is out of town. `lying` is what the player may be looking for on the ground. */
   update(eye: { x: number; z: number }, away: boolean, lying: readonly { x: number; z: number }[] = []) {
-    this.mesh.visible = away && this.total > 0; if (!this.mesh.visible) return;
+    if (!away && !this.hills.length) { this.mesh.visible = false; return; }
+    this.mesh.visible = this.drawn > 0;
     const near = lying.map(q => ({ q, d: (q.x - eye.x) ** 2 + (q.z - eye.z) ** 2 })).sort((a, b) => a.d - b.d);
     this.clear.forEach((v, i) => { const n = near[i]; if (n) v.set(n.q.x, 0, n.q.z); else v.set(1e6, 0, 1e6); });
     if (Math.hypot(eye.x - this.x, eye.z - this.z) < STEP) return; this.x = eye.x; this.z = eye.z;
     // Far enough past where they fade out that none is missing before the next picking.
     const reach = FAR + STEP, at = this.at.array as Float32Array, look = this.look.array as Float32Array, shade = this.shade.array as Float32Array, span = Math.ceil(reach / CELL), ci = Math.floor(eye.x / CELL), cj = Math.floor(eye.z / CELL);
+    // The county appends slopes on its first visit. Only seed a patch when
+    // it can contribute to this same instance buffer, including from town.
+    if (this.planted.size < this.hills.length) for (const patch of this.hills) {
+      const s = patch.bounds;
+      if (eye.x < s.x0-reach || eye.x > s.x1+reach || eye.z < s.z0-reach || eye.z > s.z1+reach || this.planted.has(patch)) continue;
+      this.add(hillCover(patch));
+      this.planted.add(patch);
+    }
     // Nearest cells first, so that if there are ever too many it is the furthest that go without.
     const found: { d: number; list: Plant[] }[] = [];
     for (let i = ci - span; i <= ci + span; i++) for (let j = cj - span; j <= cj + span; j++) { const list = this.cells.get(key(i, j)); if (list) found.push({ d: Math.hypot((i + 0.5) * CELL - eye.x, (j + 0.5) * CELL - eye.z), list }); }
@@ -130,6 +148,7 @@ export class WildView {
       at.set([p.x, p.y, p.z, PLANTS.indexOf(p.kind)], n * 4); const k = 0.88 + 0.24 * ((p.tint * 37) % 1); look.set([p.flip ? -p.w : p.w, p.h, t.r * k, t.g * k], n * 4); shade[n] = t.b * k; n++;
     }
     this.drawn = this.geo.instanceCount = n;
+    this.mesh.visible = n > 0;
     for (const a of [this.at, this.look, this.shade]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
   }
  

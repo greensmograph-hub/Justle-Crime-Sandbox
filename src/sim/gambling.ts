@@ -139,7 +139,7 @@ export function takeBank(sim: Sim, lot: number, n: number): Result {
   const d = denAt(sim, lot); n = Math.floor(Math.min(n, d.bank)); if (n < 1) return no('The bank is empty.');
   const pocket = Math.min(n, pocketRoom(sim)); d.bank -= n; sim.state.dirty += pocket; d.float = Math.min(d.float, Math.max(GAMBLING.startFloat, Math.floor(d.bank)));
   if (n > pocket) toFloor(sim, lot, n - pocket);
-  return ok(n > pocket ? `Took ${cash(n)}. ${cash(n - pocket)} won't fit your pockets and is crated up on the floor.` : `Took ${cash(n)}.`);
+  return ok(n > pocket ? `Took ${cash(n)}. ${cash(n - pocket)} won't fit your pockets and is bagged up on the floor.` : `Took ${cash(n)}.`);
 }
 /** Everything in the house is taken, by raiders or by police. */
 export function loseBank(sim: Sim, lot: number) { const club = sim.state.x.clubs.halls[lot], till = club?.till ?? 0; if (club) club.till = 0; const d = sim.state.x.gambling.dens[lot]; if (!d) return till; const n = d.bank + till; d.bank = 0; d.book = 0; return n; }

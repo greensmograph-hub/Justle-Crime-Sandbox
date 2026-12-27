@@ -1,3 +1,4 @@
+import { relief } from './hillSurface';
 import { Rng } from '../core/rng';
 import { TERMINAL, type Airport } from '../world/airport';
 import { BACK_W } from '../world/backdoors';
@@ -11,10 +12,12 @@ import { CityBuilder, flatPaint } from './cityKit';
 import type { MeshBuilder, Paint } from './mesh';
 import { Shape } from './shape';
 import { letters } from './sights';
-import { mound, pines, sheet } from './terrain';
+import type { Hills } from './hills';
+import { sheet } from './terrain';
 
 /** The county outside town: its roads, fields, woods, lake and barns, the hills or the river round it, and the tunnel or bridge at both ends. */
-const GRASS: Paint = { tex: 'grass', scale: 5, color: 0xd8d8b0 }, DIRT: Paint = { tex: 'plaster', scale: 4, color: 0x84694c }, PLANK: Paint = { tex: 'wood', scale: 2, color: 0xa09080 };
+export const countyGrass = 0xd8d8b0;
+const GRASS: Paint = { tex: 'grass', scale: 5, color: countyGrass }, DIRT: Paint = { tex: 'plaster', scale: 4, color: 0x84694c }, PLANK: Paint = { tex: 'wood', scale: 2, color: 0xa09080 };
 const CROPS: Record<Crop, { ground: Paint; row: Paint; tall: number; wide: number; gap: number }> = {
   corn: { ground: { tex: 'plaster', scale: 4, color: 0x77603e }, row: { tex: 'leaves', scale: 1.6, color: 0xb8c060 }, tall: 1.9, wide: 0.5, gap: 1.7 },
   greens: { ground: { tex: 'plaster', scale: 4, color: 0x6c5236 }, row: { tex: 'leaves', scale: 1, color: 0x78b050 }, tall: 0.35, wide: 0.7, gap: 1.7 },
@@ -87,6 +90,37 @@ function tunnel(m: CityBuilder, city: City, i: 0 | 1, road: Paint, walls: Collid
     block(a, 0, b, TUNNEL + 0.6, SEA, FRONT, stone); block(p, 0.5, q, TUNNEL, 0, 3, tile, false); for (let d = 1.2; d < TUNNEL - 2; d += 2.8) block(e < 0 ? p : p - 0.06, d, e < 0 ? q + 0.06 : q, d + 1.3, 3.3, 3.5, lamp, false);
   }
   block(-BORE, 0, BORE, TUNNEL + 0.6, CEILING, FRONT, stone, false); block(-BORE, TUNNEL, BORE, TUNNEL + 0.6, SEA, CEILING, flatPaint(0x050506)); block(-FRAME - 0.3, -0.35, FRAME + 0.3, 0, FRONT - 0.5, FRONT + 0.3, stone, false);
+  if (!m.dry) {
+    // Keep the lintel visible. Start the turf on top of the sealed roof,
+    // with no vertex inside the bore. The bank runs down behind the back wall.
+    const [ux, uz] = inward(g), origin = at(0, 0, 0, 0);
+    const a = new Shape(m, origin.x0, 0, origin.z0, -uz, ux, -ux, -uz, 0, false, false);
+    const grass: Paint = { tex: 'grass', scale: 5, color: 0xdbe2b4 };
+    const end = TUNNEL + .6;
+    if (!i) sheet(m, at(-FRAME, end, FRAME, 160), 0, 24, 5, grass);
+    const depths = [1, 5, 10, end, 18, 22, 27, 32, 37];
+    const rng = new Rng(city.seed ^ 0x5f1c), shift = rng.range(-500, 500);
+    const rows = depths.map(d => Array.from({length: 7}, (_, k) => {
+      const u = (k - 3) / 3, t = u * FRAME;
+      const n = relief(origin.x0 + ux*d - uz*t + shift, origin.z0 + uz*d + ux*t);
+      const ridge = Math.min(1,(d-1)/10) * (1-u*u) * (3.4 + 1.3*n);
+      const y = d <= end ? FRONT + ridge : (FRONT + ridge) * (1-u*u) * (37-d)/(37-end);
+      return [t,y,-d];
+    }));
+    for (let k = 1; k < rows.length; k++) {
+      const p = rows[k-1], q = rows[k];
+      // Point both corner diagonals up the bank. Otherwise the last
+      // triangle at the lip would lie flat on the concrete roof.
+      for (let j = 0; j < 6; j++) {
+        if (k === 1 && j === 5) a.quad(p[j+1], q[j+1], q[j], p[j], grass);
+        else a.quad(p[j], p[j+1], q[j+1], q[j], grass);
+      }
+      if (depths[k-1] === end) {
+        a.quad(p[0], q[0], q[0], [-FRAME,0,-end], stone);
+        a.quad(p[6], [FRAME,0,-end], [FRAME,0,-end], q[6], stone);
+      }
+    }
+  }
   // The name over the mouth, and stripes on both posts.
   nameBoard(m, city, i, at, 5.9);
   const [ix, iz] = inward(g), c = at(0, -0.05, 0, -0.05), f = new Shape(m, c.x0, 0, c.z0, iz * -1, ix, -ix, -iz, 0, false, false);
@@ -94,7 +128,7 @@ function tunnel(m: CityBuilder, city: City, i: 0 | 1, road: Paint, walls: Collid
 }
 
 /** The roads out there, the grass past the last of them and the hills all round. */
-export function county(m: CityBuilder, marks: MeshBuilder, city: City, road: Paint, walls: Colliders) {
+export function county(m: CityBuilder, marks: MeshBuilder, city: City, road: Paint, walls: Colliders, hills: Hills) {
   const c = city.country!, rng = new Rng(city.seed ^ 0x2be411), H = ROAD_HALF, X = c.roadX, Z = c.roadZ, line = (x0: number, z0: number, x1: number, z1: number) => marks.quad([x0, 0.02, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1], 1, 1, { tex: 'line', color: 0xf0d060 });
   for (const z of Z) { sheet(m, { x0: X[0] - H, x1: X[X.length - 1] + H, z0: z - H, z1: z + H }, 0, 24, 5, road); for (let i = 1; i < X.length; i++) for (let x = X[i - 1] + 8; x < X[i] - 8; x += 7) line(x, z - 0.08, x + 3.4, z + 0.08); }
   for (const x of X) for (let j = 1; j < Z.length; j++) { sheet(m, { x0: x - H, x1: x + H, z0: Z[j - 1] + H, z1: Z[j] - H }, 0, 24, 5, road); for (let z = Z[j - 1] + 8; z < Z[j] - 8; z += 7) line(x - 0.08, z, x + 0.08, z + 3.4); }
@@ -116,10 +150,10 @@ export function county(m: CityBuilder, marks: MeshBuilder, city: City, road: Pai
       const s = shoreRect(c, side, a, 4, b, 5); walls.add(s.x0, s.z0, s.x1, s.z1, 0, 60);
       for (let t = a; t < b - 1; t += 3) { const p = shoreRect(c, side, t, 4, t + 0.16, 4.16), r = shoreRect(c, side, t, 4.05, Math.min(b, t + 3), 4.12); m.box(p.x0, 0, p.z0, p.x1, 1.15, p.z1, PLANK); for (const y of [0.45, 0.9]) m.box(r.x0, y, r.z0, r.x1, y + 0.13, r.z1, PLANK); }
     }
+    if (m.dry) continue;
     for (const [near, deep, tall] of [[6, 46, 13], [40, 100, 28]] as const) for (const [a, b] of round(lo - (onX ? deep * west : 0), hi + (onX ? deep : 0), gap && [gap[0] - 0.4, gap[1] + 0.4])) for (let t = a; t < b - 6;) {
-      let w = Math.min(b - t, rng.range(36, 60)); if (b - t - w < 14) w = b - t; const s = shoreRect(c, side, t, near + rng.range(0, 3), t + w, deep), h = rng.range(tall * 0.6, tall), inset = Math.min(s.x1 - s.x0, s.z1 - s.z0) * rng.range(0.26, 0.36); mound(m, s, h, inset); pines(m, s, h, inset, rng, near < 10 ? 18 : 9); t += w - (b - t - w < 1 ? 0 : rng.range(1, 5));
+      let w = Math.min(b - t, rng.range(36, 60)); if (b - t - w < 14) w = b - t; const s = shoreRect(c, side, t, near + rng.range(0, 3), t + w, deep), h = rng.range(tall * 0.6, tall), inset = Math.min(s.x1 - s.x0, s.z1 - s.z0) * rng.range(0.26, 0.36); hills.add(s, h, inset, rng, near < 10 ? 18 : 9); t += w - (b - t - w < 1 ? 0 : rng.range(1, 5));
     }
-    if (gap) { const s = shoreRect(c, side, gap[0], TUNNEL + 1, gap[1], 60); mound(m, s, 12, 3); } // the hill the tunnel runs into
   }
 }
 

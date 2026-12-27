@@ -1,3 +1,4 @@
+import { words } from '../dialogue';
 import { clamp, dist2, hashSeed, Rng, wrapAngle } from '../core/rng';
 import { cuttersOut } from '../sim/arms';
 import { BICYCLE, GRADES, RIDES, add, bicycleOf, bicycles, boost, booksOf, plainFit, roomFor, sellsBicycles, showrooms, stow, unstow, wheelIn, wheelOut, type Bicycle, type Fit, type Grade } from '../sim/bicycles';
@@ -70,7 +71,7 @@ function sounds(g: Game, s: Live, c: Car, f: Fit, pushing: boolean, jolt: number
   if (jolt > 0.9 && s.rise <= 0) { s.rise = 0.35; g.sfx('rattle', Math.min(1, jolt * 0.4)); } s.rise -= dt; // a curb
 }
 
-const GRUMBLES = ['Hey! Sidewalk!', 'Watch it!', 'Ride in the road!', 'Are you blind?', 'I’m walking here!', 'Get a bell!', 'Slow down, will you?', 'Nearly had my foot off!', 'There’s a street right there!'], RUNG = ['All right, all right.', 'Coming through, I guess.', 'I heard you.'];
+const GRUMBLES = words('bike.grumble'), RUNG = words('bike.bell');
 /** People step out of a bicycle's way and say what they think. Nobody is hurt, and nobody calls the police about it. */
 export function bump(g: Game, c: Car, dt: number) {
   const v = Math.hypot(c.vx, c.vz), s = live(g); if (v < 1.5) return;

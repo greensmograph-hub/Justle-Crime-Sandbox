@@ -9,6 +9,13 @@ until the next app update gives them a number.
 - Cars can be sold. A lot takes one when you talk to its staff, and a private buyer from the Empire page. Fix a beater first and there is a little money in it; sell it straight back and you lose.
 - You can buy the junk lot and build it up into a used car lot, then a dealership. Stock it, set prices, hire a salesman, a mechanic and a night guard, fit protection against night thieves, wash some cash through the books, or put false papers on a stolen car at your own risk.
 
+## Unreleased
+
+- Rolling hills around town and the county now have wooded slopes, wild ground cover and stepped retaining walls beneath hillside homes.
+- Big money travels in black duffel bags, unzipped halfway with the bills showing. You carry, drop, load and drive them like crates. A duffel holds up to $5,000, and takes at least $500 to pack. Bank bundles come in duffels too.
+- Storage racks no longer take cash. Lock it in a safe or bank it. Anything your save had stacked on racks is in duffels on the floor of the same place.
+- The storage rack has a new screen: your hands and pockets on the left, what is on the rack on the right. Move 1, 5, 10 or all, split a stack, drag things across, filter the goods, and see which machines and runners are short.
+
 ## 0.80.0
 
 - The bosses can call a meeting. Work on their votes beforehand, then go to the warehouse or large club and sit down at the long table with them. You can end up heading the table without killing anybody. It can also be a trap, and shooting in that room starts a war with every gang.

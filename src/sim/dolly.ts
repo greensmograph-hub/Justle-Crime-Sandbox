@@ -17,7 +17,7 @@ export const DOLLY = {
   /** Shops that sell them. */ at: ['garden', 'garage', 'pawn'],
 };
 /** Layout of one, in metres: the first crate's floor, the height of a crate on it, and their size against a crate on the ground. */
-export const STACK = { base: 0.05, tall: 0.355, size: 0.8 };
+export const STACK = { base: 0.05, tall: 0.355, size: 0.8, /** A duffel lies lower than a crate. */ bag: 0.215 };
 export interface Dolly {
   id: number; x: number; y: number; z: number; yaw: number;
   /** Who has the handles: the player, or, once crew learn to use one, the id of that person. */ by?: 'you' | number;
@@ -32,13 +32,17 @@ export const pushed = (sim: Sim): Dolly | undefined => all(sim).find(t => t.by =
 /** The crates on it, from the bottom up. */
 export const loadOf = (sim: Sim, t: Dolly): Crate[] => sim.state.crates.filter(c => c.on === t.id);
 export const spaces = (c: { furn: unknown }) => (c.furn ? 2 : 1);
+/** Whether it travels in a duffel bag: cash, and bank bundles. */
+export const bagged = (c: { item?: Item | null }) => c.item === 'cash' || c.item === 'loot';
+/** How far up the next thing on a stack goes. */
+export const rise = (c: { furn: unknown; item?: Item | null }) => (bagged(c) ? STACK.bag : STACK.tall * spaces(c));
 export const filled = (sim: Sim, t: Dolly) => loadOf(sim, t).reduce((n, c) => n + spaces(c), 0);
 export const fitsOn = (sim: Sim, t: Dolly, c: { furn: unknown; item?: Item | null }) => c.item !== 'handtruck' && filled(sim, t) + spaces(c) <= DOLLY.holds;
 export const paceOf = (sim: Sim, t: Dolly) => DOLLY.pace - DOLLY.drag * filled(sim, t);
 const bare = (c: Held): Held => ({ item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...(c.better && { better: true }) });
 
 /** Keeps the crates where their hand truck is. */
-export function carryAlong(sim: Sim, t: Dolly) { let y = t.y + STACK.base; for (const c of loadOf(sim, t)) { c.x = t.x; c.z = t.z; c.y = y; y += STACK.tall * spaces(c); } }
+export function carryAlong(sim: Sim, t: Dolly) { let y = t.y + STACK.base; for (const c of loadOf(sim, t)) { c.x = t.x; c.z = t.z; c.y = y; y += rise(c); } }
 /** Sets something on top. False if there is no room. */
 export function board(sim: Sim, t: Dolly, c: Held): boolean {
   if (!fitsOn(sim, t, c)) return false;
@@ -127,7 +131,7 @@ export const dolly = {
       if (t.by !== undefined || !top || !outside(sim, t)) { delete t.left; continue; }
       const w = (t.left ??= { since: sim.now() }), at = whereabouts(sim, t), what = tempt(sim, w, t, at.lot); if (!what) continue;
       if (what === 'warn') { sim.say(`Your hand truck is still standing outside at ${at.text}, loaded. Move it before somebody helps themselves`, 'bad'); continue; }
-      const c = unboard(sim, t)!; sim.say(`Somebody took ${c.furn ? `your ${FURN[c.furn].name.toLowerCase()}` : c.item === 'cash' ? 'a crate of cash' : `${c.n} ${ITEMS[c.item!].name.toLowerCase()}`} off your hand truck at ${at.text}`, 'bad');
+      const c = unboard(sim, t)!; sim.say(`Somebody took ${c.furn ? `your ${FURN[c.furn].name.toLowerCase()}` : c.item === 'cash' ? 'a duffel of cash' : `${c.n} ${ITEMS[c.item!].name.toLowerCase()}`} off your hand truck at ${at.text}`, 'bad');
     }
   },
 } satisfies Feature<Dollies>;

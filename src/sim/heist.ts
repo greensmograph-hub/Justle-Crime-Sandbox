@@ -99,16 +99,16 @@ export function crackSafe(sim: Sim, l: Lot): boolean {
   const got = emptyDrawer(sim, l, SAFE); if (!got) return false;
   sim.state.x.heist.safes[l.id] = { until: sim.now() + HEIST.ajar, cash: got.cash }; sim.crime(sim.district(l.id), 8); sim.bump('tills'); return true;
 }
-/** Takes money out: into your pockets if it all fits, and into a crate if not. */
+/** Takes money out: into your pockets if it all fits, and into a duffel if not. */
 export function takeFromSafe(sim: Sim, l: Lot, want: number): Result {
   const s = sim.state, q = openSafeOf(sim, l); if (!q) return no('The safe is shut.');
   const n = Math.floor(Math.min(want, q.cash)); if (n < 1) return no('Nothing left in it.');
   if (!s.hand && n <= pocketRoom(sim)) { s.dirty += n; q.cash -= n; sim.bump('earned', n); return ok(`${money(n)} into your pockets.`); }
   if (s.hand && s.hand.item !== 'cash') return no('Your hands are full, and your pockets won\'t take that much.');
-  const a = Math.min(n, CASH.crate - (s.hand?.n ?? 0)); if (a < 1) return no('That crate is full.');
-  s.hand = { item: 'cash', furn: null, n: (s.hand?.n ?? 0) + a }; q.cash -= a; sim.bump('earned', a); return ok(`${money(a)} into the crate in your arms.`);
+  const a = Math.min(n, CASH.bag - (s.hand?.n ?? 0)); if (a < 1) return no('That duffel is full.');
+  s.hand = { item: 'cash', furn: null, n: (s.hand?.n ?? 0) + a }; q.cash -= a; sim.bump('earned', a); return ok(`${money(a)} into the duffel in your hands.`);
 }
-/** Puts money back: the crate in your arms, or some of what is in your pockets. */
+/** Puts money back: the duffel in your hands, or some of what is in your pockets. */
 export function putInSafe(sim: Sim, l: Lot, want: number): Result {
   const s = sim.state, q = openSafeOf(sim, l), h = s.hand?.item === 'cash' ? s.hand : null; if (!q) return no('The safe is shut.');
   const n = Math.floor(Math.min(want, h ? h.n : s.dirty)); if (n < 1) return no('You have no cash to put in.');

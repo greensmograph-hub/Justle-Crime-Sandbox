@@ -1,6 +1,6 @@
 /** The numbers behind the charts on the Empire page: how full each of your places is, and what a day brings in and costs. */
 import { unitOf } from '../world/interior';
-import { onFloor, onRacks, safeCash, safesIn } from './cash';
+import { onFloor, safeCash, safesIn } from './cash';
 import { accountOf, upkeepOf } from './lease';
 import { BIZ, CASH, FRONTS, FURN, ITEM_KEYS } from './data';
 import { cornerCost, frontAt, tillOf } from './fronts';
@@ -16,7 +16,7 @@ import type { Biz, Sim } from './sim';
 export interface PlaceStats {
   power: { used: number; cap: number; /** What draws it, the biggest first. */ draws: { name: string; kw: number }[] };
   racks: { held: number; room: number };
-  cash: { safe: number; rack: number; floor: number; /** What the safes here can take. */ safeCap: number };
+  cash: { safe: number; floor: number; /** What the safes here can take. */ safeCap: number };
   crew: { on: number; room: number };
   dirt: number;
   threats: Threat[];
@@ -30,7 +30,7 @@ export function placeStats(sim: Sim, b: Biz): PlaceStats {
   return {
     power: { used: powerUsed(sim, b.lot), cap: powerCap(sim, b.lot), draws: [...draws].map(([name, kw]) => ({ name, kw })).sort((x, y) => y.kw - x.kw) },
     racks: { held: ITEM_KEYS.reduce((n, k) => n + b.store[k], 0), room: Math.floor(here.reduce((n, f) => n + (FURN[f.kind].stores ?? 0), 0) * rackRoom(sim, b.lot)) },
-    cash: { safe: safeCash(sim, b.lot), rack: onRacks(sim, b.lot), floor: onFloor(sim, b.lot), safeCap: safesIn(sim, b.lot) * CASH.safe },
+    cash: { safe: safeCash(sim, b.lot), floor: onFloor(sim, b.lot), safeCap: safesIn(sim, b.lot) * CASH.safe },
     crew: { on: onDuty(sim, b.lot).length, room: roomForCrew(sim, b) },
     dirt: Math.round(dirtAt(sim, b.lot)),
     threats: open,

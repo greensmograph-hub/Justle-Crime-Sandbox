@@ -5,7 +5,7 @@ import { placeOf } from '../sim/seize';
 import { whereLives } from '../sim/visits';
 import { money, type Person } from '../sim/sim';
 import { bookIt, callCab, camerasIn, cutOff, ejectCrook, guardsAt, roughUp, sleepItOff, trouble } from '../sim/crooks';
-import { onFloor, onRacks, safeCash, safesIn } from '../sim/cash';
+import { onFloor, safeCash, safesIn } from '../sim/cash';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
 import type { Panel, Row, View } from './panel';
@@ -26,7 +26,7 @@ function debtRows(g: Game, r: Gambler): Row[] {
   const { sim } = g, p = sim.state.people[r.who], rows: Row[] = [{ h: 'Your gambling house', tone: 'bank', n: r.debt >= 1 ? `owes ${money(r.debt)}` : undefined }], t = trouble(r);
   // Somebody caught out gets different choices from somebody who simply owes.
   if (t === 'thief' || t === 'cheat') return [{ h: t === 'thief' ? 'Caught stealing' : 'Caught cheating', tone: 'bad', n: r.stolen ? `${money(r.stolen)} of yours` : undefined },
-    { p: `${p.first} has been ${t === 'thief' ? 'helping themselves from your racks and crates' : 'working your tables'} at ${sim.lotName(r.den)}.` },
+    { p: `${p.first} has been ${t === 'thief' ? 'helping themselves from your racks and duffels' : 'working your tables'} at ${sim.lotName(r.den)}.` },
     { label: 'Turn out their pockets and bar them', note: `Most of it back · barred ${HOUSE.barred} days`, run: () => ejectCrook(sim, r) },
     { label: 'Rough them up', tone: 'bad', note: 'All of it back and then some · police if seen', run: () => { const q = roughUp(sim, r); if (q.ok) g.commit(12); return q; } },
     { label: 'Put it on their slate', note: 'They owe you double, and stop', run: () => bookIt(sim, r) },
@@ -63,8 +63,8 @@ export function openHouse(g: Game, panel: Panel, lot: number) {
     const worst = worstWin(sim, lot);
     rows.push({ h: 'Bank', tone: 'bank', n: money(d.bank) }, { p: `Winners are paid from here.${worst > 1500 ? ` One lucky spin could cost ${money(worst)}.` : ''} If it runs dry, the house shuts for the night and its name suffers.` },
       { row: [200, 1000, ALL].map(n => ({ label: n === ALL ? 'Put it all in' : `Put in ${money(n)}`, off: s.dirty < 1 && s.hand?.item !== 'cash', run: () => putBank(sim, lot, n) })) }, { row: [200, 1000, ALL].map(n => ({ label: n === ALL ? 'Take it all' : `Take ${money(n)}`, off: d.bank < 1, run: () => takeBank(sim, lot, n) })) });
-    const loose = onFloor(sim, lot), racked = onRacks(sim, lot), locked = safeCash(sim, lot);
-    rows.push({ h: 'Takings', tone: 'cash', n: money(loose + racked + locked) }, { p: `At closing, anything over ${money(d.float)} in the bank is bagged up as cash in this house${safesIn(sim, lot) ? ', into the safe first' : sim.has(lot, 'shelf') ? ', onto the racks' : ', on the floor'}.${loose + racked + locked >= 1 ? ` Now ${money(loose)} on the floor, ${money(racked)} on the racks, ${money(locked)} in the safe.` : ''}` },
+    const loose = onFloor(sim, lot), locked = safeCash(sim, lot);
+    rows.push({ h: 'Takings', tone: 'cash', n: money(loose + locked) }, { p: `At closing, anything over ${money(d.float)} in the bank is bagged up as cash in this house${safesIn(sim, lot) ? ', into the safe first and then duffels on the floor' : ', in duffels on the floor'}.${loose + locked >= 1 ? ` Now ${money(loose)} in duffels, ${money(locked)} in the safe.` : ''}` },
       { row: [500, 1000, 2500, 5000].map(n => ({ label: `Keep ${money(n)}`, on: d.float === n, run: () => { d.float = n; return `${money(n)} stays in the bank.`; } })) });
     const cams = camerasIn(sim, lot), watch = guardsAt(sim, lot);
     rows.push({ h: 'Security', tone: 'bad' }, { p: `${cams} ${cams === 1 ? 'camera' : 'cameras'}, ${watch} ${watch === 1 ? 'guard' : 'guards'}, ${safesIn(sim, lot)} ${safesIn(sim, lot) === 1 ? 'safe' : 'safes'}. Cameras and guards catch thieves and cheats (two of each count). A guard walks them and drunks out quietly. A safe keeps the cash from them.` });
