@@ -129,8 +129,10 @@ export class FirstJar extends Job {
 /** Fills five containers to the line, one after another. `lumpy` drops pieces of different sizes instead of a stream, `chunky` ones few and big. */
 export class Fill extends Job {
   readonly level = [0, 0, 0, 0, 0]; at = 0; readonly line: number[]; readonly slack: number; /** Still falling after you let go. */ tail = 0; private flow = 0; private wait = 0; private rest = 0; /** Size of the last lump. */ lump = 0; marks: number[] = []; /** The lumps in each container, bottom first. */ readonly pieces: number[][] = [[], [], [], [], []];
-  constructor(readonly lumpy: boolean, hand = 1, random: () => number = Math.random, readonly chunky = false) { super(hand, random); this.line = this.level.map(() => 0.62 + random() * 0.24); this.slack = (lumpy ? 0.1 : 0.07) * (0.5 + hand / 2); }
+  constructor(readonly lumpy: boolean, hand = 1, random: () => number = Math.random, readonly chunky = false) { super(hand, random); this.line = this.level.map(() => 0.62 + random() * 0.24); this.slack = (lumpy ? (chunky ? 0.1 : Fill.JAR_SLACK) : 0.07) * (0.5 + hand / 2); }
   private pouring = 0;
+  /** How far off the line a jar of buds can be and still count in full. */
+  static readonly JAR_SLACK = 0.035;
   /** Seconds between lumps: the wait after the first, how much of it goes for each second the hand stays down, and the least. */
   static readonly SLOWEST = 0.3; static readonly QUICKEN = 0.3; static readonly FASTEST = 0.07;
   /** A lump's least size, and how much more it can be, as shares of a container. Buds going into a bag are whole ones. */
