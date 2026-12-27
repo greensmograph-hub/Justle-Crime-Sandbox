@@ -42,7 +42,7 @@ function setUp(g: Game, s: Live, m: Meet) {
   const taken: Slot[] = [], open = spot.slots.filter(q => g.traffic.cars.every(c => c.mode === 'traffic' || SPECS[c.kind].pedal || dist2(c.x, c.z, q.x, q.z) > 8.5)), who = m.who.slice(0, Math.max(0, open.length - 1)), first = Math.floor((open.length - who.length) / 2); let music = 0;
   const stand = (q: { x: number; z: number }) => { const free = spot.stand.filter(k => !taken.includes(k)).sort((a, b) => dist2(a.x, a.z, q.x, q.z) - dist2(b.x, b.z, q.x, q.z))[0]; if (free) taken.push(free); return free; };
   m.who.forEach((id, i) => {
-    const r = racerOf(g.sim, id), q = i < who.length ? open[first + i] : null, c = q && g.traffic.park(q.x, q.z, q.yaw, r.kind, r.color, 2.9); if (c) { c.tune = r.tune; s.cars.set(id, c); if (grade(r.tune, 'sound') > 1 && music < 2) c.loud = 1 + (id % 3) + music++; }
+    const r = racerOf(g.sim, id), q = i < who.length ? open[first + i] : null, c = q && g.traffic.park(q.x, q.z, q.yaw, r.kind, r.color, 2.9); if (c) { c.tune = r.tune; s.cars.set(id, c); if (grade(r.tune, 'sound') > 1 && !music) c.loud = music = 1 + (id % 3); }
     const at = stand(q ?? spot); if (!at) return; const a = r.gang ? g.crowd.goon(at.x, at.z, r.gang, -1) : g.crowd.make('civ', at.x, at.z, null); a.look = r.look; Object.assign(a, { kept: racerKey(id), title: racerName(g.sim, r), yaw: at.yaw, rest: at.yaw, pose: { clip: (['wait', 'crossArms', 'talk', 'phone'] as const)[id % 4] } });
   });
   const host = stand(spot); if (host) { const a = g.crowd.make('civ', host.x, host.z, null); Object.assign(a, { kept: 'racehost', title: 'whoever holds the money', yaw: host.yaw, rest: host.yaw, pose: { clip: 'talk2' } }); }

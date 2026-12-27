@@ -1,9 +1,14 @@
 # Changelog
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
+- Working on your own car at a shop now shows it inside the garage, like a customer's car: the workshop, spraying, tuning, hammering dents and a wheel put on there. A spare wheel changed out in the street is still done where the car stands.
+- Taking a car apart: every mistake now spoils a crate of parts, shows what it cost and is totted up under the list. A clean job pays what it did before.
+- At a race meet only one car plays music, and elsewhere you hear one parked car's speakers at a time, never two.
 
 ## Unreleased
 
+- Gangs now notice when you sell by hand on their corners. One of theirs who sees it speaks up at once, and a buyer may talk later. It goes from a warning, to wanting a share, to coming for you. You can pay for a pass, give them a cut, hold a truce, or keep a nervous buyer quiet.
+- Jarring weed by hand is a bit harder: a jar has to end closer to the line to count in full.
 - The war for the city is rebuilt. There is no start button and no time limit: it begins when you go after a gang, and the city is yours when no boss left will stand against you.
 - Five ways to finish a gang: wipe them out, starve them, lock their leaders up with a sergeant's help, make their boss work for you, or turn one of their lieutenants.
 - Every boss has an opinion of you with the reasons listed, and can be scared of you. When you hit a gang, each of the others decides for themselves what to do about it.
