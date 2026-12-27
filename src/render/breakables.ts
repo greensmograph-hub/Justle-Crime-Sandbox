@@ -1,8 +1,10 @@
+import type { BizKind } from '../world/city';
+import { cooler, showcase } from './equipment';
 import { Rng } from '../core/rng';
 import type { Fixture } from '../sim/breaking';
 import type { Shape } from './shape';
 
-/** What things that can be smashed look like, see src/sim/breaking.ts. Boxes only: a few dozen triangles each. */
+/** What things that can be smashed look like, see src/sim/breaking.ts. */
 export const SIZE: Record<Fixture, { w: number; d: number; h: number }> = {
   cooler: { w: 0.9, d: 0.6, h: 1.7 }, case: { w: 1.1, d: 0.6, h: 1.05 }, screen: { w: 0.9, d: 0.45, h: 1.45 }, jukebox: { w: 0.9, d: 0.6, h: 1.4 },
   machine: { w: 0.9, d: 0.7, h: 1.15 }, chair: { w: 0.7, d: 0.8, h: 1.15 }, mirror: { w: 0.8, d: 0.35, h: 1.7 },
@@ -11,17 +13,18 @@ export const SIZE: Record<Fixture, { w: number; d: number; h: number }> = {
 export const STUMP = 0.45;
 
 /** Draws one into its own frame: x along the wall from 0 to w, z out into the room. `stage` is 0 whole, 1 cracked, 2 wrecked. */
-export function drawBreakable(s: Shape, kind: Fixture, stage: number, seed: number) {
+export function drawBreakable(s: Shape, kind: Fixture, stage: number, seed: number, biz: BizKind, slot: number) {
   const { w, d, h } = SIZE[kind], rng = new Rng(seed), dead = stage === 2;
   const lit = (color: number) => s.flat(dead ? 0x1c1c20 : color, dead ? s.glow * 0.6 : 1), body = (color: number) => s.flat(dead ? shade(color) : color);
   const top = dead ? h * STUMP : h;
   switch (kind) {
     case 'cooler':
+      if (!dead) { cooler(s, biz === 'bar'); break; }
       s.box(0, 0, 0, w, top, d, body(0xd8dce0));
-      s.face(0.08, 0.2, w - 0.08, top - 0.15, d + 0.01, dead ? lit(0) : s.tex('bottles', 0xd8f4ff, 1.4, 1));
-      if (!dead) s.face(0.02, h - 0.14, w - 0.02, h - 0.02, d + 0.01, lit(0xc83c34));
+      s.face(0.08, 0.2, w - 0.08, top - 0.15, d + 0.01, lit(0));
       break;
     case 'case':
+      if (!dead && biz !== 'clicks' && biz !== 'render') { showcase(s, biz, slot); break; }
       s.box(0, 0, 0, w, Math.min(top, 0.7), d, body(0x6a4a34));
       if (!dead) { s.box(0.04, 0.7, 0.04, w - 0.04, h, d - 0.04, s.flat(0xa8d0e0, 1)); for (let i = 0; i < 4; i++) s.box(0.12 + i * 0.24, h, 0.2, 0.26 + i * 0.24, h + 0.08, 0.36, s.flat(rng.pick([0xf0c850, 0xe8e8f0, 0xc84860, 0x50a0c8]), 1)); }
       break;
