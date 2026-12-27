@@ -5,8 +5,8 @@ import { SPECS } from '../game/carPhysics';
 import type { Game } from '../game/game';
 import { paid } from '../game/juice';
 import { carName } from '../sim/carstore';
-import { condition } from '../sim/carworth';
-import { DEAL, buyIn, dropOffs, fit, hire, holdBack, level, lotName, nightOdds, noSale, noStep, offerFor, of, priced, putUp, sellCar, setPrice, step, wash, washRoom, type Buyer, type Gear, type Staff } from '../sim/dealing';
+import { condition, jobsLeft } from '../sim/carworth';
+import { DEAL, buyIn, costOf, dropOffs, fit, hire, holdBack, inLimit, level, lotName, nightOdds, noSale, noStep, offerFor, of, priced, putUp, sellCar, setPrice, step, wash, washRoom, type Buyer, type Gear, type Staff } from '../sim/dealing';
 import { asking } from '../sim/carlots';
 import { me } from '../sim/needs';
 import type { Result } from '../sim/sim';
@@ -23,8 +23,8 @@ const money_ = (g: Game, run: () => Result) => () => { const was = g.sim.state.d
 export function sellRows(g: Game, to: Buyer, bank: boolean): Row[] {
   const { sim } = g, ride = me(sim).ride, why = noSale(sim, to), rows: Row[] = [];
   const row = (c: { kind: string; damage: number; paid?: number; bad?: number }, label: string, run: () => Result) => {
-    const got = offerFor(c, to), gain = c.paid === undefined ? '' : got > c.paid ? `${money(got - c.paid)} more than you paid` : `${money(c.paid - got)} less than you paid`;
-    rows.push({ label: `${label} \u00b7 ${money(got)}`, note: why || gain || (bank ? 'Into the bank' : 'Cash'), off: !!why, run: money_(g, run) });
+    const full = offerFor(c, to), got = c.paid === undefined ? full : inLimit(sim, full, costOf(c)), gain = c.paid === undefined ? '' : got > c.paid ? `${money(got - c.paid)} more than you paid` : `${money(c.paid - got)} less than you paid`;
+    rows.push({ label: `${label} \u00b7 ${money(got)}`, note: why || (got < full ? `Buyers are slow today. Tomorrow it fetches ${money(full)}` : gain) || (bank ? 'Into the bank' : 'Cash'), off: !!why, run: money_(g, run) });
   };
   if (ride) row(ride, `Sell your ${carName(ride)}`, () => sellRide(g, to, bank));
   for (const c of sim.state.x.carstore.cars) row(c, `Sell the ${carName(c)} at ${sim.lotName(c.place)}`, () => sellCar(sim, to, bank, c.id));
@@ -67,6 +67,7 @@ export function unitView(g: Game, id: number): View {
     { total: money(priced(sim, u)), tone: 'bank' },
     { chips: [{ text: condition(u.damage), tone: u.damage < 0.15 ? 'you' : 'bad' }, { text: u.hot ? 'False papers' : u.paid === undefined ? 'Cost you nothing' : `Cost ${money(u.paid)}`, tone: u.hot ? 'bad' : undefined }] },
     ...(u.hot ? [] : [{ h: 'Price', tone: 'you' } as Row, { row: DEAL.prices.map((p, i) => ({ label: p.name, off: u.price === i, run: () => setPrice(sim, id, i) })) } as Row, { tip: 'A cheap car goes quickly. A dear one waits for the right buyer. Without repairs no car sells for what was paid for it.' } as Row]),
+    ...(!u.hot && u.rough?.todo !== undefined && jobsLeft(u).length ? [{ p: `Still to do: ${jobsLeft(u).join(', ')}.` } as Row] : []),
     ...(u.hot || (!u.hold && u.damage < 0.02) ? [] : [{ label: u.hold ? 'Sell it as it is' : 'Hold it back until it\u2019s fixed', note: u.hold ? `The salesman is leaving it alone${of(sim).staff.mechanic ? '' : '. Nobody here is fixing it'}` : 'The salesman leaves it alone until it is fixed', run: () => holdBack(sim, id, !u.hold) } as Row]),
     { label: 'Take it off the lot and drive it', note: u.hot ? 'Not with those papers' : me(sim).ride ? 'Your car takes its bay' : 'The keys are yours', off: !!u.hot || !!g.driving, run: () => takeOutCar(g, id) },
   ] };

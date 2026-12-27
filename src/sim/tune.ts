@@ -2,6 +2,7 @@ import { money } from '../core/money';
 import { clamp } from '../core/rng';
 import type { Biz, Result, Sim } from './sim';
 import { carStyle, me, type Ride } from './needs';
+import { finishJob, needs } from './carworth';
 
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 
@@ -121,7 +122,10 @@ export function restyle(sim: Sim, b: Biz, bike: boolean, want: Look, coat?: numb
   const cost = lookPrice(sim, b, bike, want, coat !== undefined); if (!pay(sim, b, cost)) return no(`You need ${money(cost)}.`);
   const painted = newPaint(was, want), t: Tune = { parts: was.parts, tuned: was.tuned, ...want, coat: want.paint === undefined ? undefined : painted ? clamp(coat ?? TUNE.hiredCoat, 0, 1) : was.coat };
   for (const k of Object.keys(t) as (keyof Tune)[]) if (t[k] === undefined) delete t[k];
-  ride.tune = t; return ok(painted && coat !== undefined && coat < 0.5 ? 'It dried with runs in it. Everybody will know you did it yourself.' : cost ? `Done. ${money(cost)}.` : 'Taken off.');
+  ride.tune = t;
+  // A respray is the paint job on a car bought used. One that is mostly runs does not count.
+  if (painted && needs(ride, 'paint') && (t.coat ?? 0) >= 0.4) ride.damage = finishJob(ride, 'paint');
+  return ok(painted && coat !== undefined && coat < 0.5 ? 'It dried with runs in it. Everybody will know you did it yourself.' : cost ? `Done. ${money(cost)}.` : 'Taken off.');
 }
 /** The next step of one part. Fitting an engine part upsets how the engine was set up. */
 export function fitPart(sim: Sim, b: Biz, bike: boolean, part: Part): Result {

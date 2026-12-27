@@ -1,6 +1,7 @@
 # Changelog
 
-What has changed in Justle World, newest first. New changes go under `## Unreleased` - Your car lot pays its way: repairs count when a sale is capped, the mechanic fixes more at a bigger lot, and a car can be held back from the salesman until it is fixed.
+What has changed in Justle World, newest first. New changes go under `## Unreleased` - Fixing up a beater is now four jobs: dents, paint, glass and wheels, and the engine. The hammer only does the dents. A car sells for more with each job done, its windshield says what it sells for now, and the lots take one of your cars a day.
+- Your car lot pays its way: repairs count when a sale is capped, the mechanic fixes more at a bigger lot, and a car can be held back from the salesman until it is fixed.
 - Fixed: paint and parts were lost on a car put up on your lot, and a salesman let go before morning went unpaid.
 until the next app update gives them a number.
 

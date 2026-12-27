@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { carlotsPlay, paperCar, sellRide, stolenOnLot, takeOutCar, putUpRide } from '../src/game/carlots';
-import { asking, buy, stock, type Place } from '../src/sim/carlots';
-import { DEAL, buyIn, dealing, dropOffs, fetches, fit, hire, holdBack, nightOdds, noSale, noStep, of, paper, priced, putUp, sellCar, setPrice, site, step, takeOut, wash, washRoom } from '../src/sim/dealing';
-import { repairCost } from '../src/sim/carworth';
-import { me, valet } from '../src/sim/needs';
+import { asking, buy, carlots, stock, type Offer, type Place } from '../src/sim/carlots';
+import { DEAL, buyIn, carRoom, countCar, dealing, dropOffs, fetches, fit, hire, holdBack, nightOdds, noSale, noStep, of, paper, priced, putUp, offerFor, sellCar, setPrice, site, step, takeOut, wash, washRoom } from '../src/sim/dealing';
+import { finishJob, jobsLeft, locked, repairCost, toFix } from '../src/sim/carworth';
+import { beatOut, harmFor } from '../src/sim/damage';
+import { FIX, fitted, takeParts } from '../src/sim/fixup';
+import { TUNE, restyle, tunePrice, works } from '../src/sim/tune';
+import { me } from '../src/sim/needs';
 import { Sim, type State } from '../src/sim/sim';
 import { carLotsOf, frameOf } from '../src/world/carlots';
 import { street } from './street';
+import type { CarKind } from '../src/game/carPhysics';
+import { tuneScreen } from '../src/ui/tune';
+import type { Action, Panel } from '../src/ui/panel';
+import { lotOf, lotPoint } from '../src/world/city';
 
 const AT = { x: 0, z: 0, yaw: 0 };
 const rich = (seed = 7) => { const s = new Sim(seed); s.state.dirty = s.state.bank = 200000; s.state.hour = 13; Object.assign(me(s).worn, { top: 'suit', shoes: 'loafers', chain: 'diamond', watch: 'iced' }); return s; };
@@ -21,16 +28,59 @@ describe('selling cars', () => {
       expect(sellCar(s, to, false).ok).toBe(true); expect(worth(s), `${o.kind} ${to}`).toBeLessThan(before);
     }
   }, 180000);
-  it('pays a modest profit on a beater that has been put right, by a shop or by hand', () => {
-    let best = -1e9;
-    for (const seed of [1, 7, 21]) for (const o of stock(rich(seed), { lot: site(rich(seed)) })) {
-      const s = rich(seed), before = worth(s); buy(s, o, false, AT); valet(s); sellCar(s, 'private', false);
-      const gain = worth(s) - before; expect(gain).toBeLessThanOrEqual(DEAL.flip); best = Math.max(best, gain);
-      const h = rich(seed), was = worth(h); buy(h, o, false, AT); me(h).ride!.damage = 0; sellCar(h, 'private', false);
-      expect(worth(h) - was).toBeLessThanOrEqual(DEAL.flip + repairCost(o.kind, o.damage));
+  it('prices a $600 saloon near $480 as it is and $1,050 with every job done, a job at a time', () => {
+    const c = { kind: 'sedan', damage: 0.5, paid: 600, bad: 0.5, rough: toFix(undefined, 0.5) };
+    const at = () => offerFor(c, 'private'), seen = [at()];
+    expect(seen[0]).toBe(480);
+    const h = harmFor(0.5, 3); c.damage = beatOut(c.damage, h, 1, locked(c)); seen.push(at());
+    expect(c.damage).toBeGreaterThanOrEqual(locked(c));
+    for (const job of ['paint', 'glass', 'engine'] as const) { c.damage = finishJob(c, job); seen.push(at()); }
+    expect([...seen].sort((x, y) => x - y)).toEqual(seen); expect(seen.at(-1)).toBeGreaterThan(1020); expect(seen.at(-1)).toBeLessThanOrEqual(1050);
+    expect(jobsLeft(c)).toEqual([]);
+  });
+  it('earns about $400 a day at most from doing every job by hand, over 30 days', () => {
+    const days = 30, seeds = [1, 7, 21];
+    let total = 0, sales = 0;
+    for (const seed of seeds) {
+      const s = rich(seed), shop = s.state.biz.find(b => works(s, b))!, start = worth(s);
+      for (let d = 2; d < 2 + days; d++) {
+        s.state.day = d; s.state.hour = 13;
+        // The two that promise most, of everything on the lots and outside the body shops.
+        const places: Place[] = [...lots(s), ...s.state.biz.filter(b => ['garage', 'chop'].includes(s.kind(b))).map(b => ({ shop: b.lot }))];
+        const gain = (o: Offer) => offerFor({ kind: o.kind, damage: 0, paid: o.price, bad: o.damage, rough: { ...toFix(o.rough, o.damage)!, todo: 0 } }, 'private') - o.price;
+        const best = places.flatMap(p => stock(s, p)).filter(o => o.damage >= 0.08).sort((a, b) => gain(b) - gain(a));
+        let done = 0;
+        for (const o of best) {
+          if (done === 2) break;
+          me(s).ride = null; if (!buy(s, o, false, AT).ok) continue;
+          const car = me(s).ride!; car.harm ??= harmFor(car.damage, d);
+          s.state.dirty -= TUNE.filler; car.damage = beatOut(car.damage, car.harm, 1, locked(car));
+          expect(restyle(s, shop, false, { paint: (car.tune?.paint ?? 0) + 1 }, 1).ok).toBe(true);
+          for (const job of ['glass', 'engine'] as const) { expect(takeParts(s).ok).toBe(true); fitted(car, job, 1); }
+          expect(jobsLeft(car)).toEqual([]); expect(sellCar(s, done ? 'lot' : 'private', false).ok).toBe(true); done++; sales++;
+        }
+        carlots.day(s);
+      }
+      total += worth(s) - start;
     }
-    expect(best).toBeGreaterThan(100);
+    const daily = total / seeds.length / days;
+    console.log(`flipping by hand: ${Math.round(daily)} a day, ${Math.round(total / sales)} a car, ${(sales / seeds.length / days).toFixed(2)} cars a day`);
+    expect(daily).toBeGreaterThan(250); expect(daily).toBeLessThanOrEqual(430);
   }, 180000);
+  it('shares one day\u2019s limit between beaters and stolen cars on new IDs, over a full day of both', () => {
+    const s = rich(), done = (paid: number) => ({ kind: 'sedan', color: 0, damage: 0, paid, bad: 0.5, rough: { rust: 0, odd: -1, caps: false, todo: 0, was: 0.5 }, x: 0, z: 0, yaw: 0 });
+    const before = worth(s);
+    me(s).ride = done(600); expect(sellCar(s, 'private', false).ok).toBe(true);
+    const beater = worth(s) - before - 600 - DEAL.work; expect(beater).toBeGreaterThan(150);
+    // A stolen car that cost $220 in papers and would fetch far more.
+    const stolen = countCar(s, 2000, DEAL.papers) - DEAL.papers;
+    expect(beater + stolen).toBeLessThanOrEqual(DEAL.day); expect(carRoom(s)).toBeLessThan(10);
+    expect(countCar(s, 2000, DEAL.papers)).toBeLessThanOrEqual(DEAL.papers + 10);
+    s.state.day++; expect(carRoom(s)).toBe(DEAL.day);
+    // Stolen first leaves less for the beater, never more for both.
+    countCar(s, 2000, DEAL.papers); const was = worth(s); me(s).ride = done(600); sellCar(s, 'private', false);
+    expect(worth(s) - was).toBeLessThanOrEqual(600 + DEAL.work + 10);
+  });
   it('takes only so many a day', () => {
     const s = rich();
     for (let i = 0; i < 3; i++) { me(s).ride = { kind: 'sedan', color: 0, damage: 0.2, paid: 800, x: 0, z: 0, yaw: 0 }; sellCar(s, 'private', false); }
@@ -146,6 +196,21 @@ describe('earning from the lot', () => {
     console.log(`level ${level}: ${Math.round(total / seeds.length / days)} a day, pays back in ${Math.round(payback)} days`);
     expect(payback).toBeGreaterThan(20); expect(payback).toBeLessThan(50);
   }, 180000);
+});
+
+describe('fixing up at a garage', () => {
+  it('offers each job for the car parked out front, and the price goes up with each', () => {
+    const s = rich(), g = street(7, s), b = s.state.biz.find(q => works(s, q) && s.kind(q) === 'garage')!;
+    const o = stock(s, { lot: site(s) })[0]; expect(buy(s, o, false, AT).ok).toBe(true);
+    const q = lotPoint(g.city.lots[lotOf(b.lot)], 0); g.traffic.bring(me(s).ride!, g.traffic.dress(q.x, q.z, 0, 0, o.kind as CarKind));
+    const rows = () => tuneScreen.shop!(g, b, s.state.people[b.owner], { close: () => {} } as unknown as Panel);
+    const labels = () => rows().map(r => ('label' in r ? r.label : 'h' in r ? r.h : ''));
+    expect(labels().join()).toMatch(/Fix it up to sell.*New glass and wheels.*Rebuild and tune.*Have them rebuild/);
+    const before = offerFor(me(s).ride!, 'private'), had = s.state.dirty, row = rows().find(r => 'label' in r && r.label.startsWith('Have them rebuild'));
+    (row as Action).run!();
+    expect(had - s.state.dirty).toBe(FIX.parts * FIX.part + tunePrice(s, b, false)); expect(offerFor(me(s).ride!, 'private')).toBeGreaterThan(before);
+    expect(labels().join()).not.toMatch(/rebuild/);
+  });
 });
 
 describe('the lot in the street', () => {
