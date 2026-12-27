@@ -1,3 +1,4 @@
+import { lotsSell } from '../sim/carlots';
 import { harmRows } from './damage';
 import { SPECS, type CarKind } from '../game/carPhysics';
 import type { Game } from '../game/game';
@@ -128,7 +129,7 @@ function empire(g: Game, panel: Panel): Row[] {
   // Routes need a vehicle, and the first one comes from a garage or from a car left right here.
   const routes = all || H.vans.length > 0 || H.list.length > 0;
   if (routes) rows.push({ h: 'Routes', tone: 'goal', n: H.list.length });
-  if (routes && !H.list.length) rows.push({ tip: H.vans.length ? 'Plan a round and one of your crew will drive it: load, sell, buy, pay in, repair.' : 'Crew with a car or a van can drive rounds you plan. Garages and chop shops sell them for cash.' });
+  if (routes && !H.list.length) rows.push({ tip: H.vans.length ? 'Plan a round and one of your crew will drive it: load, sell, buy, pay in, repair.' : 'Crew with a car or a van can drive rounds you plan. Car lots and chop shops sell them.' });
   for (const r of H.list) { const v = running(sim, r); rows.push({ label: r.name, tone: v ? 'cash' : undefined, note: `${v ? doing(sim, v) : 'Not running'} · ${plural(r.stops.length, 'stop')} · ${money(r.today)} today`, run: () => openRoute(g, panel, r.id) }); }
   if (routes) rows.push({ label: 'Plan a new route', off: H.list.length >= 12, run: () => openRoute(g, panel, newRoute(sim).id) });
   if (all || H.vans.length || offer) rows.push({ h: 'Crew vehicles', tone: 'you', n: H.vans.length }, { meters: [{ label: 'Cars', n: p.usedCars, of: p.cars, value: `${p.usedCars} / ${p.cars}` }, { label: 'Vans', n: p.usedBig, of: p.big, value: `${p.usedBig} / ${p.big}` }] }, { tip: 'One car for each of the crew. Garages, chop shops, lock-ups, warehouses and the corner by the rail station give more van parking.' });
@@ -142,7 +143,7 @@ function empire(g: Game, panel: Panel): Row[] {
 /** Everything a garage or chop shop does for the crew's vehicles. */
 function garage(g: Game, b: Parameters<typeof forecourt>[1]): Row[] {
   const { sim } = g, k = sim.kind(b); if ((k !== 'garage' && k !== 'chop') || b.faction > 0) return [];
-  const cash = sim.state.dirty, share = mendsFor(sim, b), q = lotPoint(g.city.lots[lotOf(b.lot)], -4), here = haul(sim).vans.filter(v => !v.run && !v.taken && Math.hypot(v.x - q.x, v.z - q.z) < 26), rows: Row[] = [{ h: k === 'chop' ? 'Used vehicles for the crew' : 'Vehicles for the crew', tone: 'you', n: 'Paid in cash' }];
+  const cash = sim.state.dirty, share = mendsFor(sim, b), q = lotPoint(g.city.lots[lotOf(b.lot)], -4), here = haul(sim).vans.filter(v => !v.run && !v.taken && Math.hypot(v.x - q.x, v.z - q.z) < 26), rows: Row[] = [k === 'garage' && lotsSell(sim) ? { h: 'Vehicles for the crew', tone: 'you', n: 'Sold at the car lots' } : { h: k === 'chop' ? 'Used vehicles for the crew' : 'Vehicles for the crew', tone: 'you', n: 'Paid in cash' }];
   for (const o of forecourt(sim, b)) { const full = noSpace(sim, o.kind); rows.push({ icon: 'car', label: cap(vanName(o.kind)), note: full ?? `${money(o.cost)} · room for ${FLEET[o.kind].room}${FLEET[o.kind].big ? ' · needs van parking' : ''}${o.wear ? ` · ${Math.round((1 - o.wear) * 100)}% condition` : ''}`, off: !!full || cash < o.cost, run: () => buyVan(sim, b, o.kind) }); }
   for (const v of here) {
     rows.push({ h: `Your ${vanName(v)} outside`, tone: 'goal', n: `${Math.round((1 - v.wear) * 100)}%` }, ...harmRows(v.wear, v.harm));

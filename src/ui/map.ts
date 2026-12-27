@@ -1,3 +1,4 @@
+import { bayPoint, baysOf, carLotsOf } from '../world/carlots';
 import { lotOf, lotPoint, onLot, shopLevel, type City, type Lot, walkways } from '../world/city';
 import { BIZ, GANGS } from '../sim/data';
 import { errands } from '../sim/missions';
@@ -134,6 +135,11 @@ export class CityMap {
     for (const q of city.wedges) { g.fillStyle = city.lots[q.lot].biz ? PAL.shop : PAL.lot; g.beginPath(); q.poly.forEach(([x, z], i) => (i ? g.lineTo(...this.px(x, z)) : g.moveTo(...this.px(x, z)))); g.fill(); }
     for (const a of city.alleys) r(PAL.block, a.x0, a.z0, a.x1, a.z1);
     for (const l of city.lots) if (!l.slant) r(l.biz ? PAL.shop : PAL.lot, l.x0 + 0.3, l.z0 + 0.3, l.x1 - 0.3, l.z1 - 0.3);
+    // Car lots: open ground with its rows of cars.
+    for (const l of carLotsOf(city)) {
+      r(PAL.shop, l.x0 + 0.3, l.z0 + 0.3, l.x1 - 0.3, l.z1 - 0.3);
+      for (const b of baysOf(l)) if (!b.inside) { const c = bayPoint(l, b), across = b.side !== 0 && l.face < 2; r('#cfd2d6', c.x - (across ? 2 : 0.9), c.z - (across ? 0.9 : 2), c.x + (across ? 2 : 0.9), c.z + (across ? 0.9 : 2)); }
+    }
   }
   /** Draws a building that went up after the map was made. */
   add(l: Lot) { const g = this.base.getContext('2d')!; g.fillStyle = l.biz ? PAL.shop : PAL.lot; const [x, z] = this.px(l.x0 + 0.3, l.z0 + 0.3); g.fillRect(x, z, (l.x1 - l.x0 - 0.6) * this.k, (l.z1 - l.z0 - 0.6) * this.k); }
@@ -254,6 +260,7 @@ export class CityMap {
     g.font = '38px "Jersey 10", Arial'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#000'; g.fillStyle = '#fff';
     for (const d of this.city.districts) { const [px, y] = this.px(d.x, d.z), half = g.measureText(d.name).width / 2 + 6, x = Math.min(cv.width - half, Math.max(half, px)); g.strokeText(d.name, x, y); g.fillText(d.name, x, y); }
     g.font = '28px "Jersey 10", Arial'; g.lineWidth = 4;
+    for (const l of carLotsOf(this.city)) { const [px, y] = this.px((l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2), half = g.measureText(l.name).width / 2 + 6, x = Math.min(cv.width - half, Math.max(half, px)); g.strokeText(l.name, x, y); g.fillText(l.name, x, y); }
     for (const m of this.city.landmarks) { const [px, y] = this.px(m.x, m.z), half = g.measureText(m.name).width / 2 + 6, x = Math.min(cv.width - half, Math.max(half, px)); g.strokeText(m.name, x, y); g.fillText(m.name, x, y); }
     const [x, y] = this.px(game.player.x, game.player.z); g.save(); g.translate(x, y); g.rotate(-game.player.yaw); g.beginPath(); g.moveTo(0, -16); g.lineTo(11, 12); g.lineTo(-11, 12); g.closePath(); g.stroke(); g.fill(); g.restore();
   }
