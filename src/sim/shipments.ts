@@ -9,7 +9,7 @@ import { addressOf } from '../world/address';
 import { hasLobby, lotOf, lotPoint, shopLevel, type Lot } from '../world/city';
 import { garagesOf, stallsOf } from '../world/garage';
 import { hotelsOf } from '../world/hotels';
-import { planOf, type Room } from '../world/interior';
+import { cellarClub, planOf, type Room } from '../world/interior';
 import { accountOf, CARTELS, type CartelId } from './cartel';
 import { ITEMS, type Item } from './data';
 import { handsFull, settleHand } from './dolly';
@@ -32,14 +32,36 @@ const ground = (sim: Sim, lot: number, kind: Room['kind']) => planOf(sim.city, l
 /** A shop with a room behind it to stand in. */
 export const hasBack = (sim: Sim, lot: number) => !shopLevel(sim.city.lots[lot]) && meetRoom(sim, lot)?.kind === 'stock';
 
-/** The salt contact works out of the utility room of an ordinary building. */
-export function utilityLot(sim: Sim): number {
-  const hotels = new Set(hotelsOf(sim.city).map(h => h.lot));
-  const fit = sim.city.lots.filter(l => plain(sim, l) && !l.biz && !hotels.has(l.id) && ground(sim, l.id, 'staff'));
-  return fit.length ? new Rng(hashSeed(`utility ${sim.state.seed}`)).pick(fit).id : sim.city.home;
+/**
+ * Where the salt contact can hold court: inside, off the street and somewhere with money in it. The first kind the city
+ * has is used, so a new sort of place, such as a supper club, goes in this list.
+ */
+export const SALT_VENUES: { room: Room['kind']; level: number; says: string; fits: (sim: Sim, l: Lot, r: Room) => boolean }[] = [
+  // The grand cellar clubs, two storeys with a balcony, then any cellar club.
+  { room: 'club', level: -1, says: 'at the back of the cellar club under', fits: (_, __, r) => !!r.deck },
+  { room: 'club', level: -1, says: 'at the back of the cellar club under', fits: () => true },
+  { room: 'lobby', level: 0, says: 'in the lobby of', fits: (sim, l) => hotelsOf(sim.city).some(h => h.lot === l.id) },
+];
+const RICH: Partial<Record<string, number>> = { downtown: 2, oldtown: 1 };
+const floor = (sim: Sim, lot: number, level: number, kind: Room['kind']) => planOf(sim.city, lot).levels.find(v => v.n === level)?.rooms.find(r => r.kind === kind);
+/** The best sort of venue the city has, in the best part of town that has one. */
+export function venueLot(sim: Sim): number {
+  for (const v of SALT_VENUES) {
+    const fit = sim.city.lots.filter(l => !l.grown && !l.mark && !l.slant && !l.civic && !l.barn && l.id > 0 && l.id !== sim.city.home && sim.bizAt(l.id)?.faction !== 0 && sim.bizAt(cellarClub(l.id))?.faction !== 0
+      && (r => !!r && v.fits(sim, l, r))(floor(sim, l.id, v.level, v.room)));
+    if (!fit.length) continue;
+    const rank = (l: Lot) => RICH[sim.city.districts[sim.city.corners[l.corner].district].kind] ?? 0, top = Math.max(...fit.map(rank));
+    return new Rng(hashSeed(`salt venue ${sim.state.seed}`)).pick(fit.filter(l => rank(l) === top)).id;
+  }
+  return sim.city.home;
 }
-/** The room at the back where a contact stands. */
-export const contactRoom = (sim: Sim, id: CartelId, lot: number): Room | undefined => (id === 'brick' ? meetRoom(sim, lot) : undefined) ?? ground(sim, lot, 'staff') ?? planOf(sim.city, lot).levels.find(v => v.n === 0)?.rooms[0];
+/** Which of those sorts of place a building was picked as. */
+export const venueAt = (sim: Sim, lot: number) => SALT_VENUES.find(v => (r => !!r && v.fits(sim, sim.city.lots[lot], r))(floor(sim, lot, v.level, v.room)));
+/** The room a contact stands in: salts in their club, Brick in the back office. */
+export const contactRoom = (sim: Sim, id: CartelId, lot: number): Room | undefined => {
+  const v = id === 'sparkle' ? venueAt(sim, lot) : undefined;
+  return (v ? floor(sim, lot, v.level, v.room) : meetRoom(sim, lot)) ?? ground(sim, lot, 'staff') ?? planOf(sim.city, lot).levels.find(k => k.n === 0)?.rooms[0];
+};
 
 /** The concierge who keeps bags, in an apartment building with a lobby. The same one every time. */
 export function conciergeOf(sim: Sim): Person {
