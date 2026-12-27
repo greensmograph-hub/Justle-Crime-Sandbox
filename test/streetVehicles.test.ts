@@ -30,3 +30,16 @@ it('keeps donor body UVs and round wheels within the street model triangle budge
     expect(span(1), kind).toBe(span(2));
   }
 });
+
+it('keeps the revised shells on their existing axles and hinges', () => {
+  for (const [name, axles, pivots] of [
+    ['gt', [1.257, 1.002, .824, .349], [[-.977, -.061, -.586], [.977, -.061, -.586], [0, .963, 1.235]]],
+    ['hearse', [1.761, 1.234, .727, .335], [[-.813, 0, -1.16], [.813, 0, -1.16], [-.84, 0, 0], [.84, 0, 0], [0, 1.529, 1.772]]],
+    ['trail', [1.283, 1.022, .758, .413], [[-.899, .185, -.598], [.899, .185, -.598], [0, .827, 2.223], [0, 1.78, 2.196]]],
+  ] as const) {
+    const k = KIND[name];
+    expect([k.front, k.back, k.track[0], k.r], name).toEqual(axles);
+    expect(k.track[1], name).toBe(k.track[0]);
+    expect(k.parts.map(p => p.at), name).toEqual(pivots);
+  }
+});

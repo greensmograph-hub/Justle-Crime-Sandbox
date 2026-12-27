@@ -35,7 +35,7 @@ it('turns away from the side that was hit', () => {
   const wall = car('sedan', 10); expect(bounce(wall, 1.4, 0, 1)).toBeCloseTo(10); expect(wall.vz).toBeGreaterThan(-0.1);
 });
 it('keeps car models light, whole and the size they drive at', async () => {
-  const m = await loadCars(); expect(DATA.length).toBeLessThan(230_000); expect(m.layers).toBeLessThanOrEqual(48); // 36 car skins and 9 motorcycle ones
+  const m = await loadCars(); expect(DATA.length).toBeLessThan(230_000); expect(m.layers).toBeLessThanOrEqual(48); // 39 car skins and 9 motorcycle ones
   for (const [name, k] of Object.entries(m.kinds)) {
     const s = SPECS[name as CarKind], tris = (g: { index: { count: number } | null } | null) => (g?.index?.count ?? 0) / 3, box = (k.whole.computeBoundingBox(), k.whole.boundingBox!);
     expect(tris(k.whole), name).toBeLessThanOrEqual(850); expect(tris(k.far), name).toBeLessThanOrEqual(1100); expect(tris(k.whole)).toBe(tris(k.open) + k.parts.reduce((a, g) => a + tris(g), 0));
