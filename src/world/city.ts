@@ -41,6 +41,8 @@ export interface Lot {
   /** A building that went up on a construction site during the game, see growth.ts. */ grown?: Grown;
   /** On houses with a front garden: how far they stand back from the pavement. */ yard?: number;
   /** A barn: a shed under a high roof, out on a farm. */ barn?: true;
+  /** A club that is not in a cellar, see nightspots.ts. */ nightspot?: 'street' | 'warehouse' | 'supper';
+  /** A club that has its whole floor. */ bigClub?: boolean;
   /** On skyscrapers: which top they have. */ crown?: number;
   /** On banks and check cashers: 0 a poor neighbourhood, 1 ordinary, 2 money. */ wealth?: Wealth;
 }
@@ -296,7 +298,7 @@ export const BAY_H = 2.6;
 /** The big doors onto the street, wide enough for crates and pallets. One for each unit. */
 export function baysIn(l: Lot): { u: number; w: number; place: number; key: number }[] {
   if (openBarn(l)) return [{ u: lotFrame(l).w / 2, w: BARN_DOOR, place: l.id, key: l.id * 10000 + 9990 }];
-  if (!shedOf(l)) return []; const office = shedOffice(l);
+  if (!shedOf(l) || l.nightspot) return []; const office = shedOffice(l);
   return shedUnits(l).map(([a, b], i) => ({ u: a + ((office ?? b) - a) / 2, w: b - a > 8 ? 3 : 2.4, place: i ? besideId(l, i) : l.id, key: l.id * 10000 + 9990 + i }));
 }
 

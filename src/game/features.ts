@@ -76,6 +76,7 @@ import { countyPlay } from './county';
 import { airportPlay } from './airport';
 import { leavingPlay } from './leaving';
 import { storagePlay } from './storage';
+import { nightlifePlay } from './nightlife';
 
 /** What a feature does at street level. Hooks run in the order of PLAYS. All are optional. */
 export interface Play {
@@ -104,7 +105,7 @@ export const PLAYS: Play[] = [needsPlay, flashPlay, heistPlay, fedsPlay, prisonP
   frontsPlay,
   rivalsPlay,
   sitdownPlay, nemesisPlay, deliveriesPlay,
-  clubsPlay,
+  clubsPlay, nightlifePlay,
   routesPlay,
   smugglingPlay, hallPlay, wholesalePlay, cartelPlay, sparklePlay, dryBuyerPlay,
   schemesPlay,
