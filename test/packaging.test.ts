@@ -13,6 +13,7 @@ describe('weed packaging', () => {
   });
   it('keeps the new item last, and pays more for each step up', () => {
     expect(ITEM_KEYS.indexOf('baggies')).toBe(ITEM_KEYS.indexOf('mash') - 1);
+    expect(ITEMS.drybags.price).toBeLessThan(ITEMS.weed.price); expect(STREET.drybags!).toBeLessThan(STREET.weed!); expect(STREET.shake).toBeUndefined();
     expect(ITEMS.baggies.price).toBeGreaterThan(ITEMS.weed.price);
     expect([STREET.weed!, STREET.baggies!, STREET.jars!, STREET.edibles!]).toEqual([17, 24, 27, 30]);
   });

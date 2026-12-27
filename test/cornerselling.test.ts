@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { cornersPlay, sellingNow, standOf } from '../src/game/corners';
 import { schedulePlay } from '../src/game/schedule';
-import { CORNERS, closeCorner, cornerOf, cornerPrice, customers, forecast, kindOf, lookOf, moodOf, mostOf, openCorner, pitchAt, refuses, supply, swing, trend, wants, type Good } from '../src/sim/corners';
+import { ASK, CORNERS, askOf, crowdAt, setAsk, closeCorner, cornerOf, cornerPrice, customers, forecast, kindOf, lookOf, moodOf, mostOf, openCorner, pitchAt, refuses, supply, swing, trend, wants, type Good } from '../src/sim/corners';
 import { Sim, type Biz, type State } from '../src/sim/sim';
-import { FURN } from '../src/sim/data';
+import { FURN, TIERS } from '../src/sim/data';
 import { furnish, own, shop } from '../src/tour/stage';
 import { groundHeight, lotPoint } from '../src/world/city';
 import { pass, put, street } from './street';
@@ -35,7 +35,7 @@ describe('selling on corners', () => {
   });
   it('leaves what the machines there need, and says once a day that nothing is left', () => {
     const { s, b, c, p } = set(new Sim(4), 'weed', 0); furnish(s, b.lot, 'dryer'); const need = FURN.dryer.recipe!.needs.weed ?? 0; b.store.weed = need * 2;
-    expect(supply(s, p, 'weed').n).toBe(0); b.store.shake = 5; expect(supply(s, p, 'weed')).toEqual({ item: 'shake', n: 5 }); b.store.shake = 0;
+    expect(supply(s, p, 'weed').n).toBe(0); b.store.shake = 5; expect(supply(s, p, 'weed').n).toBe(0); b.store.drybags = 5; expect(supply(s, p, 'weed')).toEqual({ item: 'drybags', n: 5 }); b.store.shake = 0; b.store.drybags = 0;
     let told = 0; const say = s.say.bind(s); s.say = (t, ...r) => { if (/left to sell/.test(t)) told++; say(t, ...r); }; days(s, c, 2); expect(told).toBeGreaterThan(0); expect(told).toBeLessThanOrEqual(3);
   });
   it('turns each corner its own way, which wears off, roughness last', () => {
@@ -117,5 +117,28 @@ describe('sellers in the street', () => {
   it('are in nobody\'s way: every corner of a city has a clear spot, off the road and out of the walls', () => {
     const g = street(4); let none = 0; for (const c of g.city.corners.filter(k => k.adj.length)) if (!standOf(g, c.id)) none++;
     expect(none / g.city.corners.length).toBeLessThan(0.1);
+  });
+});
+
+describe('what a corner charges', () => {
+  it('trades buyers for money on each sale, and stays with the corner', () => {
+    const { s, c, p } = set(new Sim(4)), was = { price: cornerPrice(s, c, 'weed'), crowd: customers(s, c, 'weed'), most: mostOf(s, c, 'weed') };
+    expect(setAsk(s, c, 'high').ok).toBe(true); expect(cornerPrice(s, c, 'weed')).toBeCloseTo(was.price * 1.3); expect(customers(s, c, 'weed')).toBeCloseTo(was.crowd * crowdAt(s, c)); expect(mostOf(s, c, 'weed')).toBeCloseTo(was.most * crowdAt(s, c));
+    openCorner(s, c, p, 'chip'); closeCorner(s, c); expect(askOf(s, c)).toBe('high'); expect(new Sim(copy(s)).state.x.corners.asks).toEqual({ [c]: 'high' });
+    setAsk(s, c, 'standard'); expect(s.state.x.corners.asks).toEqual({}); expect(cornerPrice(s, c, 'weed')).toBe(was.price);
+    keep(s, c, false); expect(setAsk(s, c, 'high').ok).toBe(false);
+  });
+  it('sells more at a discount and less at a high price', () => {
+    const sold = (['discount', 'standard', 'high'] as const).map(t => { const { s, b, c } = set(new Sim(4), 'weed', 4000); setAsk(s, c, t); let n = 0; for (let d = 0; d < 6; d++) { b.store.weed = 4000; days(s, c, 1); n += pitchAt(s, c)!.last.n; } return n; });
+    expect(sold[0]).toBeGreaterThan(sold[1]); expect(sold[1]).toBeGreaterThan(sold[2]);
+  });
+});
+
+describe('who lives round the corner', () => {
+  it('decides which price earns the most', () => {
+    const { s, c } = set(new Sim(4)), d = s.city.corners[c].district, takes = (t: 'discount' | 'high') => TIERS[t].mult * crowdAt(s, c, t);
+    s.state.wealth[d] = 0.7; expect(crowdAt(s, c, 'high')).toBe(ASK.high.poor); expect(takes('discount')).toBeGreaterThan(1); expect(takes('high')).toBeLessThan(1);
+    s.state.wealth[d] = 1.4; expect(crowdAt(s, c, 'high')).toBe(ASK.high.rich); expect(takes('high')).toBeGreaterThan(1); expect(takes('discount')).toBeLessThan(1);
+    expect(crowdAt(s, c, 'standard')).toBe(1);
   });
 });

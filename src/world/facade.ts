@@ -32,7 +32,7 @@ const PANES: Partial<Record<Layer, { x: [number, number][]; y: [number, number] 
   tower: { x: [[3, 13], [19, 29], [35, 45], [51, 61]], y: [12, 52] }, metalWin: { x: [[6, 58]], y: [10, 26] },
 };
 export const styleOf = (city: City, l: Lot) => { const b = city.blocks[l.block]; return b.kind === 'dock' ? 'industrial' : city.districts[b.district].kind; };
-export const facadeOf = (city: City, l: Lot): [Layer, Layer] => (l.barn ? ['siding', 'sidingWin'] : frontOf(styleOf(city, l), l.style, l.id));
+export const facadeOf = (city: City, l: Lot): [Layer, Layer] => (l.storage ? ['metal', 'metal'] : l.barn ? ['siding', 'sidingWin'] : frontOf(styleOf(city, l), l.style, l.id));
 export const baysOf = (l: Lot) => Math.max(1, Math.round(lotFrame(l).w / 3.4));
 
 export interface Pane { u0: number; u1: number; y0: number; y1: number }
@@ -43,6 +43,7 @@ function panes(tex: Layer, u0: number, u1: number, reps: number, y0: number, y1:
 }
 /** Stretches of windowed wall beside the street door on ground floors that are not shops. */
 export function groundWalls(l: Lot): { u0: number; u1: number; reps: number }[] {
+  if (l.storage) return [];
   if (l.slant) { // the shop, if there is one, is at the square end, and its stockroom looks out of the tip
     const t0 = l.biz ? tipRoom(l)?.[0] ?? 99 : SIDE, [u0, u1] = fromCore(l, t0, reachOf(l, WALL + 0.4)); return u1 - u0 < 1.2 ? [] : [{ u0, u1, reps: Math.max(1, Math.round((u1 - u0) / 3)) }];
   }

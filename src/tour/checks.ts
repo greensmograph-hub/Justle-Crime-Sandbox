@@ -1,3 +1,4 @@
+import { ask, dryBuyer } from '../sim/drybuyer';
 import { approach } from '../sim/cartel';
 import { afterTheWar } from './afterwar';
 import { putAway } from '../sim/carstore';
@@ -27,6 +28,9 @@ import { sites } from '../world/growth';
 import { giveFob } from '../sim/fobs';
 import { fobFrom } from '../world/fobs';
 import { pests, pestsAt } from '../sim/pests';
+import { listingAt, lotStore, unitsOf } from '../sim/storage';
+import { frontOf } from '../game/storage';
+import { levelY } from '../world/interior';
 import { setDirt } from '../sim/dirt';
 import { tenantOf } from '../world/tenants';
 import { placeLevel, unitOf } from '../world/interior';
@@ -566,6 +570,16 @@ function cells(): Jump {
 
 // ---------- the list ----------
 type Item = Omit<Check, 'group'>;
+/** A sale that is on now, whatever day the game says it is. */
+function saleToday(s: Sim) { s.state.hour = 11; const x = s.state.x.storage; if (x.sale) x.sale.day = s.state.day; }
+/** Out in the aisle in front of a unit, looking at its door. */
+function atRollup(g: Game, place: number) {
+  const o = frontOf(g, place), f = lotFrame(lotStore(g.sim)!), [x, z] = f.at(o.u, o.v), [tx, tz] = f.at(o.u, o.v - o.out);
+  stand(g, { x, y: levelY(placeLevel(g.city, place)), z }); face(g, { x: tx, z: tz }); g['aim']();
+}
+const atSale = (g: Game) => atRollup(g, g.sim.state.x.storage.sale!.units[0].place);
+const atUnit = (g: Game) => atRollup(g, unitsOf(g.sim).find(u => u.level === 1 && !listingAt(g.sim, u.place))!.place);
+
 const group = (name: string, list: Item[]): Check[] => list.map(c => ({ ...c, group: name }));
 const map = (id: MapKind, expect: string): Item => ({ id: `map-${id}`, title: `${MAPS[id].name} map`, go: roof(id), expect, todo: 'Press M for the map, then F to fly the drone up (Space rises, C sinks) and look over the city. Walk or drive a few streets.' });
 
@@ -743,6 +757,10 @@ export const CHECKS: Check[] = [
       go: staffed(['bagger', 'shelf'], [], (s, lot) => { Object.assign(s.bizAt(lot)!.store, { weed: 16 }); s.state.hand = { item: 'weed', furn: null, n: 8 }; }, 'bagger') },
     { id: 'jarring', title: 'Jarring weed', todo: 'You are holding a crate of weed at your drying rack. Press E to load it, then E again to jar it by hand: hold to drop buds in and let go at the line.', expect: 'The buds are small, and they speed up fast while you hold, much faster than before. Let go early and tap the last ones in. The rack takes 8 weed and gives 8 cured jars, more after clean work.',
       go: staffed(['dryer', 'shelf'], [], (s, lot) => { Object.assign(s.bizAt(lot)!.store, { weed: 16 }); s.state.hand = { item: 'weed', furn: null, n: 8 }; }, 'dryer') },
+    { id: 'dry-bags', title: 'Bagging dry weed', todo: 'You are carrying loose dry weed beside your bagging table. Offer some to somebody in the street, then load the table with E, wait an hour, collect, and offer a bag.', expect: 'Loose dry weed is listed greyed out and nobody takes it. The table takes 8 dry weed and gives 8 bags of dry weed, which people buy for little: about half what good bags fetch.',
+      go: staffed(['bagger', 'shelf'], [], (s) => { Object.assign(s.state.bag, { shake: 16, weed: 0 }); s.state.hand = null; }, 'bagger') },
+    { id: 'pillow-stuffer', title: 'The pillow stuffer', todo: 'Somebody wants your dry weed. Look at Jobs on the phone (Tab), follow the marker, talk to them and hand it over.', expect: 'A grown-up waits on the pavement near home under a marker. They pay $4 each and take up to 60 in all, over 3 days. Jobs says how many more they want. Once they have had 60 they stroll off.',
+      go: { sim: (s: Sim) => { s.state.bag.shake = 20; ask(s); s.state.hour = 13; }, place: (g: Game) => { const l = g.city.lots[dryBuyer(g.sim).offer!.lot], from = lotPoint(l, -3.4), to = lotPoint(l, -1.2); stand(g, { x: from.x, y: CURB, z: from.z }); face(g, { x: to.x, y: CURB + 1.4, z: to.z }); } } },
     { id: 'cutting-table', title: 'The cutting table', todo: 'You are holding a crate of Brick at your cutting table. Press E to load it, then E again to cut it yourself: start at the top of each dashed line and hold the button while you draw the blade down it. After two hours, E again to collect.', expect: 'The table takes 2 Brick a batch and holds up to 6, and gives 10 Brick chips each batch, up to 3 more after clean cuts. The cutting game asks for four cuts. V and the storage rack no longer break Brick by hand. An operator posted here works the table from the racks. Order one on a computer, in Orders under Machines.',
       go: staffed(['cutting', 'shelf'], [], (s, lot) => { Object.assign(s.bizAt(lot)!.store, { brick: 4 }); s.state.hand = { item: 'brick', furn: null, n: 4 }; }, 'cutting') },
     { id: 'brick-chips', title: 'Brick chips for small deals', todo: 'You have chips in your pockets and more on the rack. Go outside, talk to somebody in the street and offer them chips.', expect: 'People in the street buy 1 to 3 chips at a time, once a day each. Laundromats and garages buy them too.',
@@ -904,14 +922,16 @@ export const CHECKS: Check[] = [
   ...group('New 19: corners', [
     { id: 'corner-selling', title: 'Selling on a corner', todo: 'Your runner sells weed on this corner of yours. Watch for a minute, then walk up and look at them and a customer. Open Empire (Tab), find Corners and pick this one: switch it to vapes or Brick, add a second product beside it, sleep a day or two, and look at the corner again.', expect: 'The seller stands on the pavement and customers dressed for the product come and go. Up close you hear quiet money when one is served, and both nod. The card shows sales, what is left on the racks, and how far the corner has turned relaxed, trendy or rough. It turns over some days, helps or hurts the shops listed there, and wears off slowly once you stop.',
       go: (() => { let at = -1; return { sim: (s: Sim) => { at = cornerSet(s, 'weed').at; }, place: (g: Game) => byCorner(g, at) }; })() },
+    { id: 'corner-price', title: 'What a corner charges', todo: 'Your runner sells weed on this corner. Open Empire (Tab), find Corners and pick this one. Under What to charge, try Discount and watch the street for a minute, then High price. Sleep a day on each and compare what sold.', expect: 'Discount brings more customers round the seller and sells more at less each. High price brings fewer, and each sale pays more. Standard is as before. The card says how well off the area is, and a poor area cares more about the price than a rich one. Some customers remark on it. The price stays with the corner when you change the seller or what is sold.',
+      go: (() => { let at = -1; return { sim: (s: Sim) => { at = cornerSet(s, 'weed').at; }, place: (g: Game) => byCorner(g, at) }; })() },
     { id: 'corner-looks', title: 'Corners that have changed', todo: 'Brick has made this corner rough. Look at the walls and windows round it, then follow the mark to the next corner, which vapes have made trendy.', expect: 'Here some windows are boarded up, torn paper hangs on the walls, and a bigger, rougher crowd stands round the seller. The trendy corner has runs of bright new bills. Nothing covers a door or floats off a wall.',
       go: (() => { let at = -1, next = -1; return {
         sim: (s: Sim) => { at = cornerSet(s, 'chip').at; s.state.hour = 21; next = s.city.corners[at].adj[0]; s.state.x.corners.moods = { [at]: { relaxed: 0, trendy: 0, rough: 95 }, [next]: { relaxed: 0, trendy: 90, rough: 0 } }; },
         place: (g: Game) => { byCorner(g, at); const c = g.city.corners[next]; g.waypoint = { x: c.x, z: c.z, label: 'The trendy corner' }; },
       }; })() },
-    { id: 'block-brick', title: 'A block on Brick', todo: 'This block has been selling a lot of Brick. Look round, listen, and walk the pavement past the fires and tents. Then try the two entries after this one, for vapes and weed.', expect: 'Rusted cars at the kerb, tents and tarps, trash and blowing paper, barrel fires, and stray cats and dogs. Where there were café seats there are fires and concrete barriers. Doors, alleys, driveways, the road and the walking room are clear.', go: blockLook('chip') },
-    { id: 'block-vapes', title: 'A block on vapes', todo: 'This block has been selling a lot of vapes. Walk up to the boombox and then along the parked cars. Come back after dark.', expect: 'People hang about and dance round a boombox that plays a beat, rings and notes come off it, clouds of vapor drift up, and there is new graffiti. Tuned cars are parked at the kerb, with a meet in a parking lot if the block has one, and they glow at night.', go: blockLook('vapes') },
-    { id: 'block-weed', title: 'A block on weed', todo: 'This block has been selling a lot of weed. Walk the pavement past the stands.', expect: 'Vendors sell CDs and racks of clothes, a perfume oil seller has a loud radio and incense smoke, and there are street performers and dog walkers. Nothing blocks a door or the way past.', go: blockLook('weed') },
+    { id: 'block-brick', title: 'A block on Brick', todo: 'This block has been selling a lot of Brick. Look round, listen, and walk the pavement past the fires and tents. Then try the two entries after this one, for vapes and weed.', expect: 'Rusted cars at the kerb, tents and tarps, trash and blowing paper, barrel fires, and stray cats and dogs. Where there were café seats there are fires and concrete barriers. A street or two is walled off with barriers, with a gap at one end, and traffic and the route line go round. Some shops have their gates down and padlocked. Doors, alleys, driveways and the walking room are clear.', go: blockLook('chip') },
+    { id: 'block-vapes', title: 'A block on vapes', todo: 'This block has been selling a lot of vapes. Walk up to the boombox and then along the parked cars. Come back after dark.', expect: 'People hang about and dance round a boombox that plays a beat, rings and notes come off it, clouds of vapor drift up, and there is new graffiti. Tuned cars are parked at the kerb, with a meet in a parking lot if the block has one, and they glow at night. People sit on milk crates by a boombox and play cards behind the buildings, a food truck has a line, and after dark a DJ plays to a dancing crowd.', go: blockLook('vapes') },
+    { id: 'block-weed', title: 'A block on weed', todo: 'This block has been selling a lot of weed. Walk the pavement past the stands.', expect: 'Vendors sell CDs and racks of clothes, a perfume oil seller has a loud radio and incense smoke, and there are street performers and dog walkers. A guitarist holds the guitar with both hands. Food trucks stand in the bigger lots or at the kerb. Nothing blocks a door or the way past.', go: blockLook('weed') },
     { id: 'corner-risks', title: 'A corner in trouble', todo: 'Everything goes wrong here at once. A gang sells a few steps from your seller, the money looks light, and police are close. Open this corner on the phone (Tab, Empire): check the count and deal with the seller, look at the lookout, and answer the gang. You can also knock their seller down. Then sleep a few nights with the lookout on, and a few with them sent back.', expect: 'A rival seller stands nearby with a customer or two, and leaves once you knock them down, make a deal or a guard sees them off. The count gives you a figure, and a warning brings half of it back. With the lookout a sweep costs two hours: near the corner you hear a whistle, the customers run and two officers look round. Without one, or when the lookout misses it, it costs goods, the day\'s money and sometimes your seller.',
       go: (() => { let at = -1; return {
         sim: (s: Sim) => {
@@ -1048,7 +1068,9 @@ export const CHECKS: Check[] = [
           for (const c of g.interiors.active.get(l.id)?.floors.get(level.n)?.caches ?? []) if (c.kind === 'rack' && c.room === 'lockup' && standBy(g, { x: c.x, y: c.y, z: c.z }, t => t.label.startsWith('Take from the rack'), level.y)) return;
         }
       } } },
-    { id: 'locks', title: 'Lock picking', todo: 'Press E on the locked door, choose "Pick the lock" and play it. Look round the room afterwards.', expect: 'The lock game opens. Winning opens the door, leaves goods to take and some cash. Losing snaps the pick loudly. Somebody at home may call the police.',
+    { id: 'lock-picks', title: 'Lock picks run out', todo: 'You are at a pawn shop counter with one lock pick and some cash. Talk to the owner and buy a few under the table. Then go and pick a lock, let go badly on purpose, and watch the count.', expect: 'The counter has "Under the table". Each slip breaks a pick and the lock game shows how many are left. With none, a locked door says so and names another way in where there is one.',
+      go: atShop(30, 0, 500, ['pawn'], s => { s.state.bag.picks = 1; s.state.hour = 13; }) },
+    { id: 'locks', title: 'Lock picking', todo: 'Press E on the locked door, choose "Pick the lock" and play it. Look round the room afterwards.', expect: 'The lock game opens. Winning opens the door, leaves goods to take and some cash. Each slip breaks a lock pick, and losing is loud. Somebody at home may call the police.',
       go: { place: g => {
         for (const l of buildings(g.sim, l => !l.biz && !l.mark && !l.slant)) {
           const [x, z] = lotFrame(l).at(entryU(l), 1);
@@ -1166,6 +1188,12 @@ export const CHECKS: Check[] = [
         sim: (s: Sim) => { lot = own(s, shop(s, 'video', 'pawn', 'corner')).lot; const who = hands(s, 1)[0]; who.rel = s.trustFor('hire', who) + 20; s.assign(who, 'guard', lot); Object.assign(me(s).worn, { top: 'leather', shoes: 'trainers', chain: 'gold', watch: 'steel' }); cash(s, 900); s.state.bag.weed = 8; s.state.hour = 14; },
         place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!); stand(g, { ...lotPoint(l, -2.9), y: CURB }); const q = lotPoint(l, -1.1), y = outwardYaw(l); face(g, { x: q.x + Math.cos(y) * 2.4, z: q.z - Math.sin(y) * 2.4 }); },
       }; })() },
+  ]),
+  ...group('New 25: self storage', [
+    { id: 'storage-auction', title: 'A storage auction', todo: 'It is sale day and you are at the first unit on the block with cash in your pocket. Press E, look from the doorway, then bid with Space, jump with F or sit out with X. Win it, carry things out, then pull the door down. Downstairs at the desk, ask about the next sale and rent a unit.', expect: 'The door rattles up, you can turn your head during the look, three regulars bid with their own habits and the hammer falls. What you won stands inside and can be taken. There are two days to clear it. The manager lists auctions and monthly units.',
+      go: { sim: (s: Sim) => { cash(s, 2000, 2000); saleToday(s); }, place: (g: Game) => atSale(g) } },
+    { id: 'storage-breakin', title: 'Into somebody else\'s unit', todo: 'Upstairs, pick the padlock on a unit that is not yours. Watch the cameras sweep and listen for the guard. Take something and leave.', expect: 'The camera warns you before it has you, the guard comes round on a timer, and being caught brings police. What you take is only what was in there, and it stays gone for the week.',
+      go: { sim: (s: Sim) => { s.state.hour = 13; }, place: (g: Game) => atUnit(g) } },
   ]),
   ...group('App and menu', [
     { id: 'title-screen', title: 'Title screen', todo: 'Start Justle World and look and listen on the title screen for a minute. Then turn Sound off under Options, and on again.', expect: 'A tilted, deep-sided logo with graffiti on brick for "Justle", shimmering gold for "World" and a chain swinging under it, pulsing gently in time with a 90s rap beat that loops without a gap. Sound off silences it.', menu: 'options' },

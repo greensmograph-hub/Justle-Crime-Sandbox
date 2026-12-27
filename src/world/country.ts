@@ -49,10 +49,10 @@ export const outOfTown = (c: { country?: Country }, x: number) => !!c.country &&
 /** The corners on the same side of the crossing as here. */
 export const cornersBy = (city: City, x: number) => { const out = outOfTown(city, x); return city.country ? city.corners.filter(c => !!c.roads === out) : city.corners; };
 /** The streets that meet at a corner. A crossroads in the county is nobody's turf, so its roads are not in `adj`. */
-export const roadsAt = (c: Corner): number[] => c.roads ?? c.adj;
+export const roadsAt = (c: Corner): number[] => { const all = c.roads ?? c.adj, shut = c.shut; return shut ? all.filter(n => !shut.includes(n)) : all; };
 /** The same, with the crossing counted as a road, for anything that plans a way. */
 export function waysAt(city: City, c: Corner): number[] {
-  const g = city.country?.gates; if (!g) return c.adj;
+  const g = city.country?.gates; if (!g) return roadsAt(c);
   const other = c.id === g[0].corner ? g[1].corner : c.id === g[1].corner ? g[0].corner : -1; return other < 0 ? roadsAt(c) : [...roadsAt(c), other];
 }
 const gridOf = (city: City, i: 0 | 1) => (i ? city.country! : city);

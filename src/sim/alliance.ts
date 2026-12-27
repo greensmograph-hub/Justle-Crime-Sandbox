@@ -15,7 +15,7 @@ import { warNow } from './war';
 export const PACT = {
   /** A boss thinks this badly of the player, or worse, before they will talk about it. */ unhappy: -25,
   /** Daily odds that one starts, that another joins, and that the player hears of it. */ forms: 0.25, joins: 0.2, leaks: 0.35,
-  /** Days of talking before they can move, days of warning once they can, and days before another can start. */ talks: 3, warning: 2, cool: 8,
+  /** Days a war has been on before anybody talks. Days of talking before they can move, days of warning once they can, and days before another can start. */ settle: 3, talks: 7, warning: 4, cool: 8,
   /** The strength they need: this share of the player's own, and never less than `least`. */ share: 0.8, least: 45,
 };
 export interface Quiet { members: Gang[]; since: number; /** The day they move, once strong enough. 0 until then. */ at: number; /** The player has heard. */ known: boolean; moved: boolean }
@@ -58,7 +58,7 @@ function move(sim: Sim, a: Quiet) {
 function day(sim: Sim) {
   const s = sim.state, rng = new Rng(s.seed ^ Math.imul(s.day, 0x3c6ef372)), t = of(sim), a = t.now;
   if (!a) {
-    if (!warNow(sim) || s.day < t.next || room(sim) < 2) return;
+    const w = warNow(sim); if (!w || s.day - w.since < PACT.settle || s.day < t.next || room(sim) < 2) return;
     const sore = GANGS.filter(g => !out(sim, g)).sort((x, y) => opinion(sim, x).total - opinion(sim, y).total), lead = sore[0];
     const friend = sore.find(g => g !== lead && !fighting(sim, lead, g));
     if (lead && friend && rng.chance(PACT.forms)) t.now = { members: [lead, friend], since: s.day, at: 0, known: false, moved: false };
