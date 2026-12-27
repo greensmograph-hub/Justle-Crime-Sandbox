@@ -1,5 +1,6 @@
 import { dist2 } from '../core/rng';
 import { energyOf } from '../sim/wellbeing';
+import { remarks, tell, type Moment } from '../sim/banter';
 import { memberOf } from '../sim/crew';
 import type { Actor } from './actors';
 import type { Play } from './features';
@@ -81,9 +82,17 @@ function small(g: Game, a: Actor): string {
   if (a.kind === 'cop' && g.localHeat() > 40) return one(['I’ve got my eye on this block.', 'Somebody round here is busy.']);
   if (a.kind === 'civ' && p?.met && p.rel > 30 && Math.random() < 0.5) return one(['Hey, good to see you. 👋', 'There they are!', 'Stop by sometime.']);
   if (a.kind === 'civ' && Math.random() < 0.3) { if (hour >= 22 || hour < 5) return one(NIGHT); if (hour >= 5 && hour < 10) return one(MORNING); }
+  // Now and then it is what is actually going on with them, the same things they would tell you face to face.
+  if (p && Math.random() < 0.45) {
+    const who = whoOf(a), m: Moment = { sim, p, kind: p.crew ? 'crew' : who === 'goon' || who === 'cop' ? who : p.job === 'owner' ? 'owner' : 'street', district: g.corner().district };
+    const r = tell(m, new Set(), Math.random, remarks(m).filter(r => r.rank > 0 && r.text.length <= BUBBLE));
+    if (r) return r.text;
+  }
   return one(SMALL[whoOf(a)]);
 }
 
+/** The longest line that still reads at a glance over somebody's head. */
+export const BUBBLE = 48;
 const calm = (a: Actor) => a.mode === 'walk' || a.mode === 'stand';
 
 export const chatterPlay: Play = {

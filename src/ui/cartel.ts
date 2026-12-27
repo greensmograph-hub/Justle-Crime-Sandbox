@@ -21,12 +21,12 @@ function business(g: Game, id: CartelId): Row[] {
 /** Talking to the contact. */
 function counter(g: Game, id: CartelId): Row[] {
   const { sim } = g, x = accountOf(sim, id), c = CARTELS[id], why = shut(sim, id), each = priceOf(sim, id), most = limitOf(sim, id), rows: Row[] = business(g, id);
-  if (x.debt) rows.push({ label: `Pay ${money(x.debt.amount)}`, main: true, off: sim.state.dirty < x.debt.amount, run: () => { const r = payDebt(sim, id); if (r.ok) g.sfx('cash'); return r; } });
+  if (x.debt) rows.push({ label: `Pay ${money(x.debt.amount)}`, say: 'Here’s what I owe you.', main: true, off: sim.state.dirty < x.debt.amount, run: () => { const r = payDebt(sim, id); if (r.ok) g.sfx('cash'); return r; } });
   rows.push({ h: c.goods, tone: 'goal', n: `${money(each)} each` });
   if (why) return [...rows, { p: why }];
   for (let n = c.min; n <= most; n += c.min) rows.push({ row: [
-    { label: `${n} · ${money(n * each)}`, off: sim.state.dirty < n * each, run: () => { const r = order(sim, id, n, false); if (r.ok) g.sfx('cash'); return r; } },
-    { label: `${n} on credit`, note: `due in ${c.credit / 24} days`, run: () => order(sim, id, n, true) }] });
+    { label: `${n} · ${money(n * each)}`, say: `${n}. Cash now.`, off: sim.state.dirty < n * each, run: () => { const r = order(sim, id, n, false); if (r.ok) g.sfx('cash'); return r; } },
+    { label: `${n} on credit`, say: `${n}, on credit.`, note: `due in ${c.credit / 24} days`, run: () => order(sim, id, n, true) }] });
   return [...rows, { p: `One order every ${c.every / 24} days. Paying for more of them gets a better price and bigger loads.` }];
 }
 
