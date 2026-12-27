@@ -14,7 +14,7 @@ import type { Game } from './game';
 /** Starts a job by hand. Walking away from it costs nothing: the batch just stays ordinary. */
 function start(g: Game, f: Furn, task: Task, after: (score: number) => void) {
   if (g.mini) return;
-  const job = newJob(task, dexterity(g.sim));
+  const job = newJob(task, dexterity(g.sim), f.kind);
   g.startMini(new CraftView(job, task, f.kind, titleOf(task, f.kind), (n, v) => g.sfx(n, v)), o => { if (o === 'won' && g.sim.state.furn.includes(f)) after(job.score); });
 }
 const word = (score: number) => (score > 0.85 ? 'Perfect' : score > 0.6 ? 'Good work' : score > 0.3 ? 'Good enough' : 'Sloppy');
