@@ -11,6 +11,7 @@ import { PESTS, kindOfPlace, pestsOf, sendPestControl, takeCall } from '../sim/p
 import { ROUGH, WORK, odds, oddsWord, refuses, send, worksOf } from '../sim/rough';
 import { crewName, crewsHere } from '../sim/rivals';
 import { money } from '../sim/sim';
+import { DRY, buyerOf, dryBuyer, dryHeld } from '../sim/drybuyer';
 import { PAINTS } from '../sim/tune';
 import { knownCrew } from '../sim/unlocks';
 import { SPECS, type CarKind } from '../game/carPhysics';
@@ -108,6 +109,10 @@ export function jobPane(g: Game, panel: Panel, plans: Planning, e: Entry, doors:
     });
     return show([fact('Top price', top ? money(top) : '–', 'cash'), fact(x.shut > now ? 'Lot opens' : 'New list', x.shut > now ? `${left(g, x.shut)}h` : `${left(g, x.next)}h, at ${clock(Math.floor(x.next % 24))}`, x.shut > now ? 'bad' : 'you'), fact('Drop', 'The lot on the quay'), fact('Rule', `No chase (-${EXPORT.chase * 100}%) or dents`, 'bank')],
       cars.length ? cars : [card('you', 'No list at the moment', 'A new one comes soon.')], to ? [markAct(g, to, '📍 Mark quay yard'), mapAct(g, to, doors.openMap)] : []);
+  }
+  if (w.kind === 'pillows') {
+    const q = dryBuyer(sim).offer!, days = q.until - s.day + 1, p = buyerOf(sim)!;
+    return show([pays(), fact('Waits', `${days} ${days === 1 ? 'day' : 'days'}`, days <= 1 ? 'bad' : 'you'), fact('Where', `Outside ${sim.lotName(q.lot)}`), fact('From', sim.name(p))], [card(e.level, 'Next', `Carry dry weed to ${p.first}. They will take ${q.left} more, at ${money(DRY.each)} each. You have ${dryHeld(sim)} on you and on your racks.`)], mark());
   }
   if (w.kind === 'big') {
     const j = w.big, giver = s.people[j.giver], strip = [fact('Status', j.ready ? 'Done' : 'On it', j.ready ? 'cash' : 'you'), j.ready ? fact('Reward', 'Pick one', 'cash') : fact(j.kind === 'guard' ? 'They come in' : 'Time left', `${left(g, j.due)}h`, left(g, j.due) < SOON ? 'bad' : 'you'), fact('Where', to!.label), fact('From', sim.name(giver))];

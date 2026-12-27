@@ -20,6 +20,7 @@ export type Item =
   | 'handtruck' // folded up, in a trunk: see dolly.ts
   | 'bugspray' | 'fert'
   | 'shake' // weed from a plant that was let go dry
+  | 'drybags' // the same, bagged, which is the only way anybody in the street takes it
   | 'paint' | 'tile' | 'marble' // for renovation jobs: see reno.ts
   | 'bikeparts' | 'bikeframes' | 'bicycles' // see bicycles.ts
   | 'baggies' // weed in bags, see packaging.ts ('bags' are the knockoff handbags)
@@ -62,7 +63,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   handtruck: it('Hand truck', 60, false, 1, false, 0xd8483a),
   bugspray: it('Pest spray', 18, false, 6, true, 0x60c040),
   fert: it('Fertilizer spray', 20, false, 6, true, 0x3fb8a0),
-  shake: it('Dry weed', 9, true, 20, true, 0xa89a50),
+  shake: it('Dry weed', 9, true, 20, true, 0xa89a50), drybags: it('Bagged dry weed', 11, true, 20, true, 0xc0a860),
   paint: it('Paint', 9, false, 8, false, 0xe8e4f0), tile: it('Tiles', 7, false, 16, false, 0x8cc8b8), marble: it('Marble slabs', 45, false, 8, false, 0xe8e4dc),
   bikeparts: it('Bicycle parts', 14, false, 8, false, 0x9aa6b4), bikeframes: it('Bicycle frames', 26, false, 6, false, 0xd84a38), bicycles: it('Boxed bicycles', 62, false, 2, false, 0x4a90d8),
   baggies: it('Bagged weed', 21, true, 20, true, 0x9ad872),
@@ -72,7 +73,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
 /** Small dealing. One Brick is cut into this many chips at a cutting table, which fit in the pockets and are worth a little more than the Brick was. */
 export const CHIPS = { per: 5 };
 /** What somebody in the street pays for one, before the district's price. */
-export const STREET: Partial<Record<Item, number>> = { weed: 17, chip: 30, shake: 10, baggies: 24, jars: 27, edibles: 30 };
+export const STREET: Partial<Record<Item, number>> = { weed: 17, chip: 30, drybags: 12, baggies: 24, jars: 27, edibles: 30 };
 export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
 /** Jewelry that is not on the player's body. It is small enough not to take up room in the pockets. */
 export const isJewelry = (k: Item) => k.startsWith('j_');
@@ -123,7 +124,7 @@ export const BIZ: Record<BizKind, BizSpec> = {
 // Whoever drinks moonshine will take a rough batch, and whoever pours the fake stuff wants the aged.
 for (const spec of Object.values(BIZ)) { if (spec.buys.hooch) spec.buys.rotgut = Math.ceil(spec.buys.hooch / 2); if (spec.buys.topshelf) spec.buys.aged = Math.ceil(spec.buys.topshelf / 2); }
 // Whoever takes weed takes it bagged, and takes it dry too, though not as much of it.
-for (const spec of Object.values(BIZ)) if (spec.buys.weed) { spec.buys.shake = Math.ceil(spec.buys.weed / 2); spec.buys.baggies = spec.buys.weed; }
+for (const spec of Object.values(BIZ)) if (spec.buys.weed) { spec.buys.shake = spec.buys.drybags = Math.ceil(spec.buys.weed / 2); spec.buys.baggies = spec.buys.weed; }
 
 /**
  * Shops that make things work through their supplies overnight and get deliveries, out of sight. A shelf of their own supplies
@@ -164,12 +165,12 @@ export type GuardKind = 'fan' | 'filter' | 'stitchlamp' | 'vent' | 'extinguisher
 export type TrophyKind = 'armchair' | 'hatstand' | 'chess' | 'goldphone' | 'photos' | 'framedbat' | 'guncase' | 'rug' | 'modelship' | 'engine' | 'strongdoor' | 'neonsign' | 'bigwheel' | 'citykey' | 'beertap' | 'bust' | 'fishtank' | 'grandclock' | 'statue';
 /** Hours a weed plant takes. */
 export const GROW_HOURS = 72;
-export interface Recipe { needs: Partial<Record<Item, number>>; hours: number; out: Partial<Record<Item, number>>; cash: number; verb: string; /** Goes straight to your click balance. */ clicks?: number }
+export interface Recipe { needs: Partial<Record<Item, number>>; hours: number; out: Partial<Record<Item, number>>; cash: number; verb: string; /** Goes straight to your click balance. */ clicks?: number; /** Another thing the machine takes in place of its one supply, and what comes out then. */ alt?: { take: Item; give: Item } }
 export interface FurnSpec { name: string; cost: number; w: number; d: number; h: number; note: string; recipe?: Recipe; /** Runs by itself on power, in dollars a day, and warms the room. */ runs?: { power: number }; /** People gamble at it. */ game?: boolean; /** How many units of goods it stores. */ stores?: number; /** Part of a club, and how many guests it has room for. */ club?: { holds: number; music?: number }; /** Earned, and not for sale. */ trophy?: boolean; /** Kilowatts it takes from the place it stands in, see power.ts. */ draw?: number; /** Part of a pool hall or a gaming den: how many play at it, and what each pays an hour. */ hang?: { at: 'hall' | 'den'; seats: number; fee: number }; /** Goes on a wall, see wallfit.ts. */ wall?: boolean; }
 const trophy = (name: string, w: number, d: number, h: number, note: string): FurnSpec => ({ name, cost: 0, w, d, h, note, trophy: true });
 export const FURN: Record<FurnKind, FurnSpec> = {
   planter: { name: 'Planter', cost: 200, w: 1.2, d: 0.7, h: 0.6, note: 'Soil, seeds and water in, 26 weed out in 3 days. Water it every day. Its grow light costs $8 a day', recipe: { needs: { soil: 1, seeds: 1, water: 1 }, hours: GROW_HOURS, out: { weed: 26 }, cash: 0, verb: 'Growing' } },
-  bagger: { name: 'Bagging table', cost: 120, w: 1.2, d: 0.7, h: 1.0, note: '8 weed in, 8 bags out. Quick', recipe: { needs: { weed: 8 }, hours: 1, out: { baggies: 8 }, cash: 0, verb: 'Bagging' } },
+  bagger: { name: 'Bagging table', cost: 120, w: 1.2, d: 0.7, h: 1.0, note: '8 weed in, 8 bags out. Quick. Dry weed bags too, and sells for much less', recipe: { needs: { weed: 8 }, hours: 1, out: { baggies: 8 }, cash: 0, verb: 'Bagging', alt: { take: 'shake', give: 'drybags' } } },
   dryer: { name: 'Drying rack', cost: 260, w: 1.2, d: 0.6, h: 1.7, note: '8 weed in, 8 cured jars out', recipe: { needs: { weed: 8 }, hours: 4, out: { jars: 8 }, cash: 0, verb: 'Curing' } },
   oven: { name: 'Oven', cost: 450, w: 0.8, d: 0.8, h: 1, note: '5 weed and 5 snacks in, 6 edibles out', recipe: { needs: { weed: 5, snacks: 5 }, hours: 3, out: { edibles: 6 }, cash: 0, verb: 'Baking' } },
   vaper: { name: 'Vape bench', cost: 650, w: 1.2, d: 0.7, h: 1, note: '5 weed and 8 shells in, 8 vapes out', recipe: { needs: { weed: 5, shells: 8 }, hours: 3, out: { vapes: 8 }, cash: 0, verb: 'Filling' } },

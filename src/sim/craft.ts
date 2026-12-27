@@ -83,7 +83,7 @@ export function yieldOf(f: Furn): Partial<Record<Item, number>> {
   const out = { ...FURN[f.kind].recipe?.out }; let extra = f.extra ?? 0;
   for (const k of Object.keys(out) as Item[]) { out[k] = out[k]! * f.done + extra; extra = 0; }
   // What came out worse than it should: dry weed off a plant, rough liquor off a still.
-  for (const [good, poor] of [['weed', 'shake'], ['hooch', 'rotgut']] as const) {
+  for (const [good, poor] of [['weed', 'shake'], ['baggies', 'drybags'], ['hooch', 'rotgut']] as const) {
     const n = Math.min(f.shake ?? 0, out[good] ?? 0);
     if (n > 0) { out[poor] = n; out[good]! -= n; if (!out[good]) delete out[good]; }
   }
