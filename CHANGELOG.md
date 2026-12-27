@@ -11,6 +11,13 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Unhappy bosses can quietly team up against you, never all of them. You hear of it, and you can break it up before they move.
 - Turning a lieutenant takes five days, and you can bring in help that makes it likelier to work and likelier to get out.
 - A small gang you raised can be set on any one gang. A war already under way in an older save carries on under the new rules.
+
+## 0.78.0
+
+- Moonshine pays properly when runners sell it: liquor sells for more, and its price falls much more slowly as you sell.
+- Choose how much of each still run is bottled as top shelf, aged in oak or sold plain. Find it on the phone under Empire.
+- People indoors are no longer invisible when the streets around are busy. Only so many people can be drawn at once, and the nearest now get those places.
+- The drag race window and the car view in a garage no longer freeze the game.
 - A block on Brick now runs down further. Streets near it are walled off with concrete barriers, and shops pull down roll-up gates, more of both as more Brick sells. Traffic, taxis, vans and your route line go round. Shops you own, know or have a job with stay open, and each closed street leaves a gap you can squeeze out through.
 - A block on vapes has more of a party: salsa, Charleston and twist dancing, people on milk crates and folding chairs round a boombox, cards and drinks behind the buildings, food trucks at the kerb, and after dark a DJ with a crowd in the biggest open space.
 - A block on weed has food trucks in its bigger lots.

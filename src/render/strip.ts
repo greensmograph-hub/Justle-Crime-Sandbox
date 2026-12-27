@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Rng } from '../core/rng';
 import { LANES, carFor, type Drag } from '../game/race';
 import { STRIP } from '../sim/dragrace';
-import type { Car, Traffic } from '../game/traffic';
+import type { Car } from '../game/traffic';
 import type { CarModels } from './carModels';
 import { CarView } from './cars';
 import { MeshBuilder, type Paint } from './mesh';
@@ -99,7 +99,7 @@ export class StripView {
     const turn = Math.floor(race.clock * (race.won !== null ? 5 : race.t >= 0 ? 3 : 1.4)) % 2; this.beacons.forEach((q, i) => { q.visible = i === turn; });
     const pop = Math.floor(race.clock * 9); this.flashes.forEach((q, i) => { q.visible = race.roar > 0.75 && pop % 5 === i; });
     riders(race.cars, race.mine ? race.cars[0] : null, { wears }, cam.position, bodies);
-    this.people.update(bodies, cam, dt); this.cars.update({ cars: [...race.cars, ...this.parked], tires: [], marks: race.marks, puffs: race.puffs, clock: race.clock, shown: null } as unknown as Traffic, cam, 130, 1);
+    this.people.update(bodies, cam, dt); this.cars.update({ cars: [...race.cars, ...this.parked], decor: [], scrap: [], inside: null, tires: [], marks: race.marks, puffs: race.puffs, clock: race.clock, shown: null }, cam, 130, 1);
     psx.render(this.scene, cam);
     const h = canvas.width * H / W, sh = Math.min(canvas.height, h), sw = sh * W / H; into.imageSmoothingEnabled = false; into.drawImage(canvas, (canvas.width - sw) / 2, (canvas.height - sh) / 2, sw, sh, 0, 0, W, H);
     u.uLamps.value = was.lamps; u.uLampArea.value.copy(was.area); u.uLot.value.copy(was.lot); u.uShaft.value.copy(was.shaft); u.uRoomOn.value = was.room; u.uShadeOn.value = was.shade; u.uDarkN.value = was.dark; u.uFogFar.value = was.far;
