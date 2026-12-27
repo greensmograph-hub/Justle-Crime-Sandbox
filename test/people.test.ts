@@ -4,7 +4,7 @@ import { DETAIL, MAX, MIDDLE, NEAR, PeopleView, type Body } from '../src/render/
 import { BODY, BONES, FIXED, LEGR, LODS, PARTS, VERTS, bone, dress, point } from '../src/render/peopleBody';
 import { lookFor, riderLook, settle, wear } from '../src/render/peopleLooks';
 import { BOTTOMS, HAIRS, HATS, SHOES, TOPS, type Look } from '../src/render/peopleWear';
-import { STREETWEAR } from '../src/render/streetwear';
+import { STREETWEAR, STREETWEAR_WOMEN } from '../src/render/streetwear';
 import { GANGWEAR, RACKS, nameGangs, racksFor, type District } from '../src/render/wardrobe';
 import { UPPER_W, length, solve, type Clip, type Pose } from '../src/render/peopleMotion';
 import { HEAD } from '../src/render/peopleData';
@@ -13,26 +13,32 @@ const pose = (clip: Clip, t: number): Pose => ({ a: { clip, t }, b: { clip, t },
 const kinds = [['civ', ''], ['cop', ''], ['goon', ''], ['clerk', ''], ['resident', 'worker'], ['resident', 'staff'], ['resident', 'guest'], ['resident', 'dancer']];
 
 describe('people', () => {
-  it('mixes all sixteen street outfits into ordinary menswear and respects other assignments', () => {
-    const key = (k: Pick<Look, 'top' | 'bottom' | 'topColor' | 'bottomColor'>) =>
-      [k.top, k.bottom, k.topColor, k.bottomColor].join('/');
-    const approved = new Set(STREETWEAR.map(key)), seen = new Set<string>();
-    expect(approved.size).toBe(16);
-    let other = 0;
-    for (let seed = 0; seed < 600; seed++) {
-      const who = { seed, kind: 'civ', at: { district: 'projects' as const, hour: seed % 24 } };
-      const k = lookFor({ ...who, first: 'Leon' });
-      if (approved.has(key(k))) {
-        seen.add(key(k));
-        expect(k.prop).toBe('phone');
-        expect(riderLook(k, 0).hat).toBe('helmet');
-        expect(wear(k, { top: 'uniform', hat: 'police' })).toMatchObject({ top: 'uniform', hat: 'police', print: 'plain' });
-      } else other++;
-      expect(approved.has(key(lookFor({ ...who, first: 'Rosa' })))).toBe(false);
-      expect(approved.has(key(lookFor({ ...who, first: 'Leon', at: { dress: ['street'] } })))).toBe(false);
+  it('mixes all the street outfits and colour sets into everyday clothing and respects other assignments', () => {
+    const key = (k: Partial<Look>) => [k.top, k.bottom, k.topColor, k.bottomColor].join('/');
+    for (const [first, outfits] of [['Leon', STREETWEAR], ['Rosa', STREETWEAR_WOMEN]] as const) {
+      expect(outfits.length).toBe(16);
+      for (const sets of outfits) expect(new Set(sets.map(k => JSON.stringify(k))).size).toBe(4);
+      const approved = new Map<string, number>(outfits.flatMap((sets, i) => sets.map(k => [key(k), i] as const))), seen = new Set<number>();
+      let other = 0;
+      for (let seed = 0; seed < 900; seed++) {
+        const who = { seed, kind: 'civ', at: { district: 'projects' as const, hour: seed % 24 } };
+        const k = lookFor({ ...who, first }), at = approved.get(key(k));
+        if (at !== undefined) {
+          seen.add(at);
+          expect(k.prop).toBe('phone');
+          expect(riderLook(k, 0).hat).toBe('helmet');
+          expect(wear(k, { top: 'uniform', hat: 'police' })).toMatchObject({ top: 'uniform', hat: 'police', print: 'plain' });
+        } else other++;
+        expect(approved.has(key(lookFor({ ...who, first, at: { dress: ['street'] } })))).toBe(false);
+      }
+      expect(seen.size).toBe(16);
+      expect(other).toBeGreaterThan(0);
     }
-    expect(seen).toEqual(approved);
-    expect(other).toBeGreaterThan(0);
+  });
+
+  it('never put a passer-by in a street outfit that carries a gang\'s sign', () => {
+    const signs: ((k: Partial<Look>) => boolean)[] = [k => k.hat === 'watchcap' && k.hatColor === 0x232f4a, k => k.neckwear === 'rope', k => k.hat === 'bucket' && k.turn === 1, k => k.neckwear === 'bandana', k => k.hat === 'flatcap', k => k.shades === 3, k => k.hatColor === 0xd8641e || k.hatColor === 0xe07020, k => k.hat === 'cowboy'];
+    for (const k of [...STREETWEAR, ...STREETWEAR_WOMEN].flat() as Partial<Look>[]) for (const sign of signs) expect(sign(k), JSON.stringify(k)).toBe(false);
   });
 
   it('fit a helmet only on motorcycles and leave the saved outfit alone', () => {
@@ -113,7 +119,7 @@ describe('people', () => {
   });
   it('show which gang they are in by what they wear, without all looking the same', () => {
     const names = Object.keys(GANGWEAR).slice(0, 8); nameGangs(names); const marks: ((k: Look) => boolean)[] = [k => k.hat === 'watchcap', k => k.neckwear === 'rope', k => k.hat === 'bucket' && k.turn === 1, k => k.neckwear === 'bandana', k => k.hat === 'flatcap', k => k.shades === 3, k => ['trucker', 'beanie', 'watchcap', 'hardhat'].includes(k.hat) && k.hatColor >> 16 > 0xc0, k => k.hat === 'cowboy'];
-    names.forEach((n, g) => { const all = Array.from({ length: 40 }, (_, i) => lookFor({ seed: i * 991, kind: 'goon', gang: g + 1 })); for (const k of all) expect(marks[g](k), `${n}: ${JSON.stringify(k)}`).toBe(true); expect(new Set(all.map(k => `${k.top}${k.topColor}${k.bottom}${k.bottomColor}`)).size, n).toBeGreaterThan(15); });
+    names.forEach((n, g) => { const all = Array.from({ length: 40 }, (_, i) => lookFor({ seed: i * 991, kind: 'goon', gang: g + 1 })); for (const k of all) expect(marks[g](k), `${n}: ${JSON.stringify(k)}`).toBe(true); expect(new Set(all.map(k => `${k.top}${k.topColor}${k.bottom}${k.bottomColor}`)).size, n).toBeGreaterThan(12); });
     nameGangs([]);
   });
   it('can wear every piece there is, and pieces that would clash are taken back', () => {

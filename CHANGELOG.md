@@ -4,6 +4,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Each gang has a new street look in its own colors, built from the new outfits, with its signature piece on every member.
+- Women around town can wear 16 new street outfits, and every new outfit, men's and women's, comes in four color sets.
 - Men around town can wear 16 more street outfits, including oversized tees, layered jerseys, loose denim and two-tone shells.
 - Grassy banks now join hilltop homes to the wooded slopes outside town. Signed guardrails mark road ends.
 - People have far more to say: about 900 new lines for hellos, their temper and friends, the time of day, and what is going on around town.
