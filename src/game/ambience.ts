@@ -141,7 +141,7 @@ export class Ambience {
   }
   private cellar(l: Lot): Point | null {
     let p = this.cellars.get(l.id); if (p !== undefined) return p;
-    const level = planOf(this.g.city, l.id).levels.find(v => v.n < 0), r = level?.rooms.find(q => q.kind === 'club'); p = null;
+    const level = planOf(this.g.city, l.id).levels.find(v => v.rooms.some(q => q.kind === 'club')), r = level?.rooms.find(q => q.kind === 'club'); p = null;
     if (r) { const [x, z] = lotFrame(l).at((r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2); p = { x, y: level!.y + 1.7, z }; }
     this.cellars.set(l.id, p); return p;
   }
@@ -172,13 +172,30 @@ export class Ambience {
     }
   }
 
+  /** The car whose speakers were heard last. */
+  private playing: object | null = null;
+  /**
+   * Music from parked cars, one car at a time: whichever carries best to here, and it stays that one until another is
+   * clearly louder, so two songs are never heard over each other. The player's own radio drowns them all.
+   */
+  private speakers(list: Emitter[]) {
+    const { ears, g } = this, mine = g.driving ?? g.riding; if (mine && g.radio) { this.playing = null; return; }
+    let best: (typeof g.traffic.cars)[number] | null = null, most = 0;
+    for (const c of g.traffic.cars) {
+      const up = c.loud && c !== mine && !c.harm.burnt ? grade(c.tune, 'sound') : 0; if (!up) continue;
+      // Speakers carry further the bigger they are.
+      const s = SPEAKERS[up - 1], d = Math.hypot(c.x - ears.x, c.z - ears.z); if (d > s.reach) continue;
+      const loud = ((s.level * s.ref) / Math.max(s.ref, d)) * (c === this.playing ? 1.3 : 1); if (loud > most) { best = c; most = loud; }
+    }
+    this.playing = best; if (best) list.push({ id: 'speakers', loop: `radio${best.loud! - 1}` as Emitter['loop'], x: best.x, y: 1, z: best.z, ...SPEAKERS[grade(best.tune, 'sound') - 1] });
+  }
+
   /** Cars going by, higher as they come and lower as they go. */
   private traffic(list: Emitter[]) {
     const { ears, g } = this, mine = g.driving;
+    this.speakers(list);
     for (const c of g.traffic.cars) {
       if (SPECS[c.kind].pedal) continue;
-      // Speakers left on in a parked car carry further the bigger they are.
-      const up = c.loud && c !== mine && !c.harm.burnt ? grade(c.tune, 'sound') : 0; if (up) list.push({ id: 'speakers', loop: `radio${c.loud! - 1}` as Emitter['loop'], x: c.x, y: 1, z: c.z, ...SPEAKERS[up - 1] });
       if (c === mine || c.mode === 'parked' || c.harm.burnt) continue;
       const dx = c.x - ears.x, dz = c.z - ears.z, d = Math.hypot(dx, dz); if (d > 60) continue;
       const v = Math.hypot(c.vx, c.vz), away = ((c.vx - (mine?.vx ?? 0)) * dx + (c.vz - (mine?.vz ?? 0)) * dz) / (d || 1);

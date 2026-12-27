@@ -1,4 +1,5 @@
 import type { Game } from '../game/game';
+import { turfRows } from './poach';
 import { BOSS, fear, fearWord, mindOf, opinion, opinionWord, vassal, type Move } from '../sim/bosses';
 import { FEDS, GANGS, type Gang } from '../sim/data';
 import { money, type Sim } from '../sim/sim';
@@ -98,7 +99,7 @@ export function bossRows(g: Game, G: Gang): Row[] {
     rows.push({ label: `Buy them off, ${money(price)}`, note: 'They make peace', off: sim.state.dirty < price, run: () => buyOff(sim, G) },
       t?.gang === G ? { p: 'Their boss is coming to the table.' } : { label: 'Broker a peace', note: 'A sit-down with their boss', off: !!t, run: () => parley(sim, G) });
   }
-  rows.push(...leverageRows(g, G));
+  rows.push(...turfRows(g, G), ...leverageRows(g, G));
   const open = opened.get(g) === G;
   rows.push({ label: 'Ways to finish them', on: open, note: open ? 'Tap to close' : 'Five of them', run: () => { if (open) opened.delete(g); else opened.set(g, G); } });
   if (open) rows.push(...wayList(g, G));

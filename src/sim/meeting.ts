@@ -1,4 +1,5 @@
 import { money } from '../core/money';
+import { clubSize } from '../world/nightspots';
 import { Rng } from '../core/rng';
 import { fear, mindOf, opinion, remember, vassal } from './bosses';
 import { GANGS, type Gang } from './data';
@@ -123,19 +124,22 @@ export function broken(sim: Sim): void {
 
 // ---------- where ----------
 export interface Hall { place: number; x: number; z: number }
-/** Warehouses and cellar clubs with room for a long table, that are neither the player's nor anybody's home. */
+/** The large venues: warehouses and large clubs with room for a long table, that are neither the player's nor anybody's home. */
 export function halls(sim: Sim): Hall[] {
-  const { city } = sim, office = fieldOffice(sim), out: Hall[] = [];
+  const { city } = sim, office = fieldOffice(sim), out: Hall[] = [], small: Hall[] = [];
+  let large = false;
   for (const l of city.lots) {
     if (!l.id || l.id === city.home || l.slant || l.mark || sim.bizAt(l.id)?.faction === 0) continue;
-    const at = lotPoint(l, 0);
+    const at = lotPoint(l, 0), size = clubSize(l); large ||= size === 'large';
     for (const level of planOf(city, l.id).levels) for (const r of level.rooms) {
-      if ((r.kind !== 'warehouse' && r.kind !== 'club') || r.place < 0 || r.place === office || isHideout(sim, r.place) || placeLevel(city, r.place) !== level.n) continue;
-      const a = r.u1 - r.u0, b = r.v1 - r.v0; if (Math.min(a, b) < MEET.wide || Math.max(a, b) < MEET.long || out.some(q => q.place === r.place)) continue;
-      out.push({ place: r.place, ...at });
+      if ((r.kind !== 'warehouse' && r.kind !== 'club') || r.annex || r.place < 0 || r.place === office || isHideout(sim, r.place) || placeLevel(city, r.place) !== level.n) continue;
+      const a = r.u1 - r.u0, b = r.v1 - r.v0; // A large club is long and narrow, but has the floor for it.
+      if (Math.min(a, b) < (size === 'large' ? 7 : MEET.wide) || Math.max(a, b) < MEET.long || out.some(q => q.place === r.place) || small.some(q => q.place === r.place)) continue;
+      (r.kind === 'warehouse' || size === 'large' ? out : small).push({ place: r.place, ...at });
     }
   }
-  return out;
+  // A game from before there were large clubs makes do with the smaller ones that have the floor for it.
+  return large ? out : [...out, ...small];
 }
 /** The room picked turned out to be too full. Somewhere else, the same night. */
 export function moveMeeting(sim: Sim): { x: number; z: number; label: string } | null {

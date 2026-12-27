@@ -11,6 +11,7 @@ import { politics } from './politics';
 import { precinct } from './precinct';
 import { street } from './street';
 import { persona } from './persona';
+import { said } from './said';
 import { missions } from './missions';
 import { crew } from './crew';
 import { schedule } from './schedule';
@@ -61,6 +62,8 @@ import { corners } from './corners';
 import { rise } from './rise';
 import { war } from './war';
 import { bosses } from './bosses';
+import { poach } from './poach';
+import { pricewar } from './pricewar';
 import { ways } from './ways';
 import { leverage } from './leverage';
 import { alliance } from './alliance';
@@ -85,6 +88,8 @@ import { brick } from './brick';
 import { cartel } from './cartel';
 import { sparkle } from './sparkle';
 import { drybuyer } from './drybuyer';
+import { storage } from './storage';
+import { nightlife } from './nightlife';
 
 /**
  * Numbers that any feature may scale. `sim.ts` asks for the product of everybody's answers, so traits, laws, captains and
@@ -137,12 +142,12 @@ export interface Feature<T extends object> {
 }
 
 export const FEATURES = {
-  needs, arms, heist, feds, craft, street, gambling, persona,
+  needs, arms, heist, feds, craft, street, gambling, persona, said,
   missions,
   crew, schedule, wellbeing, orders,
   fronts,
   rivals, barter, nemesis, chain, outreach,
-  clubs,
+  clubs, nightlife,
   routes, rough,
   smuggling, hall, rare, tied,
   schemes,
@@ -156,9 +161,9 @@ export const FEATURES = {
   hangouts, talent, art, bicycles: bicyclesPart,
   dirt, pests, grow, shine, names, porch, dolly, fobs, decor, reno, landlord, trial, scenario, grade, visits, hotcar, taxi, breaking, bust, exporter, carwork, cartrouble, flash: flashPart,
   // Takes rooms too, after the others have theirs.
-  wholesale, cartel, brick, sparkle, drybuyer,
+  wholesale, cartel, brick, sparkle, drybuyer, storage,
   // After everything else somebody on the payroll may be out doing.
-  corners, rise, bosses, leverage, alliance, meeting, ways, war, endings, handover, prison, racing, carstore,
+  corners, rise, bosses, poach, pricewar, leverage, alliance, meeting, ways, war, endings, handover, prison, racing, carstore,
   county, airport, leaving,
   // Last, so it sees what everything else has set up.
   unlocks,

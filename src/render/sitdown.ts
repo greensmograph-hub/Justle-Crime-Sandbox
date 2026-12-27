@@ -4,20 +4,21 @@ import { BENCH, TABLE, beside, tableOf } from '../game/sitdown';
 import { HEAD, LONG, PLACES, longTableOf } from '../game/meeting';
 import { MeshBuilder } from './mesh';
 import * as M from './models';
+import { highBack, mat, meetingSlab } from './upscaleSet';
 import { Shape } from './shape';
 
-/** The bosses' long table: chairs down both sides and one at the player's end. */
+/** The bosses' long table, in the upscale set's walnut and brass: a high-backed chair for each boss and one at the player's end. */
 export class MeetingView {
   readonly mesh: THREE.Mesh; private key = 0;
   constructor(mat: THREE.Material) { this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.mesh.frustumCulled = false; this.mesh.visible = false; }
   update(g: Game) {
     const t = longTableOf(g), key = t ? t.x * 1000 + t.z : 0; this.mesh.visible = !!t; if (!t || key === this.key) return;
-    this.key = key; const m = new MeshBuilder(), { w, d, h } = LONG, a = new Shape(m, t.x, t.y + 0.02, t.z, t.ux, t.uz, -t.uz, t.ux, 0.9), wood = a.tex('grain', 0x5a3822, 1), seat = 0x8a5a38;
+    this.key = key; const m = new MeshBuilder(), { w, h } = LONG, a = new Shape(m, t.x, t.y + 0.02, t.z, t.ux, t.uz, -t.uz, t.ux, 0.9);
     // x runs along the table from the player's end, z across it.
-    M.table(a.at(-w / 2, 0, -d / 2), w, d, h, wood, wood, true);
-    for (const [x, z] of PLACES) { const c = a.at(x, 0, z, z < 0 ? 0 : Math.PI).at(-0.21, 0, -0.21); M.woodChair(c, c.tex('grain', seat, 1)); }
-    const c = a.at(HEAD[0], 0, 0, Math.PI / 2).at(-0.21, 0, -0.21); M.woodChair(c, c.tex('grain', seat, 1));
-    for (const [x, z] of [[-1, -0.2], [0.2, 0.25], [1.2, -0.15]]) M.bottle(a, x, h, z, 0x7a4a1c);
+    meetingSlab(a, w / 2, [-w / 4, w / 4]);
+    for (const [x, z] of PLACES) { highBack(a.at(x, 0, z, z < 0 ? 0 : Math.PI)); mat(a, x, Math.sign(z)); }
+    highBack(a.at(HEAD[0], 0, 0, Math.PI / 2));
+    for (const [x, z] of [[-1, -0.2], [0.2, 0.25], [1.2, -0.15]]) M.bottle(a, x, h + 0.02, z, 0x7a4a1c);
     this.mesh.geometry.dispose(); this.mesh.geometry = m.build();
   }
 }

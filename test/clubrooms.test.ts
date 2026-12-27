@@ -8,7 +8,7 @@ import { BALCONY, cellarClub, clubFixed, floorFree, levelY, placeY, planOf, unit
 import { MAX_PEOPLE, MAX_SOLIDS, MAX_TRIANGLES } from './budget.test';
 
 const SEEDS = [1, 2, 3, 7920];
-const clubsOf = (c: City) => c.lots.filter(l => unitOf(c, cellarClub(l.id))).map(l => {
+const clubsOf = (c: City) => c.lots.filter(l => !l.nightspot && unitOf(c, cellarClub(l.id))).map(l => {
   const level = planOf(c, l.id).levels.find(v => v.n === -1)!; return { c, l, level, room: level.rooms.find(r => r.kind === 'club')! };
 });
 const ALL = SEEDS.flatMap(s => clubsOf(generateCity(s)));

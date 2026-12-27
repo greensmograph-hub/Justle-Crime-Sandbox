@@ -21,15 +21,15 @@ const games = new WeakMap<Game, Live>();
 const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { think: 0, table: null, boxes: [], up: null }); return s; };
 export const longTableOf = (g: Game) => live(g).table;
 
-export const LONG = { w: 3.6, d: 1.2, h: 0.75, seat: 0.46 };
+export const LONG = { w: 3.6, d: 1.32, h: 0.8, seat: 0.48 };
 /** Where the bosses sit, as metres along and across the table, and where the player does. */
-export const PLACES: [number, number][] = [[-0.4, -0.95], [-0.4, 0.95], [0.9, -0.95], [0.9, 0.95]];
+export const PLACES: [number, number][] = [[-0.4, -1.01], [-0.4, 1.01], [0.9, -1.01], [0.9, 1.01]];
 export const HEAD: [number, number] = [-LONG.w / 2 - 0.45, 0];
 export const along = (t: Pick<LongTable, 'x' | 'z' | 'ux' | 'uz'>, a: number, c: number) => ({ x: t.x + t.ux * a - t.uz * c, z: t.z + t.uz * a + t.ux * c });
 /** Every spot that has to be clear: along, across, and how much room it takes. */
 const FLOOR: [number, number, number][] = [
   ...[-1.6, -0.8, 0, 0.8, 1.6].flatMap(a => [-0.4, 0.4].map((c): [number, number, number] => [a, c, 0.25])),
-  ...PLACES.flatMap(([a, c]): [number, number, number][] => [[a, c, 0.22], [a, c * 1.75, 0.25]]),
+  ...PLACES.flatMap(([a, c]): [number, number, number][] => [[a, c, 0.22], [a, c * 1.7, 0.25]]),
   [HEAD[0], 0, 0.25], [HEAD[0] - 0.55, -0.7, 0.25], [HEAD[0] - 0.55, 0.7, 0.25], [HEAD[0] - 0.2, 0.75, 0.3],
 ];
 const yawTo = (dx: number, dz: number) => Math.atan2(-dx, -dz);
@@ -37,7 +37,7 @@ const NEAR = 45, FAR = 62, EYE = 1.2;
 
 /** A clear patch of floor big enough for all of them, as near the middle of the room as there is one. */
 function lay(g: Game): LongTable | null {
-  const m = meetingNow(g.sim)!, l = g.city.lots[lotOf(m.place)], f = lotFrame(l), y = placeY(g.city, m.place), r = roomsOf(g.city, m.place).reduce((a, b) => ((b.u1 - b.u0) * (b.v1 - b.v0) > (a.u1 - a.u0) * (a.v1 - a.v0) ? b : a));
+  const m = meetingNow(g.sim)!, l = g.city.lots[lotOf(m.place)], f = lotFrame(l), y = placeY(g.city, m.place), r = roomsOf(g.city, m.place).filter(q => !q.annex).reduce((a, b) => ((b.u1 - b.u0) * (b.v1 - b.v0) > (a.u1 - a.u0) * (a.v1 - a.v0) ? b : a));
   const cu = (r.u0 + r.u1) / 2, cv = (r.v0 + r.v1) / 2, spots: { u: number; v: number; d: number }[] = [];
   for (let u = r.u0 + 1.5; u <= r.u1 - 1.5; u += 0.3) for (let v = r.v0 + 1.5; v <= r.v1 - 1.5; v += 0.3) spots.push({ u, v, d: Math.hypot(u - cu, v - cv) });
   const ways: [number, number][] = r.u1 - r.u0 >= r.v1 - r.v0 ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : [[0, 1], [0, -1], [1, 0], [-1, 0]];
@@ -64,7 +64,7 @@ function arrive(g: Game, s: Live) {
     const boss = bossOf(outfitOf(g.sim, G))!, [a, c] = PLACES[i], at = along(t, a, c), face = yawTo(-t.uz * -Math.sign(c), t.ux * -Math.sign(c));
     block(a - 0.2, c - 0.2, a + 0.2, c + 0.2, 0.9);
     const lead = g.crowd.name(stand(G, at, face), boss.who, boss.gun, true); lead.seat = LONG.seat; lead.use = () => sitDown(g, lead);
-    Object.assign(stand(G, along(t, a, c * 1.75), face), { arms: 'pistol', title: `${g.sim.state.people[boss.who].first}'s guard` });
+    Object.assign(stand(G, along(t, a, c * 1.7), face), { arms: 'pistol', title: `${g.sim.state.people[boss.who].first}'s guard` });
   });
   // Whoever the player can bring stands behind their chair.
   const mine = g.sim.crew().filter(p => p.crew === 'guard'), face = yawTo(t.ux, t.uz);

@@ -16,7 +16,7 @@ describe('the Brick cartel', () => {
     const { s } = place(); s.state.bag.chip = 5; approach(s, 'brick'); const c = CARTELS.brick;
     expect([priceOf(s, 'brick'), limitOf(s, 'brick')]).toEqual([c.price, c.cap]);
     const cash = s.state.dirty; expect(order(s, 'brick', c.min, false).ok).toBe(true); expect(cash - s.state.dirty).toBe(c.min * c.price);
-    expect(s.state.crates.filter(q => q.item === 'brick').reduce((n, q) => n + q.n, 0)).toBe(c.min);
+    expect(accountOf(s, 'brick').ship!.map(q => [q.item, q.n])).toEqual([['brick', c.min]]); expect(s.state.crates.some(q => q.item === 'brick')).toBe(false);
     expect([priceOf(s, 'brick'), limitOf(s, 'brick')]).toEqual([c.price - c.step, c.cap + c.grows]); expect(order(s, 'brick', c.min, false).ok).toBe(false);
     for (let i = 0; i < 20; i++) accountOf(s, 'brick').orders++; expect([priceOf(s, 'brick'), limitOf(s, 'brick')]).toEqual([c.floor, c.most]);
   });
@@ -61,6 +61,8 @@ describe('a save with homemade Brick', () => {
     Object.assign(store, { clay: 10, slab: 3, brick: 1 }); (raw.bag as unknown as Record<string, number>).clay = 2;
     raw.crates.push({ id: 902, item: null, furn: 'kiln' as never, n: 1, x: 0, y: 0, z: 0 });
     raw.hand = { item: 'slab' as never, furn: null, n: 2 };
+    // Its price stayed behind in every district, high enough to be the best one going.
+    for (const m of raw.market as Record<string, number>[]) m.slab = 5;
     return { raw, lot: b.lot };
   };
   it('gets the money back, keeps its Brick, and hears from the cartel', () => {

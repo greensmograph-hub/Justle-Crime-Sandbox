@@ -57,6 +57,11 @@ describe('bagging and jarring by hand', () => {
     const [bag, jar] = [true, false].map(chunky => { const j = new Fill(true, 1, rand(3), chunky); play(j); return j.pieces.flat().length / 5; });
     expect(bag).toBeLessThan(7); expect(jar).toBeGreaterThan(8);
   });
+  it('wants a jar closer to the line than a bag', () => {
+    // One lump of 0.075 takes each container to just past 0.3, and the line is 0.06 above that.
+    const off = (chunky: boolean) => { const j = new Fill(true, 1, () => 0.5, chunky); j.level[0] = 0.3; j.line[0] = 0.36 + (chunky ? 0.125 : 0.075); j.press(true); j.step(DT); j.press(false); for (let t = 0; t < 1; t += DT) j.step(DT); return j.marks[0]; };
+    expect(off(true)).toBe(1); expect(off(false)).toBeLessThan(0.85); expect(off(false)).toBeGreaterThan(0.5);
+  });
   it('gives the bagging table the big buds', () => {
     expect((newJob('weigh', 1, 'bagger') as Fill).chunky).toBe(true); expect((newJob('weigh', 1, 'dryer') as Fill).chunky).toBe(false);
   });

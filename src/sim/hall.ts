@@ -61,11 +61,11 @@ function find(sim: Sim, via: Via): number {
  * the closest. Never one with a shop or a house in it, or anything of anybody's: the player's, another feature's, or the save's.
  */
 function siteFor(sim: Sim): number {
-  const { city, state: s } = sim, q = landingOf(city, 'sea').contact, { far, narrow, wide, floors } = HALL.site, used = numbers(s), hotels = new Set(hotelsOf(city).map(h => h.lot)), office = fieldOffice(sim);
+  const { city, state: s } = sim, q = landingOf(city, 'sea').contact, { far, narrow, wide, floors } = HALL.site, { ranks: _, ...x } = s.x, used = numbers({ ...s, x }), hotels = new Set(hotelsOf(city).map(h => h.lot)), office = fieldOffice(sim);
   const taken = new Set([...s.biz.filter(b => b.faction === 0).map(b => lotOf(b.lot)), ...s.furn.map(f => lotOf(f.lot))]);
   const off = (l: Lot) => { const p = lotPoint(l, 0); return Math.sqrt(dist2(p.x, p.z, q.x, q.z)); };
   const fit = city.lots.filter(l => {
-    if (!l.id || l.id === city.home || l.biz || l.slant || l.mark || l.civic || l.former || l.yard || l.grown || isSettled(l) || hotels.has(l.id) || taken.has(l.id)) return false;
+    if (!l.id || l.id === city.home || l.storage || l.biz || l.slant || l.mark || l.civic || l.former || l.yard || l.grown || l.nightspot || isSettled(l) || hotels.has(l.id) || taken.has(l.id)) return false;
     if (l.floors > floors || lotFrame(l).w < narrow || off(l) >= far) return false;
     if (s.crates.some(c => onLot(l, c.x, c.z)) || (s.at && onLot(l, s.at.x, s.at.z))) return false;
     const plan = planOf(city, l.id);

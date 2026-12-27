@@ -1,4 +1,5 @@
 import type { Moment } from './banter';
+import { recall, remember } from './said';
 
 /**
  * What they say back to each button. A refusal is answered by why it was refused, and anything else by what was asked.
@@ -23,6 +24,21 @@ export const REFUSALS: [RegExp, string[]][] = [
 ];
 
 export const ANSWERS: Answer[] = [
+  // Arrangements on a gang's ground.
+  { to: /^Pay them their end/i, yes: ['Square. For today.', 'You count like somebody who wants to keep their teeth. Good.'], no: ['Come back with all of it.'] },
+  { to: /work their corners/i, yes: ['Fine. Work it. Don’t get greedy.', 'You’re covered for now. Don’t make me come looking.'], no: ['Not on our streets. Not you.'] },
+  { to: /of what you make there/i, yes: ['Our end comes off the top. Don’t get creative with the count.', 'Noted. We’ll be counting.'], no: ['We don’t want your pennies.'] },
+  { to: /^Find out who talked/i, yes: ['Money first, names after. All right, listen.'], no: ['Names cost. You’re short.'] },
+  { to: /^Ask who looks after/i, yes: ['You didn’t hear it from me. Look at who walks past my window.', 'Since you asked. Somebody comes by every week.'], no: ['Talk isn’t free around here.'] },
+  { to: /^Pay them to keep quiet/i, yes: ['I didn’t see a thing. Funny how that works.', 'My memory just got very bad.'], no: ['That won’t buy much forgetting.'] },
+  { to: /^Lean on them/i, yes: ['All right! I never saw you. I never saw anybody.'], no: ['You can’t scare me off what I saw.'] },
+  // The people who sell to you in back rooms.
+  { to: /on credit$/i, yes: ['On the book. I don’t lose books, and I don’t forget dates.', 'Credit. Be on time. I mean that kindly, once.'], no: ['Not on paper. Not today.'] },
+  { to: /^\d+ · \$/, yes: ['Counted. You’ll hear where to pick it up.', 'Good. It moves tonight.', 'Paid in full. My favorite kind of order.'], no: ['Come back when the money matches.'] },
+  { to: /^Do it$/i, yes: ['Good. I remember who helps.'] },
+  { to: /^Pay \$/i, yes: ['Debt cleared. We’re friends again.', 'All there. I knew I liked you.'], no: ['That’s not the number.'] },
+  { to: /^Take a duffel bag/i, yes: ['Your bag, sir. I never look inside.'] },
+  { to: /^Hand over \d+ dry weed/i, yes: ['Oh, listen to that crackle. That’s eight hours of sleep right there.', 'Beautiful. Brittle, brown and boring. Exactly how I like it.', 'My customers thank you. The ones who are awake.', 'Into the sack it goes. Gently. Gently.'] },
   { to: /^Offer them some money/i, yes: ['Did you get that on tape? I did.'], no: ['Did you get that on tape? I did.'] },
   { to: /^Offer (them )?(some|Sparkle)/i, yes: ['Yeah, I’ll take some. Keep your voice down.', 'That’s the good stuff? Here.', 'You didn’t get this money from me.'], no: ['Not my thing. Try the next block.', 'I’m broke till Friday.', 'Put that away. Not here.'] },
   { to: /^Slip them|^Give .* \$|chest|for the war/i, yes: ['Now that’s how you say hello.', 'I didn’t see where that came from.', 'You’re all right, you know that?'], no: ['Don’t wave money you haven’t got.'] },
@@ -80,7 +96,7 @@ export const ANSWERS: Answer[] = [
 
 const one = (list: string[], rnd: () => number) => list[Math.floor(rnd() * list.length)];
 
-export function answer(m: Moment, label: string, text: string, ok: boolean, rnd: () => number = Math.random): string {
+function reply(m: Moment, label: string, text: string, ok: boolean, rnd: () => number = Math.random): string {
   const rule = ANSWERS.find(a => a.to.test(label));
   if (!ok) {
     const why = REFUSALS.find(([re]) => re.test(text));
@@ -89,4 +105,17 @@ export function answer(m: Moment, label: string, text: string, ok: boolean, rnd:
   }
   if (rule) return one(rule.yes, rnd);
   return one(m.kind === 'crew' ? ['You got it, boss.', 'On it.', 'Consider it done.'] : (m.p?.rel ?? 0) <= -8 ? ['Fine. Now what else?', 'Whatever gets you out of here.'] : ['You’ve got it.', 'Sure, we can do that.', 'Consider it handled.'], rnd);
+}
+
+/** Said ahead of an answer they have given before, so that it does not come out word for word. */
+const AGAIN = ['Like I said. ', 'Same as last time. ', 'You know this one. '];
+/** What they say back to a button. */
+export function answer(m: Moment, label: string, text: string, ok: boolean, rnd: () => number = Math.random): string {
+  if (!m.p) return reply(m, label, text, ok, rnd);
+  const before = recall(m.sim, m.p.id);
+  let line = reply(m, label, text, ok, rnd);
+  for (let i = 0; i < 4 && before.includes(line); i++) line = reply(m, label, text, ok, rnd);
+  const repeat = before.includes(line);
+  remember(m.sim, m.p.id, line);
+  return repeat ? `${one(AGAIN, rnd)}${line}` : line;
 }

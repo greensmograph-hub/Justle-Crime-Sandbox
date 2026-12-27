@@ -1,3 +1,4 @@
+import { backing, groundOf, ringThem, squeeze } from './squeeze';
 import { quiet } from './upgrades';
 import { crewFull, startsOnDays } from './schedule';
 import { handsOf } from './wellbeing';
@@ -334,7 +335,9 @@ export function depth(debt: number) { const [a, b, c] = GAMBLING.credit; return 
 const GOODS: Item[][] = [['hooch', 'weed', 'hot'], ['topshelf', 'burners', 'ids'], ['gold', 'chains', 'sheets']];
 const goodsFor = (r: Gambler, debt: number) => { const list = GOODS[Math.max(0, depth(debt))], item = list[r.who % 3]; return { item, n: Math.max(1, Math.round((debt * 1.1) / ITEMS[item].price)) }; };
 export interface Ask { kind: AskKind; label: string; note: string; chance: number; days: number }
-export function chanceOf(sim: Sim, r: Gambler, k: AskKind) { return clamp(ASKS[k].chance + sim.state.people[r.who].rel * 0.005 + (r.leaned ? GAMBLING.leanBonus : 0), 0.1, 0.97); }
+export function chanceOf(sim: Sim, r: Gambler, k: AskKind) { return clamp(ASKS[k].chance + sim.state.people[r.who].rel * 0.005 + (r.leaned ? GAMBLING.leanBonus : 0) - backing(sim, shopOf(sim, r)), 0.1, 0.97); }
+/** The debtor's own business, if they run one. */
+export const shopOf = (sim: Sim, r: Gambler) => (sim.state.people[r.who].job === 'owner' ? sim.bizAt(sim.state.people[r.who].lot) : undefined);
 /** Everything this person could offer for what they owe right now. */
 export function asksFor(sim: Sim, r: Gambler): Ask[] {
   const p = sim.state.people[r.who], deep = depth(r.debt), shop = p.job === 'owner' ? sim.bizAt(p.lot) : undefined, free = !!shop && shop.faction === -1 && shop.status === 'free', out: Ask[] = [];
@@ -369,7 +372,9 @@ export function forgive(sim: Sim, r: Gambler): Result {
 export function lean(sim: Sim, r: Gambler): Result {
   const p = sim.state.people[r.who]; if (r.leaned) return no(`${p.first} already knows you mean it.`); if (r.debt < 1) return no('They owe you nothing.');
   r.leaned = true; sim.feel(p, -12, 'You leaned on them over a debt'); sim.crime(sim.district(p.lot), 5);
-  return ok(`${p.first} goes pale. They will try harder now.`);
+  const shop = shopOf(sim, r), rung = groundOf(sim, shop)?.client ? ringThem(sim, shop, p, 'lean', Math.round(r.debt), sim.rng.next()) : null;
+  if (!rung) squeeze(sim, shop, p, 'lean', Math.round(r.debt));
+  return ok(rung ? rung.text : `${p.first} goes pale. They will try harder now.`);
 }
 export function throwOut(sim: Sim, r: Gambler): Result {
   const G = sim.state.x.gambling, p = sim.state.people[r.who]; if (r.promise) return no('Wait until they have settled up.');
@@ -388,6 +393,8 @@ function comeThrough(sim: Sim, rng: Rng, r: Gambler) {
   const free = !!shop && shop.faction === -1 && shop.status === 'free', name = sim.name(p), at = sim.lotName(r.den); let text = '', kind = q.ask;
   // Things may have changed since they promised. Cash always settles it.
   if ((['front', 'shop', 'protect'].includes(kind) && !free) || (kind === 'crew' && (p.crew || crewFull(sim)))) kind = 'cash';
+  // Signing a place over takes it off whoever looked after it.
+  if (kind === 'front' || kind === 'shop') squeeze(sim, shop, p, 'quiet', Math.round(q.debt));
   const who = kind === 'intro' ? vouch(sim, p) : undefined; if (kind === 'intro' && !who) kind = 'cash';
   if (kind === 'cash') { const n = Math.round(q.debt * rng.range(0.6, 0.9)); s.dirty += n; text = `paid you ${cash(n)}`; }
   else if (kind === 'intro') { sim.feel(who!, 14, `${p.first} vouched for you`, false); text = `put in a word with ${sim.name(who!)}`; }
