@@ -1,3 +1,4 @@
+import { surface } from './hillSurface';
 import { Rng } from '../core/rng';
 import { TERMINAL, type Airport } from '../world/airport';
 import { BACK_W } from '../world/backdoors';
@@ -117,7 +118,7 @@ export function county(m: CityBuilder, marks: MeshBuilder, city: City, road: Pai
       for (let t = a; t < b - 1; t += 3) { const p = shoreRect(c, side, t, 4, t + 0.16, 4.16), r = shoreRect(c, side, t, 4.05, Math.min(b, t + 3), 4.12); m.box(p.x0, 0, p.z0, p.x1, 1.15, p.z1, PLANK); for (const y of [0.45, 0.9]) m.box(r.x0, y, r.z0, r.x1, y + 0.13, r.z1, PLANK); }
     }
     for (const [near, deep, tall] of [[6, 46, 13], [40, 100, 28]] as const) for (const [a, b] of round(lo - (onX ? deep * west : 0), hi + (onX ? deep : 0), gap && [gap[0] - 0.4, gap[1] + 0.4])) for (let t = a; t < b - 6;) {
-      let w = Math.min(b - t, rng.range(36, 60)); if (b - t - w < 14) w = b - t; const s = shoreRect(c, side, t, near + rng.range(0, 3), t + w, deep), h = rng.range(tall * 0.6, tall), inset = Math.min(s.x1 - s.x0, s.z1 - s.z0) * rng.range(0.26, 0.36); mound(m, s, h, inset); pines(m, s, h, inset, rng, near < 10 ? 18 : 9); t += w - (b - t - w < 1 ? 0 : rng.range(1, 5));
+      let w = Math.min(b - t, rng.range(36, 60)); if (b - t - w < 14) w = b - t; const s = shoreRect(c, side, t, near + rng.range(0, 3), t + w, deep), h = rng.range(tall * 0.6, tall), inset = Math.min(s.x1 - s.x0, s.z1 - s.z0) * rng.range(0.26, 0.36); const height = surface(m, city.seed, s, h); pines(m, s, height, inset, rng, near < 10 ? 18 : 9); t += w - (b - t - w < 1 ? 0 : rng.range(1, 5));
     }
     if (gap) { const s = shoreRect(c, side, gap[0], TUNNEL + 1, gap[1], 60); mound(m, s, 12, 3); } // the hill the tunnel runs into
   }

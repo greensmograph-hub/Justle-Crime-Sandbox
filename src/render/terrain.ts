@@ -1,3 +1,4 @@
+import { surface } from './hillSurface';
 import { Rng } from '../core/rng';
 import { CURB, ROAD_HALF, SEA, isWater, shoreRect, walkways, type Block, type City, type Footway, type Strip } from '../world/city';
 import { mouth, round } from './country';
@@ -154,7 +155,7 @@ export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint
       if (t.kind === 'hill') {
         walls.add(t.x0, t.z0, t.x1, t.z1, 0, 60);
         // Blocks are drawn with their own mesh; the strips where a road used to be are drawn here.
-        if (!(i % 2 && j % 2)) mound(m, t, 2.6, Math.min(t.x1 - t.x0, t.z1 - t.z0) * 0.3);
+        if (!(i % 2 && j % 2)) surface(m, city.seed, t, 2.6);
       }
     }
   }));
@@ -207,21 +208,21 @@ export function mound(m: CityBuilder, s: Strip, h: number, inset: number) {
 /** A hillside block: a tall mound with a few houses on top and pines round it. */
 export function hill(m: CityBuilder, city: City, b: Block) {
   const rng = new Rng(city.seed + b.id * 977 + 5), h = rng.range(8, 16), inset = Math.min(b.x1 - b.x0, b.z1 - b.z0) * rng.range(0.24, 0.32);
-  mound(m, b, h, inset);
+  const height = surface(m, city.seed, b, h, inset);
   const top = { x0: b.x0 + inset, x1: b.x1 - inset, z0: b.z0 + inset, z1: b.z1 - inset };
   for (let n = rng.int(1, 3); n > 0; n--) {
     const w = rng.range(5, 8), d = rng.range(5, 7), x = rng.range(top.x0 + 1, top.x1 - w - 1), z = rng.range(top.z0 + 1, top.z1 - d - 1), tall = rng.range(3.5, 7);
     m.box(x, h, z, x + w, h + tall, z + d, { tex: 'sidingWin', scale: 3, color: rng.pick([0xd8c8b0, 0xa8b8c0, 0xc09080]) }, { tex: 'roof' });
   }
-  pines(m, b, h, inset, rng, 16);
+  pines(m, b, height, inset, rng, 16);
 }
-export function pines(m: CityBuilder, b: Strip, h: number, inset: number, rng: Rng, count: number) {
+export function pines(m: CityBuilder, b: Strip, height: (x: number, z: number) => number, inset: number, rng: Rng, count: number) {
   const f = new Shape(m, 0, 0, 0, 1, 0, 0, 1, 0, false, false), pine: Paint = { tex: 'leaves', scale: 2, color: 0x6a8a60 };
   for (let n = 0; n < count; n++) {
     // Up one of the four slopes, at the height the slope has there.
     const side = rng.int(0, 3), up = rng.range(0.1, 0.85), along = rng.range(0.12, 0.88), g = inset * up;
     const x = side < 2 ? b.x0 + (b.x1 - b.x0) * along : side === 2 ? b.x0 + g : b.x1 - g, z = side > 1 ? b.z0 + (b.z1 - b.z0) * along : side === 0 ? b.z0 + g : b.z1 - g;
-    const y = 1.6 + (h - 1.6) * up - 0.4, r = rng.range(1, 1.9), t = y + r * 2.8, tip = [x, t, z];
+    const y = height(x,z) - 0.4, r = rng.range(1, 1.9), t = y + r * 2.8, tip = [x, t, z];
     f.quad([x - r, y, z + r], [x + r, y, z + r], tip, tip, pine); f.quad([x + r, y, z - r], [x - r, y, z - r], tip, tip, pine);
     f.quad([x + r, y, z + r], [x + r, y, z - r], tip, tip, pine); f.quad([x - r, y, z - r], [x - r, y, z + r], tip, tip, pine);
   }
@@ -251,7 +252,7 @@ function range(m: CityBuilder, city: City, grid: (Strip & { kind: string })[][])
         const cut = gaps.filter(([a, b]) => b > t && a < t + w).sort((p, q) => p[0] - q[0])[0];
         if (cut) { if (cut[0] - t < 14) { t = cut[1]; continue; } w = cut[0] - t; }
         const s = at(t, near + rng.range(0, 6), t + w, far), h = rng.range(tall * 0.6, tall), inset = Math.min(s.x1 - s.x0, s.z1 - s.z0) * rng.range(0.26, 0.36);
-        mound(m, s, h, inset); pines(m, s, h, inset, rng, near < 10 ? 14 : 7);
+        const height = surface(m, city.seed, s, h); pines(m, s, height, inset, rng, near < 10 ? 14 : 7);
         t += w - (cut ? 0 : rng.range(2, 8));
       }
     }
