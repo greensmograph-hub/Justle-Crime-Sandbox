@@ -1,4 +1,7 @@
 import { expect, test } from 'vitest';
+import { flyersOf, liveAds } from '../src/sim/adverts';
+import { askAbout, clubSpots, knownSpots, learnSpot } from '../src/sim/nightlife';
+import { displaysOf } from '../src/world/ads';
 import { Sim } from '../src/sim/sim';
 import { brandingOf } from '../src/world/branding';
 import { baysIn } from '../src/world/city';
@@ -34,4 +37,25 @@ test('a save keeps its clubs, and a save from before them keeps its city', () =>
   const old = JSON.parse(JSON.stringify(sim.state)); delete old.x.layout.spots;
   const loaded = new Sim(old);
   expect(loaded.city.lots.some(l => l.nightspot)).toBe(false);
+});
+
+test('clubs are unknown until somebody or something tells of them', () => {
+  const sim = fresh(7), all = clubSpots(sim);
+  expect(all.length).toBeGreaterThan(sim.state.x.layout.spots!.length); // the cellar clubs too
+  expect(knownSpots(sim)).toEqual([]);
+  expect(learnSpot(sim, all[0], 'You found')).toBe(true); expect(learnSpot(sim, all[0], 'You found')).toBe(false);
+  let told = 0;
+  for (const p of sim.state.people.slice(0, 60)) { p.rel = 20; const before = knownSpots(sim).length; askAbout(sim, p, 0, 0); told += knownSpots(sim).length - before; expect(askAbout(sim, p, 0, 0).ok).toBe(false); }
+  expect(told).toBeGreaterThan(3);
+});
+
+test('flyers for a club are pasted nearby', () => {
+  const sim = fresh(7), { hung } = displaysOf(sim.city), flyers = flyersOf(sim, hung), live = liveAds(sim, hung).ads();
+  expect(flyers.size).toBeGreaterThan(0);
+  for (const [i, lot] of flyers) expect(live.get(i)!.key).toBe(`n:club${lot}`);
+});
+
+test('a save from before clubs were marked still loads, and knows none', () => {
+  const old = JSON.parse(JSON.stringify(fresh(7).state)); delete old.x.nightlife;
+  expect(new Sim(old).state.x.nightlife.known).toEqual([]);
 });

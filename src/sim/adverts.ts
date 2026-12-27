@@ -7,6 +7,8 @@ import { Rng } from '../core/rng';
 import { lotOf } from '../world/city';
 import { letAd, shopAd, type Ad, type Hung } from '../world/ads';
 import { clubLots } from './clubs';
+import { clubSpots, kindName } from './nightlife';
+import { addressOf } from '../world/address';
 import { LAWS, type LawId } from './laws';
 import { dayOf, nameOf, phase, running, wards, type Politician } from './politics';
 import type { Sim } from './sim';
@@ -23,6 +25,24 @@ const PLEDGE: Record<Politician['style'], [string, string]> = {
 const POLL = [0x1f4a8a, 0xa82c34, 0x23683f, 0x5a2f7a], BASE = { lettering: 'block', caps: true, frame: 'bare' } as const;
 const voteAd = (who: Politician, i: number, ward: string, day: number, won: boolean): Ad => ({ key: `v:${won ? 'w' : i}:${ward}:${nameOf(who)}`, kind: 'vote', look: { ...BASE, board: POLL[(i + who.look) % POLL.length], ink: 0xffffff, accent: 0xf0d060, logo: 'star' }, head: nameOf(who), line: won ? 'Thank you, neighbors' : PLEDGE[who.style][who.look % 2], foot: won ? `Council, ${ward}` : `${ward} votes day ${day}`, face: who.look });
 const cityAd = (key: string, head: string, line: string, foot: string, police = false): Ad => ({ key, kind: 'notice', look: { ...BASE, board: police ? 0xe8c030 : 0xe8e8e0, ink: police ? 0x18181c : 0x1c3a5a, accent: police ? 0x18181c : 0x2f7d54, logo: police ? 'eye' : 'scales' }, head, line, foot });
+
+/** Flyers are pasted over the two posters nearest each club, if there are any within a short walk. */
+const FLYER_REACH = 90;
+const pasted = new WeakMap<Sim, Map<number, number>>();
+/** Which hung adverts are club flyers, and for which building. It does not change while a game is played. */
+export function flyersOf(sim: Sim, hung: readonly Hung[]): Map<number, number> {
+  let out = pasted.get(sim); if (out) return out;
+  pasted.set(sim, (out = new Map()));
+  for (const l of clubSpots(sim)) {
+    const x = (l.x0 + l.x1) / 2, z = (l.z0 + l.z1) / 2, far = (h: Hung) => Math.hypot(h.x - x, h.z - z);
+    for (const [i] of hung.map((h, i) => [i, h] as const).filter(([i, h]) => h.where === 'poster' && !h.torn && !out!.has(i) && far(h) < FLYER_REACH).sort((a, b) => far(a[1]) - far(b[1])).slice(0, 2)) out.set(i, l.id);
+  }
+  return out;
+}
+const flyer = (sim: Sim, id: number): Ad => {
+  const l = sim.city.lots[id], name = l.nightspot ? l.name : 'Downstairs';
+  return { key: `n:club${id}`, kind: 'notice', look: { board: 0x1a1220, ink: 0xffe040, accent: 0xff4a90, logo: 'star', lettering: 'block', caps: true, frame: 'bare' }, head: name, line: `${kindName(l)}. Tonight`, foot: addressOf(sim.city, id).text };
+};
 
 const hot = new WeakMap<Sim, boolean[]>();
 /** What hangs instead of the usual adverts. `key` changes whenever that does, and `ads` is only worth calling then. */
@@ -41,6 +61,7 @@ export function liveAds(sim: Sim, hung: readonly Hung[]): { key: string; ads(): 
     });
     heat.forEach((on, d) => { if (!on) return; const spots = free(h => h.district === d && h.where !== 'poster').concat(free(h => h.district === d && h.where === 'poster')); if (spots.length) out.set(spots[0], cityAd('n:tip', 'Seen something?', 'Call the tip line. No names', 'City police', true)); });
     told.forEach((id, n) => { const spots = free(h => h.where === 'bus'); const i = spots[(n * 5 + 2) % (spots.length || 1)]; if (i !== undefined) out.set(i, cityAd(`n:${id}`, LAWS[id].name, TOLD[id]!, 'City Hall')); });
+    for (const [i, id] of flyersOf(sim, hung)) if (!out.has(i)) out.set(i, flyer(sim, id));
     // Your own places, closest first. A club comes before the rest.
     const own = [...clubs, ...mine.filter(l => !clubs.includes(l))].slice(0, 4);
     for (const l of own) if (lotOf(l) === l) { const lot = sim.city.lots[l], x = (lot.x0 + lot.x1) / 2, z = (lot.z0 + lot.z1) / 2, spots = free(() => true).sort((a, b) => Math.hypot(hung[a].x - x, hung[a].z - z) - Math.hypot(hung[b].x - x, hung[b].z - z)), ad = { ...shopAd(sim.city, lot), key: `m:${l}:${clubs.includes(l)}`, ...(clubs.includes(l) && { line: 'Open late. Ask at the door' }) }; for (const i of spots.slice(0, 2)) out.set(i, ad); }
