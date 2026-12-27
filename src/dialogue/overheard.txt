@@ -26,6 +26,10 @@ Who keeps leaving fingerprints?
 Take your time.
 Exact change helps.
 I should count the till.
+Need more bags up front.
+Where’s that delivery truck?
+Just mopped that spot.
+Break’s in ten minutes.
 
 # Small talk over a gang member.
 [bubble.goon]
@@ -35,6 +39,10 @@ This is our corner.
 Boss wants it quiet.
 I don’t know you.
 Long night.
+Eyes open.
+Wrong block for loitering.
+Stay on the far curb.
+Watch your step.
 
 # Small talk over a police officer.
 [bubble.cop]
@@ -43,6 +51,11 @@ Move along.
 Ten more hours of this.
 Somebody’s double parked.
 Copy that.
+Keep the sidewalk clear.
+Check the hydrant.
+Coffee’s gone cold.
+Ten-four, dispatch.
+Quiet beat so far.
 
 # Small talk over a guard.
 [bubble.guard]
@@ -50,6 +63,12 @@ All clear.
 Nobody gets past.
 My knees. Standing all day.
 I’ve got eyes on it.
+Check the side door.
+Keep moving, pal.
+Quiet on this post.
+Door stays watched.
+Nothing slipping past me.
+Ten minutes till relief.
 
 # A street person, 10pm to 5am.
 [bubble.night]
@@ -57,6 +76,12 @@ Should’ve been home hours ago.
 Streetlight’s out again.
 Don’t walk alone this late.
 One more drink, I said.
+Way past midnight.
+Too quiet out here.
+Buses stopped running.
+Chilly tonight.
+Need a cab.
+Where’d the night go?
 
 # A street person, 5am to 10am.
 [bubble.morning]
@@ -64,6 +89,12 @@ Too early for this.
 Coffee first.
 Running late.
 Morning.
+Need a refill.
+Cold pavement today.
+Where’s my bus?
+Still half asleep.
+Forgot my umbrella.
+Another day, another dollar.
 
 # Somebody running away.
 [flee]
@@ -72,32 +103,76 @@ Somebody help!
 Not me!
 Call the cops!
 Get down!
+Out of the way!
+I’m gone!
+Watch out!
+Leave me alone!
+Not today!
 
 # A gang member starting to fight.
 [fight.goon]
 Wrong corner!
 Get over here!
 You’re done!
+Big mistake!
+Come here!
+Should’ve kept walking!
+Bad move!
+You asked for it!
+Now you’re in it!
+Stand still!
 
 # A police officer starting to fight.
 [fight.cop]
 Stop right there!
 Police! Hands!
 Don’t make me chase you!
+On the ground!
+Freeze! Police!
+Drop it! Now!
+Hold it right there!
+You’re under arrest!
+Hands up!
+Don’t resist!
 
 # A guard starting to fight.
 [fight.guard]
 Back off!
 Not on my watch!
+Out! Right now!
+Step back!
+You’re not getting past!
+Bad idea, pal!
+Hands off!
+Take it outside!
+Try me!
+Clear the door!
 
 # A street person starting to fight.
 [fight.person]
 You want some?
 Hey! Back off!
+Don’t push me!
+That’s enough!
+Hands to yourself!
+Come on then!
+Had it with you!
+Step off!
+You picked the wrong one!
+Let’s go!
 
 # A shop clerk starting to fight.
 [fight.clerk]
 Get out of my shop!
+Not in my store!
+Touch that till and see!
+Out! Before I call it in!
+I’ve got a broom back here!
+Leave my counter alone!
+Not on my floor!
+Take that outside!
+Try that again!
+Get off my property!
 
 # Somebody held at gunpoint.
 [held]
@@ -105,45 +180,116 @@ Don’t shoot!
 Take it. Take it all.
 I’ve got kids!
 Easy, easy...
+Hands are up!
+Just take my wallet!
+Please, don’t!
+I won’t look!
+Keep it! Just go!
+Okay, okay! Easy!
 
 # They fought and the other side ran.
 [event.won-fight]
 Yeah, keep running.
+That’s right, walk away.
+Don’t come back.
+Thought so.
+Stay down next time.
+Should’ve stayed home.
+All talk.
+Fast shoes on that one.
+Yeah, clear out.
+Point made.
 
 # One of your people has just been hurt.
 [event.hurt]
 I’m hurt, boss.
+Took a bad hit, boss.
+Need a hand here!
+Ow. That’s bleeding.
+Patch me up, boss.
+Got clipped, boss.
+Need a doc!
+Not feeling great, boss.
+Took one to the ribs.
+I’m hit, boss!
 
 # A gang member heading home.
 [event.going-home.goon]
 Shift’s over.
+Calling it a night.
+Done on this corner.
+Time to head in.
+Feet are done.
+Catch you next shift.
+Off the clock.
+Heading back.
+Long stretch. I’m out.
+Wrapping up here.
 
 # Anybody else heading home.
 [event.going-home]
 Heading out. 👋
+Time for home.
+Calling it a day.
+See you tomorrow.
+Off to dinner.
+Done for today.
+Catch you later.
+Walking home now.
+Finally off work.
+Night, folks.
 
 # Somebody worn out.
 [state.tired]
 💤 I’m beat.
 💤 *yawn*
 I need my bed.
+Can’t keep my eyes open.
+Running on empty.
+Need a nap.
+So tired.
+Long week.
+Need coffee bad.
+Dragging today.
 
 # A gang member whose gang is hostile to you.
 [state.goon.hostile]
 I know that face.
 You’ve got nerve, coming here.
 Watch yourself.
+Wrong street for you.
+Keep walking.
+We remember you.
+Not welcome here.
+Don’t stop on our block.
+Eyes on you.
+Bold move showing up.
 
 # An officer when the district is hot.
 [state.cop.hot]
 I’ve got my eye on this block.
 Somebody round here is busy.
+Hot corner today.
+Keep it clean out here.
+Watching this stretch close.
+Lot of action lately.
+Cruisers are circling.
+Don’t try anything today.
+Precinct’s watching this block.
+No slip-ups on my shift.
 
 # A street person who likes you a lot.
 [state.person.friend]
 Hey, good to see you. 👋
 There they are!
 Stop by sometime.
+Looking good!
+Hey, friend!
+Long time no see!
+Always a pleasure!
+Catch up soon!
+Glad you’re around!
+Good day to you!
 
 # Two people close together: an opening line, then the answer, with | between them.
 [pairs]
@@ -155,6 +301,8 @@ Cops are thick today. | So keep your voice down.
 New place any good? | The pie is.
 You look tired. | You look worse.
 Seen my cousin? | Owes you too, huh?
+Think it’ll rain? | Already left my umbrella.
+Good coffee down the block. | Costs more than lunch.
 
 # You ride a bicycle into their way.
 [bike.grumble]
@@ -167,12 +315,20 @@ Get a bell!
 Slow down, will you?
 Nearly had my foot off!
 There’s a street right there!
+Use your brakes!
 
 # You ring the bicycle bell at them.
 [bike.bell]
 All right, all right.
 Coming through, I guess.
 I heard you.
+Moving, moving.
+Nice bell.
+Go ahead, speedster.
+Stepping aside.
+Yeah, I hear you.
+Pass on the left!
+Fair enough. Go on.
 
 # Spectators at a street race. The game adds the quote marks.
 [race.fans]
@@ -190,15 +346,51 @@ She was a second faster last week.
 # A spectator letting slip that trouble is coming (raid).
 [race.sign.raid]
 Second time that police car went by.
+Saw a cruiser kill its lights down the road.
+Lot of radios crackling by the corner.
+Unmarked sedan’s parked by the exit.
+Badges down by the avenue. Watch it.
+Somebody called the precinct about the noise.
+Blue lights two blocks over. Just saying.
+Patrol van’s idling behind the warehouse.
+Cops are blocking the side street.
+Keep your engine warm. Sirens nearby.
 
 # A spectator letting slip that trouble is coming (sore).
 [race.sign.sore]
 Some people here only pay when they win.
+Guy by the fence looks ready to swing.
+Tempest brewing over that last bet.
+Somebody’s short on their payout already.
+Loser’s talking loud by the bumpers.
+Lot of bad blood over that side bet.
+Saw two guys arguing over the pot.
+Somebody’s not taking a loss tonight.
+Pockets are empty and tempers are hot.
+Watch the bookie. He’s sweating.
 
 # A spectator letting slip that trouble is coming (sabotage).
 [race.sign.sabotage]
 Who was that by the cars just now?
+Saw somebody crouching by that rear tire.
+Hood was popped when nobody was looking.
+Guy walked off quick with a wrench.
+Check the lug nuts before they line up.
+Somebody’s been poking under that bumper.
+Weird puddle under that car’s axle.
+Saw a shadow slip away from the grid.
+Somebody messed with that fuel cap.
+Keep eyes on your car before the lights drop.
 
 # A spectator letting slip that trouble is coming (fixed).
 [race.sign.fixed]
 Funny odds on the next one.
+Saw the favorite talking to the bookie.
+Money’s moving weird on lane two.
+Everybody’s suddenly betting the slow car.
+He’s not even warming his tires. Odd.
+Somebody already knows who’s winning this.
+Bookie’s smiling way too much tonight.
+Odds shifted twice in five minutes.
+Bet the underdog? Something’s up.
+Feels like this run’s already decided.

@@ -4,24 +4,67 @@
 # An officer talking to you while you are wanted.
 [look.wanted.cop]
 Hold it. I’ve heard your description on the radio.
+Don’t move. Dispatch just put your face out.
+Hands where I can see them. You’re the one they’re looking for.
+Well, well. Saves me a lot of walking.
+Stay right there. Your name’s all over the wire.
+You’ve got a lot of nerve walking past a uniform right now.
+Turn around slow. Precinct wants a word with you.
+Matches the bulletin right down to the coat. Hold it.
+Don’t run. I’m not in the mood to sprint today.
+Freeze. You’re coming down to the station with me.
 
 # Anybody else while you are wanted.
 [look.wanted]
 There’s sirens looking for you. Not here. Please.
 You bring cops to my door, I never saw you.
+Keep walking. Half the precinct’s circling this block for you.
+Don’t stop next to me while the cruisers are out!
+You’re hot right now. Take it down an alley, not here.
+Last thing I need is squad cars braking in front of me.
+Get out of sight before a patrol car turns this corner.
+If badges ask which way you went, I’m pointing anywhere else.
+You’ve got a whole caravan of sirens looking for you.
+I don’t know you right now. Nothing personal.
 
 # A gang member while you have a weapon out.
 [look.armed.goon]
 You came heavy. Bad idea on this block.
+Put the hardware away before somebody gets twitchy.
+Walking around waving iron’s a fast way to start something.
+You trying to prove a point with that thing out?
+Tuck that away, friend. Our guys don’t like surprises.
+Big mistake showing steel on our corner.
+Keep your finger off anything loud around here.
+Didn’t know we were dressing up for a shootout today.
+Holster that before half the stoop draws back.
+You bring a weapon out in the open, expect an answer.
 
 # One of your people while you have a weapon out.
 [look.armed.crew]
 Expecting company, boss?
+Looks like we’re not talking things out today, boss.
+Should I be reaching for mine too, boss?
+You’re carrying out in the open, boss. Everything all right?
+Heavy metal in broad daylight, boss. Bold move.
+Point me at whoever’s got you drawing, boss.
+Folks on the sidewalk are staring at that piece, boss.
+You look ready for a rough afternoon, boss.
+Might want to tuck that away before a cruiser rolls by.
+Trouble coming our way, boss, or are we bringing it?
 
 # Anybody else while you have a weapon out.
 [look.armed]
 Put that away before somebody calls it in.
 Whoa. Is that thing loaded?
+Easy! Point that at the pavement, not me!
+Hey, I’m just walking to the store. Put that down!
+Are you out of your mind carrying that in the open?
+Back up! I don’t want to be anywhere near that thing.
+Put it away before you give somebody a heart attack.
+Keep walking with that, please. Far away from me.
+I didn’t see anything, just put that out of sight!
+Not on this sidewalk! Put that thing away!
 
 # You are dirty. (The game does not set this yet.)
 [look.dirty]
@@ -32,80 +75,209 @@ Wash that shirt. I’m begging.
 [look.carrying]
 What’s in the box?
 That looks heavy. Don’t tell me what it is.
+Moving day, or are you delivering something?
+Careful with your back lugging that around.
+Big haul. Hope it’s worth the sweat.
+You’re carrying half a warehouse in your arms.
+Need a hand, or is that private business?
+Whatever’s in there looks like it weighs a ton.
+Watch the curb with a load like that.
+Looks like you’ve been busy at the loading dock.
 
 # You are dressed to stand out in this district.
 [look.flashy]
 Dressed like that around here? Somebody’s going to notice.
 Look at you, shining. Watch your back walking home.
+Sharp outfit. Might be a little too sharp for this street.
+You look like you stepped off a magazine cover. Wrong zip code.
+Fancy threads draw the wrong kind of eyeballs on this block.
+Nice coat. Hope you don’t mind puddles or pickpockets.
+Somebody’s been having a very good month.
+You’re practically glowing next to these concrete walls.
+Bold choice wearing money on your shoulders out here.
+Everybody on the stoop just turned their heads when you walked by.
 
 # Somebody who owes you gambling money.
 [debts]
 About what I owe you. Friday. I swear.
 I’m good for it. I just need one lucky night.
+Don’t look at me like that, I’ve got half of it already.
+I haven’t forgotten the tab. Paycheck clears in two days.
+My luck’s turning around, I can feel it. You’ll get every dime.
+Give me till the weekend and I’ll square the whole marker.
+I’m scraping it together right now. Don’t send anybody over.
+You know I’m good for it. Just hit a cold streak at the cards.
+Soon as my horse comes in, you’re first in line.
+I’ve got your number written on my fridge. I’ll pay up.
 
 # Your tenant, after you gave them notice.
 [tenant.notice]
 You really want me out? I’ve got nowhere lined up.
 I’m packing. Don’t stand there counting the hours.
+Notice on the door and not even a phone call first. Cold.
+I’ve got boxes stacked to the ceiling. Give me a minute.
+Moving all my furniture on short notice is a nightmare.
+Where am I supposed to haul a couch by the end of the week?
+Found a van, found some tape. I’ll be out of your hair soon.
+You could’ve at least given me a full month to sort this out.
+Keys’ll be on the counter when I’m done. Happy now?
+Still trying to find a place that takes a cat. Thanks a lot.
 
 # Your tenant, with something broken. {flat} is their flat.
 # Blanks: {flat}
 [tenant.damaged]
 Something’s broken up in {flat}. Are you coming to look?
 When is somebody fixing {flat}, landlord?
+Sink in {flat} has been dripping straight through the cabinet.
+The window latch in {flat} snapped right off in my hand.
+Radiator in {flat} bangs like a drum and stays ice cold.
+Front lock on {flat} takes ten minutes of jiggling just to turn.
+Plaster’s cracking over the stove in {flat}. Needs a patch.
+Half the outlets in {flat} quit working last night.
+I’ve got a towel stuffed under the door in {flat} because of the draft.
+Could really use a handyman up in {flat} before it gets worse.
 
 # Your tenant, with pests. {flat} is their flat.
 # Blanks: {flat}
 [tenant.pests]
 There’s something living in my walls, landlord.
 {flat} has bugs. You going to spray, or am I?
+Saw two roaches racing across the counter in {flat} this morning.
+Something chewed through my cereal box in {flat} last night.
+You need an exterminator up in {flat} yesterday.
+Every time I turn on the kitchen light in {flat}, the floor scatters.
+Scratching behind the stove in {flat} kept me awake till three.
+Ants have taken over the windowsill in {flat}, landlord.
+I’m keeping my bread in the fridge because of the pests in {flat}.
+Whatever’s nesting under the sink in {flat} isn’t on the lease.
 
 # Your tenant, behind on rent.
 [tenant.owes]
 I know I’m behind on the rent. Give me a few days.
 The rent’s coming. I swear it’s coming.
+My overtime check’s late. You’ll have every penny soon as it hits.
+I’m not dodging you, landlord. Just came up short this month.
+Got most of it in an envelope already. Need till Thursday for the rest.
+Work cut my hours last week. Bare with me a couple days.
+I’ve paid on time for months. Cut me a little slack on this one.
+Scraping the last bit together now. Don’t change the locks on me.
+Car repair cleaned me out, landlord. Next paycheck’s yours.
+I’ll bring the cash down myself the minute it clears.
 
 # Your tenant, with no complaints. {flat} is their flat.
 # Blanks: {flat}
 [tenant.content]
 The place is good. No complaints, landlord.
 {flat} suits me fine.
+Hot water’s hot, roof doesn’t leak. I’m happy in {flat}.
+Best morning light on the block up in {flat}.
+Neighbors are quiet and {flat} stays warm. Can’t beat it.
+Everything’s working smooth in {flat}. Appreciate you keeping it up.
+Finally unpacked the last box in {flat}. Feels like home.
+No issues up in {flat}. Hope the rest of your tenants are this easy.
+Nice and cozy up in {flat}, landlord.
+Glad I signed for {flat}. Zero headaches so far.
 
 # Somebody you barred from your gambling house.
 [tables.barred]
 You threw me out. I haven’t forgotten.
 So am I allowed back yet, or what?
+One bad night and I’m banned from the tables? Harsh.
+Your bouncer didn’t have to grab my coat like that.
+I’ve got clean cash and a calm temper now. Let me back in.
+Everybody else gets a second chance at your tables.
+Still sore about getting bounced from your room.
+Tell your door guy to take my picture off the corkboard.
+I was just getting warmed up when you showed me the sidewalk.
+You’re turning away good action keeping me off those tables.
 
 # A regular who is losing a lot at your tables.
 [tables.losing]
 Your house has had a lot of my money lately.
 Tell your dealer to go easy on me.
+Those cards of yours have it out for me this week.
+I’m basically funding your electric bill at this point.
+One win. That’s all I’m asking your tables for.
+My wallet’s lighter every time I walk out of your place.
+Swear the dice turn cold the second I touch them.
+You ought to name a chair after me with what I’ve dropped there.
+Next time I sit down, that streak’s snapping. Has to.
+Your pit boss smiles way too wide when I buy in.
 
 # A regular who is winning a lot at your tables.
 [tables.winning]
 Your tables have been good to me.
 I’m taking your money fair and square.
+Bought new boots off what I pulled from your felt last night.
+Don’t change the deck, I’m just getting comfortable.
+Best odds in the city, far as my pockets are concerned.
+Your dealer tried, I’ll give them that. Didn’t stop me.
+Walked out heavier than I walked in. Love your room.
+Save my lucky seat for tonight. I’m still hot.
+Nothing beats cashing out chips at your window.
+Keep running a clean game and I’ll keep showing up.
 
 # A regular at your tables.
 [tables.regular]
 See you at the tables tonight?
 I’m feeling lucky for later.
+Good crowd in your room lately. Nice energy.
+Drinks are cold and the cards move fast at your place.
+Thinking of dropping by for a few hands after dinner.
+Your dealer runs a tight table. Respect that.
+Always a good way to spend a Friday night at your spot.
+Got a crisp stack set aside for your felt tonight.
+Tell the pit boss I’ll be by around nine.
+Best room in the ward for a quiet game of cards.
 
 # A gang member you have knocked about.
 [where.hurt.goon]
 You’ll pay for this one.
+Don’t think we’re done just because I’m sore.
+Next time I won’t be caught off guard.
+Enjoy it while you can. My memory’s long.
+You got lucky. Won’t happen twice.
+Remember my face, because I’m remembering yours.
+Keep looking over your shoulder after that stunt.
+You hit hard. Let’s see how you take one back.
+This isn’t over. Not by a mile.
+Walk away while you’re still smiling. Won’t last.
 
 # Anybody else who is badly hurt.
 [where.hurt]
 Look what they did to me. Everything hurts.
 I think something’s cracked. Don’t touch.
+Need ice and a quiet room right about now.
+My ribs feel like somebody used them for a drum.
+Never seen stars in broad daylight before today.
+Every step feels like walking on gravel barefoot.
+Pretty sure my nose isn’t pointing the same way anymore.
+Just give me a second to catch my breath. Ow.
+Bad day to be in the wrong spot at the wrong time.
+I’m going to be purple from shoulder to hip tomorrow.
 
 # You are in the home of somebody who likes you.
 [where.home.friendly]
 Come in, shoes off. Mind the cat.
 You found my place. Sit down a minute.
+Kettle’s already warm if you want a cup.
+Excuse the stack of magazines on the chair. Toss them on the floor.
+Make yourself comfortable. Fridge is right around the corner.
+Good having company that doesn’t bring bad news.
+Pull up a stool. I was just about to put some coffee on.
+Glad you stopped by. Place gets too quiet sometimes.
+Hang your coat on the hook. Don’t mind the squeaky floorboards.
+Welcome to my little corner of the city. Sit anywhere.
 
 # You are in the home of somebody who does not.
 [where.home]
 You came to my door? Who gave you the address?
 This is my home. Make it quick.
+I don’t remember inviting you inside.
+Stay by the mat. Say what you came to say.
+Showing up at somebody’s front door isn’t polite.
+You’ve got two minutes, then I’m locking the deadbolt.
+Keep your hands off the table and talk.
+Not thrilled to see you in my hallway. What is it?
+Whatever this is, it could’ve waited for the street.
+Say your piece and let me have my evening back.
