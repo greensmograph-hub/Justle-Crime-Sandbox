@@ -100,7 +100,7 @@ export const FOOD_TRUCKS: readonly FoodTruckDesign[] = [
   },
   {
     id: 'burgers',
-    name: 'SMASHBOX',
+    name: 'SMASHYARD',
     short: 'BURGERS',
     tagline: 'GRILLED TO ORDER',
     paint: 8, // Racing green
@@ -514,7 +514,7 @@ function drawOwlMug(g: Pen, cx: number, cy: number, s: number) {
   px(7, 4, 1, 1, '#1a2450'); // donut hole
 }
 
-/** Big layered pixel double cheeseburger for Smashbox Burgers. */
+/** Big layered pixel double cheeseburger for Smashyard Burgers. */
 function drawBigBurger(g: Pen, cx: number, cy: number, s: number) {
   const u = Math.max(1, Math.round(s));
   const px = (dx: number, dy: number, w: number, h: number, col: string) => {
@@ -688,7 +688,7 @@ function paintStreetSide(g: Pen, w: number, h: number, d: FoodTruckDesign, r: Rn
     pxText(g, d.tagline, 67, 80, 110, 9, '#f5e0b8', '#0c1028');
     drawSticker(g, 'cash', w - 26, h - 14);
   } else if (d.id === 'burgers') {
-    // Racing green, checkered top trim, bold diagonal amber/red racing stripes, stacked SMASH / BOX left, giant burger right
+    // Racing green, checkered top trim, bold diagonal amber/red racing stripes, stacked SMASH / YARD left, giant burger right
     g.fillStyle = '#1c5938'; g.fillRect(0, 0, w, h);
     drawCheckers(g, 0, 0, w, 8, 4, '#f2d99b', '#142e20');
     // Twin bold diagonal racing stripes sweeping across the middle
@@ -700,7 +700,7 @@ function paintStreetSide(g: Pen, w: number, h: number, d: FoodTruckDesign, r: Rn
     g.restore();
     // Stacked stencil wordmark on the LEFT
     pxText(g, 'SMASH', 46, 26, 80, 26, '#fff6dc', '#0e2418');
-    pxText(g, 'BOX', 46, 46, 80, 24, '#ffd04c', '#0e2418');
+    pxText(g, 'YARD', 46, 46, 80, 24, '#ffd04c', '#0e2418');
     g.fillStyle = '#d83b24'; g.fillRect(10, 60, 74, 15);
     pxText(g, d.short, 47, 68, 68, 12, '#ffffff', '#2a0c08');
     // Starburst + giant double cheeseburger on the RIGHT
@@ -802,7 +802,7 @@ function paintRear(g: Pen, w: number, h: number, d: FoodTruckDesign, r: Rng) {
     drawSunburst(g, w / 2, 46, 80, 12, 'rgba(240,194,46,0.28)');
     drawCheckers(g, 0, 72, w, 16, 5, '#f6eed8', '#221414');
     pxText(g, d.name, w / 2, 16, w - 12, 18, '#fff8e6', '#1c0c0c');
-    drawCartoonChicken(g, w / 2, 49, 2, true);
+    drawCartoonChicken(g, w / 2, 60, 2, true);
     pxText(g, 'OPEN LATE', w / 2, 79, w - 20, 8, '#ffe66a', '#1c0c0c');
   } else if (d.id === 'halal') {
     g.fillStyle = '#d6ae1c'; g.fillRect(0, 0, w, h);
@@ -826,7 +826,7 @@ function paintRear(g: Pen, w: number, h: number, d: FoodTruckDesign, r: Rng) {
     g.fillStyle = '#1a1510'; g.fillRect(10, 8, w - 20, 22);
     g.strokeStyle = '#d98a2b'; g.lineWidth = 1.5; g.strokeRect(10, 8, w - 20, 22);
     pxText(g, d.name, w / 2, 19, w - 26, 15, '#fff0d4');
-    drawOwlMug(g, w / 2, 52, 2.3);
+    drawOwlMug(g, w / 2, 54, 2.3);
     g.fillStyle = '#d98a2b'; g.fillRect(0, 71, w, 2);
     pxText(g, 'OPEN LATE', w / 2, 80, w - 16, 8, '#f5e0b8');
   } else if (d.id === 'burgers') {
@@ -856,7 +856,7 @@ function paintRear(g: Pen, w: number, h: number, d: FoodTruckDesign, r: Rng) {
   g.fillRect(Math.floor(w / 2) + 3, 46, 3, 10);
   // Bumper stickers
   drawSticker(g, 'grade', 8, 42);
-  drawSticker(g, 'cash', w - 26, 68);
+  drawSticker(g, 'cash', w - 26, 54);
   applyWear(g, w, h, r);
 }
 
