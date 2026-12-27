@@ -2,7 +2,7 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.79.0
 
 - Eleven new vehicles are on the streets, parked and in traffic: tow and box trucks around industry, grand tourers and luxury SUVs downtown and in the suburbs, lowriders, minivans, trail SUVs, sports compacts and a hearse in the neighbourhoods, and now and then an ambulance or an armored cash truck. There are no more cars than before. Garages sell the lowrider, sports compact, luxury SUV and grand tourer, and in new games two racers drive the new sports cars.
 - Working on your own car at a shop now shows it inside the garage, like a customer's car: the workshop, spraying, tuning, hammering dents and a wheel put on there. A spare wheel changed out in the street is still done where the car stands.
