@@ -33,7 +33,7 @@ export function stashOpen(g: Game, k: Lock): boolean {
 }
 
 /** Where on the ground the bundle for a spot sits: clear of walls and furniture. Null while its floor is not loaded. */
-function place(g: Game, q: Spot): { x: number; y: number; z: number } | null {
+export function place(g: Game, q: Spot): { x: number; y: number; z: number } | null {
   const s = live(g), key = `${q.kind}:${q.place}:${q.x}:${q.z}`, known = s.at.get(key);
   if (indoors(q)) {
     const lot = lotOf(q.place); if (!g.interiors.active.get(lot)?.floors.has(placeLevel(g.city, q.place))) return null;
@@ -70,7 +70,7 @@ export function bundles(g: Game): { x: number; y: number; z: number }[] {
 }
 
 /** Over the doorway until the player is in the building, then over the thing itself. */
-function over(g: Game, q: Spot): { x: number; y: number; z: number } {
+export function over(g: Game, q: Spot): { x: number; y: number; z: number } {
   if (!indoors(q)) { const at = place(g, q) ?? { x: q.x, y: 0.15, z: q.z }; return { x: at.x, y: at.y + 1.3, z: at.z }; }
   const at = inside(g, q.place) ? place(g, q) : null; return at ? { x: at.x, y: at.y + 1.2, z: at.z } : doorway(g, q.lot);
 }
