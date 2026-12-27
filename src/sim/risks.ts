@@ -29,7 +29,7 @@ export interface Hazard { /** What can happen. */ risk: string; /** Equipment th
 export const HAZARDS: Hazard[] = [
   { risk: 'smell complaints', guard: ['filter'], machines: ['planter', 'bagger', 'dryer', 'oven', 'vaper', 'cutting'] },
   { risk: 'mold', guard: ['fan'], machines: ['planter'] },
-  { risk: 'fire', guard: ['vent', 'extinguisher'], machines: ['still', 'bottler', 'kneader', 'kiln'] },
+  { risk: 'fire', guard: ['vent', 'extinguisher'], machines: ['still', 'bottler'] },
   { risk: 'traced bills and IDs', guard: ['uvcheck'], machines: ['printer', 'cutter', 'laminator'] },
   { risk: 'crooked seams', guard: ['stitchlamp'], machines: ['jeanssew', 'bagsew'] },
   { risk: 'wobbly wheels', guard: ['wheelstand'], machines: ['bikestand'] },

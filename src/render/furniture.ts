@@ -193,16 +193,6 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       if (on) for (let i = 0; i < 6; i++) { const x = 0.38 + rnd() * 0.4, z = 0.3 + rnd() * 0.3; a.block(x, top, z, x + 0.014, top + 0.008, z + 0.014, brick); }
       break;
     }
-    case 'kneader': { // a trough under two rollers, fed from a hopper
-      const e = a.flat(0xd8683a, on ? 0.6 : 0.2); a.block(0, 0, 0.04, w, 0.62, d - 0.04, a.tex('steel', 0x7a6458, 1), steel, 0.015); a.block(0.08, 0.62, 0.08, w - 0.08, 0.66, d - 0.08, dark, a.flat(0x7a3a22), 0.008); for (const x of [0.04, w - 0.14]) a.block(x, 0.62, d / 2 - 0.16, x + 0.1, 1, d / 2 + 0.16, a.flat(0x9a4a30), undefined, 0.015);
-      for (const z of [d / 2 - 0.09, d / 2 + 0.09]) a.tube(0.14, 0.8, z, w - 0.14, 0.8, z, 0.08, chrome, 0.08, 10); a.loft([0.36, d / 2 - 0.1, w - 0.36, d / 2 + 0.1], 0.94, [0.24, 0.1, w - 0.24, d - 0.1], h, a.tex('steel', 0xa89888, 1)); panel(0.12, 0.4, d - 0.04, 0.26); if (on) for (let i = 0; i < 4; i++) a.blob(0.26 + i * 0.19, 0.69, d / 2 + 0.17, 0.09, 0.05, 0.08, e, i, 0.2, 6, 3);
-      for (let i = 0; i < done; i++) a.block(0.62, 0.1 + i * 0.06, d - 0.04, 1, 0.155 + i * 0.06, d + 0.1, a.flat(0xb8563a), undefined, 0.01); break;
-    }
-    case 'kiln': { // a brick arch with a glowing mouth, a flue, and blocks cooling on the ledge
-      const b = a.tex('brick', 0xd8907a, 0.9); a.block(0, 0, 0, w, 1.1, d - 0.12, b, b, 0.012); a.loft([0, 0, w, d - 0.12], 1.1, [0.28, 0.12, w - 0.28, 0.5], 1.34, b); a.tube(c, 1.3, 0.3, c, h, 0.3, 0.09, a.flat(0x3a3634), 0.08, 8, true); a.block(0, 0, d - 0.14, w, 0.34, d, a.tex('paving', 0xa89c90, 1), undefined, 0.012);
-      a.face(0.24, 0.4, w - 0.24, 0.94, d - 0.112, dark); a.face(0.29, 0.44, w - 0.29, 0.9, d - 0.106, a.flat(on ? 0xff6a20 : 0x1a1210, 1)); if (on) for (let i = 0; i < 6; i++) a.block(0.34 + (i % 3) * 0.145, 0.45 + (i > 2 ? 0.13 : 0), d - 0.13, 0.47 + (i % 3) * 0.145, 0.57 + (i > 2 ? 0.13 : 0), d - 0.095, a.flat(0xffb050, 1), undefined, 0.008); for (const x of [0.16, w - 0.16]) a.tube(x, 0.36, d - 0.1, x, 1, d - 0.1, 0.02, dark, 0.02, 5);
-      for (let i = 0; i < Math.min(8, done * 4); i++) a.block(0.08 + (i % 4) * 0.24, 0.34 + (i >> 2) * 0.09, d - 0.13, 0.28 + (i % 4) * 0.24, 0.425 + (i >> 2) * 0.09, d - 0.02, a.flat(0xe8402a, 0.35), undefined, 0.008); break;
-    }
     case 'trap': { // a chilled glass tank on a steel stand, crystals growing down strings from rods across it
       a.block(0, 0, 0, w, 0.62, d, a.tex('steel', 0x4a4c60, 1), steel, 0.015); panel(0.1, 0.34, d, 0.3);
       const rim = a.flat(0x9aa4b0, 0.3), brine = a.flat(on ? 0x58c0e0 : 0x3a6878, on ? 0.45 : 0.15); a.box(0.05, 0.62, 0.05, w - 0.05, 0.86, d - 0.05, brine);

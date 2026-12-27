@@ -1,3 +1,5 @@
+import { retireHomemade } from './brick';
+import { lent } from './cartel';
 import { mountOnWalls } from './wallfit';
 import { giveHomePc } from './homepc';
 import { flatAt } from './landlord';
@@ -128,6 +130,11 @@ const stowed = (k: Item) => PRODUCTS.includes(k) || RARE.includes(k) || JEWELRY.
 const sameSpot = (f: Furn, u: number, v: number) => Math.abs(f.u - u) < 0.01 && Math.abs(f.v - v) < 0.01;
 /** A vent hood that stands over a still. */
 export const onStill = (furn: Furn[], f: Furn) => f.kind === 'vent' && furn.some(o => o.kind === 'still' && o.lot === f.lot && sameSpot(o, f.u, f.v));
+/**
+ * Ember clay and raw slabs are gone, but their turns of the luck are still taken, so that a seed gives the same city as before:
+ * a slab's price had a turn before Brick's, garages bought slabs, and garden supplies and garages stocked clay.
+ */
+const spent = (rng: Rng, gone: boolean) => { if (gone) rng.next(); };
 const emptyBag = () => Object.fromEntries(ITEM_KEYS.map(k => [k, 0])) as Bag;
 
 export interface Goal { text: string; hint: string; done: (s: Sim) => boolean }
@@ -174,7 +181,7 @@ export class Sim {
       this.rng = new Rng(seedOrState ^ 0x9e3779b9);
       this.state = this.populate(seedOrState); this.state.station = { after: 0, small: 0, terminal: 0 }; this.state.x.story = { ...story.fresh(), ...start }; this.state.x.layout = { ...layout.fresh(), moved };
     } else {
-      this.state = seedOrState;
+      this.state = seedOrState; retireHomemade(seedOrState);
       const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, this.options.size, this.options.map, !!this.options.ring, !!this.options.banks, t?.city, t?.from, !!this.options.variety, !!this.options.fenced, !!this.options.country, !!this.options.airport); if (this.options.branded) nameShops(this.city);
       const moved = seedOrState.x?.layout?.moved ?? pickMoves(this.city, seedOrState); moveShops(this.city, moved);
       settleOld(this.city, seedOrState); seedOrState.x.layout!.moved = moved; regrow(this.city, seedOrState);
@@ -258,6 +265,7 @@ export class Sim {
       if (rng.chance(0.75)) person('street', rng.pick(homes).id);
       const demand: Biz['demand'] = {};
       for (const k in spec.buys) demand[k as Item] = Math.round(spec.buys[k as Item]! * roll(rng, k as Item, 0.6, 1, l.id));
+      spent(rng, l.biz === 'garage');
       biz.push({
         lot: l.id, owner, status: l.biz === 'home' ? 'owned' : 'free', faction: l.biz === 'home' ? 0 : -1, since: 0, demand, tier: 'standard', tierUntil: 0,
         goodwillDay: -1, goodwill: 0, dealDay: -1, chopDay: -1, protect: false, store: emptyBag(), stock: Object.fromEntries(spec.sells.map(k => [k, this.stockMax(k)])), till: rng.int(200, 900), wash: 0, closedUntil: 0,
@@ -285,7 +293,7 @@ export class Sim {
       version: 4, online: newOnline(), seed, rng: 0, day: 1, hour: 9, dirty: this.options.cash, bank: this.options.bank, options: this.options, deposited: 0, bag: emptyBag(), people, biz,
       influence: city.corners.map(() => [0, 0, 0, 0, 0]), heat: city.districts.map(() => 0), bribedUntil: city.districts.map(() => 0), hostility: [0, ...GANGS.map(() => RIVALS[this.options.rivals].hostility)],
       crates: [], hand: null, furn: [], nextId: 1, orders: [], drone: false, trunk: [], news: [], car: null, at: null,
-      market: city.districts.map(d => Object.fromEntries(PRODUCTS.map(k => [k, roll(rng, k, 0.85, 1.15, d.id)]))),
+      market: city.districts.map(d => Object.fromEntries(PRODUCTS.map(k => { spent(rng, k === 'brick'); return [k, roll(rng, k, 0.85, 1.15, d.id)]; }))),
       wealth: city.districts.map(x => ({ downtown: 1.25, oldtown: 1, projects: 0.8, industrial: 0.85, rowhouse: 1.05, suburb: 1.15 })[x.kind]), gangCash: [0, ...GANGS.map(() => RIVALS[this.options.rivals].cash)],
       jobs: [], nextJob: 1, raid: null, robbed: {}, weapons: { bat: false, pistol: false, ammo: 0 }, health: 100, stats: {}, goal: 0, won: false, x: {} as Extras,
     };
@@ -328,7 +336,7 @@ export class Sim {
       s.people.push(p);
       // They know the two nearest shopkeepers, so somebody can vouch for you here too.
       for (const q of [...old].sort((q, r) => { const b = at(q.lot), c = at(r.lot); return dist2(a.x, a.z, b.x, b.z) - dist2(a.x, a.z, c.x, c.z); }).slice(0, 2)) { const good = rng.chance(0.82); p.links.push({ id: q.id, good }); q.links.push({ id, good }); }
-      const demand: Biz['demand'] = {}; for (const k in spec.buys) demand[k as Item] = Math.round(spec.buys[k as Item]! * roll(rng, k as Item, 0.6, 1, l.id));
+      const demand: Biz['demand'] = {}; for (const k in spec.buys) demand[k as Item] = Math.round(spec.buys[k as Item]! * roll(rng, k as Item, 0.6, 1, l.id)); spent(rng, l.biz === 'garage');
       s.biz.push({ lot: l.id, owner: id, status: 'free', faction: -1, since: s.day, demand, tier: 'standard', tierUntil: 0, goodwillDay: -1, goodwill: 0, dealDay: -1, chopDay: -1, protect: false, store: emptyBag(), stock: Object.fromEntries(spec.sells.map(k => [k, this.stockMax(k)])), till: rng.int(200, 900), wash: 0, closedUntil: 0 });
     }
   }
@@ -906,7 +914,7 @@ export class Sim {
   wage(p: Person) { return Math.round(WAGE * this.bend('wage', p, p.post) * (shiftOf(this, p) === 'all' ? 1 : SCHEDULE.pay)); }
   payroll() { return this.crew().reduce((n, p) => n + this.wage(p), 0); }
   /** Guards on their shift at a place. */
-  guards(b: Biz) { return this.state.people.filter(p => p.crew === 'guard' && p.post === b.lot && working(this, p) && watching(this, p) < 0 && !withYou(this, p)); }
+  guards(b: Biz) { return this.state.people.filter(p => p.crew === 'guard' && p.post === b.lot && working(this, p) && watching(this, p) < 0 && !withYou(this, p) && !lent(this, p.id)); }
 
   // ---------- police ----------
   /** Raises the heat of a district. `by` is whoever did it for the player, or the other side of the deal. */
@@ -1157,7 +1165,9 @@ export class Sim {
         b.demand[i] = Math.min(max, (b.demand[i] ?? 0) + used);
       }
       const uses = this.uses(b); let lacked = 0;
+      const kind = this.kind(b); spent(rng, kind === 'garage');
       for (const i of spec.sells) {
+        spent(rng, kind === 'garden' && i === 'lumber');
         const max = this.stockMax(i), sold = Math.round(max * roll(rng, i, 0.1, 0.35, s.seed + s.day * 31 + b.lot) * foot), had = b.stock[i] ?? 0;
         if (!uses.includes(i)) { b.stock[i] = clamp(had - sold + Math.ceil(max * 0.35), 0, max); continue; }
         // Here `sold` is what the shop worked through. Its deliveries have their own luck.
@@ -1185,7 +1195,7 @@ export class Sim {
     for (let d = 0; d < s.wealth.length; d++) {
       const base = { downtown: 1.25, oldtown: 1, projects: 0.8, industrial: 0.85, rowhouse: 1.05, suburb: 1.15 }[city.districts[d].kind], health = 1 - (shut[d] / Math.max(1, all[d])) * 0.8 - s.heat[d] / 260;
       s.wealth[d] = clamp(s.wealth[d] + (base * (health + 0.1) - s.wealth[d]) * 0.12 + rng.range(-0.02, 0.02), 0.45, 1.6);
-      for (const k of PRODUCTS) s.market[d][k] = clamp(s.market[d][k]! + (0.75 + 0.3 * s.wealth[d] - s.market[d][k]!) * 0.18 + roll(rng, k, -0.05, 0.05, s.seed + s.day * 31 + d), 0.5, 1.6);
+      for (const k of PRODUCTS) { spent(rng, k === 'brick'); s.market[d][k] = clamp(s.market[d][k]! + (0.75 + 0.3 * s.wealth[d] - s.market[d][k]!) * 0.18 + roll(rng, k, -0.05, 0.05, s.seed + s.day * 31 + d), 0.5, 1.6); }
     }
   }
   /** People fall out and make up without you. */

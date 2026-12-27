@@ -117,7 +117,6 @@ export const ROUTES: Record<string, Route> = {
   bags: chain({ planter: 1, bagger: 1 }),
   jars: chain({ planter: 1, dryer: 1 }),
   handmade: chain({ planter: 1, dryer: 1 }, { hands: true }),
-  brick: chain({ kneader: 1, kiln: 1 }, { hunted: true, machines: 4 }),
   sparkle: chain({ trap: 1, dome: 1 }, { hunted: true, machines: 4 }),
   moonshine: chain({ still: 1 }),
   topshelf: chain({ still: 2, bottler: 1 }),
@@ -140,7 +139,7 @@ export const ROUTES: Record<string, Route> = {
   fixer: { build: { planter: 1, dryer: 1 }, machines: 6, jobs: true, fronts: 4, buys: 'income', fixer: true },
 };
 /** Production routes, whose machines are what set them apart. */
-export const CHAINS = ['weed', 'bags', 'edibles', 'vapes', 'jars', 'handmade', 'brick', 'sparkle', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones', 'streetwear', 'jewelry', 'chopshop', 'crypto', 'clickfarm', 'renderfarm'];
+export const CHAINS = ['weed', 'bags', 'edibles', 'vapes', 'jars', 'handmade', 'sparkle', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones', 'streetwear', 'jewelry', 'chopshop', 'crypto', 'clickfarm', 'renderfarm'];
 
 interface Move { value: number; lot: number; hours: number; run: () => void }
 const keys = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys(o) as K[];
