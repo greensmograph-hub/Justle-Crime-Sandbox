@@ -36,7 +36,15 @@ const roach: Draw = (a, fur) => { const leg = a.flat(0x2a1c10); a.blob(0, 0.16, 
 
 /** Things in people's hands, in their own frame: feet at the origin, facing -z. The tinted parts differ from one person to the next. */
 const ITEMS: Record<Item, Draw> = {
-  guitar: (a, fur) => { const w = fur(0xf0d0a0); for (const [x, y, r] of [[0.2, 0.98, 0.19], [-0.05, 1.04, 0.145]]) M.disc(a, x, y, -0.32, r, 0, -0.32, w, 12); const b = a.at(0, 0, 0, Math.PI); for (const [x, y, r] of [[-0.2, 0.98, 0.19], [0.05, 1.04, 0.145]]) { M.disc(b, x, y, 0.32, r, r * 0.3, 0.36, w, 12); M.disc(b, x, y, 0.355, r * 0.3, 0, 0.355, a.flat(0x1a1410), 9); } a.tube(-0.12, 1.06, -0.36, -0.72, 1.24, -0.38, 0.026, a.flat(0x3a2418), 0.022, 5); a.box(-0.86, 1.2, -0.4, -0.7, 1.31, -0.36, a.flat(0x2a1c14)); },
+  // Held against the body, where the guitarist's hands are put (HANDS_ON in game/life.ts), with a strap over the shoulder.
+  guitar: (a, fur) => {
+    const w = fur(0xf0d0a0), dark = a.flat(0x1a1410), neck = a.flat(0x3a2418), strap = a.flat(0x6a2a20), b = a.at(0, 0, 0, Math.PI);
+    for (const [x, y, r] of [[0.13, 0.97, 0.17], [-0.07, 1.02, 0.128]]) { M.disc(a, x, y, -0.165, r, 0, -0.165, w, 12); M.disc(b, -x, y, 0.22, r, 0, 0.222, w, 12); a.tube(x, y, -0.166, x, y, -0.221, r, w, r, 12); }
+    M.disc(b, -0.04, 0.99, 0.226, 0.048, 0, 0.227, dark, 10); b.box(-0.2, 0.92, 0.225, -0.16, 1.03, 0.24, dark);
+    a.tube(-0.16, 1.05, -0.215, -0.52, 1.17, -0.215, 0.022, neck, 0.019, 6); a.box(-0.63, 1.15, -0.235, -0.51, 1.22, -0.2, dark);
+    for (const x of [-0.6, -0.55]) for (const y of [1.14, 1.23]) a.box(x, y, -0.225, x + 0.02, y + 0.02, -0.21, a.flat(0xc8ccd0));
+    a.tube(0.27, 1.02, -0.17, 0.12, 1.3, -0.16, 0.012, strap, 0.012, 4); a.tube(0.12, 1.3, -0.16, -0.11, 1.44, -0.1, 0.012, strap, 0.012, 4); a.tube(-0.11, 1.44, -0.1, -0.13, 1.12, -0.19, 0.012, strap, 0.012, 4);
+  },
   case: a => { const c = a.flat(0x1c1c20), r = a.flat(0x8a2430); a.box(-0.55, 0, -1.15, 0.5, 0.1, -0.75, c, r); a.quad([0.5, 0.1, -1.15], [-0.55, 0.1, -1.15], [-0.55, 0.42, -1.32], [0.5, 0.42, -1.32], c); a.quad([-0.55, 0.1, -1.15], [0.5, 0.1, -1.15], [0.5, 0.42, -1.32], [-0.55, 0.42, -1.32], r); for (let i = 0; i < 9; i++) a.can(-0.4 + ((i * 0.37) % 0.8), -1.08 + ((i * 0.13) % 0.28), 0.02, 0.1, 0.108, a.flat(i % 3 ? 0xd8b050 : 0xc8ccd0), undefined, 6); for (const x of [-0.2, 0.15]) a.box(x, 0.1, -1, x + 0.15, 0.106, -0.93, a.flat(0x8ab080)); },
   broom: a => { const w = a.tex('grain', 0xb89060, 1); a.tube(0.12, 1.35, -0.28, 0.05, 0.2, -0.72, 0.016, w, 0.016, 5); a.loft([-0.17, -0.82, 0.27, -0.72], 0, [-0.1, -0.78, 0.2, -0.7], 0.22, a.flat(0xd8b060)); },
   shovel: a => { a.tube(0.12, 1.2, -0.25, 0.02, 0.35, -0.75, 0.018, a.tex('grain', 0xb89060, 1), 0.018, 5); a.taper([-0.1, 0.02, 0.14, 0.36], -0.86, [-0.1, 0.05, 0.14, 0.38], -0.82, a.flat(0x8a9096)); a.blob(0.02, 0.02, -1.15, 0.5, 0.22, 0.35, a.flat(0x7a6048), 3, 0.2, 7, 4); },
