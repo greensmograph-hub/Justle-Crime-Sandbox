@@ -130,6 +130,13 @@ describe('taking a car apart', () => {
     const w = new Strip(false); work(w, ['Hood', 'Battery', 'Exhaust', 'Engine']); w.hit('Digit8'); for (const i of [0, 1]) { const p = w.now!.at[i]; w.x = p[0]; w.y = p[1]; w.press(true); w.press(false); for (let t = 0; t < 60; t++) w.step(1 / 60); } expect(w.did.size).toBe(1); expect(w.says).toMatch(/star/);
     w.hit('KeyQ'); expect(w.on).toBe(null); w.hit('Digit8'); expect(w.did.size).toBe(1);
   });
+  it('costs a crate for every mistake made by hand, and nothing for a clean job', () => {
+    const clean = new Strip(false); work(clean, ALL); expect(clean.faults).toEqual([]); expect(clean.score).toBe(1);
+    const one = new Strip(false); work(one, ['Engine']); work(one, ['Engine']); expect(one.faults.map(f => f.section)).toEqual(['Engine']);
+    const s = new Sim(2), b = chop(s), car = { kind: 'coupe', damage: 0 }, full = stripped(s, b, car, 1, 0), worse = stripped(s, b, car, 0.7, 3);
+    expect(full.n - worse.n).toBe(3); expect(worse.good).toBeTruthy(); expect(worse.text).toMatch(/spoiled 3/);
+    workOf(s).hand.n = 0; expect(stripped(s, b, car, 0, 40).n).toBeGreaterThanOrEqual(Math.round(full.n * 0.45));
+  });
   it('makes about $400 from two ordinary cars a day', () => { const two = 2 * yieldOf('sedan', 0, 0.9).n * ITEMS.carparts.price; expect(two).toBeGreaterThan(330); expect(two).toBeLessThan(460); });
   it('stops at two a day, and saves a good part that fits the player\'s car', () => {
     const s = new Sim(2), b = chop(s); me(s).ride = { kind: 'coupe', color: 0, damage: 0, x: 0, z: 0, yaw: 0 }; expect(stripped(s, b, { kind: 'coupe', damage: 0 }, 0.9).good).toBeTruthy(); stripped(s, b, { kind: 'sedan', damage: 0 }, 0.9); expect(workOf(s).hand.n).toBe(CARWORK.aDay);
