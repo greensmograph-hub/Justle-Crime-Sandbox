@@ -27,6 +27,7 @@ import { racesScreen } from './races';
 import { carstoreScreen } from './carstore';
 import { roughScreen } from './rough';
 import { cornersScreen } from './corners';
+import { shineScreen } from './shine';
 import { hangoutsScreen } from './hangouts';
 import { leaseScreen } from './lease';
 import { namesScreen } from './names';
@@ -96,7 +97,7 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   rivalsScreen,
   riseScreen, warScreen, endingsScreen, handoverScreen, prisonScreen,
   clubsScreen,
-  cornersScreen, racesScreen, carstoreScreen,
+  cornersScreen, shineScreen, racesScreen, carstoreScreen,
   routesScreen,
   smugglingScreen, hallScreen, wholesaleScreen, cartelScreen, sparkleScreen, dryBuyerScreen,
   schemesScreen,

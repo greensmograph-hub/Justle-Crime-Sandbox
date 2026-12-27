@@ -11,15 +11,25 @@ import type { Doing } from './variety';
  * on a road, in an alley or across a door or driveway, and on the pavement it all keeps to the kerb or the walls, which
  * leaves the middle, where people walk, clear. Each piece has the level (see sim/scenes.ts) at which it turns up.
  */
-export type ExtraKind = 'wreck' | 'tuner' | 'show' | 'tent' | 'tarp' | 'trash' | 'barrel' | 'boombox' | 'mat' | 'rack' | 'cds' | 'oils';
+export type ExtraKind = 'wreck' | 'tuner' | 'show' | 'tent' | 'tarp' | 'trash' | 'barrel' | 'boombox' | 'mat' | 'rack' | 'cds' | 'oils' | 'truck' | 'dj' | 'table' | 'crate' | 'chair';
 /** Width across the front, depth, and whether people and cars bump into it. */
 export const SIZES: Record<ExtraKind, [w: number, d: number, solid: boolean]> = {
   wreck: [1.9, 4.6, true], tuner: [1.9, 4.4, true], show: [1.9, 4.4, true], tent: [2.1, 1.9, true], tarp: [1.7, 0.7, true], trash: [1.3, 0.7, false], barrel: [0.6, 0.6, true],
   boombox: [0.8, 0.4, false], mat: [2.6, 2.6, false], rack: [1.7, 0.6, true], cds: [1.5, 0.7, true], oils: [1.3, 0.7, true],
+  // A food truck, the DJ's table and speakers, a card table, and what people sit on.
+  truck: [2.1, 5.1, true], dj: [3, 0.9, true], table: [0.8, 0.8, true], crate: [0.36, 0.36, false], chair: [0.46, 0.46, false],
 };
 /** `yaw` is the way it faces, as for people: 0 looks along -z. */
-export interface Extra { kind: ExtraKind; x: number; z: number; yaw: number; at: number; tint: number }
-export interface ExtraSpot { kind: Doing; x: number; z: number; yaw: number; n: number; at: number }
+export interface Extra { kind: ExtraKind; x: number; z: number; yaw: number; at: number; tint: number; /** Only out after dark. */ night?: true }
+/** `on` is the piece, by its place in `items`, that the spot is about: without it nobody turns up. */
+export interface ExtraSpot { kind: Doing; x: number; z: number; yaw: number; n: number; at: number; on?: number }
+/** Where the seats are round a spot, as [across, out, what it is, how high]: people sit where the layout puts the seats. */
+export const SEATING: Record<'stoop' | 'cards', [u: number, v: number, kind: 'crate' | 'chair', high: number][]> = {
+  stoop: [[-0.8, 0, 'crate', 0.36], [0, 0.04, 'chair', 0.46], [0.8, 0, 'crate', 0.36]],
+  cards: [[-0.98, 0, 'chair', 0.46], [0.98, 0, 'crate', 0.36], [0, 0.98, 'chair', 0.46], [0, -0.98, 'crate', 0.36]],
+};
+/** A place `u` across and `v` out from a spot that faces `yaw`. */
+export const beside = (s: { x: number; z: number; yaw: number }, u: number, v: number) => { const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw); return { x: s.x + fz * u + fx * v, z: s.z - fx * u + fz * v }; };
 export interface ExtraBeast { kind: 'cat' | 'dog'; x: number; z: number; n: number; at: number }
 /** A seat or table of the city's that makes way for a barrel fire or a concrete barrier, by its place in `city.props`. */
 export interface Swap { prop: number; to: 'barrel' | 'barrier'; at: number }
@@ -100,6 +110,22 @@ export function layoutOf(city: City, corner: number, good: Good, keep: readonly 
   };
   const spot = (kind: Doing, x: number, z: number, yaw: number, n: number, at: number) => out.spots.push({ kind, x, z, yaw, n, at });
   const front = (yaw: number, d: number): [number, number] => [-Math.sin(yaw) * d, -Math.cos(yaw) * d];
+  /** A food truck at the kerb with its hatch to the pavement, and a line for it. */
+  const curbTruck = (at: number) => {
+    for (const { e, t } of along(3.7)) {
+      if (e.b.kind === 'lot' || marked.has(e.b.id) || t < 10) continue; const q = e.at(t, -1.04), stand = e.at(t, 0.75); if (!add('truck', q.x, q.z, e.along, at)) continue;
+      out.spots.push({ kind: 'foodline', x: stand.x, z: stand.z, yaw: e.out, n: 4, at, on: out.items.length - 1 }); return true;
+    }
+    return false;
+  };
+  /** The same out in a parking lot or a park, hatch toward the corner. */
+  const yardTruck = (b: Block, at: number) => {
+    const q = inside('truck', b, at, null, 3); if (!q) return false;
+    // The hatch is on its right, so it stands side on to whoever comes up.
+    const o = out.items[out.items.length - 1]; o.yaw = q.yaw + Math.PI / 2; const [hx, hz] = halves('truck', o.yaw), t = taken[taken.length - 1]; t.hx = hx + 1.4; t.hz = hz + 1.4;
+    const stand = { x: o.x + Math.cos(o.yaw) * 2, z: o.z - Math.sin(o.yaw) * 2 };
+    out.spots.push({ kind: 'foodline', x: stand.x, z: stand.z, yaw: yawTo(o.x - stand.x, o.z - stand.z), n: 4, at, on: out.items.length - 1 }); return true;
+  };
 
   if (good === 'chip') {
     // ---- it runs down ----
@@ -119,6 +145,19 @@ export function layoutOf(city: City, corner: number, good: Good, keep: readonly 
     });
   } else if (good === 'vapes') {
     // ---- it turns into a party ----
+    // After dark a DJ sets up wherever there is most room, and a crowd comes.
+    const floors = [...open].sort((a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0));
+    // With no lot or park near enough, it goes round the back of the buildings.
+    const nearby = city.blocks.filter(b => b.kind === 'built' && !b.cut && dist(mid(b)) < REACH.open).sort((a, b) => dist(mid(a)) - dist(mid(b)));
+    rave: for (const b of [...floors, ...nearby]) for (let i = 0; i < 80; i++) {
+      const q = { x: r.range(b.x0 + SIDEWALK + 2.5, b.x1 - SIDEWALK - 2.5), z: r.range(b.z0 + SIDEWALK + 2.5, b.z1 - SIDEWALK - 2.5) }, s = { ...q, yaw: r.int(0, 3) * Math.PI / 2 };
+      // The floor in front of the table has to be clear as well.
+      const floor = [-1.5, 0, 1.5].flatMap(u => [1.8, 3.2, 4.6].map(v => beside(s, u, v)));
+      if (floor.some(p => p.x < b.x0 + 1 || p.x > b.x1 - 1 || p.z < b.z0 + 1 || p.z > b.z1 - 1 || !free('table', p.x, p.z, 0)) || !add('dj', s.x, s.z, s.yaw, 55)) continue;
+      out.items[out.items.length - 1].night = true; out.spots.push({ kind: 'rave', x: s.x, z: s.z, yaw: s.yaw, n: 11, at: 55, on: out.items.length - 1 });
+      for (const p of floor) taken.push({ ...p, hx: 0.8, hz: 0.8 });
+      break rave;
+    }
     // The jam goes in a park or plaza, else an empty lot, else against a wall.
     const yard = [...open].sort((a, b) => (b.kind === 'park' ? 1 : 0) - (a.kind === 'park' ? 1 : 0) || dist(mid(a)) - dist(mid(b)))[0];
     let floor = yard ? inside('mat', yard, 22, null, 3) : null;
@@ -137,8 +176,32 @@ export function layoutOf(city: City, corner: number, good: Good, keep: readonly 
       if (n) spot('meet', cx, cz, 0, 4, 48);
     }
     for (const at of [20, 32, 50, 66, 82]) { for (const { e, t } of along(3.1)) { const q = e.at(t, SIDEWALK - 0.55); if (!free('trash', q.x, q.z, e.out)) continue; const [hx, hz] = halves('trash', e.out); taken.push({ x: q.x, z: q.z, hx, hz }); spot('hang', q.x, q.z, e.out, 3, at); break; } }
+    for (const at of [36, 64]) curbTruck(at);
+    // Sat out on milk crates and folding chairs against a wall, round a boombox.
+    for (const at of [28, 52, 76]) for (const { e, t } of along(3.4)) {
+      const q = e.at(t, SIDEWALK - 0.4), s = { ...q, yaw: e.out }, behind = e.at(t, SIDEWALK + 0.6); if (!lots.some(l => behind.x > l.x0 && behind.x < l.x1 && behind.z > l.z0 && behind.z < l.z1)) continue;
+      const seats = SEATING.stoop.map(([u, v, kind]) => ({ ...beside(s, u, v), kind })), box = beside(s, 1.5, -0.05);
+      if (seats.some(p => !free(p.kind, p.x, p.z, s.yaw)) || !free('boombox', box.x, box.z, s.yaw)) continue;
+      for (const p of seats) add(p.kind, p.x, p.z, s.yaw, at); add('boombox', box.x, box.z, s.yaw, at); spot('stoop', s.x, s.z, s.yaw, 3, at); break;
+    }
+    // Round the back, out of sight of the road: cards at a table, and a few stood drinking.
+    const backs = r.shuffle(edges.map(e => e.b).filter((b, i, all) => b.kind === 'built' && all.indexOf(b) === i));
+    const behind = (need: number) => {
+      const tries = backs.flatMap(b => Array.from({ length: 60 }, () => ({ x: r.range(b.x0 + SIDEWALK + need, b.x1 - SIDEWALK - need), z: r.range(b.z0 + SIDEWALK + need, b.z1 - SIDEWALK - need) }))).filter(q => dist(q) < REACH.open);
+      return tries.sort((a, b) => dist(a) - dist(b)).find(q => !inTheWay(city, lots, q.x, q.z, need, need) && free('mat', q.x, q.z, 0));
+    };
+    for (const at of [34, 68]) {
+      // Square to the walls, so that the four seats clear the table.
+      const q = behind(1.4); if (!q) continue; const s = { ...q, yaw: Math.round(yawTo(c.x - q.x, c.z - q.z) / (Math.PI / 2)) * (Math.PI / 2) }; if (!add('table', q.x, q.z, s.yaw, at)) continue;
+      const on = out.items.length - 1; for (const [u, v, kind] of SEATING.cards) { const p = beside(s, u, v); add(kind, p.x, p.z, yawTo(q.x - p.x, q.z - p.z), at); }
+      out.spots.push({ kind: 'cards', x: q.x, z: q.z, yaw: s.yaw, n: 4, at, on }); taken.push({ ...q, hx: 1.6, hz: 1.6 });
+    }
+    for (const at of [44, 80]) { const q = behind(1.2); if (!q) continue; spot('backyard', q.x, q.z, yawTo(c.x - q.x, c.z - q.z), 4, at); taken.push({ ...q, hx: 1.3, hz: 1.3 }); }
   } else {
     // ---- the same street, with a market on it ----
+    // Food trucks pull into the bigger lots, or up to the kerb where there are none.
+    const lots2 = open.filter(q => q.kind === 'lot').sort((a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0));
+    for (const [i, at] of [30, 62].entries()) { const b = lots2[i % Math.max(1, lots2.length)]; if (!(b && yardTruck(b, at))) curbTruck(at); }
     for (const at of [20, 50, 75]) { const q = wall('cds', at); if (q) spot('vendor', q.x + q.e.ux * 1.15, q.z + q.e.uz * 1.15, q.e.out, 2, at); }
     for (const at of [15, 30, 45, 60, 70, 85]) { const q = wall('rack', at); if (q && (at === 30 || at === 60)) spot('vendor', q.x + q.e.ux * 1.2, q.z + q.e.uz * 1.2, q.e.out, 2, at); }
     const perfume = wall('oils', 40);

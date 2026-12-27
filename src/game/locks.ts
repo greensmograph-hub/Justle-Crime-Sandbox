@@ -1,3 +1,4 @@
+import { shuttered } from '../sim/rundown';
 import { emptyFlat, flatAt, onView } from '../sim/landlord';
 import { jobAt } from '../sim/reno';
 import { pushed } from '../sim/dolly';
@@ -44,6 +45,8 @@ export function isLocked(g: Game, d: Door): boolean {
   if (k?.kind === 'unit') { if (chained(g.sim, k.place)) return !inside(g, k.place); }
   if (!k || g.unlocked.has(k.id) || expected(g, k) || stashOpen(g, k)) return false;
   const b = g.sim.bizAt(k.place), bank = bankLocked(g, d); if (bank !== null) return bank;
+  // Behind a gate there is no lock to get at.
+  if (k.kind === 'shop' && b && shuttered(g.sim, b) && !inside(g, k.place)) return true;
   // A storage unit opens for whoever rents it or bought what is in it, and nobody is ever shut inside one.
   if (k.kind === 'unit' && isStorage(g.sim, k.place)) return !openTo(g.sim, k.place) && !inside(g, k.place);
   // The hall, the freight office and the council offices are open day and night, and a firm's door for business by day.
@@ -70,6 +73,7 @@ export const lockName = (g: Game, d: Door) => { const k = d.lock!; if (k.kind ==
 
 /** Starts the lock game on a door. */
 export function pickLock(g: Game, door: Door) {
+  const gated = door.lock?.kind === 'shop' ? g.sim.bizAt(door.lock.place) : undefined; if (gated && shuttered(g.sim, gated)) { g.hooks.toast('Gated and padlocked for good. Nobody is coming back here soon.', 'info'); return; }
   const lock = door.lock; if (!lock || g.mini) return;
   if (startPick(g, lockGrade(g, door), lockName(g, door), o => {
     g.lockAt = null;

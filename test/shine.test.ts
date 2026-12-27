@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canWork, workByHand, yieldOf } from '../src/sim/craft';
 import { BIZ, FURN, type FurnKind, type Item } from '../src/sim/data';
-import { SHINE, caught, roughOdds, spread, spotsFake, upscale, weekend, workerPour } from '../src/sim/shine';
+import { SHINE, dueAt, setSplit, shares, shareOut, caught, roughOdds, spread, spotsFake, upscale, weekend, workerPour } from '../src/sim/shine';
 import { Rng } from '../src/core/rng';
 import { Sim, type Furn } from '../src/sim/sim';
 
@@ -54,5 +54,19 @@ describe('moonshine', () => {
     const t = new Sim(state), [a, b, c] = [still, idle, table].map(f => t.state.furn.find(q => q.id === f.id)!);
     expect(yieldOf(a)).toEqual({ hooch: 8 }); expect(canWork(a)).toBe(false); expect(b.load).toEqual({}); expect(t.bizAt(t.city.home)!.store.sugar).toBe(4); expect(c.load).toEqual({ labels: 1 });
     t.advance(2.5); expect(yieldOf(a)).toEqual({ hooch: 16 }); expect(a.done).toBe(2);
+  });
+  it('shares each run between the table, the oak and plain selling, as the player says', () => {
+    const s = fresh(), lot = s.city.home; put(s, 900, 'still'); put(s, 901, 'bottler', 5);
+    // With no oak barrel its share is sold plain.
+    expect(shares(s, lot)).toEqual({ bottle: 50, age: 0 }); put(s, 902, 'oakbarrel', 8); expect(shares(s, lot)).toEqual({ bottle: 50, age: 25 });
+    s.bizAt(lot)!.store.hooch = 0; dueAt(s, lot); s.bizAt(lot)!.store.hooch = 16; shareOut(s, lot, 16); expect(dueAt(s, lot)).toEqual({ bottle: 8, age: 4 }); expect(s.keptBack(lot).hooch).toBe(12);
+    setSplit(s, lot, 'age', 100); expect(shares(s, lot)).toEqual({ bottle: 0, age: 100 }); expect(s.keptBack(lot).hooch).toBe(16);
+  });
+  it('has an operator bottle only what is set aside', () => {
+    const run = (bottle: number) => {
+      const s = fresh(), lot = s.city.home, b = s.bizAt(lot)!, table = put(s, 901, 'bottler', 5); put(s, 900, 'still'); b.store.hooch = 16; b.store.labels = 4; setSplit(s, lot, 'bottle', bottle); const p = s.state.people.find(q => q.job === 'street')!; p.crew = 'idle'; s.assign(p, 'operator', lot); s.state.dirty = 500; s.state.hour = 9; s.advance(1.1);
+      return [table.load.hooch ?? 0, table.left > 0, b.store.hooch];
+    };
+    expect(run(0)).toEqual([0, false, 16]); expect(run(25)).toEqual([0, false, 16]); expect(run(50)).toEqual([0, true, 8]);
   });
 });
