@@ -1166,6 +1166,8 @@ export class Sim {
         if (sold > had) lacked += (sold - had) / sold / uses.length;
         b.stock[i] = clamp(had - sold + brought, 0, full); b.demand[i] = Math.max(0, Math.floor(full * SUPPLY.wants) - b.stock[i]!);
       }
+      // These sold glint salts once. The draw they used is still taken, so the rest of the city runs as it did.
+      if (k === 'arcade' || k === 'garden') rng.next();
       b.till -= Math.round(spec.income * SUPPLY.short * lacked);
       // Shops of the same kind split the same customers, and now and then something breaks.
       const same = s.biz.filter(x => x !== b && x.status !== 'shut' && this.kind(x) === k && this.district(x.lot) === d).length;

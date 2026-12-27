@@ -67,6 +67,25 @@ export function pickKeeper(sim: Sim, p: Person) {
   of(sim).keeper = p.id; return { ok: true, text: `If they ever put you away, ${p.first} looks after things.` };
 }
 
+/** What the court takes out of the bank for a sentence of this many years. Shared with the plea warning, so the two agree. */
+export function courtTakes(sim: Sim, years: number, plea = false): number {
+  const P = PRISON, share = Math.min(P.mostShare, P.share + P.more * years) * (plea ? P.plea : 1);
+  return Math.round(sim.state.bank * share);
+}
+
+/** What a plea would cost, said plainly. Only what serve() really does; what depends on chance is "may". */
+export function pleaWarning(sim: Sim): string {
+  const years = sentence(sim, true), taken = courtTakes(sim, years, true);
+  const out = [`You would serve ${span(years)} in federal prison.`];
+  if (taken) out.push(`The court takes ${money(taken)} from the bank.`);
+  if (warNow(sim)) out.push('The war for the city is lost.');
+  out.push('Stock in your businesses is lost, jobs under way stop and orders are cancelled.');
+  out.push(`At most half of your dirty cash is kept, plus ${money(PRISON.release)} to walk out with.`);
+  out.push('Rented places may be lost, and so may fronts and crew.');
+  out.push('Shops may close and people you know may be gone when you are out.');
+  return out.join(' ');
+}
+
 /** The sentence is served. Returns what the player is told on the way out. */
 export function serve(sim: Sim, years: number, plea = false): string {
   const s = sim.state, x = of(sim), P = PRISON, rng = new Rng((s.seed ^ Math.imul(s.day + 71, 0x9e3779b1) ^ x.terms) >>> 0);
@@ -88,7 +107,7 @@ export function serve(sim: Sim, years: number, plea = false): string {
   s.day += years * P.year; s.hour = 10;
 
   // Money. The court takes its share of the clean, and the rest of the other is whatever somebody kept for you.
-  const share = Math.min(P.mostShare, P.share + P.more * years) * (plea ? P.plea : 1), taken = Math.round(s.bank * share); s.bank -= taken;
+  const taken = courtTakes(sim, years, plea); s.bank -= taken;
   if (taken) say(`The court took ${money(taken)} from the bank.`, 'bad');
   s.dirty = Math.round(s.dirty * care * 0.5) + P.release;
   if (keeper) {
@@ -170,11 +189,13 @@ const list = (a: string[]) => (a.length < 2 ? a[0] ?? '' : `${a.slice(0, -1).joi
 /** For somebody on a list to pick from. */
 export const keeperNote = (sim: Sim, p: Person) => `Level ${memberOf(sim, p).level}, ${standing(sim, p).score} of 100 to run things`;
 
-/** Giving yourself up is one of the ways out: less time, and the court takes less. */
+const takePlea = (sim: Sim) => { const text = serve(sim, sentence(sim, true), true); sim.bump('ending:prison'); return { ok: true, text }; };
+/** Giving yourself up is one of the ways out: less time, and the court takes less. One choice, so a tap only opens the warning, and a second yes serves the time (see pick in ui/endings.ts). */
 const PLEA = {
   label: 'Take a plea', note: 'Turn yourself in. Less time than if they come for you',
   off: (sim: Sim) => (sentence(sim) ? null : 'Nothing heavy enough to bargain over'),
-  take: (sim: Sim) => { const text = serve(sim, sentence(sim, true), true); sim.bump('ending:prison'); return { ok: true, text }; },
+  take: takePlea,
+  choices: (sim: Sim) => [{ label: 'Take a plea', note: `${span(sentence(sim, true))} instead of ${span(sentence(sim))}`, warn: pleaWarning(sim), take: takePlea }],
 };
 
 export const prison = {
