@@ -1,0 +1,24 @@
+import { money } from '../core/money';
+import type { Game } from '../game/game';
+import type { Gang } from '../sim/data';
+import { POACH, allowed, buyPass, hush, lean, passPrice, share, toggleCut, turfOf, unwilling, waiting, whoTalked } from '../sim/poach';
+import { low } from '../sim/rivals';
+import type { Screen } from './features';
+import type { Row } from './panel';
+
+/** Arrangements for selling on a gang's corners. Shown under the gang, and when talking to their people. */
+export function turfRows(g: Game, G: Gang): Row[] {
+  const { sim } = g, x = turfOf(sim, G), why = unwilling(sim, G), price = passPrice(sim, G), left = x.pass - sim.state.day, pct = Math.round(share(sim, G) * 100), rows: Row[] = [];
+  if (!allowed(sim, G) && x.level) rows.push({ p: x.level >= 2 ? 'They want paying for what you sell on their corners.' : 'You have been warned off their corners.' });
+  if (left > 0) rows.push({ p: `You may sell on their corners for ${left} more ${left === 1 ? 'day' : 'days'}.` });
+  else if (!x.cut) rows.push({ label: price ? `Pay to sell on their corners, ${money(price)}` : 'Ask to sell on their corners', note: why ?? `${POACH.days} days`, off: !!why || sim.state.dirty < price, run: () => buyPass(sim, G) });
+  rows.push({ label: `Give them ${pct}% of what you sell there`, on: x.cut, note: x.cut ? 'Tap to stop' : why ?? 'No money up front', off: !x.cut && !!why, run: () => toggleCut(sim, G) });
+  if (x.talker >= 0) rows.push(x.told ? { p: `${sim.name(sim.state.people[x.talker])} is who told them.` } : { label: 'Find out who talked', note: money(POACH.ask), off: sim.state.dirty < POACH.ask, run: () => whoTalked(sim, G) });
+  return rows;
+}
+export const poachScreen: Screen = {
+  talk(g, p) {
+    const q = waiting(g.sim, p); if (!q) return [];
+    return [{ p: `${p.first} looks ready to tell ${low(g.sim, q.gang)} about you.` }, { label: 'Pay them to keep quiet', note: money(POACH.hush), off: g.sim.state.dirty < POACH.hush, run: () => hush(g.sim, p) }, { label: 'Lean on them', tone: 'bad', note: 'Trust suffers', run: () => lean(g.sim, p) }];
+  },
+};

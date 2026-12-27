@@ -10,6 +10,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - The Brick supplier now works out of a back room, open day and night. An order is no longer left on the pavement: it is hidden in a shop's back room, an empty unit, a basement lock-up, the trunk of a car up in a parking garage or a dumpster, and you take it a crate at a time.
 - The salt contact now holds court at the back of a cellar club in a good part of town, with two armed guards. Keep your weapon away and they leave you be. Draw it or lay a hand on anyone there and they shoot, and the contact won't sell to you for four days, then charges more.
 - Salts wait in a shipping container on the docks that you open, or in duffel bags that a concierge hands you in their lobby.
+- Gangs now notice when you sell by hand on their corners. One of theirs who sees it speaks up at once, and a buyer may talk later. It goes from a warning, to wanting a share, to coming for you. You can pay for a pass, give them a cut, hold a truce, or keep a nervous buyer quiet.
 - Jarring weed by hand is a bit harder: a jar has to end closer to the line to count in full.
 - The war for the city is rebuilt. There is no start button and no time limit: it begins when you go after a gang, and the city is yours when no boss left will stand against you.
 - Five ways to finish a gang: wipe them out, starve them, lock their leaders up with a sergeant's help, make their boss work for you, or turn one of their lieutenants.
