@@ -43,10 +43,10 @@ describe('the salt contact', () => {
     const s = new Sim(23); approach(s, 'sparkle'); expect(accountOf(s, 'sparkle').met).toBe(false);
     s.state.bag.sparkle = 1; approach(s, 'sparkle'); expect(accountOf(s, 'sparkle').met).toBe(true);
   });
-  it('drops crates somewhere with a marker, and sells more to a steady buyer', () => {
+  it('hides the order, and sells more to a steady buyer', () => {
     const s = new Sim(23); s.state.dirty = 10000; const most = limitOf(s, 'sparkle');
     expect(order(s, 'sparkle', 24, false).ok).toBe(true);
-    expect(s.state.crates.filter(c => c.item === 'neon' && c.drop).reduce((n, c) => n + c.n, 0)).toBe(24);
+    expect(accountOf(s, 'sparkle').ship!.map(q => [q.item, q.n])).toEqual([['neon', 24]]);
     expect(s.state.dirty).toBe(10000 - 24 * CARTELS.sparkle.price);
     expect(limitOf(s, 'sparkle')).toBeGreaterThan(most); expect(order(s, 'sparkle', 12, false).ok).toBe(false);
   });
