@@ -652,13 +652,12 @@ span.chips { margin: 4px 0 0; }
 .station .what b { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 1450px) { .station b { font-size: 20px; } #panel .station { padding: 5px 6px; } .station .what { gap: 4px; } .hublist { width: 240px; } #panel .hub nav.rail { width: 140px; } }
 
-/* The last stretch out of the country, see ui/walkout.ts. */
-.walkout-eyes { font: 40px/1.2 var(--font); text-align: center; padding: 10px 24px; min-width: 340px; border: 2px solid var(--line); color: var(--cash); }
-#minigame[data-look=turning] .walkout-eyes { color: var(--bank); border-color: var(--bank); animation: walkout-shake .12s linear infinite; }
-#minigame[data-look=watching] .walkout-eyes, #minigame[data-look=lost] .walkout-eyes { color: #000; background: var(--bad); border-color: var(--bad); }
-.walkout-heat > i { background: var(--bad); }
-@keyframes walkout-shake { 50% { transform: translateX(3px); } }
-@media (prefers-reduced-motion: reduce) { #minigame[data-look=turning] .walkout-eyes { animation: none; } }
+/* The last stretch out of the country, see ui/slip.ts. */
+#minigame:has(.slip) { width: min(980px, 94vw, 135vh); }
+.slip canvas { display: block; width: 100%; margin: 8px 0; image-rendering: pixelated; }
+.slip .keys { display: block; margin: 0; text-align: center; }
+.slip kbd { margin-right: 4px; }
+.slip .says { text-align: center; min-height: 1.3em; margin: 4px 0 0; }
 
 /* Passing the torch to whoever takes over, see ui/torch.ts. The words and the way out are cutscene.css. */
 #torch canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
