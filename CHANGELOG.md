@@ -2,7 +2,7 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.78.0
 
 - Moonshine pays properly when runners sell it: liquor sells for more, and its price falls much more slowly as you sell.
 - Choose how much of each still run is bottled as top shelf, aged in oak or sold plain. Find it on the phone under Empire.
