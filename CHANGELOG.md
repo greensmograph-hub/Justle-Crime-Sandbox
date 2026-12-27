@@ -35,6 +35,11 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - A new game and an older save start with 5. Each one takes up pocket room like other small things. Prompts say how many are left, and with none a locked door says so and names another way in where there is one. Police who search you may keep them, and an arrest takes them.
 - Test tour: a new check for lock picks.
 - Fixed the phone not opening (staged early as 0.78.1). In a game from before 0.78.0, the Map page could crash on the price of raw slabs, which are no longer in the game, and Tab showed nothing from then on. The same leftover could freeze a taxi ride.
+- Car lots, the first business outdoors. Every new city has a junk lot (cash, about $300 to $900), a used car lot (cash or bank, about $900 to $3,500) and a dealership (bank money only, and it expects some style). Walk up to a car to see its price, condition, faults, style and speed. Test drive it with the salesman beside you, haggle, or trade your own car in. Beaters look worn and drive worse until fixed. The lots are built from modelled pieces: a sliding gate, chain and corrugated fence, a trailer and a sales office, pennant strings, lit signs, a glass showroom with a turning platform, and a price card on every windshield.
+- Body shops no longer sell from a list in a game with all three lots. Some have one or two tired cars out front, for cash. Motorcycles, crew vehicles and the nicer cars are sold at the lots. Repairs, parts and custom work are unchanged, and so are chop shops.
+- Games you already have get lots on open ground, with no building renumbered. A city with no room for all three keeps its body shops selling.
+- Having a car you bought used repaired and brought round now costs more than $40, by how damaged it is.
+- Test tour: new checks for the three lots and the body shop cars.
 - The phone keeps your popup messages. Under World, News, a Notifications filter lists everything that popped up at the top of the screen, with the day and time, green for good and red for bad. Repeats fold into one line, the count of new ones shows on the folder, and the newest 15 show first. The classic phone has them on its News page.
 - One broken phone page can no longer stop the phone from opening.
 
