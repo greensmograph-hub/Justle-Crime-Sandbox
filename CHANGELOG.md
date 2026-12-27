@@ -4,6 +4,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Talking to people is now a conversation. A column at the right shows what both of you say and keeps it, with the person's name and how they feel about you on top, up to five numbered replies underneath, and everything else on tabs beside it. The street stays in view. Keys 1 to 5 reply, Space finishes a line, Esc closes a tab and then leaves.
+- People talk about what is going on with them: how they feel about you and what they remember, their nature, friends and family, being tired, the hour, police heat, the news, their shop's money and stock, rats and dirt, injuries, raids, and how you look. Ask anyone what's new to hear more. Some of it shows over their heads in the street too.
 - A block on Brick now runs down further. Streets near it are walled off with concrete barriers, and shops pull down roll-up gates, more of both as more Brick sells. Traffic, taxis, vans and your route line go round. Shops you own, know or have a job with stay open, and each closed street leaves a gap you can squeeze out through.
 - A block on vapes has more of a party: salsa, Charleston and twist dancing, people on milk crates and folding chairs round a boombox, cards and drinks behind the buildings, food trucks at the kerb, and after dark a DJ with a crowd in the biggest open space.
 - A block on weed has food trucks in its bigger lots.
