@@ -131,7 +131,7 @@ export function buy(sim: Sim, o: Offer, trade: boolean, at: { x: number; z: numb
   const f = me(sim), t = tierAt(sim, o.place), price = asking(sim, o);
   if (f.ride && !trade) { const r = putAway(sim, withRoom(sim)[0].place, f.ride); if (!r.ok) return r; f.ride = null; }
   const pay = due(sim, o, trade); take(sim, t, pay); bought(sim, o);
-  f.ride = { kind: o.kind, color: o.color, damage: o.damage, harm: o.harm && structuredClone(o.harm), rough: toFix(o.rough, o.damage), paid: price, bad: o.damage, x: at.x, z: at.z, yaw: at.yaw };
+  f.ride = { kind: o.kind, color: o.color, damage: o.damage, harm: o.harm && structuredClone(o.harm), rough: toFix(o.rough, o.damage), paid: price, bad: o.damage, ...(t < 1 && { reg: { none: true } }), x: at.x, z: at.z, yaw: at.yaw };
   sim.bump('carsBought');
   return ok(`The papers are in your name. ${pay ? `${money(pay)} paid.` : 'Nothing more to pay.'}`);
 }
