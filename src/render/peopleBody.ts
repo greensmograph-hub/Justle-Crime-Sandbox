@@ -23,7 +23,12 @@ const EXTRA = (() => {
   for (const [k, [from, gaps, n, step]] of Object.entries(SHAPES)) { const at = new Uint16Array(n); let v = 0, i = 0; for (let q = from; q < from + gaps; q++) { v += b[q]; if (b[q] < 255) at[i++] = v < HEAD.verts + PACKED ? v : v + TIPS; } out[k] = { at, by: new Int8Array(b.buffer, from + gaps, n * 3), step }; }
   return out;
 })();
-export const topId = (t: Top) => TOPS.indexOf(t), bottomId = (b: Bottom) => BOTTOMS.indexOf(b), hairId = (h: Hair) => HAIRS.indexOf(h), hatId = (h: Hat) => HATS.indexOf(h), cutOf = (t: Top): Cut => CUT[t], legEnd = (b: Bottom) => LEG[b][3], skirted = (b: Bottom) => b in SKIRT;
+// Reuse the existing seam, knit, drawstring, pocket and stripe shading.
+const topPaint: Partial<Record<Top, Top>> = { tallTee: 'tee', crewneck: 'sweater', looseHoodie: 'hoodie' };
+const legPaint: Partial<Record<Bottom, Bottom>> = { wideCargo: 'cargo', wideTrack: 'trackpants', wideJeans: 'baggy' };
+export const topId = (t: Top) => TOPS.indexOf(topPaint[t] ?? t);
+export const bottomId = (b: Bottom) => BOTTOMS.indexOf(legPaint[b] ?? b);
+export const hairId = (h: Hair) => HAIRS.indexOf(h), hatId = (h: Hat) => HATS.indexOf(h), cutOf = (t: Top): Cut => CUT[t], legEnd = (b: Bottom) => LEG[b][3], skirted = (b: Bottom) => b in SKIRT;
 
 // ---------- the parts every person has beyond their skin: a hem, falling hair, a peak, glasses and something in the hand
 export const KIND = { body: 0, eyeL: 1, eyeR: 2, hem: 3, drape: 4, peak: 5, glasses: 6, prop: 7, crown: 8, neck: 9, bag: 10, stick: 11, ear: 12, cuff: 13, leg: 14 } as const;
@@ -493,7 +498,7 @@ function crown(k: Look, hx: number, eyeY: number, hz: number, put: Put, reach: R
 }
 /** Collars, scarves, chains and whatever else goes round the neck. Four rings, from the lowest up and over. */
 function throat(k: Look, cut: Cut, put: Put, reach: Reach, hx: number, ny: number, nz: number) {
-  const C = NECK.cols, w = k.neckwear, fold = cut.fold && !['scarf', 'fur', 'roll', 'hood', 'bandana'].includes(w) ? cut.fold : null, wing = k.top === 'camp' || k.top === 'peacoat' || k.top === 'duster' ? 0.03 : 0.018;
+  const C = NECK.cols, w = k.neckwear, fold = cut.fold && !['scarf', 'fur', 'roll', 'hood', 'bandana'].includes(w) ? cut.fold : null, wing = k.top === 'camp' || k.top === 'widePolo' || k.top === 'peacoat' || k.top === 'duster' ? 0.03 : 0.018;
   for (let q = 0; q < C; q++) {
     const an = (q / C) * Math.PI * 2, s = Math.sin(an), c = Math.cos(an), f = Math.max(0, c), b = Math.max(0, -c), at = (r: number, R: number, y: number) => put(NECK0 + r * C + q, hx + s * R, y, nz - c * R);
     /** Lies against whatever is under it at that height. */

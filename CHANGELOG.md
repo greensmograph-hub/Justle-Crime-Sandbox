@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Men around town can wear 16 more street outfits, including oversized tees, layered jerseys, loose denim and two-tone shells.
 - Grassy banks now join hilltop homes to the wooded slopes outside town. Signed guardrails mark road ends.
 - People have far more to say: about 900 new lines for hellos, their temper and friends, the time of day, and what is going on around town.
 - Scenarios are now plain files, one each, with a guide (SCENARIOS.md) so new ones can be made without writing code. The Debt, New Blood and War For The City play as before. A scenario can have timed events that change prices, police, shop hours, laws and more for a while.

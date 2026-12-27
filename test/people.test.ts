@@ -4,6 +4,7 @@ import { DETAIL, MAX, MIDDLE, NEAR, PeopleView, type Body } from '../src/render/
 import { BODY, BONES, FIXED, LEGR, LODS, PARTS, VERTS, bone, dress, point } from '../src/render/peopleBody';
 import { lookFor, riderLook, settle, wear } from '../src/render/peopleLooks';
 import { BOTTOMS, HAIRS, HATS, SHOES, TOPS, type Look } from '../src/render/peopleWear';
+import { STREETWEAR } from '../src/render/streetwear';
 import { GANGWEAR, RACKS, nameGangs, racksFor, type District } from '../src/render/wardrobe';
 import { UPPER_W, length, solve, type Clip, type Pose } from '../src/render/peopleMotion';
 import { HEAD } from '../src/render/peopleData';
@@ -12,6 +13,28 @@ const pose = (clip: Clip, t: number): Pose => ({ a: { clip, t }, b: { clip, t },
 const kinds = [['civ', ''], ['cop', ''], ['goon', ''], ['clerk', ''], ['resident', 'worker'], ['resident', 'staff'], ['resident', 'guest'], ['resident', 'dancer']];
 
 describe('people', () => {
+  it('mixes all sixteen street outfits into ordinary menswear and respects other assignments', () => {
+    const key = (k: Pick<Look, 'top' | 'bottom' | 'topColor' | 'bottomColor'>) =>
+      [k.top, k.bottom, k.topColor, k.bottomColor].join('/');
+    const approved = new Set(STREETWEAR.map(key)), seen = new Set<string>();
+    expect(approved.size).toBe(16);
+    let other = 0;
+    for (let seed = 0; seed < 600; seed++) {
+      const who = { seed, kind: 'civ', at: { district: 'projects' as const, hour: seed % 24 } };
+      const k = lookFor({ ...who, first: 'Leon' });
+      if (approved.has(key(k))) {
+        seen.add(key(k));
+        expect(k.prop).toBe('phone');
+        expect(riderLook(k, 0).hat).toBe('helmet');
+        expect(wear(k, { top: 'uniform', hat: 'police' })).toMatchObject({ top: 'uniform', hat: 'police', print: 'plain' });
+      } else other++;
+      expect(approved.has(key(lookFor({ ...who, first: 'Rosa' })))).toBe(false);
+      expect(approved.has(key(lookFor({ ...who, first: 'Leon', at: { dress: ['street'] } })))).toBe(false);
+    }
+    expect(seen).toEqual(approved);
+    expect(other).toBeGreaterThan(0);
+  });
+
   it('fit a helmet only on motorcycles and leave the saved outfit alone', () => {
     const original = wear(lookFor({ seed: 27, kind: 'civ' }), { hat: 'cap', top: 'jacket' });
     const saved = structuredClone(original);
