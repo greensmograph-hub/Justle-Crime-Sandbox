@@ -1,0 +1,86 @@
+// Commented template for a new Justle scenario (format version 1).
+// Copy this to src/scenarios/<your-id>.json, remove comments, and run `npm run check:scenarios`.
+{
+  // Points editors to the JSON Schema for autocomplete and inline validation.
+  "$schema": "../scenario.schema.json",
+  "formatVersion": 1,
+
+  // Unique lowercase id (letters, numbers, hyphens).
+  "id": "my-scenario",
+  // Title shown in New game, HUD messages, and the end screen.
+  "title": "My Scenario",
+  // One-line hook shown under the title in the New game picker.
+  "note": "Short one-line pitch",
+  // Story blurb shown before starting.
+  "blurb": "Why the player is doing this, in one or two crisp sentences.",
+  // How the scenario plays (remember the city stays open afterwards).
+  "brief": "How the run works, and that the city is still yours once the goals are met.",
+  // Plain-English list of what the player starts with.
+  "kit": "$1,000 in your pocket, a shop that buys, and one person ready to work for you.",
+
+  // Expected days for a good run (informational, not a hard limit).
+  "parDays": 10,
+
+  // Starting resources, equipment, contacts, and street placement.
+  "start": {
+    "cash": 1000,
+    "bank": 0,
+    "rivals": 0,            // 0 = Quiet, 1 = Normal, 2 = Ruthless
+    "hour": 9,              // Optional starting hour (0-23)
+    "items": {
+      "bag": { "snacks": 4 },
+      "home": { "soil": 4 }
+    },
+    "furniture": [
+      { "kind": "bagger", "at": "home" }
+    ],
+    "vehicles": [
+      { "kind": "bicycle", "grade": 0, "at": "homeKerb", "fit": { "frame": 2, "basket": true } }
+    ],
+    "shops": [
+      { "count": 2, "kinds": ["corner", "diner"], "near": "home", "trust": "deal", "excludeStraight": true }
+    ],
+    "people": [
+      { "count": 1, "role": "street", "near": "home", "trust": "hire" }
+    ],
+    "place": {
+      "at": "home",
+      "waypoint": { "shopKind": "garden", "label": "Garden supply" }
+    }
+  },
+
+  // Optional one-shot changes to the city before day 1 begins.
+  "cityChanges": [],
+
+  // Ordered goals. Reaching the last one wins the run.
+  "goals": [
+    {
+      "id": "first-goal",
+      "text": "Sell $2,000 of weed",
+      "summary": "Sell $2,000 of weed",
+      "when": { "type": "statAtLeast", "stat": "weedCash", "value": 2000 },
+      "progress": { "type": "stat", "stat": "weedCash", "format": "money", "suffix": " so far" },
+      "endLine": "you sold $2,000 of weed"
+    }
+  ],
+
+  // Optional ways to lose the run.
+  "loseWhen": [],
+
+  // Story calls/scenes that fire once when their `when` condition is true.
+  "beats": [
+    {
+      "id": "open",
+      "from": "{cousin}, from the bar",
+      "text": "\"Time to get moving. Bring me whatever you grow.\""
+    }
+  ],
+
+  // Optional temporary or repeating world events (see SCENARIOS.md).
+  "events": [],
+
+  // Paragraphs shown on the end screen (strings or { when, text } objects).
+  "closing": [
+    "{cousin} pours two glasses and slides one across the bar. You did what you set out to do."
+  ]
+}

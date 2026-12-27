@@ -1,6 +1,7 @@
 /** The screen at the end of a goal or of a story: how it went, what was done on the way, and where to go next. */
-import { endLine, offered, runName } from '../game/scenarios';
+import { endLine, runName } from '../game/scenarios';
 import { nextScene, plotOf, type Scene } from '../sim/plot';
+import { scenarioDefOf } from '../sim/scenarioRegistry';
 import type { Game } from '../game/game';
 import { runRecord } from '../sim/record';
 import { runOver } from '../sim/endings';
@@ -15,7 +16,7 @@ export function finaleView(sim: Sim, f: Finale): View {
   return { title: f.title, tone: f.tone ?? 'cash', skin: 'finale', close: f.close ?? 'Keep playing', rows: [{ total: f.line, tone: f.tone ?? 'cash' }, ...(f.story ?? []).map(p => ({ p })), { h: 'What you did', tone: 'goal' }, { pairs: record }, { row: f.buttons }] };
 }
 export function showScenarioEnd(g: Game, panel: Panel, mainMenu: () => void) {
-  const sim = g.sim, run = sim.state.x.scenario, s = offered(run.id);
+  const sim = g.sim, run = sim.state.x.scenario, s = scenarioDefOf(run.id, run.length);
   run.show = false;
   if (!s) return;
   const line = endLine(sim), lost = !!run.lost;

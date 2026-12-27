@@ -1,0 +1,111 @@
+{
+  "$schema": "./scenario.schema.json",
+  "formatVersion": 1,
+  "id": "new-blood",
+  "title": "New Blood",
+  "note": "One planter, a little cash and a goal",
+  "blurb": "The gang that ran your neighborhood was locked up overnight. Everybody wants what they left, and nobody has heard of you yet.",
+  "brief": "One planter at home, a little cash and a few people who will deal with you. Grow it into an operation, any way you like. The city is still yours to play once your goals are met.",
+  "kit": "$800 in your pocket, a half-grown planter, a bagging table, supplies for the next crop, a hand truck by the door, an old bicycle with a basket, three shops that will buy (your cousin's bar is one) and two people ready to work for you.",
+  "group": {
+    "id": "weed",
+    "name": "Grow house",
+    "note": "One planter, a little cash and a goal"
+  },
+  "length": "medium",
+  "parDays": 35,
+  "legacy": {
+    "id": "weed",
+    "length": "medium",
+    "firstGoalWas": 3000
+  },
+  "start": {
+    "cash": 800,
+    "bank": 0,
+    "rivals": 0,
+    "pestsClearDays": 4,
+    "furniture": [
+      { "kind": "bagger", "at": "home" }
+    ],
+    "vehicles": [
+      { "kind": "handtruck", "at": "homeDoor" },
+      { "kind": "bicycle", "grade": 0, "at": "homeKerb", "fit": { "frame": 5, "basket": true } }
+    ],
+    "shops": [
+      {
+        "count": 2,
+        "kinds": ["corner", "laundry", "barber", "diner"],
+        "near": "home",
+        "trust": "deal",
+        "excludeStraight": true
+      }
+    ],
+    "people": [
+      { "count": 2, "role": "street", "near": "home", "trust": "hire" }
+    ],
+    "place": {
+      "at": "home",
+      "face": "planter",
+      "waypoint": { "shopKind": "garden", "label": "Garden supply: soil, seeds, water" }
+    }
+  },
+  "cityChanges": [
+    { "type": "lockUpGang", "which": "nearestHome", "saveAs": "locked" }
+  ],
+  "goals": [
+    {
+      "id": "sell-weed",
+      "text": "Sell $5,000 of weed",
+      "summary": "Sell $5,000 of weed",
+      "when": { "type": "statAtLeast", "stat": "weedCash", "value": 5000, "useLegacyWant": true },
+      "progress": { "type": "stat", "stat": "weedCash", "format": "money", "suffix": " so far" },
+      "onComplete": [
+        { "type": "addWaypoint", "target": "nearestCrew", "label": "A corner crew", "onlyIfNoBackedCrew": true }
+      ]
+    },
+    {
+      "id": "small-gang",
+      "text": "Raise a street crew to a small gang",
+      "summary": "raise a street crew into a small gang",
+      "when": {
+        "any": [
+          { "type": "hasBackedCrew", "minStage": 2, "standing": "with" },
+          { "type": "warActive" },
+          { "type": "warEnded" }
+        ]
+      },
+      "progress": { "type": "crewRaising" },
+      "endLine": "you raised a small gang"
+    }
+  ],
+  "loseWhen": [],
+  "beats": [
+    {
+      "id": "open",
+      "from": "The morning news",
+      "text": "Police and federal agents took {gang.locked} in one night, every one of them. Their shops opened this morning with nobody to pay. Somebody will move in. It might as well be you."
+    },
+    {
+      "id": "word",
+      "when": { "type": "goalsReached", "count": 1 },
+      "from": "{cousin}, from the bar",
+      "text": "\"People are asking who you are. That empty ground won't stay empty. You need people on a corner. Find a crew that's hungry, and feed them.\""
+    },
+    {
+      "id": "backed",
+      "when": { "type": "hasBackedCrew", "minStage": 0 },
+      "from": "A voice you don't know",
+      "text": "\"So you're the new blood. We had our eye on those blocks. Keep your little friends polite.\""
+    },
+    {
+      "id": "name",
+      "when": { "type": "hasBackedCrew", "minStage": 1 },
+      "from": "{cousin}, from the bar",
+      "text": "\"They've got a name now, your people. Heard it twice today. Once from a cop.\""
+    }
+  ],
+  "closing": [
+    "Where {gang.locked} stood, your people stand. The shopkeepers have learned the new name without being told twice.",
+    "Nobody calls you new anymore."
+  ]
+}

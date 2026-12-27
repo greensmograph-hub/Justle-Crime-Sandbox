@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:scenarios": "node scripts/check-scenarios.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

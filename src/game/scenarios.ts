@@ -1,93 +1,366 @@
 /**
- * The scenarios on offer in the new game steps: a set start and goals in an ordinary game, which carries on once they are
- * met. Each takes its set-up and first goal from the test tour's scenario of the same id, so the two stay balanced alike.
- * A longer game goes on to the goals in sim/lengths.ts. To offer another, add it to OFFERED.
+ * Scenarios offered in the New game steps, loaded from JSON files in src/scenarios/.
+ * Supports both grouped multi-length scenarios (like Grow house) and standalone JSON scenarios.
  */
 import { money } from '../core/money';
-import { lotPoint } from '../world/city';
-import { LATER, LENGTHS, warLost, type Length } from '../sim/lengths';
+import { dist2 } from '../core/rng';
+import { lotPoint, outwardYaw } from '../world/city';
+import { giveWeapon } from '../sim/arms';
+import { add as addBicycle } from '../sim/bicycles';
+import type { Length } from '../sim/lengths';
 import type { Level } from '../sim/options';
+import { applyOneShotEffect, evalCondition, formatGoalProgress, renderText, resolvePlaceLot } from '../sim/scenarioBlocks';
+import { eventGoalOverride } from '../sim/scenarioEvents';
+import { MENU_SCENARIOS, menuScenarioOf, scenarioDefOf, type MenuScenarioEntry } from '../sim/scenarioRegistry';
+import type { ScenarioFile, ScenarioGoal } from '../sim/scenarioTypes';
 import type { Sim } from '../sim/sim';
-import { aftermath } from '../sim/war';
-import { PLOTS, plotOf } from '../sim/plot';
-import { scenarioOf } from '../tour/scenarios';
-import type { Game } from './game';
+import { isStraight } from '../sim/straight';
 import { cousin } from '../sim/story';
+import { atHome } from '../tour/checks';
+import { face, front, furnish, home, own, owner, shops } from '../tour/stage';
+import { standOne } from './dolly';
+import type { Game } from './game';
 
-const tour = (id: string) => scenarioOf(id)!;
-export const OFFERED = [
-  {
-    id: 'weed', name: 'Grow house', note: 'One planter, a little cash and a goal',
-    brief: 'One planter at home, a little cash and a few people who will deal with you. Grow it into an operation, any way you like. The city is still yours to play once your goals are met.',
-    kit: '$800 in your pocket, a half-grown planter, a bagging table, supplies for the next crop, a hand truck by the door, an old bicycle with a basket, three shops that will buy (your cousin\'s bar is one) and two people ready to work for you.',
-    cash: 800, rivals: 0 as Level,
-  },
-] as const;
+export interface OfferedScenario {
+  id: string;
+  name: string;
+  note: string;
+  brief: string;
+  kit: string;
+  cash: number;
+  bank: number;
+  rivals: Level;
+  entry: MenuScenarioEntry;
+}
+
+export const OFFERED: OfferedScenario[] = MENU_SCENARIOS.map(entry => {
+  const first = entry.variants[0];
+  return {
+    id: entry.id,
+    name: entry.name,
+    note: entry.note,
+    brief: first.brief,
+    kit: first.kit,
+    cash: first.start.cash,
+    bank: first.start.bank ?? 0,
+    rivals: (first.start.rivals ?? 0) as Level,
+    entry,
+  };
+});
+
 export const offered = (id: string) => OFFERED.find(s => s.id === id);
 
-/** The first goal before it was raised, for games begun then. */
-const FIRST_GOAL_WAS = 3000;
-/** Makes a new game into this scenario: what is true of the city. Call before the street is built. */
-export function setUpScenario(sim: Sim, id: string, length: Length = 'quick') {
-  if (!offered(id)) return;
-  tour(id).start.sim?.(sim);
-  sim.state.x.scenario = { id, from: sim.now(), won: 0, length, want: tour(id).goal.want, done: 0, told: {}, kin: cousin(sim)?.first };
-  PLOTS[id]?.[length].setup?.(sim);
-}
-/** A run's name: its story's, or the scenario's for a game begun before there were stories. */
-export const runName = (sim: Sim) => (sim.state.x.scenario.told && plotOf(sim)?.title) || offered(sim.state.x.scenario.id)!.name;
-/** And what is on the street: where the player stands and what is waiting outside. */
-export function setScenarioStreet(g: Game) {
-  const id = g.sim.state.x.scenario.id;
-  if (offered(id)) { tour(id).start.place(g); g.sim.feed.length = 0; }
+/** First goal's numeric target, if it is a `statAtLeast` condition. */
+function firstGoalTarget(def: ScenarioFile): number | undefined {
+  const g = def.goals[0];
+  if (!g) return undefined;
+  if ('type' in g.when && g.when.type === 'statAtLeast') return g.when.value;
+  return undefined;
 }
 
-export const firstGoal = (id: string) => `Sell ${money(tour(id).goal.want)} of weed`;
-/** What a length asks for, in one line, for the new game steps. */
-export const goalLine = (id: string, length: Length) => `${firstGoal(id)}${LENGTHS[length].after}`;
-const lengthOf = (sim: Sim): Length => sim.state.x.scenario.length ?? 'quick';
-const wantOf = (sim: Sim) => sim.state.x.scenario.want ?? FIRST_GOAL_WAS;
-/** The goal being worked on: its words, whether it is met and what to do about it. */
-function current(sim: Sim) {
-  const run = sim.state.x.scenario, done = run.done ?? 0;
-  if (done) return LATER[done - 1];
-  const { goal } = tour(run.id), want = wantOf(sim);
-  return { text: `Sell ${money(want)} of weed`, met: () => goal.have(sim) >= want, hint: () => `${goal.show(goal.have(sim))} so far` };
+function resolveDef(sim: Sim): ScenarioFile | undefined {
+  const run = sim.state.x.scenario;
+  return scenarioDefOf(run.id, run.length);
 }
+
+/** Makes a new game into this scenario: what is true of the city. Call before the street is built. */
+export function setUpScenario(sim: Sim, id: string, length?: Length) {
+  if (!id) return;
+  const def = scenarioDefOf(id, length);
+  if (!def) return;
+  const st = def.start;
+
+  if (st.bank !== undefined) sim.state.bank = st.bank;
+  if (st.hour !== undefined) sim.state.hour = st.hour;
+  if (st.pestsClearDays !== undefined) sim.state.x.pests.clear[sim.city.home] = sim.state.day + st.pestsClearDays;
+
+  // Items
+  if (st.items?.bag) {
+    for (const [k, n] of Object.entries(st.items.bag)) {
+      if (n) sim.state.bag[k as keyof typeof sim.state.bag] = (sim.state.bag[k as keyof typeof sim.state.bag] ?? 0) + n;
+    }
+  }
+  if (st.items?.home) {
+    const h = sim.bizAt(sim.city.home);
+    if (h) {
+      for (const [k, n] of Object.entries(st.items.home)) {
+        if (n) h.store[k as keyof typeof h.store] = (h.store[k as keyof typeof h.store] ?? 0) + n;
+      }
+    }
+  }
+
+  // Weapons
+  for (const w of st.weapons ?? []) giveWeapon(sim, w.id, w.ammo ?? 0);
+
+  // Shops (owned or trusted)
+  let ownedShopLot: number | undefined;
+  for (const grp of st.shops ?? []) {
+    const matches = shops(sim, (b, k) => {
+      if (!grp.kinds.includes(k)) return false;
+      if (b.status !== 'free') return false;
+      if (grp.excludeStraight && isStraight(sim, b)) return false;
+      if (grp.trust === 'deal' && owner(sim, b).rel >= 8) return false;
+      return true;
+    }).slice(0, grp.count);
+    for (const b of matches) {
+      if (grp.owned) {
+        own(sim, b);
+        b.closedUntil = 0;
+        ownedShopLot ??= b.lot;
+      } else if (grp.trust) {
+        const p = owner(sim, b);
+        p.rel = sim.trustFor(grp.trust, p) + 2;
+        p.met = true;
+      }
+    }
+  }
+
+  // Furniture
+  for (const f of st.furniture ?? []) {
+    const lot = f.at === 'ownedShop' && ownedShopLot !== undefined ? ownedShopLot : sim.city.home;
+    const placed = furnish(sim, lot, f.kind);
+    if (placed) {
+      if (f.done !== undefined) placed.done = f.done;
+      if (f.left !== undefined) placed.left = f.left;
+    }
+  }
+
+  // People ready to work for you
+  if (st.people?.length) {
+    const at = lotPoint(home(sim), 0);
+    const gap = (lot: number) => {
+      const q = lotPoint(sim.city.lots[lot], 0);
+      return (q.x - at.x) ** 2 + (q.z - at.z) ** 2;
+    };
+    const taken = new Set<number>();
+    for (const grp of st.people) {
+      const list = sim.state.people
+        .filter(q => q.job === grp.role && !q.crew && q.lot < 1000 && !taken.has(q.id))
+        .sort((a, b) => gap(a.lot) - gap(b.lot))
+        .slice(0, grp.count);
+      for (const p of list) {
+        taken.add(p.id);
+        if (grp.trust) { p.rel = sim.trustFor(grp.trust, p) + 2; p.met = true; }
+        if (grp.assign) sim.assign(p, grp.assign, ownedShopLot ?? sim.city.home);
+      }
+    }
+  }
+
+  const useLegacyId = !!def.legacy && id === def.legacy.id;
+  sim.state.x.scenario = {
+    id: useLegacyId ? def.legacy!.id : def.id,
+    from: sim.now(),
+    won: 0,
+    length: useLegacyId ? def.legacy!.length : def.length,
+    want: firstGoalTarget(def),
+    done: 0,
+    told: {},
+    kin: cousin(sim)?.first,
+  };
+
+  for (const ef of def.cityChanges ?? []) applyOneShotEffect(sim, ef);
+}
+
+/** A run's name: its story's, or the group/scenario name for a game begun before there were stories. */
+export const runName = (sim: Sim) => {
+  const run = sim.state.x.scenario;
+  const def = resolveDef(sim);
+  if (!def) return run.id;
+  if (!run.told && def.group) return def.group.name;
+  return def.title;
+};
+
+/** And what is on the street: where the player stands and what is waiting outside. */
+export function setScenarioStreet(g: Game) {
+  const def = resolveDef(g.sim);
+  if (!def) return;
+  const st = def.start;
+  if (st.place?.at === 'home') {
+    atHome(g);
+    if (st.place.face) {
+      const f = g.sim.state.furn.find(q => q.kind === st.place!.face && q.lot === g.city.home);
+      if (f) face(g, g.furnPoint(f));
+    }
+  }
+  for (const v of st.vehicles ?? []) {
+    if (v.kind === 'handtruck') {
+      const p = g.player, side = 1.2, out = 2.2, c = Math.cos(p.yaw), n = Math.sin(p.yaw);
+      standOne(g, p.x + c * side - n * out, p.z - n * side - c * out, p.y, p.yaw + 0.5);
+    } else if (v.kind === 'bicycle') {
+      const kerb = front(home(g.sim), 2.6, 3);
+      addBicycle(g.sim, {
+        grade: v.grade ?? 0,
+        x: kerb.x,
+        z: kerb.z,
+        yaw: outwardYaw(home(g.sim)) + Math.PI / 2,
+        fit: { frame: 5, ...v.fit },
+      });
+    } else if (v.kind === 'car') {
+      const h = lotPoint(home(g.sim), 0);
+      const parked = g.city.parked.filter(q => !q.kind).sort((a, b) => dist2(a.x, a.z, h.x, h.z) - dist2(b.x, b.z, h.x, h.z))[0];
+      if (parked) {
+        g.sim.state.x.needs.ride = { kind: (v.carKind as 'hatch') ?? 'hatch', color: 3, damage: 0, x: parked.x, z: parked.z, yaw: parked.yaw };
+      }
+    }
+  }
+  if (st.place?.waypoint) {
+    const target = shops(g.sim, (_, k) => k === st.place!.waypoint!.shopKind)[0];
+    if (target) g.waypoint = { ...lotPoint(g.sim.lot(target), 0), label: st.place.waypoint.label };
+  }
+  g.sim.feed.length = 0;
+}
+
+/** Goal summary line for the New game steps. */
+export function goalLine(id: string, length?: Length): string {
+  const def = scenarioDefOf(id, length);
+  if (!def) return '';
+  if (def.goals.length === 1) return def.goals[0].summary ?? def.goals[0].text;
+  return def.goals.map((g, i) => {
+    const s = g.summary ?? g.text;
+    return i === 0 ? s : s[0].toLowerCase() + s.slice(1);
+  }).join(', then ');
+}
+
+export function firstGoal(id: string): string {
+  const def = scenarioDefOf(id, 'quick') ?? menuScenarioOf(id)?.variants[0];
+  return def?.goals[0]?.summary ?? def?.goals[0]?.text ?? '';
+}
+
+function wantOf(sim: Sim, def: ScenarioFile): number {
+  const run = sim.state.x.scenario;
+  return run.want ?? def.legacy?.firstGoalWas ?? firstGoalTarget(def) ?? 0;
+}
+
+function goalMet(sim: Sim, def: ScenarioFile, goal: ScenarioGoal, idx: number): boolean {
+  const mod = eventGoalOverride(sim, goal.id);
+  if ((mod.targetMultiplier !== 1 || mod.targetDelta !== 0) && 'type' in goal.when && goal.when.type === 'statAtLeast') {
+    const base = goal.when.useLegacyWant ? wantOf(sim, def) : goal.when.value;
+    const adjusted = Math.max(1, Math.round(base * mod.targetMultiplier + mod.targetDelta));
+    return (sim.state.stats[goal.when.stat] ?? 0) >= adjusted;
+  }
+  if (idx === 0 && 'type' in goal.when && goal.when.type === 'statAtLeast' && goal.when.useLegacyWant) {
+    return (sim.state.stats[goal.when.stat] ?? 0) >= wantOf(sim, def);
+  }
+  return evalCondition(sim, goal.when);
+}
+
+function goalDisplay(sim: Sim, def: ScenarioFile, goal: ScenarioGoal, idx: number): { text: string; hint: string } {
+  const mod = eventGoalOverride(sim, goal.id);
+  let text = mod.overrideText ? renderText(sim, mod.overrideText, { title: def.title }) : renderText(sim, goal.text, { title: def.title, goalWant: wantOf(sim, def) });
+  // Preserve legacy $3,000 display for pre-raise saves on goal 0.
+  if (idx === 0 && !mod.overrideText && 'type' in goal.when && goal.when.type === 'statAtLeast' && goal.when.useLegacyWant) {
+    const w = wantOf(sim, def);
+    if (w !== goal.when.value) text = text.replace(money(goal.when.value), money(w));
+  }
+  const hint = mod.overrideHint ? renderText(sim, mod.overrideHint, { title: def.title }) : formatGoalProgress(sim, goal.progress);
+  return { text, hint };
+}
+
 /** The goal to show on screen, while one is still to be met. */
 export function scenarioGoal(sim: Sim): { text: string; hint: string } | null {
   const run = sim.state.x.scenario;
-  if (!offered(run.id) || run.won || run.lost) return null;
-  const now = current(sim);
-  return { text: now.text, hint: now.hint(sim) };
+  const def = resolveDef(sim);
+  if (!def || run.won || run.lost) return null;
+  const idx = run.done ?? 0;
+  const goal = def.goals[idx];
+  if (!goal) return null;
+  return goalDisplay(sim, def, goal, idx);
 }
+
 /** Moves on as goals are met, saying so once. 'next' when a new goal has come up, 'end' when the run is over. */
 export function watchScenario(sim: Sim): 'next' | 'end' | null {
-  const run = sim.state.x.scenario, s = offered(run.id);
-  if (!s || run.won || run.lost) return null;
-  const goals = LENGTHS[lengthOf(sim)].goals, day = () => Math.floor((sim.now() - run.from) / 24) + 1;
+  const run = sim.state.x.scenario;
+  const def = resolveDef(sim);
+  if (!def || run.won || run.lost) return null;
+  const total = def.goals.length;
+  const day = () => Math.floor((sim.now() - run.from) / 24) + 1;
   let moved = false;
-  while ((run.done ?? 0) < goals && current(sim).met(sim)) { run.done = (run.done ?? 0) + 1; moved = true; }
-  if (run.done === goals) {
-    run.won = day(); run.show = true;
+
+  while ((run.done ?? 0) < total && goalMet(sim, def, def.goals[run.done ?? 0], run.done ?? 0)) {
+    const completed = def.goals[run.done ?? 0];
+    run.done = (run.done ?? 0) + 1;
+    run.goalDoneAt ??= {};
+    run.goalDoneAt[completed.id] = sim.now();
+    for (const ef of completed.onComplete ?? []) applyOneShotEffect(sim, ef);
+    moved = true;
+  }
+
+  if (run.done === total) {
+    run.won = day();
+    run.show = true;
     sim.say(`${runName(sim)} complete: ${endLine(sim)}. The city is still yours. Carry on.`, 'good');
     return 'end';
   }
-  if (goals === 3 && warLost(sim)) { run.lost = day(); run.show = true; sim.say(`${runName(sim)}: the war is lost, and with it the run. The city is still yours to play.`, 'bad'); return 'end'; }
-  if (moved) sim.say(`Next goal: ${current(sim).text.toLowerCase()}`, 'good');
+
+  for (const rule of def.loseWhen ?? []) {
+    if (evalCondition(sim, rule.when)) {
+      run.lost = day();
+      run.show = true;
+      const ctx = { title: runName(sim), day: run.lost };
+      run.loseEndLine = renderText(sim, rule.endLine, ctx);
+      sim.say(renderText(sim, rule.say, ctx), 'bad');
+      return 'end';
+    }
+  }
+
+  if (moved) {
+    const next = goalDisplay(sim, def, def.goals[run.done!], run.done!);
+    sim.say(`Next goal: ${next.text.toLowerCase()}`, 'good');
+  }
   return moved ? 'next' : null;
 }
+
 /** How a finished run went, to follow its name. */
 export function endLine(sim: Sim): string {
   const run = sim.state.x.scenario;
-  if (run.lost) return `the war for the city was lost on day ${run.lost}`;
-  const what = { quick: `you sold ${money(wantOf(sim))} of weed`, medium: 'you raised a small gang', full: aftermath(sim)?.outcome === 'settled' ? 'you forced a settlement in the war for the city' : 'you won the war for the city' }[lengthOf(sim)];
-  return `${what} by day ${run.won}`;
+  const def = resolveDef(sim);
+  if (run.lost) {
+    if (run.loseEndLine) return run.loseEndLine;
+    const rule = def?.loseWhen?.[0];
+    return rule ? renderText(sim, rule.endLine, { title: runName(sim), day: run.lost }) : `the run was lost on day ${run.lost}`;
+  }
+  const last = def?.goals[def.goals.length - 1];
+  const ctx = { title: runName(sim), day: run.won, goalWant: def ? wantOf(sim, def) : run.want };
+  if (last) {
+    for (const alt of last.endLineIf ?? []) {
+      if (evalCondition(sim, alt.when)) return `${renderText(sim, alt.text, ctx)} by day ${run.won}`;
+    }
+    if (last.endLine) return `${renderText(sim, last.endLine, ctx)} by day ${run.won}`;
+  }
+  return `you finished on day ${run.won}`;
 }
-/** Marks the nearest corner crew on the map, when a new goal is to back one and none is yet. */
+
+/** Applies waypoints queued by scenario effects (such as marking the nearest corner crew after Goal 1). */
 export function pointTheWay(g: Game) {
   const s = g.sim.state;
-  if ((s.x.scenario.done ?? 0) !== 1 || s.x.scenario.won || Object.keys(s.x.rise.crews).length) return;
-  const at = g.player, spots = s.x.rivals.crews.filter(c => !c.hustle && c.state === 'here').map(c => lotPoint(g.city.lots[c.lot], 2)).sort((a, b) => (a.x - at.x) ** 2 + (a.z - at.z) ** 2 - ((b.x - at.x) ** 2 + (b.z - at.z) ** 2));
+  const r = s.x.scenario;
+  if (r.pendingWaypoints?.length) {
+    while (r.pendingWaypoints.length) {
+      const wp = r.pendingWaypoints.shift()!;
+      if (wp.onlyIfNoBackedCrew && Object.keys(s.x.rise.crews).length) continue;
+      if (wp.target === 'nearestCrew') {
+        const at = g.player;
+        const spots = s.x.rivals.crews
+          .filter(c => !c.hustle && c.state === 'here')
+          .map(c => lotPoint(g.city.lots[c.lot], 2))
+          .sort((a, b) => (a.x - at.x) ** 2 + (a.z - at.z) ** 2 - ((b.x - at.x) ** 2 + (b.z - at.z) ** 2));
+        if (spots[0]) g.waypoint = { ...spots[0], label: wp.label };
+      } else if (wp.target === 'shopKind' && wp.shopKind) {
+        const target = shops(g.sim, (_, k) => k === wp.shopKind)[0];
+        if (target) g.waypoint = { ...lotPoint(g.sim.lot(target), 0), label: wp.label };
+      } else if (wp.target === 'place' && wp.placeKey) {
+        const lot = resolvePlaceLot(g.sim, wp.placeKey);
+        if (lot !== undefined) g.waypoint = { ...lotPoint(g.city.lots[lot], 0), label: wp.label };
+      }
+    }
+    return;
+  }
+  // Legacy fallback for mid-run saves without queued waypoints
+  if ((r.done ?? 0) !== 1 || r.won || Object.keys(s.x.rise.crews).length) return;
+  const at = g.player;
+  const spots = s.x.rivals.crews
+    .filter(c => !c.hustle && c.state === 'here')
+    .map(c => lotPoint(g.city.lots[c.lot], 2))
+    .sort((a, b) => (a.x - at.x) ** 2 + (a.z - at.z) ** 2 - ((b.x - at.x) ** 2 + (b.z - at.z) ** 2));
   if (spots[0]) g.waypoint = { ...spots[0], label: 'A corner crew' };
 }

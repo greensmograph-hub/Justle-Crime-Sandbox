@@ -6,6 +6,7 @@ import { bossOf, breakDeals, dealWith, fighting, low, outfitOf, person, posts, s
 import { backed } from './rise';
 import type { Sim } from './sim';
 import { onDeed, warNow } from './war';
+import { eventBossOpinion } from './scenarioEvents';
 
 /**
  * What each gang's boss makes of the player: an opinion with its reasons, how scared they are, and the move they make when the
@@ -82,6 +83,7 @@ export function opinion(sim: Sim, g: Gang): Opinion {
   if (dealWith(sim, g, 'pact')) add('You are fighting side by side', 25); else if (dealWith(sim, g, 'peace')) add('You are at peace', 10); else if (dealWith(sim, g, 'turf')) add('You keep your distance', 6);
   add('Still sore at you', -Math.round(Math.max(0, sim.state.hostility[g] - 30) / 3));
   if (holding(sim, g)) add('You are holding something over them', -15);
+  for (const r of eventBossOpinion(sim, g).reasons) add(r.why, r.n);
   reasons.sort((a, b) => Math.abs(b.n) - Math.abs(a.n));
   return { total: clamp(reasons.reduce((n, r) => n + r.n, 0), -100, 100), reasons };
 }
