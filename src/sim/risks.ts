@@ -8,7 +8,7 @@ import { money } from '../core/money';
 import { onLot, lotOf } from '../world/city';
 import { levelAt, placeLevel } from '../world/interior';
 import { SCHEDULE, nightWatch } from './schedule';
-import { loseCash, onFloor, onRacks } from './cash';
+import { loseCash, onFloor } from './cash';
 import { stealEnvelopes, tillOf } from './fronts';
 import { FURN, ITEMS, ITEM_KEYS, RISK, spoken, type FurnKind, type Item } from './data';
 import { evidence } from './feds';
@@ -126,7 +126,7 @@ const stashed = (sim: Sim, lot: number) => {
   return sim.state.crates.filter(c => c.item && c.item !== 'cash' && ITEMS[c.item].illegal && ITEMS[c.item].price > 0 && onLot(l, c.x, c.z) && levelAt(c.y) === n);
 };
 /** What burglars could carry off right now: anything that is not locked in a safe. */
-export const loot = (sim: Sim, b: Biz) => onFloor(sim, b.lot) + onRacks(sim, b.lot) + Math.max(0, tillOf(sim, b.lot)) + ITEM_KEYS.reduce((n, k) => n + (ITEMS[k].illegal ? b.store[k] * ITEMS[k].price : 0), 0) + stashed(sim, b.lot).reduce((n, c) => n + c.n * ITEMS[c.item!].price, 0);
+export const loot = (sim: Sim, b: Biz) => onFloor(sim, b.lot) + Math.max(0, tillOf(sim, b.lot)) + ITEM_KEYS.reduce((n, k) => n + (ITEMS[k].illegal ? b.store[k] * ITEMS[k].price : 0), 0) + stashed(sim, b.lot).reduce((n, c) => n + c.n * ITEMS[c.item!].price, 0);
 /** Burglars come at night, so it is whoever works nights that keeps them away. A guard does it best, but anybody about is better than nobody. */
 export const burglaryChance = (sim: Sim, lot: number) => { const { guards, others } = nightWatch(sim, lot); return RISK.burgle * (has(sim, lot, 'camera') ? RISK.camera : 1) * (has(sim, lot, 'fobdoor') ? RISK.fob : 1) * RISK.guard ** Math.min(2, guards) * (others ? SCHEDULE.staffed : 1); };
 export function breakInHome(sim: Sim, b: Biz) {
