@@ -20,6 +20,7 @@ import { validateScenario } from '../src/sim/scenarioValidate';
 import { Sim } from '../src/sim/sim';
 import { PLAIN } from '../src/sim/story';
 import { extraCops } from '../src/sim/war';
+import { payFor } from '../src/sim/pests';
 import { supplierOut } from '../src/sim/wholesale';
 import { lotPoint } from '../src/world/city';
 import { street } from './street';
@@ -789,5 +790,108 @@ describe('scenario events, stacking, player choices, and save/load revert', () =
     expect(result.errors).toHaveLength(1);
     expect(result.errors[0].file).toContain('broken.json');
     expect(result.errors[0].message).toContain('invalid JSON');
+  });
+
+  // Second review item 1: forever and unmet "until" events end (with endEffects) when the run is won or lost
+  it('ends forever and unmet until events with their endEffects when the run ends', () => {
+    const debt = scenarioDefOf('the-debt')!;
+    const origEvents = debt.events;
+    debt.events = [
+      {
+        id: 'forever-ev',
+        title: 'Permanent crackdown',
+        start: { type: 'dayHour', day: 1, hour: 10 },
+        duration: { type: 'forever' },
+        effects: [{ type: 'extraPolice', cops: 2 }],
+        endEffects: [{ type: 'setFlag', flag: 'foreverEnded', value: true }],
+      },
+      {
+        id: 'until-ev',
+        title: 'Never-met until event',
+        start: { type: 'dayHour', day: 1, hour: 10 },
+        duration: { type: 'until', condition: { type: 'flagSet', flag: 'neverHappens' } },
+        effects: [{ type: 'extraPolice', cops: 3 }],
+        endEffects: [{ type: 'setFlag', flag: 'untilEnded', value: true }],
+      },
+    ];
+    try {
+      const s = buildGame('the-debt').sim;
+      s.state.day = 1;
+      s.state.hour = 10;
+      tickScenarioEventsHour(s);
+      expect(evalCondition(s, { type: 'eventActive', event: 'forever-ev' })).toBe(true);
+      expect(evalCondition(s, { type: 'eventActive', event: 'until-ev' })).toBe(true);
+      expect(extraCops(s)).toBe(5);
+
+      // Winning the run immediately ends both events and runs their endEffects
+      s.state.stats.weedCash = 5000;
+      expect(watchScenario(s)).toBe('end');
+      expect(evalCondition(s, { type: 'eventActive', event: 'forever-ev' })).toBe(false);
+      expect(evalCondition(s, { type: 'eventActive', event: 'until-ev' })).toBe(false);
+      expect(evalCondition(s, { type: 'flagSet', flag: 'foreverEnded' })).toBe(true);
+      expect(evalCondition(s, { type: 'flagSet', flag: 'untilEnded' })).toBe(true);
+      expect(extraCops(s)).toBe(0);
+    } finally {
+      debt.events = origEvents;
+    }
+  });
+
+  // Second review item 2: district-scoped jobPay and heatMultiplier never leak to other districts or un-located calls
+  it('does not leak district-scoped jobPay or heatMultiplier into other districts', () => {
+    const debt = scenarioDefOf('the-debt')!;
+    const origEvents = debt.events;
+    const s = buildGame('the-debt').sim;
+    const homeD = s.district(s.city.home);
+    const otherD = s.city.districts.findIndex((_, i) => i !== homeD);
+    const homeLot = s.state.biz.find(b => s.district(b.lot) === homeD && b.lot < 1000)!.lot;
+    const otherLot = s.state.biz.find(b => s.district(b.lot) === otherD && b.lot < 1000)!.lot;
+
+    const baseHomePay = payFor(s, homeLot);
+    const baseOtherPay = payFor(s, otherLot);
+
+    debt.events = [
+      {
+        id: 'home-only',
+        title: 'Home district blitz',
+        start: { type: 'dayHour', day: 1, hour: 8 },
+        duration: { type: 'days', days: 2 },
+        scope: { type: 'district', district: homeD },
+        effects: [
+          { type: 'jobPay', multiplier: 2.0 },
+          { type: 'extraPolice', heatMultiplier: 3.0 },
+        ],
+      },
+    ];
+    try {
+      s.state.x.scenario.events = [{ id: 'home-only', startedAt: 0, endsAt: 9999, scope: { kind: 'district', district: homeD, label: 'home' }, active: true }];
+
+      // jobPay applies to homeLot, NOT otherLot, and NOT un-located bend('job')
+      expect(payFor(s, homeLot)).toBeGreaterThan(baseHomePay);
+      expect(payFor(s, otherLot)).toBe(baseOtherPay);
+      expect(s.bend('job')).toBe(1);
+
+      // heatMultiplier applies to crime in homeD, NOT crime in otherD, and NOT un-located bend('heat')
+      s.state.heat.fill(0);
+      s.crime(homeD, 10);
+      s.crime(otherD, 10);
+      expect(s.state.heat[homeD]).toBeCloseTo(s.state.heat[otherD] * 3, 0);
+      expect(s.bend('heat')).toBe(1);
+    } finally {
+      debt.events = origEvents;
+    }
+  });
+
+  // Second review item 4: bossDeed accepts walkedOut, sided, and threatened from the bosses' meeting
+  it('validates and evaluates bossDeed for walkedOut, sided, and threatened', () => {
+    const base = unwrap(RAW_FILES['../src/scenarios/the-debt.json']) as ScenarioFile;
+    const s = buildGame('the-debt').sim;
+    for (const deed of ['walkedOut', 'sided', 'threatened'] as const) {
+      const copy = structuredClone(base);
+      copy.beats = [{ id: 'meeting-beat', from: 'Word on the street', text: 'Bosses remember.', when: { type: 'bossDeed', gang: 1, deed } }];
+      expect(validateScenario(copy, `deed-${deed}.json`)).toEqual([]);
+      expect(evalCondition(s, { type: 'bossDeed', gang: 1, deed })).toBe(false);
+      remember(s, 1, deed);
+      expect(evalCondition(s, { type: 'bossDeed', gang: 1, deed })).toBe(true);
+    }
   });
 });

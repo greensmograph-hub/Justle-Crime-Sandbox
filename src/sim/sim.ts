@@ -899,7 +899,7 @@ export class Sim {
     const target = rng.pick(near);
     const item = rng.pick((['soil', 'snacks', 'paper', 'weed', 'discs', 'sugar'] as Item[]).filter(k => !clean || !ITEMS[k].illegal)), n = item === 'soil' || item === 'paper' ? 2 : 8;
     const j: Job = { id: this.state.nextJob, giver: p.id, kind, target: kind === 'fetch' ? p.lot : target.lot, item: kind === 'deliver' ? 'parcel' : item, n: kind === 'deliver' ? 1 : n, pay: 0, due: this.now() + JOB.hours, done: false };
-    j.pay = Math.round((kind === 'fetch' ? n * ITEMS[item].price + 60 : kind === 'collect' ? 110 : 80) * this.bend('job', p));
+    j.pay = Math.round((kind === 'fetch' ? n * ITEMS[item].price + 60 : kind === 'collect' ? 110 : 80) * this.bend('job', p, p.lot));
     if (kind === 'collect') riskPay(this, j);
     return j;
   }
@@ -966,7 +966,8 @@ export class Sim {
   // ---------- police ----------
   /** Raises the heat of a district. `by` is whoever did it for the player, or the other side of the deal. */
   crime(district: number, amount: number, by?: Person) {
-    amount *= this.bend('heat', by);
+    const repLot = this.city.lots.find(l => this.city.corners[l.corner].district === district)?.id;
+    amount *= this.bend('heat', by, repLot);
     const bribed = this.state.bribedUntil[district] > this.now();
     this.state.heat[district] = clamp(this.state.heat[district] + amount * POLICE[this.options.police].heat * (policed(this.city, district) ? POLICING.heat : 1) * (bribed ? 0.4 : 1), 0, 100);
     onCrime(this, district, amount);

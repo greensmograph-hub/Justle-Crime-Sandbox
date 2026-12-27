@@ -10,7 +10,7 @@ import { add as addBicycle } from '../sim/bicycles';
 import type { Length } from '../sim/lengths';
 import type { Level } from '../sim/options';
 import { applyOneShotEffect, evalCondition, formatGoalProgress, renderText, resolvePlaceLot } from '../sim/scenarioBlocks';
-import { eventGoalOverride } from '../sim/scenarioEvents';
+import { endAllActiveEvents, eventGoalOverride } from '../sim/scenarioEvents';
 import { MENU_SCENARIOS, menuScenarioOf, scenarioDefOf, type MenuScenarioEntry } from '../sim/scenarioRegistry';
 import type { ScenarioFile, ScenarioGoal } from '../sim/scenarioTypes';
 import type { Sim } from '../sim/sim';
@@ -288,6 +288,7 @@ export function watchScenario(sim: Sim): 'next' | 'end' | null {
   if (run.done === total) {
     run.won = day();
     run.show = true;
+    endAllActiveEvents(sim);
     sim.say(`${runName(sim)} complete: ${endLine(sim)}. The city is still yours. Carry on.`, 'good');
     return 'end';
   }
@@ -296,6 +297,7 @@ export function watchScenario(sim: Sim): 'next' | 'end' | null {
     if (evalCondition(sim, rule.when)) {
       run.lost = day();
       run.show = true;
+      endAllActiveEvents(sim);
       const ctx = { title: runName(sim), day: run.lost };
       run.loseEndLine = renderText(sim, rule.endLine, ctx);
       sim.say(renderText(sim, rule.say, ctx), 'bad');

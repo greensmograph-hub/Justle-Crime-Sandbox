@@ -22,6 +22,7 @@ export const WEAPON_IDS: readonly WeaponId[] = [
 export const DEED_IDS: readonly Deed[] = [
   'killed', 'killedBoss', 'shop', 'robbed', 'police', 'broke', 'faithless', 'stoodUp',
   'kept', 'truce', 'gift', 'enemy', 'noise', 'spurned', 'sent', 'plotted',
+  'threatened', 'sided', 'walkedOut',
   'exposed', 'leaked', 'poached', 'collected', 'shookdown', 'undercut', 'eased',
 ];
 

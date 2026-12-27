@@ -97,7 +97,7 @@ Combine any conditions with:
 | `gangOpinionAtLeast` | `{ "type": "gangOpinionAtLeast", "gang": "any", "value": 20 }` | Boss opinion (`-100` to `100`) is `>= value` (`gang` can be saved key, `1`–`4`, or `"any"`). |
 | `gangOpinionAtMost` | `{ "type": "gangOpinionAtMost", "gang": 1, "value": -20 }` | Boss opinion is `<= value`. |
 | `gangHostilityAtLeast` | `{ "type": "gangHostilityAtLeast", "gang": "any", "value": 60 }` | Gang hostility (`0` to `100`) is `>= value`. |
-| `bossDeed` | `{ "type": "bossDeed", "gang": "any", "deed": "stoodUp" }` | Boss remembers a specific deed (e.g. `"stoodUp"` for a skipped meeting, `"spurned"` for a snubbed request, `"broke"`, `"kept"`, `"killed"`). |
+| `bossDeed` | `{ "type": "bossDeed", "gang": "any", "deed": "walkedOut" }` | Boss remembers a specific deed (e.g. `"stoodUp"` for standing up a one-on-one boss sit-down, `"spurned"` for ignoring a peace request, `"walkedOut"` / `"sided"` / `"threatened"` from the bosses' meeting, `"broke"`, `"kept"`, `"killed"`). Note: skipping the big meeting altogether records no deed. |
 | `cornersHeldAtLeast` | `{ "type": "cornersHeldAtLeast", "count": 4 }` | Player controls at least `count` corners. |
 | `warActive` | `{ "type": "warActive", "minDays": 1 }` | City war is active (optionally for at least `minDays`). |
 | `warEnded` | `{ "type": "warEnded" }` | City war has ended (`aftermath` exists). |
@@ -163,7 +163,7 @@ Events change the city temporarily (or for the rest of the run) and **revert aut
 
 | Type | Example | What it changes while active |
 | --- | --- | --- |
-| `modifyPrice` | `{ "type": "modifyPrice", "items": ["weed"], "multiplier": 1.35, "side": "sell" }` | Scales sell prices everywhere the player sells (shops, corners, and hand-to-hand street sales) and/or buy prices in scope. |
+| `modifyPrice` | `{ "type": "modifyPrice", "items": ["weed"], "multiplier": 1.35, "side": "sell" }` | Scales sell prices at shops (including runners), corners (`cornerPrice`), and hand-to-hand street sales (`sellStreet`), and/or shop supply purchase prices (`side: "buy"` or `"both"`), within scope. Does not apply to Sparkle hand sales/residencies, hotel bulk orders, or air/rail shipments. |
 | `modifyDemand` | `{ "type": "modifyDemand", "items": ["weed"], "multiplier": 1.4 }` | Scales daily shop demand in scope. |
 | `supplyShortage` | `{ "type": "supplyShortage", "items": ["soil", "seeds"], "costMultiplier": 1.4 }` | Blocks shop/wholesaler restocking for `items` in scope and optionally raises shelf prices. |
 | `extraPolice` | `{ "type": "extraPolice", "cops": 2, "heatMultiplier": 1.25, "heatPerDay": 4 }` | Adds extra officers in scope, scales crime heat gain, and applies optional daily heat drift across all districts in scope. |

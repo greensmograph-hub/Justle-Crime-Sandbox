@@ -279,6 +279,25 @@ function endEvent(sim: Sim, sc: ScenarioFile, st: ActiveEventState, ev: Scenario
   deliverMessage(sim, sc, ev.onEnd, st.scope.label);
 }
 
+/** Ends every active event immediately (used when a scenario run is won or lost). */
+export function endAllActiveEvents(sim: Sim) {
+  const r = runOf(sim);
+  if (!r.id || !r.events?.length) return;
+  const sc = activeDef(sim);
+  r.eventLog ??= {};
+  for (const st of r.events) {
+    if (!st.active) continue;
+    const ev = sc?.events?.find(e => e.id === st.id);
+    if (!ev || !sc) {
+      st.active = false;
+      st.endedAt = sim.now();
+      continue;
+    }
+    const tracker = (r.eventLog[ev.id] ??= { count: 1 });
+    endEvent(sim, sc, st, ev, tracker);
+  }
+}
+
 /** Called every sim hour to advance warnings, starts, and ends of scenario events. */
 export function tickScenarioEventsHour(sim: Sim) {
   const r = runOf(sim);
@@ -287,9 +306,16 @@ export function tickScenarioEventsHour(sim: Sim) {
   if (!sc?.events?.length) return;
   r.events ??= [];
   r.eventLog ??= {};
+
+  // If the run is already over, end all remaining active events (including "forever" and "until") and do not start new ones.
+  if (r.won || r.lost) {
+    endAllActiveEvents(sim);
+    return;
+  }
+
   const now = sim.now();
 
-  // 1. Always check active events for expiration / end condition (even after the run is won or lost).
+  // 1. Check active events for expiration / end condition.
   for (const st of r.events) {
     if (!st.active) continue;
     const ev = sc.events.find(e => e.id === st.id);
@@ -299,9 +325,6 @@ export function tickScenarioEventsHour(sim: Sim) {
     const condMet = ev.duration.type === 'until' && evalCondition(sim, ev.duration.condition);
     if (expired || condMet) endEvent(sim, sc, st, ev, tracker);
   }
-
-  // Do not start new events or send warnings once the scenario run is over.
-  if (r.won || r.lost) return;
 
   // 2. Check scheduled / triggered events for warnings and starts
   for (const ev of sc.events) {
@@ -487,11 +510,15 @@ export function eventFootfallMult(sim: Sim, b: Biz): number {
   return clampMult(mult);
 }
 
-/** Feature `bend` hook for scenario events (`heat`, `nightlife`, `job`). */
+/** Feature `bend` hook for scenario events (`heat`, `nightlife`, `job`). Scoped events are skipped when no lot is given. */
 export function eventBend(sim: Sim, what: Bend, lot?: number): number {
   let mult = 1;
   for (const { state, def } of activePairs(sim)) {
-    if (lot !== undefined && !inScopeLot(sim, state.scope, lot)) continue;
+    if (lot === undefined) {
+      if (state.scope.kind !== 'city') continue;
+    } else if (!inScopeLot(sim, state.scope, lot)) {
+      continue;
+    }
     for (const ef of def.effects) {
       if (what === 'heat' && ef.type === 'extraPolice' && ef.heatMultiplier) mult *= ef.heatMultiplier;
       if (what === 'nightlife' && ef.type === 'crowdPresence' && ef.nightlifeMultiplier) mult *= ef.nightlifeMultiplier;
