@@ -1,3 +1,4 @@
+import { words } from '../dialogue';
 import { dist2 } from '../core/rng';
 import { energyOf } from '../sim/wellbeing';
 import { remarks, tell, type Moment } from '../sim/banter';
@@ -19,22 +20,19 @@ export const CHATTER = {
 
 type Who = 'civ' | 'clerk' | 'goon' | 'cop' | 'guard';
 const SMALL: Record<Who, string[]> = {
-  civ: ['Rent went up again.', 'My feet are killing me.', 'You see the game last night?', 'I need a coffee.', 'Where did I park?', 'That bus is never on time.', 'Call you back.', 'Smells like rain.', 'Payday can’t come soon enough.', 'I’m not walking that way.', 'Mm-hm. Mm-hm.', '♪ la da dee ♪', 'Did I lock the door?', 'This block has changed.'],
-  clerk: ['Slow one today.', 'We’re running low again.', 'Who keeps leaving fingerprints?', 'Take your time.', 'Exact change helps.', 'I should count the till.'],
-  goon: ['Keep it moving.', 'What are you looking at?', 'This is our corner.', 'Boss wants it quiet.', 'I don’t know you.', 'Long night.'],
-  cop: ['Dispatch, all quiet.', 'Move along.', 'Ten more hours of this.', 'Somebody’s double parked.', 'Copy that.'],
-  guard: ['All clear.', 'Nobody gets past.', 'My knees. Standing all day.', 'I’ve got eyes on it.'],
+  civ: words('bubble.person'),
+  clerk: words('bubble.clerk'),
+  goon: words('bubble.goon'),
+  cop: words('bubble.cop'),
+  guard: words('bubble.guard'),
 };
 /** An opening line and what gets said back, for two people close enough to hear each other. */
-const BANTER: [string, string][] = [
-  ['You hear about the raid?', 'I heard nothing. So did you.'], ['How’s your mother?', 'Still asking about you.'], ['Lend me twenty?', 'You still owe me forty.'], ['Lunch?', 'Only if you’re buying.'],
-  ['Cops are thick today.', 'So keep your voice down.'], ['New place any good?', 'The pie is.'], ['You look tired.', 'You look worse.'], ['Seen my cousin?', 'Owes you too, huh?'],
-];
-const NIGHT = ['Should’ve been home hours ago.', 'Streetlight’s out again.', 'Don’t walk alone this late.', 'One more drink, I said.'];
-const MORNING = ['Too early for this.', 'Coffee first.', 'Running late.', 'Morning.'];
-const FLEE = ['Run!', 'Somebody help!', 'Not me!', 'Call the cops!', 'Get down!'];
-const FIGHT: Partial<Record<Who, string[]>> = { goon: ['Wrong corner!', 'Get over here!', 'You’re done!'], cop: ['Stop right there!', 'Police! Hands!', 'Don’t make me chase you!'], guard: ['Back off!', 'Not on my watch!'], civ: ['You want some?', 'Hey! Back off!'], clerk: ['Get out of my shop!'] };
-const HELD = ['Don’t shoot!', 'Take it. Take it all.', 'I’ve got kids!', 'Easy, easy...'];
+const BANTER = words('pairs').map(l => l.split('|').map(s => s.trim()) as [string, string]);
+const NIGHT = words('bubble.night');
+const MORNING = words('bubble.morning');
+const FLEE = words('flee');
+const FIGHT: Partial<Record<Who, string[]>> = { goon: words('fight.goon'), cop: words('fight.cop'), guard: words('fight.guard'), civ: words('fight.person'), clerk: words('fight.clerk') };
+const HELD = words('held');
 
 const whoOf = (a: Actor): Who => (a.kind === 'goon' || a.kind === 'cop' || a.kind === 'clerk' ? a.kind : a.kind === 'guard' || a.kind === 'security' ? 'guard' : 'civ');
 const one = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)];
@@ -66,21 +64,21 @@ function news(g: Game, a: Actor, s: State): [string, Bubble['tone']] | null {
     if (a.mode === 'flee') return [`❗ ${one(FLEE)}`, 'alarm'];
     if (a.mode === 'fight') return [`💢 ${one(FIGHT[who] ?? FIGHT.civ!)}`, 'alarm'];
     if (a.mode === 'held') return [`✋ ${one(HELD)}`, 'alarm'];
-    if (mode === 'fight' && a.mode !== 'down') return ['Yeah, keep running.', 'status'];
+    if (mode === 'fight' && a.mode !== 'down') return [one(words('event.won-fight')), 'status'];
   }
-  if (hurt && !wound) return ['🩹 I’m hurt, boss.', 'alarm'];
+  if (hurt && !wound) return [`🩹 ${one(words('event.hurt'))}`, 'alarm'];
   if (job && job !== task) return [job, 'status'];
-  if (commuting(g, a) && !trip) return [a.kind === 'goon' ? 'Shift’s over.' : 'Heading out. 👋', 'status'];
+  if (commuting(g, a) && !trip) return [one(words(a.kind === 'goon' ? 'event.going-home.goon' : 'event.going-home')), 'status'];
   return null;
 }
 
 /** Something to say for nobody's benefit, to do with the hour and how they are. */
 function small(g: Game, a: Actor): string {
   const { sim } = g, hour = sim.state.hour, p = a.person;
-  if (p && energyOf(sim, p) < 30 && Math.random() < 0.6) return one(['💤 I’m beat.', '💤 *yawn*', 'I need my bed.']);
-  if (a.kind === 'goon' && a.gang && sim.state.hostility[a.gang] > 40) return one(['I know that face.', 'You’ve got nerve, coming here.', 'Watch yourself.']);
-  if (a.kind === 'cop' && g.localHeat() > 40) return one(['I’ve got my eye on this block.', 'Somebody round here is busy.']);
-  if (a.kind === 'civ' && p?.met && p.rel > 30 && Math.random() < 0.5) return one(['Hey, good to see you. 👋', 'There they are!', 'Stop by sometime.']);
+  if (p && energyOf(sim, p) < 30 && Math.random() < 0.6) return one(words('state.tired'));
+  if (a.kind === 'goon' && a.gang && sim.state.hostility[a.gang] > 40) return one(words('state.goon.hostile'));
+  if (a.kind === 'cop' && g.localHeat() > 40) return one(words('state.cop.hot'));
+  if (a.kind === 'civ' && p?.met && p.rel > 30 && Math.random() < 0.5) return one(words('state.person.friend'));
   if (a.kind === 'civ' && Math.random() < 0.3) { if (hour >= 22 || hour < 5) return one(NIGHT); if (hour >= 5 && hour < 10) return one(MORNING); }
   // Now and then it is what is actually going on with them, the same things they would tell you face to face.
   if (p && Math.random() < 0.45) {
