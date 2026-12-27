@@ -1,4 +1,5 @@
 import type { Moment } from './banter';
+import { recall, remember } from './said';
 
 /**
  * What they say back to each button. A refusal is answered by why it was refused, and anything else by what was asked.
@@ -80,7 +81,7 @@ export const ANSWERS: Answer[] = [
 
 const one = (list: string[], rnd: () => number) => list[Math.floor(rnd() * list.length)];
 
-export function answer(m: Moment, label: string, text: string, ok: boolean, rnd: () => number = Math.random): string {
+function reply(m: Moment, label: string, text: string, ok: boolean, rnd: () => number = Math.random): string {
   const rule = ANSWERS.find(a => a.to.test(label));
   if (!ok) {
     const why = REFUSALS.find(([re]) => re.test(text));
@@ -89,4 +90,17 @@ export function answer(m: Moment, label: string, text: string, ok: boolean, rnd:
   }
   if (rule) return one(rule.yes, rnd);
   return one(m.kind === 'crew' ? ['You got it, boss.', 'On it.', 'Consider it done.'] : (m.p?.rel ?? 0) <= -8 ? ['Fine. Now what else?', 'Whatever gets you out of here.'] : ['You’ve got it.', 'Sure, we can do that.', 'Consider it handled.'], rnd);
+}
+
+/** Said ahead of an answer they have given before, so that it does not come out word for word. */
+const AGAIN = ['Like I said. ', 'Same as last time. ', 'You know this one. '];
+/** What they say back to a button. */
+export function answer(m: Moment, label: string, text: string, ok: boolean, rnd: () => number = Math.random): string {
+  if (!m.p) return reply(m, label, text, ok, rnd);
+  const before = recall(m.sim, m.p.id);
+  let line = reply(m, label, text, ok, rnd);
+  for (let i = 0; i < 4 && before.includes(line); i++) line = reply(m, label, text, ok, rnd);
+  const repeat = before.includes(line);
+  remember(m.sim, m.p.id, line);
+  return repeat ? `${one(AGAIN, rnd)}${line}` : line;
 }

@@ -1,4 +1,4 @@
-import { pick, remarks, yours, type Moment, type Remark } from '../sim/banter';
+import { tell, yours, type Moment, type Remark } from '../sim/banter';
 import { answer } from '../sim/answers';
 import { rich, type Tone } from './tone';
 import type { Action, Chip, Row } from './panel';
@@ -83,7 +83,7 @@ export class Convo {
   }
   /** The thing on their mind they haven't said yet. */
   private news(): Spoken | null {
-    const m = this.talk.moment?.(), r = m && pick(remarks(m), new Set(this.log.map(l => l.text)));
+    const m = this.talk.moment?.(), r = m && tell(m, new Set(this.log.map(l => l.text)));
     return r ? spoken(this.talk.who[0].id, r) : null;
   }
   /** Asking costs nothing and changes nothing. It is how you hear them out. */

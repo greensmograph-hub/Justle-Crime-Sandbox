@@ -6,6 +6,8 @@ import { stageOf } from './feds';
 import { standsOut } from './flash';
 import { dirtAt } from './dirt';
 import { pestsAt } from './pests';
+import { recall, remember } from './said';
+import { CITY } from './talkcity';
 import { quirksOf, type Quirk } from './persona';
 import { energyOf, neatness } from './wellbeing';
 import type { Biz, Person, Sim } from './sim';
@@ -13,7 +15,8 @@ import type { Biz, Person, Sim } from './sim';
 /**
  * What people have to say. Every signal looks at what the game knows about one moment and offers lines for it, and the
  * most pressing ones get said: first what is happening to them, then what is about you, then the city, then small talk.
- * A feature adds its own by pushing to SIGNALS. Nothing here changes the game. Everybody speaking is an adult.
+ * A feature adds its own by pushing to SIGNALS. Nothing here changes the game but the memory of what
+ * each person has said. Everybody speaking is an adult.
  */
 export type Kind = 'street' | 'owner' | 'crew' | 'goon' | 'cop' | 'other';
 export interface Moment {
@@ -22,7 +25,7 @@ export interface Moment {
   /** What the player looks like to them just now. */ wanted?: boolean; armed?: boolean; dirty?: boolean; carrying?: boolean;
 }
 /** 3 happening to them, 2 about you, 1 the city, 0 small talk. A tag marks talk worth catching. */
-export interface Remark { text: string; rank: 0 | 1 | 2 | 3; tag?: string; /** A hello, said only when the talk opens. */ hello?: boolean }
+export interface Remark { text: string; rank: 0 | 1 | 2 | 3; tag?: string; /** A hello, said only when the talk opens. */ hello?: boolean; /** What it is about, where two wordings are the same news. */ key?: string }
 export type Signal = (m: Moment) => Remark | Remark[] | null | undefined | false;
 
 type Rank = Remark['rank'];
@@ -102,7 +105,7 @@ const heat: Signal = m => {
 const headline: Signal = m => {
   const t = m.sim.state.news[0]; if (!t || m.kind === 'cop') return;
   const text = t.replace(/^Day \d+:\s*/, '').replace(/\.$/, '');
-  return of(1, [`You catch the news? ${text}.`, `Channel 9 says: ${text}.`], 'News');
+  return of(1, [`You catch the news? ${text}.`, `Channel 9 says: ${text}.`], 'News').map(r => ({ ...r, key: text }));
 };
 
 const shop: Signal = m => {
@@ -170,22 +173,38 @@ const debts: Signal = m => {
   const d = m.p && debtorOf(m.sim, m.p); return d && d.debt > 0 && of(3, ['About what I owe you. Friday. I swear.', 'I’m good for it. I just need one lucky night.'], 'Owes you');
 };
 
-export const SIGNALS: Signal[] = [hello, remembered, temper, ties, energy, hour, look, heat, headline, shop, vermin, crew, pressure, block, laws, doing, venue, debts, street];
+export const SIGNALS: Signal[] = [hello, remembered, temper, ties, energy, hour, look, heat, headline, shop, vermin, crew, pressure, block, laws, doing, venue, debts, street, ...CITY];
 
 /** Everything they could say right now. */
 export const remarks = (m: Moment): Remark[] => SIGNALS.flatMap(f => f(m) || []);
 
 const one = <T>(list: T[], rnd: () => number) => list[Math.floor(rnd() * list.length)];
-/** The most pressing thing not yet said. Small talk gets a word in now and then ahead of the city's business. */
-export function pick(list: Remark[], said: ReadonlySet<string>, rnd: () => number = Math.random): Remark | undefined {
-  const free = list.filter(r => !r.hello && !said.has(r.text)); if (!free.length) return;
+/** What a remark is remembered as. */
+export const keyOf = (r: Remark) => r.key ?? r.text;
+/**
+ * The most pressing thing not yet said. Small talk gets a word in now and then ahead of the city's business. `before` is
+ * what they have said on earlier days, oldest first: none of it comes up again until there is nothing else, and then the
+ * oldest goes first.
+ */
+export function pick(list: Remark[], said: ReadonlySet<string>, rnd: () => number = Math.random, before: readonly string[] = []): Remark | undefined {
+  const open = list.filter(r => !r.hello && !said.has(r.text)); if (!open.length) return;
+  const free = open.filter(r => !before.includes(keyOf(r)));
+  if (!free.length) return open.reduce((a, r) => (before.indexOf(keyOf(r)) < before.indexOf(keyOf(a)) ? r : a));
   const top = Math.max(...free.map(r => r.rank)), floor = top > 1 ? top : rnd() < 0.5 ? 0 : top;
   return one(free.filter(r => r.rank === floor).length ? free.filter(r => r.rank === floor) : free.filter(r => r.rank === top), rnd);
 }
+/** The thing on their mind, written down as said. */
+export function tell(m: Moment, said: ReadonlySet<string> = new Set(), rnd: () => number = Math.random, list: Remark[] = remarks(m)): Remark | undefined {
+  const r = pick(list, said, rnd, m.p ? recall(m.sim, m.p.id) : []);
+  if (r && m.p) remember(m.sim, m.p.id, keyOf(r));
+  return r;
+}
 /** How a talk opens: a hello, then the one thing most on their mind. */
 export function opening(m: Moment, rnd: () => number = Math.random): Remark[] {
-  const list = remarks(m), hellos = list.filter(r => r.hello), first = hellos.length ? one(hellos, rnd) : undefined;
-  const next = pick(list, new Set(first ? [first.text] : []), rnd);
+  const list = remarks(m), before = m.p ? recall(m.sim, m.p.id) : [], all = list.filter(r => r.hello), hellos = all.filter(r => !before.includes(r.text));
+  const first = all.length ? (hellos.length ? one(hellos, rnd) : all.reduce((a, r) => (before.indexOf(r.text) < before.indexOf(a.text) ? r : a))) : undefined;
+  if (first && m.p) remember(m.sim, m.p.id, first.text);
+  const next = tell(m, new Set(first ? [first.text] : []), rnd, list);
   return [first, next].filter((r): r is Remark => !!r);
 }
 

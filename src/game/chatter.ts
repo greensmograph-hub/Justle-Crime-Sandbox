@@ -1,6 +1,6 @@
 import { dist2 } from '../core/rng';
 import { energyOf } from '../sim/wellbeing';
-import { pick, remarks } from '../sim/banter';
+import { remarks, tell, type Moment } from '../sim/banter';
 import { memberOf } from '../sim/crew';
 import type { Actor } from './actors';
 import type { Play } from './features';
@@ -84,7 +84,8 @@ function small(g: Game, a: Actor): string {
   if (a.kind === 'civ' && Math.random() < 0.3) { if (hour >= 22 || hour < 5) return one(NIGHT); if (hour >= 5 && hour < 10) return one(MORNING); }
   // Now and then it is what is actually going on with them, the same things they would tell you face to face.
   if (p && Math.random() < 0.45) {
-    const who = whoOf(a), r = pick(remarks({ sim, p, kind: p.crew ? 'crew' : who === 'goon' || who === 'cop' ? who : p.job === 'owner' ? 'owner' : 'street', district: g.corner().district }).filter(r => r.rank > 0 && r.text.length <= BUBBLE), new Set());
+    const who = whoOf(a), m: Moment = { sim, p, kind: p.crew ? 'crew' : who === 'goon' || who === 'cop' ? who : p.job === 'owner' ? 'owner' : 'street', district: g.corner().district };
+    const r = tell(m, new Set(), Math.random, remarks(m).filter(r => r.rank > 0 && r.text.length <= BUBBLE));
     if (r) return r.text;
   }
   return one(SMALL[whoOf(a)]);
