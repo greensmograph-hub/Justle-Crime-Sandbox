@@ -1,4 +1,4 @@
-import { surface } from './hillSurface';
+import { relief } from './hillSurface';
 import { Rng } from '../core/rng';
 import { TERMINAL, type Airport } from '../world/airport';
 import { BACK_W } from '../world/backdoors';
@@ -89,6 +89,37 @@ function tunnel(m: CityBuilder, city: City, i: 0 | 1, road: Paint, walls: Collid
     block(a, 0, b, TUNNEL + 0.6, SEA, FRONT, stone); block(p, 0.5, q, TUNNEL, 0, 3, tile, false); for (let d = 1.2; d < TUNNEL - 2; d += 2.8) block(e < 0 ? p : p - 0.06, d, e < 0 ? q + 0.06 : q, d + 1.3, 3.3, 3.5, lamp, false);
   }
   block(-BORE, 0, BORE, TUNNEL + 0.6, CEILING, FRONT, stone, false); block(-BORE, TUNNEL, BORE, TUNNEL + 0.6, SEA, CEILING, flatPaint(0x050506)); block(-FRAME - 0.3, -0.35, FRAME + 0.3, 0, FRONT - 0.5, FRONT + 0.3, stone, false);
+  if (!m.dry) {
+    // Keep the lintel visible. Start the turf on top of the sealed roof,
+    // with no vertex inside the bore. The bank runs down behind the back wall.
+    const [ux, uz] = inward(g), origin = at(0, 0, 0, 0);
+    const a = new Shape(m, origin.x0, 0, origin.z0, -uz, ux, -ux, -uz, 0, false, false);
+    const grass: Paint = { tex: 'grass', scale: 5, color: 0xdbe2b4 };
+    const end = TUNNEL + .6;
+    if (!i) sheet(m, at(-FRAME, end, FRAME, 160), 0, 24, 5, grass);
+    const depths = [1, 5, 10, end, 18, 22, 27, 32, 37];
+    const rng = new Rng(city.seed ^ 0x5f1c), shift = rng.range(-500, 500);
+    const rows = depths.map(d => Array.from({length: 7}, (_, k) => {
+      const u = (k - 3) / 3, t = u * FRAME;
+      const n = relief(origin.x0 + ux*d - uz*t + shift, origin.z0 + uz*d + ux*t);
+      const ridge = Math.min(1,(d-1)/10) * (1-u*u) * (3.4 + 1.3*n);
+      const y = d <= end ? FRONT + ridge : (FRONT + ridge) * (1-u*u) * (37-d)/(37-end);
+      return [t,y,-d];
+    }));
+    for (let k = 1; k < rows.length; k++) {
+      const p = rows[k-1], q = rows[k];
+      // Point both corner diagonals up the bank. Otherwise the last
+      // triangle at the lip would lie flat on the concrete roof.
+      for (let j = 0; j < 6; j++) {
+        if (k === 1 && j === 5) a.quad(p[j+1], q[j+1], q[j], p[j], grass);
+        else a.quad(p[j], p[j+1], q[j+1], q[j], grass);
+      }
+      if (depths[k-1] === end) {
+        a.quad(p[0], q[0], q[0], [-FRAME,0,-end], stone);
+        a.quad(p[6], [FRAME,0,-end], [FRAME,0,-end], q[6], stone);
+      }
+    }
+  }
   // The name over the mouth, and stripes on both posts.
   nameBoard(m, city, i, at, 5.9);
   const [ix, iz] = inward(g), c = at(0, -0.05, 0, -0.05), f = new Shape(m, c.x0, 0, c.z0, iz * -1, ix, -ix, -iz, 0, false, false);
@@ -122,7 +153,6 @@ export function county(m: CityBuilder, marks: MeshBuilder, city: City, road: Pai
     for (const [near, deep, tall] of [[6, 46, 13], [40, 100, 28]] as const) for (const [a, b] of round(lo - (onX ? deep * west : 0), hi + (onX ? deep : 0), gap && [gap[0] - 0.4, gap[1] + 0.4])) for (let t = a; t < b - 6;) {
       let w = Math.min(b - t, rng.range(36, 60)); if (b - t - w < 14) w = b - t; const s = shoreRect(c, side, t, near + rng.range(0, 3), t + w, deep), h = rng.range(tall * 0.6, tall), inset = Math.min(s.x1 - s.x0, s.z1 - s.z0) * rng.range(0.26, 0.36); hills.add(s, h, inset, rng, near < 10 ? 18 : 9); t += w - (b - t - w < 1 ? 0 : rng.range(1, 5));
     }
-    if (gap) { const s = shoreRect(c, side, gap[0], TUNNEL + 1, gap[1], 60); surface(m, city.seed, s, 12, 3); } // the hill the tunnel runs into
   }
 }
 

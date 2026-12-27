@@ -2,6 +2,10 @@ import { it, expect } from 'vitest';
 import * as THREE from 'three';
 import { CityBuilder } from '../src/render/cityKit';
 import { surface } from '../src/render/hillSurface';
+import { rangeSurface } from '../src/render/rangeSurface';
+import { layer } from '../src/render/textures';
+import { crossing } from '../src/render/country';
+import { bore, inward, TUNNEL } from '../src/world/country';
 import { Hills } from '../src/render/hills';
 import { Rng } from '../src/core/rng';
 import { Colliders } from '../src/game/physics';
@@ -15,45 +19,77 @@ it('samples the actual triangles, including both terraces and the flat house pad
   const mesh = new THREE.Mesh(m.build(), new THREE.MeshBasicMaterial());
   const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
   const rng = new Rng(123);
-  for (let i=0; i<180; i++) {
-    const x = rng.range(-31,29), z = rng.range(3,55);
+  for (let i = 0; i < 180; i++) {
+    const x = rng.range(-31, 29), z = rng.range(3, 55);
     ray.ray.origin.set(x, 45, z);
     const hits = ray.intersectObject(mesh);
-    expect(hits[0].point.y).toBeCloseTo(height(x,z), 4);
-    if (x > -17 && x < 15 && z > 17 && z < 41) expect(height(x,z)).toBeCloseTo(13);
+    expect(hits[0].point.y).toBeCloseTo(height(x, z), 4);
+    if (x > -17 && x < 15 && z > 17 && z < 41) expect(height(x, z)).toBeCloseTo(13);
   }
-  expect(height(0,3.2)).toBeCloseTo(.91);
-  expect(height(0,4)).toBeCloseTo(.8);
-  expect(height(0,6)).toBeCloseTo(1.65);
+  expect(height(0, 3.2)).toBeCloseTo(.91);
+  expect(height(0, 4)).toBeCloseTo(.8);
+  expect(height(0, 6)).toBeCloseTo(1.65);
 });
 
-it('keeps relief bounded, meets the ground at its edges and matches across tree detail levels', () => {
+it('keeps a continuous grade across old mound boundaries, with open gaps and matching LODs', () => {
   const hills = new Hills(12), rng = new Rng(33);
-  hills.add(box, 24, 16, rng, 18);
-  const {full,lite} = [...hills.chunks.values()][0];
-  const {height} = hills.patches[0];
-  expect(full.triangles).toBeGreaterThan(lite.triangles);
-  const surfaceOnly = new CityBuilder();
-  surface(surfaceOnly, 12, box, 24);
-  const vertices = surfaceOnly.build().attributes.position.array;
-  for (const mesh of [full,lite]) {
-    expect(mesh.build().attributes.position.array.slice(0,vertices.length)).toEqual(vertices);
+  for (const x0 of [-50, -2, 61]) hills.add({ x0, x1: x0 + 50, z0: 0, z1: 75 }, 24, 16, rng, 18);
+  hills.finish();
+  const { height } = hills.patches[0];
+  expect(height(0, 35)).toBeGreaterThan(6);
+  expect(height(54, 35)).toBe(0);
+  expect(height(60, 35)).toBe(0);
+  for (let x = -50; x <= 111; x++) for (let z = 0; z <= 75; z++) {
+    const y = height(x, z);
+    expect(y >= 0 && y <= 26.00001).toBe(true);
+    if (x === -50 || x === 111 || z === 0 || z === 75) expect(y).toBeCloseTo(0);
   }
-  for (let x=-31; x<=29; x++) for (let z=3; z<=55; z++) {
-    const y = height(x,z);
-    expect(y >= 0 && y <= 24.00001).toBe(true);
-    if (x===-31 || x===29 || z===3 || z===55) expect(y).toBeCloseTo(0);
+  const batches = [...hills.chunks.values()];
+  expect(batches.some(({ full, lite }) => full.triangles > lite.triangles)).toBe(true);
+});
+
+it('uses the same slope in both batches and anchors the sprites to their triangles', () => {
+  const full = new CityBuilder(), lite = new CityBuilder();
+  const height = rangeSurface(7, [box], () => ({ full, lite }));
+  const mesh = new THREE.Mesh(full.build(), new THREE.MeshBasicMaterial());
+  const other = lite.build();
+  expect(mesh.geometry.index!.array).toEqual(other.index!.array);
+  expect(mesh.geometry.attributes.position.array).toEqual(other.attributes.position.array);
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+  for (let x = -28; x < 24; x += 3.25) for (let z = 7; z < 53; z += 3.25) {
+    ray.ray.origin.set(x, 45, z);
+    const hits = ray.intersectObject(mesh);
+    // Rock ledges are separate geometry above the sampled grass layer.
+    const turf = hits.find(hit => mesh.geometry.attributes.aData.getX(hit.face!.a) === layer('grass'));
+    expect(turf?.point.y ?? 0).toBeCloseTo(height(x, z), 4);
   }
 });
 
-it.each([true,false])('keeps drones out of hill blocks through the 45 m ceiling (ring %s)', ring => {
-  const city = generateCity(11,7,'hills',ring);
+it('keeps turf above both tunnel roofs and leaves the bores unobstructed', () => {
+  const city = generateCity(11, 7, 'hills', true, false, 'metro', null, false, false, true);
+  for (const i of [0, 1] as const) {
+    const m = new CityBuilder(), gate = city.country!.gates[i];
+    crossing(m, city, i, { tex: 'asphalt' }, new Colliders());
+    const mesh = new THREE.Mesh(m.build(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    const [dx, dz] = inward(gate), start = bore(city, i, 0, 0);
+    for (const t of [-3, 0, 3]) {
+      const x = start.x0 - t * dz, z = start.z0 + t * dx;
+      const ray = new THREE.Raycaster(new THREE.Vector3(x, 2, z), new THREE.Vector3(dx, 0, dz));
+      expect(ray.intersectObject(mesh)[0].distance).toBeCloseTo(TUNNEL, 3);
+      ray.set(new THREE.Vector3(x + dx * 8, 45, z + dz * 8), new THREE.Vector3(0, -1, 0));
+      expect(ray.intersectObject(mesh)[0].point.y).toBeGreaterThan(7.4);
+    }
+  }
+});
+
+it.each([true, false])('keeps drones out of hill blocks through the 45 m ceiling (ring %s)', ring => {
+  const city = generateCity(11, 7, 'hills', ring);
   const walls = new Colliders(), hills = new Hills(city.seed);
-  ground(new CityBuilder(), city, walls, {tex:'asphalt'}, hills);
+  ground(new CityBuilder(), city, walls, { tex: 'asphalt'}, hills);
   const block = city.blocks.find(b => b.kind === 'hill')!;
   for (const y of [1, 8, 16, 45]) {
-    const drone = {x:block.x0-.2, z:(block.z0+block.z1)/2};
-    expect(walls.resolve(drone,.5,y)).toBe(true);
-    expect(drone.x).toBeLessThanOrEqual(block.x0-.49);
+    const drone = { x: block.x0 - .2, z: (block.z0 + block.z1) / 2 };
+    expect(walls.resolve(drone, .5, y)).toBe(true);
+    expect(drone.x).toBeLessThanOrEqual(block.x0 - .49);
   }
 });

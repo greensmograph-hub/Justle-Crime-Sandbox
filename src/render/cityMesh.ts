@@ -90,6 +90,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   const hills = new Hills(city.seed), lods: LodPair[] = [];
   group.userData.hills = hills.patches;
   function flushHills() {
+    hills.finish();
     for (const chunk of hills.chunks.values()) {
       const full = mesh(chunk.full), lite = mesh(chunk.lite);
       full.visible = false;
