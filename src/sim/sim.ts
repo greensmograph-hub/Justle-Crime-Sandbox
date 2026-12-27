@@ -1133,7 +1133,7 @@ export class Sim {
       if (caught(this, b, item)) { this.say(`${this.lotName(b.lot)} saw through the label on ${p.first}'s bottles`, 'bad'); continue; }
       const car = vanOf(this, p), n = Math.min(Math.floor(5 * this.bend('work', p, p.post) * (car && car.wear < 1 ? ROUTES.runner : 1) + this.rng.next()), spare, b.demand[item]!), d = this.district(b.lot);
       from.store[item] -= n; if (car) car.wear = Math.min(1, car.wear + 0.003); if (ambushed(this, p, this.lot(b).corner)) return;
-      if (contraband(this, item) && this.rng.chance((s.heat[d] / 400) * this.bend('heat', p) * heatOf(item))) { b.demand[item]! -= n; if (isWeed(item)) this.bump('weedSeized', n); this.say(`${p.first} was stopped by police and lost ${n} ${ITEMS[item].name.toLowerCase()}`, 'bad'); if (this.rng.chance(CREW.arrest)) arrest(this, p); return; }
+      if (contraband(this, item) && this.rng.chance((s.heat[d] / 400) * this.bend('heat', p, b.lot) * heatOf(item))) { b.demand[item]! -= n; if (isWeed(item)) this.bump('weedSeized', n); this.say(`${p.first} was stopped by police and lost ${n} ${ITEMS[item].name.toLowerCase()}`, 'bad'); if (this.rng.chance(CREW.arrest)) arrest(this, p); return; }
       const took = this.handOver(p, b, item, n, cutOf(this, p)); s.dirty += took; noteSold(this, from.lot, item, n, took); if (isWeed(item)) this.bump('weedRun'); learn(this, p, CREW.learn.sale, 'sales');
       return;
     }

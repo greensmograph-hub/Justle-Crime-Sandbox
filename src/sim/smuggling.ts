@@ -11,6 +11,7 @@ import { dealt, evidence, stageOf } from './feds';
 import { ROOMS, buyer, roomFor } from './hall';
 import { isDriver } from './taxi';
 import { contraband, law } from './laws';
+import { eventSellPriceMult } from './scenarioEvents';
 import type { Biz, Person, Result, Sim } from './sim';
 
 /**
@@ -156,7 +157,7 @@ export function swap(sim: Sim, i: number, src: Source, to = -1): Result {
 export function exports(sim: Sim): { item: Item; price: number; left: number }[] {
   const s = sim.state, E = SMUGGLING.exports, x = s.x.smuggling; if (seasonOf(s.day).season !== 'exports') return [];
   const rng = new Rng((s.seed ^ Math.imul(s.day + 5, 0x9e3779b1)) >>> 0);
-  return rng.shuffle([...E.goods]).slice(0, E.kinds).map(item => ({ item, price: Math.round((ITEMS[item].price * E.pays * sim.bend('price', contact(sim, 'rail'))) / toll(sim, 'rail')), left: Math.max(0, Math.round(E.worth / ITEMS[item].price) - (x.soldDay === s.day ? x.sold[item] ?? 0 : 0)) }));
+  return rng.shuffle([...E.goods]).slice(0, E.kinds).map(item => ({ item, price: Math.round((ITEMS[item].price * E.pays * sim.bend('price', contact(sim, 'rail')) * eventSellPriceMult(sim, item, undefined, districtOf(sim, 'rail'))) / toll(sim, 'rail')), left: Math.max(0, Math.round(E.worth / ITEMS[item].price) - (x.soldDay === s.day ? x.sold[item] ?? 0 : 0)) }));
 }
 export function sendOut(sim: Sim, item: Item, src: Source): Result {
   const why = closed(sim, 'rail'); if (why) return no(why);
