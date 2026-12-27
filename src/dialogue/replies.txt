@@ -1,0 +1,576 @@
+# What they say back when you press a button.
+# One line of speech per line. Add new lines at the END of a group. How to write them: docs/dialogue.md
+
+# Turned down, when the reason on screen is about: already.
+[refused.already]
+We did this already today. Come back tomorrow.
+Twice in one day? Pace yourself.
+
+# Turned down, when the reason on screen is about: had enough.
+[refused.had-enough]
+I’m set for today. Try me tomorrow.
+I’ve got all I need till morning.
+
+# Turned down, when the reason on screen is about: no cash.
+[refused.no-cash]
+Come back when you’ve got the money.
+Your pockets are talking louder than you are, and they say no.
+
+# Turned down, when the reason on screen is about: no trust.
+[refused.no-trust]
+I don’t know you like that yet.
+Buy me a coffee first. Several coffees.
+
+# Turned down, when the reason on screen is about: no favor.
+[refused.no-favor]
+I don’t owe you anything. Yet.
+Favors go both ways. You’re behind.
+
+# Turned down, when the reason on screen is about: not talking.
+[refused.not-talking]
+We’re done talking.
+
+# Turned down, when the reason on screen is about: closed.
+[refused.closed]
+We’re closed for that. Come back when the lights are on.
+
+# Turned down, when the reason on screen is about: no room.
+[refused.no-room]
+Where would I put it? There’s no room.
+
+# Turned down, when the reason on screen is about: heat.
+[refused.heat]
+Not with the cops breathing on us.
+Lose your friends in blue first.
+
+# Turned down, when the reason on screen is about: sold out.
+[refused.sold-out]
+Shelf’s bare. Try me after the truck comes.
+Fresh out.
+
+# Turned down, when the reason on screen is about: hands full.
+[refused.hands-full]
+Sort your hands out first.
+
+# Turned down, when the reason on screen is about: busy.
+[refused.busy]
+I’ve got enough on my plate.
+
+# Paying a gang their end. They agree.
+[answer.pay-end.yes]
+Square. For today.
+You count like somebody who wants to keep their teeth. Good.
+
+# Paying a gang their end. They refuse.
+[answer.pay-end.no]
+Come back with all of it.
+
+# Asking to work a gang’s corners. They agree.
+[answer.work-corners.yes]
+Fine. Work it. Don’t get greedy.
+You’re covered for now. Don’t make me come looking.
+
+# Asking to work a gang’s corners. They refuse.
+[answer.work-corners.no]
+Not on our streets. Not you.
+
+# Offering a gang a cut of what you make. They agree.
+[answer.corner-cut.yes]
+Our end comes off the top. Don’t get creative with the count.
+Noted. We’ll be counting.
+
+# Offering a gang a cut of what you make. They refuse.
+[answer.corner-cut.no]
+We don’t want your pennies.
+
+# Paying to find out who talked. They agree.
+[answer.who-talked.yes]
+Money first, names after. All right, listen.
+
+# Paying to find out who talked. They refuse.
+[answer.who-talked.no]
+Names cost. You’re short.
+
+# Asking who looks after a shop. They agree.
+[answer.who-protects.yes]
+You didn’t hear it from me. Look at who walks past my window.
+Since you asked. Somebody comes by every week.
+
+# Asking who looks after a shop. They refuse.
+[answer.who-protects.no]
+Talk isn’t free around here.
+
+# Paying a witness to keep quiet. They agree.
+[answer.keep-quiet.yes]
+I didn’t see a thing. Funny how that works.
+My memory just got very bad.
+
+# Paying a witness to keep quiet. They refuse.
+[answer.keep-quiet.no]
+That won’t buy much forgetting.
+
+# Leaning on a witness. They agree.
+[answer.lean-witness.yes]
+All right! I never saw you. I never saw anybody.
+
+# Leaning on a witness. They refuse.
+[answer.lean-witness.no]
+You can’t scare me off what I saw.
+
+# A back room supplier: buying on credit. They agree.
+[answer.credit.yes]
+On the book. I don’t lose books, and I don’t forget dates.
+Credit. Be on time. I mean that kindly, once.
+
+# A back room supplier: buying on credit. They refuse.
+[answer.credit.no]
+Not on paper. Not today.
+
+# A back room supplier: paying for an order. They agree.
+[answer.bulk-order.yes]
+Counted. You’ll hear where to pick it up.
+Good. It moves tonight.
+Paid in full. My favorite kind of order.
+
+# A back room supplier: paying for an order. They refuse.
+[answer.bulk-order.no]
+Come back when the money matches.
+
+# Agreeing to do a favor (Do it). They agree.
+[answer.do-it.yes]
+Good. I remember who helps.
+
+# Paying what you owe. They agree.
+[answer.pay-debt.yes]
+Debt cleared. We’re friends again.
+All there. I knew I liked you.
+
+# Paying what you owe. They refuse.
+[answer.pay-debt.no]
+That’s not the number.
+
+# Taking a duffel bag. They agree.
+[answer.duffel.yes]
+Your bag, sir. I never look inside.
+
+# The pillow stuffer taking your dry weed. They agree.
+[answer.dry-weed.yes]
+Oh, listen to that crackle. That’s eight hours of sleep right there.
+Beautiful. Brittle, brown and boring. Exactly how I like it.
+My customers thank you. The ones who are awake.
+Into the sack it goes. Gently. Gently.
+
+# Offering a federal agent money. They agree.
+[answer.agents-money.yes]
+Did you get that on tape? I did.
+
+# Offering a federal agent money. They refuse.
+[answer.agents-money.no]
+Did you get that on tape? I did.
+
+# Offering to sell somebody product in the street. They agree.
+[answer.offer-product.yes]
+Yeah, I’ll take some. Keep your voice down.
+That’s the good stuff? Here.
+You didn’t get this money from me.
+
+# Offering to sell somebody product in the street. They refuse.
+[answer.offer-product.no]
+Not my thing. Try the next block.
+I’m broke till Friday.
+Put that away. Not here.
+
+# Slipping somebody money. They agree.
+[answer.gift.yes]
+Now that’s how you say hello.
+I didn’t see where that came from.
+You’re all right, you know that?
+
+# Slipping somebody money. They refuse.
+[answer.gift.no]
+Don’t wave money you haven’t got.
+
+# Buying a coffee, a drink or a game. They agree.
+[answer.drink.yes]
+Now you’re speaking my language.
+First nice thing anybody’s done all day.
+Don’t mind if I do.
+
+# Buying a coffee, a drink or a game. They refuse.
+[answer.drink.no]
+I’ve had three. Any more and I’ll see through walls.
+
+# Offering a job. They agree.
+[answer.hire.yes]
+You’ve got yourself a new hire. When do I start?
+Beats what I was doing. I’m in.
+
+# Offering a job. They refuse.
+[answer.hire.no]
+Work for you? I don’t even know you.
+Ask me again when you look like you can make payroll.
+
+# Letting one of your people go. They agree.
+[answer.let-go.yes]
+After everything? All right. Good luck with it.
+Your loss. I’ll mail you my last check’s address.
+
+# Asking your own person if they talk to the agents. They agree.
+[answer.accuse.yes]
+After everything I did for you? No. And it hurts that you asked.
+
+# Asking your own person if they talk to the agents. They refuse.
+[answer.accuse.no]
+...Who told you that?
+
+# Buying crates and supplies. They agree.
+[answer.supplies.yes]
+There you go. Lift with your knees.
+Fresh off the truck. It’s all yours.
+Good doing business. Watch the corners on the way out.
+
+# Buying crates and supplies. They refuse.
+[answer.supplies.no]
+Can’t fill that one right now.
+
+# Selling goods to them. They agree.
+[answer.sell.yes]
+I’ll take it. Count the money, I already did.
+That’ll move. Pleasure.
+Good. I was running low.
+
+# Selling goods to them. They refuse.
+[answer.sell.no]
+I can’t use that right now.
+Not at that price, not today.
+
+# Buying a business. They agree.
+[answer.buy-business.yes]
+Sold. Don’t ask me about the roof.
+It’s yours. Treat it better than I did.
+
+# Buying a business. They refuse.
+[answer.buy-business.no]
+It’s not for sale at what you’ve got.
+
+# Making a shop your front. They agree.
+[answer.front.yes]
+A silent partner. Just stay silent.
+All right. I keep my name on the window.
+
+# Making a shop your front. They refuse.
+[answer.front.no]
+My name’s on that window, and it stays clean.
+
+# Threatening to take a shop or empty its register. They agree.
+[answer.take-over.yes]
+Okay! Okay. Take it. Just leave the windows.
+You’ll get what’s coming. Not today. But you will.
+
+# Threatening to take a shop or empty its register. They refuse.
+[answer.take-over.no]
+Try it. Go on.
+
+# Asking for protection money. They agree.
+[answer.protection.yes]
+Every week, like the gas bill. Fine.
+I’ll have an envelope ready.
+
+# Asking for protection money. They refuse.
+[answer.protection.no]
+I already pay somebody, or I’d rather close the doors.
+You’re not scary enough for that. No offense.
+
+# Letting a shop off protection or handing a front back. They agree.
+[answer.forgive-protection.yes]
+Really? I’ll light a candle for you.
+
+# Lending money. They agree.
+[answer.lend.yes]
+You’ve saved my neck. I won’t forget it.
+I’ll pay you back. Swear on my register.
+
+# Asking for work. They agree.
+[answer.work.yes]
+Matter of fact, there is something.
+Funny you should ask.
+
+# Asking for work. They refuse.
+[answer.work.no]
+Nothing today. Check back.
+
+# Delivering or collecting for a job. They agree.
+[answer.deliver.yes]
+That’s the one. Here’s what I owe you.
+Right on time. Love that about you.
+
+# Delivering or collecting for a job. They refuse.
+[answer.deliver.no]
+That’s not what we said.
+
+# Collecting an envelope. They agree.
+[answer.envelope.yes]
+It’s all there. Count it if you want.
+
+# Paying the police. They agree.
+[answer.police-money.yes]
+The widows and orphans thank you. I didn’t see a thing today.
+Generous. This block just got very quiet.
+
+# Paying the police. They refuse.
+[answer.police-money.no]
+That won’t even cover the donuts.
+
+# Paying bail for one of yours. They agree.
+[answer.bail.yes]
+I owe you one. I didn’t tell them a thing.
+
+# Paying bail for one of yours. They refuse.
+[answer.bail.no]
+Please tell me you’re joking. It smells in here.
+
+# Sending one of yours a doctor. They agree.
+[answer.doctor.yes]
+Thanks, boss. I’ll be back on my feet quick.
+
+# Giving a night off. They agree.
+[answer.night-off.yes]
+A whole night? I forgot what those are for.
+
+# Giving a raise. They agree.
+[answer.raise.yes]
+Now that’s what I wanted to hear.
+
+# Sending somebody to wash or get a haircut. They agree.
+[answer.wash.yes]
+About time. I’ll come back looking like money.
+
+# Sending somebody to wash or get a haircut. They refuse.
+[answer.wash.no]
+I’m clean enough. Ask anybody upwind.
+
+# You say no to them. They agree.
+[answer.decline.yes]
+Suit yourself.
+Your call. Don’t say I didn’t ask.
+
+# Made a guard. They agree.
+[answer.job-guard.yes]
+Nobody gets past me.
+
+# Made a runner. They agree.
+[answer.job-runner.yes]
+I’ll keep it moving.
+
+# Made an operator. They agree.
+[answer.job-operator.yes]
+I’ll keep the machines fed.
+
+# Made a manager. They agree.
+[answer.job-manager.yes]
+I’ll run it like it’s mine.
+
+# Put on cyber. They agree.
+[answer.job-cyber.yes]
+Nobody’s getting into your boxes.
+
+# Given the day off. They agree.
+[answer.job-off.yes]
+Day off. Don’t call me.
+
+# Given their hours. They agree.
+[answer.shift.yes]
+Those hours work.
+I’ll set my alarm.
+
+# Handed gear or a weapon. They agree.
+[answer.gear-give.yes]
+This’ll come in handy.
+I’ll take good care of it. Mostly.
+
+# Asked for gear back. They agree.
+[answer.gear-back.yes]
+Aw. I was getting attached.
+
+# Put in charge. They agree.
+[answer.promote.yes]
+You won’t regret this. I might.
+
+# Asked to look after a building. They agree.
+[answer.upkeep.yes]
+I’ll handle it. Don’t look at the drain.
+Consider it handled.
+
+# Getting the police to lose a report or case. They agree.
+[answer.lose-report.yes]
+What report? Never heard of it.
+
+# Getting the police to lose a report or case. They refuse.
+[answer.lose-report.no]
+Too many eyes on that one.
+
+# Asking for information or an introduction. They agree.
+[answer.introduce.yes]
+All right. You didn’t hear it from me.
+Since it’s you, here’s what I know.
+
+# Asking for information or an introduction. They refuse.
+[answer.introduce.no]
+That’s not mine to tell. Not for free.
+
+# Asking about the bank. They agree.
+[answer.bank-tip.yes]
+Lean in. I’m only saying this once.
+
+# Bank teller: deposit. They agree.
+[answer.deposit.yes]
+That’s in your account. Anything else?
+
+# Bank teller: deposit. They refuse.
+[answer.deposit.no]
+I can’t take that much over the counter.
+
+# Bank teller: withdrawal. They agree.
+[answer.withdraw.yes]
+Count it here, please, not on the sidewalk.
+
+# Bank teller: withdrawal. They refuse.
+[answer.withdraw.no]
+Your balance says otherwise.
+
+# Held up. They agree.
+[answer.robbery.yes]
+Okay. Okay! Nobody needs to get hurt.
+
+# A mugger or thief being paid to walk, or told to hand it over. They agree.
+[answer.hand-over.yes]
+Smart. Now keep walking.
+
+# Surprised when you fight back. They agree.
+[answer.fight-back.yes]
+Whoa, whoa! Wrong car! Wrong car!
+
+# Asking for a meeting with a boss. They agree.
+[answer.sit-down.yes]
+I’ll pass it up. Don’t be late.
+
+# Asking for a meeting with a boss. They refuse.
+[answer.sit-down.no]
+The boss doesn’t see just anybody.
+
+# Buying peace or a cooling off. They agree.
+[answer.buy-peace.yes]
+Money talks. It says we’ll sit still a while.
+
+# Buying peace or a cooling off. They refuse.
+[answer.buy-peace.no]
+That’s not enough to make anybody forget.
+
+# Putting a deal to a boss. They agree.
+[answer.proposal.yes]
+Now we’re talking business.
+
+# Putting a deal to a boss. They refuse.
+[answer.proposal.no]
+No deal. Try again with something I want.
+
+# Asking to sell on their corner. They agree.
+[answer.corner-sales.yes]
+Fine. My corner, my rules.
+
+# Asking to sell on their corner. They refuse.
+[answer.corner-sales.no]
+My corner. My customers. No.
+
+# Asking somebody to calm things down. They agree.
+[answer.calm-down.yes]
+I’ll see what I can do.
+
+# Election help. They agree.
+[answer.campaign.yes]
+The people thank you. Tell your friends to vote.
+
+# Renting a place or giving up a lease. They agree.
+[answer.rent-place.yes]
+Sign here, here and here. Rent’s due on the day.
+
+# Selling somebody a bicycle. They agree.
+[answer.bicycle.yes]
+Nice ride. I’ll take it.
+
+# Selling somebody a bicycle. They refuse.
+[answer.bicycle.no]
+I’ve got legs. They’re free.
+
+# Collecting a debt or throwing somebody out. They agree.
+[answer.collect-debt.yes]
+All right, all right. You’ll get what I’ve got.
+Easy. I’m good for it. Mostly.
+
+# Collecting a debt or throwing somebody out. They refuse.
+[answer.collect-debt.no]
+Can’t get blood out of a stone.
+
+# Asking them to mark your map. They agree.
+[answer.mark-map.yes]
+Here, I’ll show you where.
+
+# Work on a car. They agree.
+[answer.car-work.yes]
+Leave it with me. It’ll purr.
+I’ve seen worse. Not much worse.
+
+# Work on a car. They refuse.
+[answer.car-work.no]
+Not that job, not right now.
+
+# Ordering or sending something. They agree.
+[answer.send.yes]
+It’s on the way.
+We have an arrangement.
+
+# Ordering or sending something. They refuse.
+[answer.send.no]
+Can’t make that happen today.
+
+# Buying anything else. They agree.
+[answer.buy.yes]
+It’s yours. No refunds.
+Good choice. I’ve got one at home.
+Pleasure doing business.
+
+# Buying anything else. They refuse.
+[answer.buy.no]
+Can’t do that one for you.
+
+# Your own person turning something down, with no better line.
+[fallback.no.crew]
+Can’t do that one, boss.
+
+# Anybody else turning something down, with no better line.
+[fallback.no]
+No can do. You can see why.
+Not happening, and I’ll tell you why.
+
+# Your own person agreeing, with no better line.
+[fallback.yes.crew]
+You got it, boss.
+On it.
+Consider it done.
+
+# Somebody who dislikes you agreeing, with no better line.
+[fallback.yes.dislikes]
+Fine. Now what else?
+Whatever gets you out of here.
+
+# Anybody else agreeing, with no better line.
+[fallback.yes]
+You’ve got it.
+Sure, we can do that.
+Consider it handled.
+
+# Put in front of an answer they have given you before.
+[again]
+Like I said.
+Same as last time.
+You know this one.
