@@ -82,7 +82,7 @@ function bin(a: Shape, color: number) {
 function caseBox(a: Shape, h: number, c: number) {
   const p=a.flat(c), trim=a.flat(steel);
   a.block(-.238,0,-.183,.238,h,.183,p,undefined,.023);
-  a.box(-.238,h*.69,-.195,.238,h*.69+.023,.195,a.flat(0x111318));
+  a.box(-.243,h*.69,-.195,.243,h*.69+.023,.195,a.flat(0x111318));
   for(const x of [-.151,.151]) a.box(x-.027,h*.58,.195,x+.027,h*.89,.221,trim);
   for(const x of [-.069,.069]) a.box(x-.012,h*.5,.183,x+.012,h*.5+.024,.239,trim);
   a.box(-.078,h*.5,.231,.078,h*.5+.024,.257,a.flat(night));
