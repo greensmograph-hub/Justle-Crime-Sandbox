@@ -199,7 +199,7 @@ const spareUnit = (sim: Sim, j: Big) => unitsNear(sim, sim.state.people[j.giver]
 export function rewardText(sim: Sim, r: Reward, j: Big): [string, string] {
   const g = sim.state.people[j.giver];
   switch (r.kind) {
-    case 'cash': return [`${money(Math.round(r.n * sim.bend('job', g)))} in cash`, 'Paid on the spot']; case 'favors': return ['Two favors', `${g.first} owes you ${Math.min(3, g.favors + r.n)}, 3 at most`];
+    case 'cash': return [`${money(Math.round(r.n * sim.bend('job', g, g.lot)))} in cash`, 'Paid on the spot']; case 'favors': return ['Two favors', `${g.first} owes you ${Math.min(3, g.favors + r.n)}, 3 at most`];
     case 'skill': return [`Teach me: ${skill(r.skill).name.toLowerCase()}`, skill(r.skill).note]; case 'car': return ['Your car', `Left outside ${sim.lotName(g.lot)} for you`];
     case 'unit': return ['Keys to a spare room', 'A lock-up or studio close by, yours for good']; case 'gun': return ['A pistol', 'With 24 rounds, no questions'];
   }
@@ -207,7 +207,7 @@ export function rewardText(sim: Sim, r: Reward, j: Big): [string, string] {
 export function claimBig(sim: Sim, j: Big, r: Reward): Result {
   const s = sim.state, m = s.x.missions, g = s.people[j.giver]; if (!j.ready || !m.jobs.includes(j) || !rewardsOf(sim, j).includes(r)) return no('Not yet.');
   let text = '';
-  if (r.kind === 'cash') { const n = Math.round(r.n * sim.bend('job', g)); s.dirty += n; sim.bump('earned', n); text = `${g.first} counts out ${money(n)}.`; }
+  if (r.kind === 'cash') { const n = Math.round(r.n * sim.bend('job', g, g.lot)); s.dirty += n; sim.bump('earned', n); text = `${g.first} counts out ${money(n)}.`; }
   else if (r.kind === 'favors') { g.favors = Math.min(3, g.favors + r.n); text = `"Anything you need, just ask."`; }
   else if (r.kind === 'skill') { learnSkill(sim, r.skill, g); text = `${g.first} shows you how it's done. ${skill(r.skill).note}.`; }
   else if (r.kind === 'gun') text = `Wrapped in a towel. ${giveWeapon(sim, 'pistol', 24).text}`;

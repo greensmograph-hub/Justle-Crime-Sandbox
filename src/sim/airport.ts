@@ -5,6 +5,7 @@ import { dealt, evidence } from './feds';
 import type { Feature } from './features';
 import { contraband } from './laws';
 import { noteSold, OWN } from './tally';
+import { eventSellPriceMult } from './scenarioEvents';
 import type { Result, Sim } from './sim';
 
 /**
@@ -60,13 +61,13 @@ export function screen(sim: Sim): number | null {
 export const filmed = (sim: Sim, what: string) => evidence(sim, 'found', what);
 
 export const sendRoom = (sim: Sim) => { const q = sim.state.x.airport.sent; return AIRPORT.cargo - (q.day === sim.state.day ? q.n : 0); };
-export const airPrice = (k: Item, n: number) => Math.round(ITEMS[k].price * AIRPORT.air * n);
+export const airPrice = (k: Item, n: number, sim?: Sim) => Math.round(ITEMS[k].price * AIRPORT.air * n * (sim ? eventSellPriceMult(sim, k) : 1));
 export const sendable = (sim: Sim) => ITEM_KEYS.filter(k => ITEMS[k].illegal && ITEMS[k].price > 0 && k !== 'parcel' && k !== 'ride' && sim.carrying(k) > 0);
 export function sendByAir(sim: Sim, k: Item): Result {
   if (!handlerPaid(sim)) return no('Pay him for the day first.');
   const n = Math.min(sim.carrying(k), sendRoom(sim)); if (n < 1) return no(sim.carrying(k) ? 'No more room on today\'s flights.' : 'You don\'t have any.');
   const x = sim.state.x.airport; if (x.sent.day !== sim.state.day) x.sent = { day: sim.state.day, n: 0 };
-  const total = airPrice(k, n); sim.spend(k, n); x.sent.n += n; sim.state.dirty += total; noteSold(sim, OWN, k, n, total); dealt(sim, k, n); sim.bump('sales'); sim.bump('earned', total);
+  const total = airPrice(k, n, sim); sim.spend(k, n); x.sent.n += n; sim.state.dirty += total; noteSold(sim, OWN, k, n, total); dealt(sim, k, n); sim.bump('sales'); sim.bump('earned', total);
   return ok(`${n} on the evening flight. ${money(total)}.`);
 }
 

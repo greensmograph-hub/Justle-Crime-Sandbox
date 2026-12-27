@@ -1,6 +1,7 @@
 import { ITEMS, type Item } from './data';
 import type { Bend, Feature } from './features';
 import type { Sim } from './sim';
+import { applyEventLawOverlay } from './scenarioEvents';
 
 /**
  * City laws. Politics gets them passed; everything else only asks what they do, with `law(sim)` and `contraband(sim, item)`.
@@ -58,10 +59,17 @@ export const laws = {
 const cache = new WeakMap<Laws, { key: string; rules: Rules }>();
 /** What the laws in force do, all together. Cheap to ask as often as you like. */
 export function law(sim: Sim): Rules {
-  const s = sim.state.x.laws, had = cache.get(s), key = Object.keys(s.passed).join() + '|' + Object.keys(s.repealed).join(); if (had?.key === key) return had.rules;
-  const r: Rules = { ...PLAIN, legal: [] }, all = r as unknown as Record<string, unknown>;
-  for (const id of LAW_KEYS) if (id in s.passed || id in s.repealed) for (const [k, v] of Object.entries(lawOf(id).does ?? {})) all[k] = typeof v === 'number' ? (all[k] as number) * v : Array.isArray(v) ? [...(all[k] as Item[]), ...v] : v;
-  cache.set(s, { key, rules: r }); return r;
+  const s = sim.state.x.laws, had = cache.get(s), key = Object.keys(s.passed).join() + '|' + Object.keys(s.repealed).join();
+  let r: Rules;
+  if (had?.key === key) {
+    r = had.rules;
+  } else {
+    r = { ...PLAIN, legal: [] };
+    const all = r as unknown as Record<string, unknown>;
+    for (const id of LAW_KEYS) if (id in s.passed || id in s.repealed) for (const [k, v] of Object.entries(lawOf(id).does ?? {})) all[k] = typeof v === 'number' ? (all[k] as number) * v : Array.isArray(v) ? [...(all[k] as Item[]), ...v] : v;
+    cache.set(s, { key, rules: r });
+  }
+  return applyEventLawOverlay(sim, r);
 }
 /** Whether police and agents care about these goods today. What shops trade in does not change, so keep using ITEMS for that. */
 export const contraband = (sim: Sim, k: Item) => ITEMS[k].illegal && !law(sim).legal.includes(k);

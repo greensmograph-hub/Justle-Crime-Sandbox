@@ -2,6 +2,7 @@ import { hangoutAt } from './hangouts';
 import { money } from '../core/money';
 import { BOSS, fear, mindOf, remember, vassal } from './bosses';
 import { quiet } from './leverage';
+import { eventRaidModifiers } from './scenarioEvents';
 import { RIVALS as MOOD } from './options';
 import { JOBS, crewFull, startsOnDays, within } from './schedule';
 import { Rng, clamp, dist2 } from '../core/rng';
@@ -376,8 +377,10 @@ function mood(sim: Sim, o: Outfit) {
     if (!listener(sim)) sim.say(`${sim.name(person(sim, boss))} of ${low(sim, g)} wants a sit-down. Answer on your phone, under Rivals`, 'good'); }
 }
 function raids(sim: Sim) {
-  const s = sim.state, able = of(sim).outfits.filter(o => !o.gone && !atPeace(sim, o.gang) && !quiet(sim, o.gang)).sort((a, b) => s.hostility[b.gang] - s.hostility[a.gang])[0]; if (s.raid || s.day < MOOD[sim.options.rivals].raidDay || !able) return;
-  const targets = sim.owned().filter(b => sim.kind(b) !== 'home' && !sim.isClosed(b)); if (targets.length && sim.rng.chance((able.war ? RIVALS.warRaid : (s.hostility[able.gang] - 25) / 140) * pushOf(sim) * (working(sim, able.gang, 'enforcer') ? 1 : NEMESIS.tame))) sim.callRaid(able.gang, sim.rng.pick(targets));
+  const s = sim.state, able = of(sim).outfits.filter(o => !o.gone && !atPeace(sim, o.gang) && !quiet(sim, o.gang) && !eventRaidModifiers(sim, o.gang).paused).sort((a, b) => s.hostility[b.gang] - s.hostility[a.gang])[0]; if (s.raid || s.day < MOOD[sim.options.rivals].raidDay || !able) return;
+  const mod = eventRaidModifiers(sim, able.gang);
+  if (mod.paused) return;
+  const targets = sim.owned().filter(b => sim.kind(b) !== 'home' && !sim.isClosed(b)); if (targets.length && sim.rng.chance((able.war ? RIVALS.warRaid : (s.hostility[able.gang] - 25) / 140) * pushOf(sim) * mod.mult * (working(sim, able.gang, 'enforcer') ? 1 : NEMESIS.tame))) sim.callRaid(able.gang, sim.rng.pick(targets));
 }
 function crewsMorning(sim: Sim) {
   const s = sim.state;
