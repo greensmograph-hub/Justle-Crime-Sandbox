@@ -6,7 +6,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 - What is in a storage unit now looks like what it is: cartons, newspapers, tool chests, lumber, records, jewelry cases and more, each with its own shape.
 - A case of handguns or a footlocker of jars stands nearest the unit's door, where you can see it.
-- Eighteen pieces of upscale furniture are built, for lofts, lounges and boss meetings, but they are not placed in any room yet.
+- Loft penthouses are furnished with the new upscale furniture: leather sofas and lounge sets, a home bar, chandeliers, paintings, sculptures and more. Homes you own are left as they are. The pieces for boss meetings are not placed yet.
 
 ## 0.79.0
 
