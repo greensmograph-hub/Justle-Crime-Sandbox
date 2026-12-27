@@ -38,10 +38,13 @@ export function pickNightspots(city: City): Spot[] {
   const each = city.lots.length > 500 ? 3 : 2;
   for (const kind of ['supper', 'warehouse', 'street'] as const) {
     const left = rng.shuffle(city.lots.filter(l => !hotels.has(l.id) && fits(city, l, kind) && !out.some(s => s[0] === l.id))), names = rng.shuffle([...NAMES[kind]]);
+    // Warehouses are wanted for other things too: clubs take one in three at most, and never the widest.
+    const most = kind === 'warehouse' ? Math.min(each, Math.floor(left.length / 3)) : each;
+    if (kind === 'warehouse' && left.length) left.splice(left.indexOf(left.reduce((a, b) => (lotFrame(b).w * lotFrame(b).d > lotFrame(a).w * lotFrame(a).d ? b : a))), 1);
     // Supper clubs want height, and the crown of a skyscraper most of all.
     if (kind === 'supper') left.sort((a, b) => Number(!!b.crown) - Number(!!a.crown) || b.floors - a.floors);
     for (const far of [140, 60, 0]) for (const l of left) {
-      if (out.filter(s => s[1] === kind).length >= each) break;
+      if (out.filter(s => s[1] === kind).length >= most) break;
       if (out.some(s => s[0] === l.id || apart(city.lots[s[0]], l) < far)) continue;
       out.push([l.id, kind, names[out.filter(s => s[1] === kind).length]]);
     }

@@ -301,8 +301,8 @@ const workshop = (kind: 'planter' | 'still', item: 'soil' | 'sugar', n: number, 
 function hall(s: Sim) {
   const near = (l: Lot) => { const a = lotPoint(l, 0), b = lotPoint(home(s), 0); return (a.x - b.x) ** 2 + (a.z - b.z) ** 2; };
   const halls = s.city.lots.filter(l => !l.biz && !l.slant).sort((a, b) => near(a) - near(b)).flatMap(l => [...planOf(s.city, l.id).units].filter(([, u]) => u.kind === 'warehouse' && u.level === 0).map(([id]) => id));
-  const lot = halls.find(id => s.space(id) >= 130) ?? halls[0];
-  s.buyFlat(lot, true); return lot;
+  // Somebody else may already have one, so go down the list until one can be had.
+  return [...halls.filter(id => s.space(id) >= 130), ...halls].find(id => s.buyFlat(id, true).ok)!;
 }
 /** Spreads a casino's pieces about a hall: the bar at the back, the tables down both sides with room to walk between them. */
 function casinoFloor(s: Sim, lot: number) {
