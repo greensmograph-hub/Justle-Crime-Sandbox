@@ -202,6 +202,8 @@ export class PeopleView {
     ranked.sort((a, b) => rank.get(a)! - rank.get(b)!); ranked.length = MAX;
     return ranked;
   }
+  /** How tall somebody who has been drawn is, against the common build. */
+  tallOf(b: Body) { return this.at.get(b)?.tall ?? 1; }
   update(everyone: Body[], camera: THREE.Camera, dt: number) {
     this.frame++; const eye = camera.position, d = this.pose.image.data as Float32Array, near: Slot[] = []; let fresh = 0;
     this.view.setFromProjectionMatrix(this.PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));

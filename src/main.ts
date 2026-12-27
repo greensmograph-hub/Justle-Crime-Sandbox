@@ -99,6 +99,8 @@ import { BoatView } from './render/smuggling';
 import { SunShadows, lightRooms, useLamps } from './render/light';
 import { outOfTown } from './world/country';
 import { PsxRenderer, setTimeOfDay, uniforms, worldMaterial } from './render/psx';
+import { portraits } from './render/portrait';
+import { setPortraits } from './ui/talkwith';
 import { inSlot } from './sim/arms';
 import { builtSoFar } from './sim/upgrades';
 import { dexterity, me, piece, type Self } from './sim/needs';
@@ -140,6 +142,7 @@ const store = { keep: (v: string) => { try { localStorage.setItem(BEFORE(), v); 
 const options = { shadows: true, chatter: true, newMenus: true }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
 const keep = () => { try { localStorage.setItem('justle-options', JSON.stringify(options)); } catch { /* private mode */ } };
 const canvas = $<HTMLCanvasElement>('view'), psx = new PsxRenderer(canvas), camera = new THREE.PerspectiveCamera(72, 1, 0.06, 400), audio = createAudio(), material = worldMaterial();
+setPortraits(portraits(psx.gl));
 const held = new Set<string>(), carModels = await loadCars();
 const VIEW = 150;
 

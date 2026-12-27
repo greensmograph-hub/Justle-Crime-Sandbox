@@ -5,7 +5,12 @@ import { doing } from '../game/posts';
 import type { Game } from '../game/game';
 import { spoken, type Talk } from './talk';
 import { sideTone } from './tone';
+import type { portraits } from '../render/portrait';
 import { title } from './crew';
+
+/** Draws a face. Set once there is something to draw with; tests have nothing. */
+let draw: ReturnType<typeof portraits> | null = null;
+export const setPortraits = (f: ReturnType<typeof portraits>) => { draw = f; };
 
 /** Who you are talking to and how things look to them, for the conversation window. */
 export function talkWith(g: Game, a: Actor, open: boolean): Talk {
@@ -17,7 +22,7 @@ export function talkWith(g: Game, a: Actor, open: boolean): Talk {
   const role = (): string => (kind === 'cop' ? `${g.city.districts[g.corner().district].name} precinct` : kind === 'goon' && a.gang ? sim.factionName(a.gang) : kind === 'crew' && p ? `${p.crew === 'idle' ? 'Off work' : p.crew === 'hacker' ? 'Cyber' : p.crew![0].toUpperCase() + p.crew!.slice(1)} · ${title(sim, p)}` : kind === 'owner' && p ? sim.lotName(p.lot) : kind === 'street' ? 'On the street' : '');
   const who = { id: 'them', name, tone: kind === 'goon' && a.gang ? sideTone(a.gang) : undefined };
   return {
-    key: `${sim.state.day}:${p ? p.id : `${kind}:${a.role}:${a.title ?? ''}:${a.lot}`}`, who: [who], role: role(), open,
+    key: `${sim.state.day}:${p ? p.id : `${kind}:${a.role}:${a.title ?? ''}:${a.lot}`}`, who: [who], role: role(), open, face: () => draw?.(a),
     trust: p ? () => ({ n: p.rel, word: sim.trustWord(p.rel) }) : undefined,
     pills: () => (p && energyOf(sim, p) < 30 ? [{ text: 'Worn out', tone: 'bank' as const }] : p && energyOf(sim, p) < 50 ? [{ text: 'Tired', tone: 'plain' as const }] : []),
     moment: p || kind === 'cop' ? moment : undefined,

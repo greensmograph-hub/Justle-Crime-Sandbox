@@ -15,7 +15,7 @@ export interface Spoken {
 export interface Talk {
   /** What was said is kept under this, so coming back picks the talk up again. */ key: string;
   /** Who is in it, the one you walked up to first. More than one makes it a table. */ who: Speaker[];
-  role: string; pills?: () => Chip[]; trust?: () => { n: number; word: string };
+  role: string; /** A picture of them, in place of their initials. */ face?: () => string | undefined; pills?: () => Chip[]; trust?: () => { n: number; word: string };
   /** For lines picked from what the game knows, and for watching what a button changed. */ moment?: () => Moment;
   /** Said once, when nothing has been yet. */ greet?: () => Spoken[];
   /** A line by somebody has started to show, for a camera or a light to follow. */ speaking?: (id: string) => void;
@@ -143,6 +143,8 @@ export function drawTalk(el: HTMLElement, c: Convo, rows: Row[], d: Draw): () =>
   const col = h('div', 'tcol'), head = h('header', 'thead'), feed = h('div', 'tfeed'), tray = h('div', 'ttray'), foot = h('footer');
   const last = [...c.log].reverse().find(l => l.by && l.by !== 'you'), now = t.who.find(s => s.id === last?.by) ?? main;
   const face = h('div', `tface ${t.who.length > 1 ? now.tone ?? '' : ''}`, (t.who.length > 1 ? now : main).name.split(/\s+/).map(w => w[0]).join('').slice(0, 2));
+  const picture = t.who.length === 1 ? t.face?.() : undefined;
+  if (picture) { const i = h('img'); i.src = picture; i.alt = ''; face.replaceChildren(i); }
   const name = h('div', 'tname'); name.append(h('h2', '', d.title || main.name), h('p', 'sub', t.role));
   const pills = h('div', 'tpills'), trust = t.trust?.();
   if (trust) {
