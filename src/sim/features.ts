@@ -67,6 +67,7 @@ import { pricewar } from './pricewar';
 import { ways } from './ways';
 import { leverage } from './leverage';
 import { alliance } from './alliance';
+import { meeting } from './meeting';
 import { prison } from './prison';
 import { endings } from './endings';
 import { handover } from './handover';
@@ -74,6 +75,7 @@ import { leaving } from './leaving';
 import { visits } from './visits';
 import { racing } from './racing';
 import { carstore } from './carstore';
+import { carlots } from './carlots';
 import { hotcar } from './hotcar';
 import { exporter } from './exporter';
 import { carwork } from './carwork';
@@ -88,6 +90,7 @@ import { cartel } from './cartel';
 import { sparkle } from './sparkle';
 import { drybuyer } from './drybuyer';
 import { storage } from './storage';
+import { nightlife } from './nightlife';
 
 /**
  * Numbers that any feature may scale. `sim.ts` asks for the product of everybody's answers, so traits, laws, captains and
@@ -145,7 +148,7 @@ export const FEATURES = {
   crew, schedule, wellbeing, orders,
   fronts,
   rivals, barter, nemesis, chain, outreach,
-  clubs,
+  clubs, nightlife,
   routes, rough,
   smuggling, hall, rare, tied,
   schemes,
@@ -161,7 +164,7 @@ export const FEATURES = {
   // Takes rooms too, after the others have theirs.
   wholesale, cartel, brick, sparkle, drybuyer, storage,
   // After everything else somebody on the payroll may be out doing.
-  corners, rise, bosses, poach, pricewar, leverage, alliance, ways, war, endings, handover, prison, racing, carstore,
+  corners, rise, bosses, poach, pricewar, leverage, alliance, meeting, ways, war, endings, handover, prison, racing, carstore, carlots,
   county, airport, leaving,
   // Last, so it sees what everything else has set up.
   unlocks,

@@ -23,6 +23,8 @@ function clubSeat(a: Shape, seats: number) {
 }
 export function sofa(a: Shape) { clubSeat(a,3); }
 export function armchair(a: Shape) { clubSeat(a,1); }
+/** The same seat in two places, for a room with no wall long enough for the sofa. */
+export function loveseat(a: Shape) { clubSeat(a,2); }
 
 /** Low crescent on a recessed brass plinth. The radial sections share edges. */
 export function lounge(a: Shape) {
@@ -60,7 +62,7 @@ export function coffeeTable(a: Shape) {
   a.lathe(.379,0,[[.093,.459],[.157,.523],[.16,.546],[.124,.502],[0,.476]],gold(a),10);
 }
 
-function highBack(a: Shape) {
+export function highBack(a: Shape) {
   const hide=a.flat(0x33252a), metal=gold(a);
   for(const x of [-.214,.214]) for(const z of [-.207,.207]) a.tube(x,0,z,x*.91,.42,z*.91,.021,metal,.032,5);
   a.cushion(-.261,.376,-.243,.261,.48,.247,hide,.051);
@@ -69,16 +71,25 @@ function highBack(a: Shape) {
   for (let i=0;i<3;i++) a.block(-.179,.567+i*.176,-.192-i*.026,.179,.706+i*.176,-.104-i*.026,hide,hide,.016,.02);
 }
 
+/** The top, its inlay and a pedestal under each of `legs`, `half` metres to either side of the middle. */
+export function meetingSlab(a: Shape, half = .99, legs = [0]) {
+  a.block(-half,.705,-.66,half,.799,.66,walnut(a),undefined,.022);
+  a.box(-half+.002,.669,-.627,half-.002,.705,.627,gold(a));
+  for (const x of legs) {
+    a.block(x-.29,0,-.422,x+.29,.072,.422,a.flat(ink),gold(a),.02);
+    a.box(x-.19,.072,-.307,x+.19,.669,.307,walnut(a));
+  }
+  a.box(-half+.021,.799,-.072,half-.021,.821,.072,gold(a));
+}
+/** A place setting's mat, on the side `s` of the table. */
+export function mat(a: Shape, x: number, s: number) { a.box(x-.298,.799,s*.381-.184,x+.298,.817,s*.381+.184,a.tex('fabric',jade,.4)); }
+
 /** Tile along X at exactly two metres. A deliberate joint separates adjacent slabs. */
 export function meetingTable(a: Shape) {
-  a.block(-.99,.705,-.66,.99,.799,.66,walnut(a),undefined,.022);
-  a.box(-.988,.669,-.627,.988,.705,.627,gold(a));
-  a.block(-.29,0,-.422,.29,.072,.422,a.flat(ink),gold(a),.02);
-  a.box(-.19,.072,-.307,.19,.669,.307,walnut(a));
-  a.box(-.969,.799,-.072,.969,.821,.072,gold(a));
+  meetingSlab(a);
   for (const x of [-.492,.492]) for(const s of [-1,1]) {
     highBack(a.at(x,0,s*1.014,s>0?Math.PI:0));
-    a.box(x-.298,.799,s*.381-.184,x+.298,.817,s*.381+.184,a.tex('fabric',jade,.4));
+    mat(a,x,s);
   }
 }
 

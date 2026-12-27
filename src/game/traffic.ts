@@ -1,3 +1,5 @@
+import type { Place } from '../sim/carlots';
+import type { Rough } from '../sim/carworth';
 import { outOfTown, roadsAt } from '../world/country';
 import { isShut } from '../sim/rundown';
 import { clamp, dist2, wrapAngle } from '../core/rng';
@@ -21,7 +23,8 @@ import { bump, cycleSpec, ridersOut, type Cycle } from './bicycles';
 import type { Ride } from '../sim/needs';
 import { TUNE, grade, type Tune } from '../sim/tune';
 
-export interface Car extends Motion { harm: Harm;
+export interface Car extends Motion {
+  /** Standing on a lot with a price on it, see carlots.ts. `demo` is out on a test drive. */ sale?: { key: string; place: Place; slot: number }; demo?: boolean; /** The worn look of one that was bought used. */ rough?: Rough; harm: Harm;
   /** Which of its kind's skins it wears. */ color: number; mode: 'parked' | 'traffic' | 'player' | /** Driven by somebody to a place of their choosing. */ 'route' | /** One of the crew is driving a route. */ 'crew'; /** The points still to drive through. */ path?: { x: number; z: number }[]; from: number; to: number; next: number; leg: 0 | 1; stuck: number;
   /** Running without its key. */ stolen: boolean; /** Somebody saw it being taken. */ seen?: boolean; /** How long it has been stolen. Only on a car the player took. */ hot?: HotCar; /** What sets this one apart: on a list, watched, tracked. */ mark?: CarMark; /** Corners its driver keeps going round, instead of wandering. */ beat?: number[]; /** The door lock has been beaten. */ open: boolean; /** Seconds of alarm left. */ alarm: number;
   /** Shoved, and sliding until it comes to rest. */ knocked: boolean; /** Seconds until the next hit counts. */ dent: number; /** Doors and trunk, while any of them is open. */ hinges: Hinge[] | null; /** Paid for, so it is nobody else's. */ bought?: boolean; /** Belongs to the crew: the id of a van in sim/routes.ts. */ crew?: number; /** Crates to draw in the back. */ boxes?: number; /** The work done to the player's own car. The same object as on the `Ride`, except while a new look is being tried on. */ tune?: Tune; /** The station its speakers play while nobody drives it, counted from 1. */ loud?: number; /** What a bicycle is and looks like. */ bicycle?: Cycle;
@@ -85,7 +88,7 @@ export class Traffic {
   /** Whether the player is out in the county, where the roads are quiet and no taxi goes. */
   private get away() { return outOfTown(this.g.city, this.g.player.x); }
   /** Everybody on the road where the player was goes home, and others are out where they are now. Cars with something to do, and the player's own, stay. */
-  resettle() { const busy = (c: Car) => c.mode !== 'traffic' || !!c.mark || !!c.beat || c.stolen || !!c.cab?.held || !!c.bicycle?.id; this.cars = this.cars.filter(busy); for (let i = this.drivers(); i > 0; i--) this.join(i, 45); for (let i = this.away ? 1 : ridersOut(this.g); i > 0; i--) this.join(i, 45, PEDALED[i % 2]); }
+  resettle() { const busy = (c: Car) => c.mode !== 'traffic' || !!c.mark || !!c.beat || c.stolen || !!c.sale || !!c.cab?.held || !!c.bicycle?.id; this.cars = this.cars.filter(busy); for (let i = this.drivers(); i > 0; i--) this.join(i, 45); for (let i = this.away ? 1 : ridersOut(this.g); i > 0; i--) this.join(i, 45, PEDALED[i % 2]); }
   /** How many are out driving: 22 in a city of 7 by 7 blocks, the same crowding at other sizes, and fewer by night. */
   private drivers() { const { roadX, roadZ } = this.g.city; if (this.away) return Math.round(6 * Math.max(0.35, bustle(this.g.sim.state.hour))); return Math.round(((22 * (roadX.length - 1) * (roadZ.length - 1)) / 49) * Math.max(0.35, bustle(this.g.sim.state.hour))); }
   /** Puts another car on a random stretch of road, at least this far from the player. */
@@ -121,11 +124,11 @@ export class Traffic {
   stall(x: number, y: number, z: number, yaw: number, kind: CarKind): Car { const c = Object.assign(this.make(x, z, yaw, 0x3a3c40, kind), { y }); this.cars.push(c); return c; }
   /** The car the player paid for, if there is one. */
   bought() { return this.cars.find(c => c.bought); }
-  private mine(r: Ride, at: { x: number; y?: number; z: number; yaw: number }) { const c = Object.assign(this.make(at.x, at.z, at.yaw, r.color, r.kind as CarKind), { stolen: true, open: true, bought: true, damage: r.damage, tune: r.tune }); if (at.y !== undefined) c.y = at.y; this.cars.push(c); return this.look(c, r.harm); }
+  private mine(r: Ride, at: { x: number; y?: number; z: number; yaw: number }) { const c = Object.assign(this.make(at.x, at.z, at.yaw, r.color, r.kind as CarKind), { stolen: true, open: true, bought: true, damage: r.damage, tune: r.tune, rough: r.rough }); if (at.y !== undefined) c.y = at.y; this.cars.push(c); return this.look(c, r.harm); }
   /** The nearest parked car whose place at the kerb the player's own could take. */
   kerb(kind: string): Car | undefined {
     const p = this.g.player, old = this.bought(), space = (c: Car) => SPECS[kind as CarKind].len <= LONG || !this.cars.some(o => o !== c && o !== old && o.mode === 'parked' && dist2(o.x, o.z, c.x, c.z) < 64);
-    return this.cars.filter(c => c.mode === 'parked' && c.y < 1 && !SPECS[c.kind].pedal && !c.stolen && !c.open && !c.knocked && !c.cab && dist2(c.x, c.z, p.x, p.z) > 36).sort((a, b) => dist2(a.x, a.z, p.x, p.z) - dist2(b.x, b.z, p.x, p.z)).find(space);
+    return this.cars.filter(c => c.mode === 'parked' && c.y < 1 && !SPECS[c.kind].pedal && !c.stolen && !c.open && !c.knocked && !c.cab && !c.sale && dist2(c.x, c.z, p.x, p.z) > 36).sort((a, b) => dist2(a.x, a.z, p.x, p.z) - dist2(b.x, b.z, p.x, p.z)).find(space);
   }
   /** Parks the player's own car in that place. */
   bring(r: Ride, spot: Car): Car { const old = this.bought(); this.cars = this.cars.filter(c => c !== spot && c !== old); return this.mine(r, spot); }

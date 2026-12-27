@@ -24,6 +24,7 @@ import { frontsPlay } from './fronts';
 import { rivalsPlay } from './rivals';
 import { nemesisPlay } from './nemesis';
 import { sitdownPlay } from './sitdown';
+import { meetingPlay } from './meeting';
 import { clubsPlay } from './clubs';
 import { routesPlay } from './routes';
 import { smugglingPlay } from './smuggling';
@@ -53,6 +54,7 @@ import { blockScenePlay } from './blockScene';
 import { risePlay } from './rise';
 import { racesPlay } from './races';
 import { carstorePlay } from './carstore';
+import { carlotsPlay } from './carlots';
 import { fobPlay } from './fob';
 import { dollyPlay } from './dolly';
 import { bicyclesPlay } from './bicycles';
@@ -76,6 +78,7 @@ import { countyPlay } from './county';
 import { airportPlay } from './airport';
 import { leavingPlay } from './leaving';
 import { storagePlay } from './storage';
+import { nightlifePlay } from './nightlife';
 
 /** What a feature does at street level. Hooks run in the order of PLAYS. All are optional. */
 export interface Play {
@@ -103,15 +106,15 @@ export const PLAYS: Play[] = [needsPlay, flashPlay, heistPlay, fedsPlay, prisonP
   crewPlay,
   frontsPlay,
   rivalsPlay,
-  sitdownPlay, nemesisPlay, deliveriesPlay,
-  clubsPlay,
+  sitdownPlay, meetingPlay, nemesisPlay, deliveriesPlay,
+  clubsPlay, nightlifePlay,
   routesPlay,
   smugglingPlay, hallPlay, wholesalePlay, cartelPlay, sparklePlay, dryBuyerPlay,
   schemesPlay,
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, blockScenePlay, risePlay, warPlay, krollPlay, racesPlay, carstorePlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, landlordPlay, damageFxPlay, talentPlay, lifePlay, animalPlay, dirtPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, tunnelPlay, countyPlay, airportPlay, leavingPlay, taxiPlay, breakingPlay, exporterPlay, trackerPlay, carworkPlay, cartroublePlay, storagePlay, collectPlay];
+  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, blockScenePlay, risePlay, warPlay, krollPlay, racesPlay, carstorePlay, carlotsPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, landlordPlay, damageFxPlay, talentPlay, lifePlay, animalPlay, dirtPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, tunnelPlay, countyPlay, airportPlay, leavingPlay, taxiPlay, breakingPlay, exporterPlay, trackerPlay, carworkPlay, cartroublePlay, storagePlay, collectPlay];
 
 /** Everything to mark in the world: what each feature lists, the general tasks, and the player's own mark. */
 export function markers(g: Game): Marker[] {

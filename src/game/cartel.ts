@@ -12,6 +12,7 @@ import type { Game, Target } from './game';
 import { doorway, inside, type Marker } from './markers';
 import { settle, spotsIn } from './missions';
 import { over, place } from './stash';
+import { SALT_CORNERS } from '../interiors/rooms/clublayout';
 import type { Car } from './traffic';
 
 /** The salt contact's men: weapon drawn near them, or a hand laid on anybody there, and they shoot. */
@@ -47,7 +48,8 @@ function court(g: Game, lot: number, p: Person, room: Room) {
   const s = of(g), level = planOf(g.city, lot).levels.find(v => v.rooms.includes(room))!;
   if (!g.interiors.active.get(lot)?.floors.has(level.n)) { s.at.delete('sparkle'); s.men = []; return; }
   if (s.at.has('sparkle')) return;
-  const l = g.city.lots[lot], y = level.y, far = { ...room, v1: Math.min(room.v1, room.v0 + 3) };
+  // By their own corner of the club where one is furnished.
+  const l = g.city.lots[lot], y = level.y, far = (l.salt ? SALT_CORNERS.get(l) : undefined) ?? { ...room, v1: Math.min(room.v1, room.v0 + 3) };
   const [q, ...by] = spotsIn(g, l, far, y, 1 + SALT_GUARD.n); if (!q) return;
   const f = lotFrame(l), [dx, dz] = f.at((room.u0 + room.u1) / 2, room.v1), yaw = (at: { x: number; z: number }) => Math.atan2(-(dx - at.x), -(dz - at.z));
   s.at.set('sparkle', settle(g, p, lot, level.n, -1, 'contact', q, y, yaw(q)));
@@ -120,6 +122,8 @@ export const cartelPlay: Play = {
       const x = accountOf(g.sim, id); if (!x.met) continue;
       const p = contactOf(g.sim, id), lot = meetLot(g.sim, id);
       const room = contactRoom(g.sim, id, lot);
+      // Their building is marked, so their club is furnished for them. A floor built before this is rebuilt first.
+      if (id === 'sparkle' && !g.city.lots[lot].salt) { g.city.lots[lot].salt = true; s.at.delete(id); s.men = []; continue; }
       if (id === 'sparkle' && room) court(g, lot, p, room); else post(g, id, lot, p, room);
       // Emptied pickups are forgotten once the player has left.
       if (x.ship?.some(q => q.n <= 0 && playerLot(g) !== q.spot.lot)) x.ship = x.ship.filter(q => q.n > 0 || playerLot(g) === q.spot.lot);

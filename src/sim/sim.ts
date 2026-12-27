@@ -27,9 +27,11 @@ import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City, vacant }
 import { nameShops } from '../world/shopnames';
 import { addressOf } from '../world/address';
 import { layout, settleOld } from './layout';
+import { pickNightspots, placeNightspots } from '../world/nightspots';
 import { moveShops, pickMoves } from './bodyshops';
 import { regrow } from './growth';
 import { placeTerminal } from '../world/airport';
+import { placeCarLots } from '../world/carlots';
 import { POLICING, placePrecinct, placeStations, policed } from '../world/precinct';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
@@ -124,6 +126,7 @@ export interface State {
   car: { x: number; z: number; /** Set when it was left up a parking garage. */ y?: number; yaw: number; color: number; kind?: number; damage?: number; harm?: Harm; seen?: boolean; /** Missing on saves from before cars had heat. */ hot?: HotCar | null; mark?: CarMark } | null; at: { x: number; y: number; z: number; yaw: number } | null;
   /** When the station house joined the buildings: after this many finished construction sites. See growth.ts. */
   station?: { after: number; small?: number; terminal?: number };
+  /** Whatever lay on the car lots has been moved off them. */ lotsCleared?: boolean;
   health: number; stats: Record<string, number>; goal: number; won: boolean;
   /** Places you have saved on the map. */
   pins?: { x: number; z: number; label: string }[];
@@ -189,15 +192,17 @@ export class Sim {
     this.options = { ...DEFAULTS, ...(typeof seedOrState === 'number' ? options : seedOrState.options) };
     if (typeof seedOrState === 'number') {
       this.options.ring = this.options.banks = this.options.variety = this.options.fenced = this.options.branded = true; this.options.country = chosen.country ?? true; this.options.airport = chosen.airport ?? true; this.options.storage = true;
-      this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true, true, this.options.country, this.options.airport); nameShops(this.city); placePrecinct(this.city); placeStations(this.city); placeTerminal(this.city);
+      this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true, true, this.options.country, this.options.airport); nameShops(this.city); placePrecinct(this.city); placeStations(this.city); placeCarLots(this.city); placeTerminal(this.city);
       const moved = pickMoves(this.city); moveShops(this.city, moved); placeStorage(this.city);
+      const spots = pickNightspots(this.city); placeNightspots(this.city, spots);
       this.rng = new Rng(seedOrState ^ 0x9e3779b9);
-      this.state = this.populate(seedOrState); this.state.station = { after: 0, small: 0, terminal: 0 }; this.state.x.story = { ...story.fresh(), ...start }; this.state.x.layout = { ...layout.fresh(), moved };
+      this.state = this.populate(seedOrState); this.state.station = { after: 0, small: 0, terminal: 0 }; this.state.lotsCleared = true; this.state.x.story = { ...story.fresh(), ...start }; this.state.x.layout = { ...layout.fresh(), moved, spots };
     } else {
       this.state = seedOrState; retireHomemade(seedOrState);
       const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, this.options.size, this.options.map, !!this.options.ring, !!this.options.banks, t?.city, t?.from, !!this.options.variety, !!this.options.fenced, !!this.options.country, !!this.options.airport); if (this.options.branded) nameShops(this.city);
       const moved = seedOrState.x?.layout?.moved ?? pickMoves(this.city, seedOrState); moveShops(this.city, moved);
       if (this.options.storage) placeStorage(this.city);
+      placeNightspots(this.city, seedOrState.x?.layout?.spots ?? []);
       settleOld(this.city, seedOrState); seedOrState.x.layout!.moved = moved; regrow(this.city, seedOrState);
       this.rng = new Rng(seedOrState.rng);
       this.rng.state = seedOrState.rng;

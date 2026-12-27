@@ -1,6 +1,7 @@
 import { Rng, clamp } from '../core/rng';
 import { GANGS, type Gang } from './data';
 import type { Feature } from './features';
+import { allowed } from './meeting';
 import { earnFavor, holding, quiet, struck } from './leverage';
 import { bossOf, breakDeals, dealWith, fighting, low, outfitOf, person, posts, shopsOf, startWar, the, type Temper } from './rivals';
 import { backed } from './rise';
@@ -12,7 +13,7 @@ import { eventBossOpinion } from './scenarioEvents';
  * What each gang's boss makes of the player: an opinion with its reasons, how scared they are, and the move they make when the
  * player goes after somebody. Every boss decides for themselves, in character. They don't gang up as a matter of course.
  */
-export type Deed = 'killed' | 'killedBoss' | 'shop' | 'robbed' | 'police' | 'broke' | 'faithless' | 'kept' | 'stoodUp' | 'truce' | 'gift' | 'enemy' | 'noise' | 'spurned' | 'plotted' | 'sent' | 'exposed' | 'leaked' | 'poached' | 'collected' | 'shookdown' | 'undercut' | 'eased';
+export type Deed = 'killed' | 'killedBoss' | 'shop' | 'robbed' | 'police' | 'broke' | 'faithless' | 'kept' | 'stoodUp' | 'truce' | 'gift' | 'enemy' | 'noise' | 'spurned' | 'plotted' | 'sent' | 'exposed' | 'leaked' | 'poached' | 'collected' | 'shookdown' | 'undercut' | 'eased' | 'threatened' | 'sided' | 'walkedOut';
 /** `n`: what one is worth, `most`: the furthest they add up to. */
 export const DEEDS: Record<Deed, { n: number; most: number; why: string }> = {
   killed: { n: -12, most: -36, why: 'You killed one of theirs' }, killedBoss: { n: -40, most: -60, why: 'You killed their old boss' },
@@ -22,6 +23,7 @@ export const DEEDS: Record<Deed, { n: number; most: number; why: string }> = {
   enemy: { n: 12, most: 36, why: 'You hurt a gang they hate' }, noise: { n: -4, most: -20, why: 'You are making noise in their city' }, spurned: { n: -12, most: -24, why: 'They asked you to make peace, and you didn\'t' },
   sent: { n: -20, most: -30, why: 'You sent people after them' },
   plotted: { n: -30, most: -45, why: 'You turned one of theirs against them' },
+  threatened: { n: -15, most: -30, why: 'You threatened them' }, sided: { n: -10, most: -20, why: 'You took the other side at the table' }, walkedOut: { n: -8, most: -16, why: 'You walked out on the table' },
   exposed: { n: -30, most: -60, why: 'You put their business in the street' }, leaked: { n: -20, most: -40, why: 'Their secret got out while you had it' }, poached: { n: -8, most: -24, why: 'You sold on their corner' },
   collected: { n: -8, most: -24, why: 'You collected on their corner' }, shookdown: { n: -12, most: -36, why: 'You shook down a shop that pays them' },
   undercut: { n: -4, most: -24, why: 'Your low price takes their buyers' }, eased: { n: 2, most: 10, why: 'Your high price sends them buyers' },
@@ -67,7 +69,7 @@ export function remember(sim: Sim, g: Gang, is: Deed) {
   // Somebody who asked for them to be left alone takes this one personally.
   for (const q of GANGS) { const k = mindOf(sim, q); if (k.asked?.for === g && k.asked.until >= sim.state.day) { k.asked = null; note(sim, q, 'spurned'); } }
   for (const q of GANGS) {
-    const o = outfitOf(sim, q); if (q === g || o.gone || vassal(sim, q)) continue;
+    const o = outfitOf(sim, q); if (q === g || o.gone || vassal(sim, q) || allowed(sim, q, g)) continue;
     const k = mindOf(sim, q), seen = k.deeds.find(e => e.is === 'enemy' || e.is === 'noise')?.day === sim.state.day;
     if (!seen) { const foe = fighting(sim, q, g); note(sim, q, foe ? 'enemy' : 'noise'); if (foe) earnFavor(sim, q, `for going after ${low(sim, g)}`); }
     k.stirred = g;
