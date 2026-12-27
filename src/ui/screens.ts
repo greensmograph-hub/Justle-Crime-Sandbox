@@ -7,6 +7,7 @@ import { gradeOf, gradeWord, wageAs } from '../sim/grade';
 import { dollyRows } from './dolly';
 import { SPECS } from '../game/carPhysics';
 import { handOver, paid } from '../game/juice';
+import { poachRisk, poached } from '../game/poach';
 import { saleRisk, sold } from '../game/street';
 import { chew, takeoutRows } from './needs';
 import { supplyOf } from '../sim/power';
@@ -197,8 +198,8 @@ export class Screens {
     const offer = (k: keyof typeof WARE): Action => {
       // Listed so that the player learns why, not offered.
       if (k === 'shake') return { icon: k, label: 'Loose dry weed', note: `Nobody takes it loose. Bag it at a bagging table · You have ${sim.carrying(k)}`, off: true, run: () => {} };
-      const risk = saleRisk(this.g, a, k), word = { none: 'No risk', low: 'Low risk', high: 'Risky', seen: 'Bad idea' }[risk.level], bad = risk.level === 'high' || risk.level === 'seen';
-      return { icon: k, label: `Offer them some ${WARE[k]}`, note: `${isWeed(k) ? `${showOf(k)}${k === 'weed' ? ', rarely bought' : k === 'drybags' ? ', cheap' : ''} · ` : ''}You have ${sim.carrying(k)} · ${word}: ${risk.why}`, off: !sim.carrying(k), tone: bad ? 'bad' : undefined, alert: bad, run: () => { const now = saleRisk(this.g, a, k), had = sim.state.dirty, r = sim.sellStreet(p, k); if (r.ok) { handOver(this.g, p, sim.state.dirty - had); sold(this.g, now); } return r; } };
+      const risk = saleRisk(this.g, a, k), word = { none: 'No risk', low: 'Low risk', high: 'Risky', seen: 'Bad idea' }[risk.level], turf = poachRisk(this.g, a, p), bad = risk.level === 'high' || risk.level === 'seen' || !!turf?.bad;
+      return { icon: k, label: `Offer them some ${WARE[k]}`, note: `${isWeed(k) ? `${showOf(k)}${k === 'weed' ? ', rarely bought' : k === 'drybags' ? ', cheap' : ''} · ` : ''}You have ${sim.carrying(k)} · ${word}: ${risk.why}${turf ? ` · ${turf.why}` : ''}`, off: !sim.carrying(k), tone: bad ? 'bad' : undefined, alert: bad, run: () => { const now = saleRisk(this.g, a, k), theirs = poachRisk(this.g, a, p), had = sim.state.dirty, r = sim.sellStreet(p, k); if (r.ok) { const made = sim.state.dirty - had; handOver(this.g, p, made); sold(this.g, now); poached(this.g, p, k, made, theirs); } return r; } };
     };
     return { title: sim.name(p), sub: `${sim.trustWord(p.rel)} (${signed(p.rel)})`, rows: [
       { label: 'Stop and talk', note: 'Trust +2', off: Math.abs(p.chatDay) === sim.state.day, run: () => sim.chat(p) },

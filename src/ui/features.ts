@@ -21,6 +21,7 @@ import { missionsScreen } from './missions';
 import { crewScreen } from './crew';
 import { gradeScreen } from './grade';
 import { frontsScreen } from './fronts';
+import { poachScreen } from './poach';
 import { rivalsScreen } from './rivals';
 import { riseScreen } from './rise';
 import { racesScreen } from './races';
@@ -94,7 +95,7 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   missionsScreen,
   wellbeingScreen, gradeScreen, crewScreen,
   tiedScreen, frontsScreen,
-  rivalsScreen,
+  rivalsScreen, poachScreen,
   riseScreen, warScreen, endingsScreen, handoverScreen, prisonScreen,
   clubsScreen,
   cornersScreen, shineScreen, racesScreen, carstoreScreen,
