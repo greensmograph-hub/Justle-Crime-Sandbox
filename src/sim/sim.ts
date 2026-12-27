@@ -1,3 +1,4 @@
+import { placeStorage } from '../world/storage';
 import { retireHomemade } from './brick';
 import { lent } from './cartel';
 import { mountOnWalls } from './wallfit';
@@ -63,7 +64,7 @@ import { batchDone, batchStarted, betterBy, bookPace, hiddenGoods, inWork, isDep
 import { contraband } from './laws';
 import { PLAIN, story, type Start } from './story';
 import { dailyOnline, newOnline, runOnline, type Online } from './online';
-import { specOf, BIZ, BRIBE, CAR_TRUST, CASH, STREET, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, type CarSale, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, isJewelry, JEWELRY, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, RARE, RISK, ONLINE,
+import { isSalvage, specOf, BIZ, BRIBE, CAR_TRUST, CASH, STREET, CHOP_PAY, CHOP_SHOP_BONUS, carWorth, type CarSale, DEPOSIT_CAP, DRONE_COST, FAVOR_STEP, FOREIGN, FRONT_COST, FURN, GANGS, ITEMS, ITEM_KEYS, isJewelry, JEWELRY, LAUNDER_CUT, MATERIALS, POCKET, PRODUCTS, PROTECTION, RARE, RISK, ONLINE,
   TIERS, TRADE_PACE, TRUCE, UNITS, TRUST_TO_DEAL, TRUST_TO_FRONT, TRUST_TO_HIRE, TRUST_TO_SELL_UP, GLUT, WAGE, INK_TANK, type FurnKind, type Gang, type Item, type Tier, } from './data';
 
 /** The empire simulation: people, trade, turf, crew, rivals and police. Plain JSON state, no rendering, no DOM. */
@@ -176,15 +177,16 @@ export class Sim {
     const { city: type, from, past, ...options } = chosen, start: Start = { ...PLAIN, ...(type && { city: type }), ...(from && { from }), ...(past && { past }) };
     this.options = { ...DEFAULTS, ...(typeof seedOrState === 'number' ? options : seedOrState.options) };
     if (typeof seedOrState === 'number') {
-      this.options.ring = this.options.banks = this.options.variety = this.options.fenced = this.options.branded = true; this.options.country = chosen.country ?? true; this.options.airport = chosen.airport ?? true;
+      this.options.ring = this.options.banks = this.options.variety = this.options.fenced = this.options.branded = true; this.options.country = chosen.country ?? true; this.options.airport = chosen.airport ?? true; this.options.storage = true;
       this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true, true, this.options.country, this.options.airport); nameShops(this.city); placePrecinct(this.city); placeStations(this.city); placeTerminal(this.city);
-      const moved = pickMoves(this.city); moveShops(this.city, moved);
+      const moved = pickMoves(this.city); moveShops(this.city, moved); placeStorage(this.city);
       this.rng = new Rng(seedOrState ^ 0x9e3779b9);
       this.state = this.populate(seedOrState); this.state.station = { after: 0, small: 0, terminal: 0 }; this.state.x.story = { ...story.fresh(), ...start }; this.state.x.layout = { ...layout.fresh(), moved };
     } else {
       this.state = seedOrState; retireHomemade(seedOrState);
       const t = seedOrState.x?.story as Partial<Start> | undefined; this.city = generateCity(seedOrState.seed, this.options.size, this.options.map, !!this.options.ring, !!this.options.banks, t?.city, t?.from, !!this.options.variety, !!this.options.fenced, !!this.options.country, !!this.options.airport); if (this.options.branded) nameShops(this.city);
       const moved = seedOrState.x?.layout?.moved ?? pickMoves(this.city, seedOrState); moveShops(this.city, moved);
+      if (this.options.storage) placeStorage(this.city);
       settleOld(this.city, seedOrState); seedOrState.x.layout!.moved = moved; regrow(this.city, seedOrState);
       this.rng = new Rng(seedOrState.rng);
       this.rng.state = seedOrState.rng;
@@ -640,7 +642,7 @@ export class Sim {
     if (this.state.crates.length > 80) this.state.crates.splice(Math.max(0, this.state.crates.findIndex(q => q.item !== 'cash' && q.on === undefined)), 1);
     return c;
   }
-  heldName(h: Held) { return h.furn ? `${h.better ? `Improved ${FURN[h.furn].name.toLowerCase()}` : FURN[h.furn].name} (boxed)` : h.item === 'cash' ? `${money(h.n)} in cash` : `${h.n} ${ITEMS[h.item!].name.toLowerCase()}`; }
+  heldName(h: Held) { return h.furn ? `${h.better ? `Improved ${FURN[h.furn].name.toLowerCase()}` : FURN[h.furn].name} (boxed)` : h.item === 'cash' ? `${money(h.n)} in cash` : isSalvage(h.item) ? `${ITEMS[h.item!].name}, about ${money(h.n)}` : `${h.n} ${ITEMS[h.item!].name.toLowerCase()}`; }
   /** Move small goods from the crate in your hands into your pockets. */
   pocketHeld(): Result {
     const h = this.state.hand;
@@ -814,6 +816,7 @@ export class Sim {
   space(lot: number) { return Math.round(roomsOf(this.city, lot).reduce((n, r) => n + (r.u1 - r.u0) * (r.v1 - r.v0), 0)); }
   /** Any unit in any building can become another place to fill. Clean money only. */
   buyFlat(lot: number, free = false): Result {
+    if (unitOf(this.city, lot)?.kind === 'storage') return no('Units here are rented by the month, at the desk.');
     if (this.bizByLot.has(lot) || flatAt(this, lot)) return no('Already yours.');
     if (lot === fieldOffice(this) || isHideout(this, lot)) return no('That one is taken.');
     const firm = tenantOf(this.city, lot); if (firm) return no(`${firm.name} rents that one.`);

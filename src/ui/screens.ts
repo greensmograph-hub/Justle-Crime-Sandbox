@@ -54,6 +54,8 @@ import { accuseRows, agentView } from './feds';
 import { learn } from '../sim/heist';
 import { doorstep, workplace } from '../sim/smuggling';
 import { fieldOffice } from '../sim/feds';
+import { isStorage } from '../sim/storage';
+import { storageDoor } from './storage';
 import { lootRows } from './street';
 import { owedOf } from '../sim/seize';
 import { favorRows, jobRows } from './missions';
@@ -231,6 +233,7 @@ export class Screens {
   }
   door(d: Door) {
     const { sim } = this.g, k = d.lock!, pick = { label: 'Pick the lock', tone: 'bad' as const, note: lockGrade(this.g, d).name, run: () => { this.panel.close(); pickLock(this.g, d); } }, warn = { p: 'Watch for witnesses. Police who see you at a lock will come over.' };
+    if (k.kind === 'unit' && isStorage(sim, k.place)) { this.panel.open(() => storageDoor(this.g, d, () => this.panel.close())); return; }
     if (k.kind !== 'unit' || k.place === fieldOffice(sim)) {
       const know = sim.state.x.heist.cased, b = k.kind === 'shop' ? sim.bizAt(k.place)! : null, shut = b && sim.kind(b) === 'bank' ? 'Closed. The bank opens at 7 AM' : b && b.status !== 'shut' ? `Closed. Open ${hoursText(sim.kind(b))}` : vacant(this.g.city.lots[k.place % 1000], k.place) ? 'Nobody has moved in yet' : 'Out of business';
       const guard = b && b.status !== 'shut' && sim.kind(b) !== 'bank' ? [{ p: `Through the glass: ${securityText(securityOf(this.g.city, k.place))}.` }] : [];
