@@ -46,7 +46,7 @@ export class Panel {
     if (!talk.open || !this.convo) return;
     // A short screen of buttons needs no tab: what it says goes in the talk, and the buttons are the numbered replies.
     const rows = this.make!().rows;
-    if (rows.length <= CHOICES + 2 && rows.every(r => 'label' in r || 'p' in r || 'h' in r)) for (const r of rows) { if ('p' in r && !quoted(r.p) && !log.some(l => l.text === r.p)) this.convo.add({ by: '', text: r.p }); }
+    if (rows.filter(r => 'label' in r && !r.off).length < CHOICES && rows.every(r => 'label' in r || 'p' in r || 'h' in r || 'tip' in r)) for (const r of rows) { if ('p' in r && !quoted(r.p) && !log.some(l => l.text === r.p)) this.convo.add({ by: '', text: r.p }); }
     else this.convo.sheet = groups(rows)[0]?.name ?? null;
     this.draw();
   }

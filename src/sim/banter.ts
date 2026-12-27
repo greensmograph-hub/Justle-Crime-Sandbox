@@ -5,8 +5,9 @@ import { sceneOf } from './scenes';
 import { stageOf } from './feds';
 import { standsOut } from './flash';
 import { dirtAt } from './dirt';
+import { rentalOf } from './landlord';
 import { pestsAt } from './pests';
-import { recall, remember } from './said';
+import { heard, passedOn, recall, remember } from './said';
 import { CITY } from './talkcity';
 import { quirksOf, type Quirk } from './persona';
 import { energyOf, neatness } from './wellbeing';
@@ -22,14 +23,16 @@ export type Kind = 'street' | 'owner' | 'crew' | 'goon' | 'cop' | 'other';
 export interface Moment {
   sim: Sim; p: Person | null; kind: Kind; district: number; /** The street corner they are on. */ corner?: number;
   /** What one of yours is busy with. */ doing?: string; /** Out on the floor of a club or at a gambling table. */ venue?: 'club' | 'tables';
-  /** What the player looks like to them just now. */ wanted?: boolean; armed?: boolean; dirty?: boolean; carrying?: boolean;
+  /** What the player looks like to them just now. */ wanted?: boolean; /** Knocked about, or met in their own home. */ hurt?: boolean; home?: boolean; armed?: boolean; dirty?: boolean; carrying?: boolean;
 }
 /** 3 happening to them, 2 about you, 1 the city, 0 small talk. A tag marks talk worth catching. */
-export interface Remark { text: string; rank: 0 | 1 | 2 | 3; tag?: string; /** A hello, said only when the talk opens. */ hello?: boolean; /** What it is about, where two wordings are the same news. */ key?: string }
+export interface Remark { text: string; rank: 0 | 1 | 2 | 3; tag?: string; /** A hello, said only when the talk opens. */ hello?: boolean; /** What it is about, where two wordings are the same news. */ key?: string; /** Talk of the town: once two people have said it in a day, the rest find something else. */ town?: boolean }
 export type Signal = (m: Moment) => Remark | Remark[] | null | undefined | false;
 
 type Rank = Remark['rank'];
-const of = (rank: Rank, texts: string[], tag?: string): Remark[] => texts.map(text => ({ text, rank, tag }));
+/** Lines for one thing: past small talk they share a key, so that only one of them gets said. */
+const of = (rank: Rank, texts: string[], tag?: string): Remark[] => texts.map(text => ({ text, rank, tag, key: rank ? texts[0] : undefined }));
+const town = (list: Remark[]) => list.map(r => ({ ...r, town: true }));
 const hi = (rank: Rank, texts: string[]): Remark[] => texts.map(text => ({ text, rank, hello: true }));
 const shopOf = (m: Moment): Biz | null => (m.p && m.p.job === 'owner' ? m.sim.bizAt(m.p.lot) ?? null : null);
 const known = (m: Moment) => !!m.p && (m.p.met || m.p.rel !== 0);
@@ -68,8 +71,10 @@ const temper: Signal = m => (m.p ? quirksOf(m.p).flatMap(q => of(0, TEMPER[q])) 
 
 const ties: Signal = m => {
   const l = m.p?.links.find(q => m.sim.state.people[q.id]?.met && Math.abs(m.sim.state.people[q.id].rel) >= 8); if (!l) return;
-  const q = m.sim.state.people[l.id], name = q.first, how = q.family === m.p!.family ? 'My family' : l.good ? 'Word from a friend' : 'Word is';
-  return of(2, q.rel > 0 && l.good ? [`${how}: ${name} says you treat people right.`] : q.rel < 0 && l.good ? [`${name} told me what you did. I’m keeping my eye on you.`] : q.rel < 0 ? [`You and ${name} don’t get along? That makes two of us.`] : []);
+  const q = m.sim.state.people[l.id], name = q.first, mine = q.family === m.p!.family;
+  if (q.rel > 0 && l.good) return town(of(2, [mine ? `${name} says you treat people right. We’re family, so that counts.` : `My friend ${name} says you treat people right.`]).map(r => ({ ...r, key: `word of ${q.id}` })));
+  if (q.rel < 0 && l.good) return of(2, m.p!.rel >= 8 ? [`${name}’s sore at you. I told them you’re all right with me.`] : [`${name} told me what you did. I’m keeping my eye on you.`]);
+  return q.rel < 0 && of(2, [`You and ${name} don’t get along? That makes two of us.`]);
 };
 
 const energy: Signal = m => {
@@ -79,6 +84,7 @@ const energy: Signal = m => {
 
 const hour: Signal = m => {
   const h = m.sim.state.hour, owner = m.kind === 'owner';
+  if (m.kind === 'cop' || m.kind === 'goon') return (h < 5 || h >= 23) ? of(1, m.kind === 'cop' ? ['Nothing good happens at this hour. Go home.'] : ['You’re out late for a stranger.']) : h < 10 ? of(0, ['Too early for this.']) : h >= 17 && of(0, m.kind === 'cop' ? ['Night shift. Lucky me.'] : ['Evenings are when it gets busy.']);
   if (h < 5 || h >= 23) return of(1, owner ? ['I should’ve locked up an hour ago.', 'Late one. You and the roaches.'] : ['Little late to be out, isn’t it?', 'Nothing good happens at this hour.']);
   if (h < 10) return of(0, owner ? ['First customer. Don’t make me open the register twice.', 'Coffee’s still brewing.'] : ['Too early for this.', 'Morning. Allegedly.']);
   return h >= 17 && h < 23 && of(0, owner ? ['Almost closing time. Almost.', 'Evening rush did me in.'] : ['Finally off my feet for the night.', 'Good night for it.']);
@@ -98,14 +104,14 @@ const look: Signal = m => {
 const heat: Signal = m => {
   const n = m.sim.state.heat[m.district] ?? 0, paid = (m.sim.state.bribedUntil[m.district] ?? 0) > m.sim.now();
   if (m.kind === 'cop') return paid ? of(2, ['We’re square. I don’t see a thing.']) : n > 40 ? of(3, ['This block’s hot and the captain wants a collar.'], 'Warning') : of(0, ['Quiet shift. Keep it that way.']);
-  return n > 60 ? of(3, ['Cops on every corner today. Watch what you’re holding.', 'They’re pulling people over for nothing out there.'], 'Warning') : n > 35 && of(1, ['Same patrol car’s been around three times.', 'Police are sniffing around.'], 'Heads up');
+  return n > 60 ? town(of(3, ['Cops on every corner today. Watch what you’re holding.', 'They’re pulling people over for nothing out there.'], 'Warning')) : n > 35 && town(of(1, ['Same patrol car’s been around three times.', 'Police are sniffing around.'], 'Heads up'));
 };
 
 /** The morning's headlines, as somebody would pass them on. */
 const headline: Signal = m => {
-  const t = m.sim.state.news[0]; if (!t || m.kind === 'cop') return;
+  const t = m.sim.state.news[0]; if (!t || m.kind === 'cop' || m.kind === 'goon') return;
   const text = t.replace(/^Day \d+:\s*/, '').replace(/\.$/, '');
-  return of(1, [`You catch the news? ${text}.`, `Channel 9 says: ${text}.`], 'News').map(r => ({ ...r, key: text }));
+  return town(of(1, [`You catch the news? ${text}.`, `Channel 9 says: ${text}.`], 'News').map(r => ({ ...r, key: text })));
 };
 
 const shop: Signal = m => {
@@ -133,7 +139,6 @@ const crew: Signal = m => {
   if (x.jail > m.sim.now()) out.push(...of(3, ['Get me out of here, boss. The food’s a crime.', 'I didn’t say a word. Not one.']));
   if (x.health < 60) out.push(...of(3, x.doctor ? ['Doc says rest. I say I’m bored.', 'Still sore, but the doc’s got me.'] : ['I’m hurt, boss. It’s not nothing.', 'I need a doctor, not a pep talk.'], 'Hurt'));
   if (x.points > 0) out.push(...of(2, ['I’ve been learning some things. Got a minute to talk about it?']));
-  out.push(...of(0, ['Same old. Keeping busy.', 'Nothing you need to worry about.', 'Work’s work.']));
   return out;
 };
 
@@ -141,28 +146,28 @@ const pressure: Signal = m => {
   const { sim } = m, out: Remark[] = [], raid = sim.state.raid;
   if (raid && (m.kind === 'crew' || shopOf(m)?.faction === 0)) out.push(...of(3, ['Somebody’s coming for us. I can feel it.', 'Heard there’s a car full of guys headed our way.'], 'Warning'));
   if (stageOf(sim) >= 2 && m.kind === 'crew') out.push(...of(2, ['Two suits in a gray sedan. Third day running.'], 'Heads up'));
-  if (m.kind !== 'cop' && sim.state.hostility.some(h => h > 60)) out.push(...of(1, ['Stay off the gang corners. People are talking about you.', 'There’s guys asking where you sleep.'], 'Warning'));
+  if (m.kind !== 'cop' && m.kind !== 'goon' && sim.state.hostility.some(h => h > 60)) out.push(...town(of(1, ['Stay off the gang corners. People are talking about you.', 'There’s guys asking where you sleep.'], 'Warning')));
   return out;
 };
 
-const street: Signal = m => (m.kind === 'goon' ? of(0, ['This is our corner.', 'Long night.', 'Boss wants it quiet.'])
-  : m.kind === 'cop' ? of(0, ['Ten more hours of this.', 'Somebody’s always double parked.'])
-    : m.kind === 'owner' ? of(0, ['Slow one today.', 'Exact change helps.', 'Delivery guy was late again.', 'Who keeps leaving fingerprints on the glass?'])
-      : m.kind === 'crew' ? null : of(0, ['Rent went up again.', 'You see the game last night?', 'That bus is never on time.', 'This block has changed.', 'Payday can’t come soon enough.', 'Lotto’s up to nine million. I’m feeling it.']));
+const street: Signal = m => (m.kind === 'goon' ? of(0, ['This is our corner.', 'Long night.', 'Boss wants it quiet.', 'Keep walking or keep talking.', 'Nothing moves here without us seeing it.', 'My shift ends when somebody says it ends.'])
+  : m.kind === 'cop' ? of(0, ['Ten more hours of this.', 'Somebody’s always double parked.', 'Quiet shift. Keep it that way.', 'The paperwork alone, I swear.', 'Third noise complaint today, same stereo.', 'My radio hasn’t shut up all day.'])
+    : m.kind === 'owner' ? town(of(0, ['Slow one today.', 'Exact change helps.', 'Delivery guy was late again.', 'Who keeps leaving fingerprints on the glass?', 'The building owner wants a word. I bet he does.', 'My back says close early.', 'Somebody paid me in quarters this morning.', 'The sign’s been flickering all week.', 'I keep meaning to repaint this place.', 'People come in just to use the phone.']))
+      : m.kind === 'crew' ? of(0, ['Same old. Keeping busy.', 'Nothing you need to worry about.', 'Work’s work.']) : town(of(0, [...(m.p && rentalOf(m.sim, m.p.id) !== null ? [] : ['Rent went up again.']), 'You see the game last night?', 'That bus is never on time.', 'This block has changed.', 'Payday can’t come soon enough.', 'Lotto’s up to nine million. I’m feeling it.', 'My upstairs neighbor practices drums. Badly.', 'Laundromat ate my socks again.', 'I’ve got a cousin who swears pigeons follow him.', 'There’s a new place doing noodles. Too salty.', 'I need new shoes. These are done.', 'Radio’s played that song nine times today.'])));
 
 /** Whose corner this is, what has taken it over, and what has been closed off. */
 const block: Signal = m => {
   const c = m.corner; if (c === undefined || m.kind === 'cop') return;
   const { sim } = m, out: Remark[] = [], held = sim.control(c), good = sceneOf(sim, c)?.good;
-  if (held > 0 && m.kind !== 'goon') { const who = sim.factionName(held as 1); out.push(...of(1, [`This corner belongs to the ${who}. Mind yourself.`, `The ${who} have eyes all over this corner.`])); if (sim.state.hostility[held] > 60) out.push(...of(3, [`The ${who} are asking about you. You shouldn’t stand here.`], 'Warning')); }
-  if (held === 0) out.push(...of(2, ['Word is this corner’s yours now.']));
-  if (good) out.push(...of(1, /chip/.test(good) ? ['Half the shutters on this street stay down now. That Brick.', 'I don’t walk past the barriers after dark.'] : /vapes/.test(good) ? ['Hear that? It’s a party on every stoop tonight.', 'Somebody brought a guitar. Somebody always does.'] : /weed/.test(good) ? ['Whole block smells like a greenhouse.', 'Food trucks can’t cook fast enough around here.'] : ['This block’s been different lately.']));
+  if (held > 0 && m.kind !== 'goon') { const who = sim.factionName(held as 1); out.push(...town(of(1, [`This corner belongs to the ${who}. Mind yourself.`, `The ${who} have eyes all over this corner.`]))); if (sim.state.hostility[held] > 60) out.push(...town(of(3, [`The ${who} are asking about you. You shouldn’t stand here.`, `Some of the ${who} were just here, describing you.`], 'Warning'))); }
+  if (held === 0) out.push(...town(of(m.kind === 'crew' ? 1 : 2, m.kind === 'crew' ? ['Our corner’s holding, boss.'] : m.kind === 'goon' ? ['Heard you’re calling this corner yours.'] : ['Word is this corner’s yours now.', 'So you run this corner. Keep it quiet and we’re fine.'])));
+  if (good) out.push(...town(of(1, /chip/.test(good) ? ['Half the shutters on this street stay down now. That Brick.', 'I don’t walk past the barriers after dark.'] : /vapes/.test(good) ? ['Hear that? It’s a party on every stoop tonight.', 'Somebody brought a guitar. Somebody always does.'] : /weed/.test(good) ? ['Whole block smells like a greenhouse.', 'Food trucks can’t cook fast enough around here.'] : ['This block’s been different lately.'])));
   return out;
 };
 
 const laws: Signal = m => {
   const { sim } = m, legal = law(sim).legal;
-  return legal.includes('weed') ? of(1, m.kind === 'cop' ? ['It’s legal now. I still don’t like the smell.'] : ['Weed’s legal and the sky didn’t fall. Go figure.'], 'News') : null;
+  return legal.includes('weed') ? town(of(1, m.kind === 'cop' ? ['It’s legal now. I still don’t like the smell.'] : ['Weed’s legal and the sky didn’t fall. Go figure.'], 'News')) : null;
 };
 
 const doing: Signal = m => (m.doing ? of(2, [`Right now? ${m.doing}. Same as you told me.`, `${m.doing}. It’s going.`]) : null);
@@ -187,7 +192,7 @@ export const keyOf = (r: Remark) => r.key ?? r.text;
  * oldest goes first.
  */
 export function pick(list: Remark[], said: ReadonlySet<string>, rnd: () => number = Math.random, before: readonly string[] = []): Remark | undefined {
-  const open = list.filter(r => !r.hello && !said.has(r.text)); if (!open.length) return;
+  const open = list.filter(r => !r.hello && !said.has(r.text) && !said.has(keyOf(r))); if (!open.length) return;
   const free = open.filter(r => !before.includes(keyOf(r)));
   if (!free.length) return open.reduce((a, r) => (before.indexOf(keyOf(r)) < before.indexOf(keyOf(a)) ? r : a));
   const top = Math.max(...free.map(r => r.rank)), floor = top > 1 ? top : rnd() < 0.5 ? 0 : top;
@@ -195,8 +200,10 @@ export function pick(list: Remark[], said: ReadonlySet<string>, rnd: () => numbe
 }
 /** The thing on their mind, written down as said. */
 export function tell(m: Moment, said: ReadonlySet<string> = new Set(), rnd: () => number = Math.random, list: Remark[] = remarks(m)): Remark | undefined {
-  const r = pick(list, said, rnd, m.p ? recall(m.sim, m.p.id) : []);
+  const before = m.p ? recall(m.sim, m.p.id) : [], fresh = list.filter(r => !r.town || heard(m.sim, keyOf(r)) < 2);
+  const r = pick(fresh.length ? fresh : list, said, rnd, before);
   if (r && m.p) remember(m.sim, m.p.id, keyOf(r));
+  if (r?.town) passedOn(m.sim, keyOf(r));
   return r;
 }
 /** How a talk opens: a hello, then the one thing most on their mind. */

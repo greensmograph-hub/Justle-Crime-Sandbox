@@ -20,14 +20,14 @@ export function portraits(gl: THREE.WebGLRenderer) {
     }
     const { people, scene, cam, target } = kit;
     // A copy of them standing still at the middle of nowhere, lit as by day.
-    const body = { ...a, x: 0, y: 0, z: 0, yaw: 0, mode: 'stand' as const, seat: undefined, astride: undefined, tumble: undefined, indoors: false, walk: 0, swing: 0, down: 0 };
+    const body = { ...a, x: 0, y: 0, z: 0, yaw: 0, mode: 'stand' as const, seat: undefined, astride: undefined, tumble: undefined, indoors: false, walk: 0, swing: 0, down: 0, greet: 0, pose: undefined, trade: undefined, carries: undefined, working: false };
     // Framed on the head of whoever this turns out to be.
     cam.position.set(0.15, 1.58, -1.45); cam.lookAt(0, 1.48, 0); cam.updateMatrixWorld();
     const sky = [uniforms.uNight.value, uniforms.uFog.value.clone(), uniforms.uAmbient.value.clone()] as const, was = gl.getRenderTarget(), color = gl.getClearColor(new THREE.Color()), alpha = gl.getClearAlpha();
     setTimeOfDay(12);
     people.update([body], cam, 1 / 30);
-    // Framed by their own height, so that everybody's head sits in the same place.
-    const t = people.tallOf(body); cam.position.set(0.15 * t, 1.62 * t, -1.4 * t); cam.lookAt(0, 1.55 * t, 0); cam.updateMatrixWorld();
+    // Framed on where their head really is, so that everybody's head sits in the same place.
+    const t = people.tallOf(body), head = people.headOf(body); cam.position.set(head.x + 0.15 * t, head.y + 0.14 * t, head.z - 1.4 * t); cam.lookAt(head.x, head.y + 0.07 * t, head.z); cam.updateMatrixWorld();
     gl.setRenderTarget(target); gl.setClearColor(0x000000, 0); gl.clear(); gl.render(scene, cam);
     const px = new Uint8Array(SIZE * SIZE * 4); gl.readRenderTargetPixels(target, 0, 0, SIZE, SIZE, px);
     gl.setRenderTarget(was); gl.setClearColor(color, alpha); uniforms.uNight.value = sky[0]; uniforms.uFog.value.copy(sky[1]); uniforms.uAmbient.value.copy(sky[2]);

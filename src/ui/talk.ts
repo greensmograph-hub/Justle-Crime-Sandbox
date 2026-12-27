@@ -10,7 +10,7 @@ import type { Action, Chip, Row } from './panel';
 export interface Speaker { /** Never 'you'. */ id: string; name: string; tone?: Tone }
 export interface Spoken {
   /** A speaker's id, 'you', or '' for something that happens and nobody says. */ by: string; text: string;
-  /** Marks talk worth catching. */ tag?: { text: string; tone?: Tone }; /** What came of it. */ result?: { text: string; tone?: Tone };
+  /** Marks talk worth catching. */ hello?: boolean; tag?: { text: string; tone?: Tone }; /** What came of it. */ result?: { text: string; tone?: Tone };
 }
 export interface Talk {
   /** What was said is kept under this, so coming back picks the talk up again. */ key: string;
@@ -60,7 +60,7 @@ export function speech(t: string): { said: string; then: string } | null {
 }
 export const quoted = (t: string) => !!speech(t);
 /** A remark as a line in the talk, with its mark. */
-export const spoken = (by: string, r: Remark): Spoken => ({ by, text: r.text, tag: r.tag ? { text: r.tag, tone: r.tag === 'Warning' || r.tag === 'Hurt' || r.tag === 'Trouble' ? 'bad' : 'bank' } : undefined });
+export const spoken = (by: string, r: Remark): Spoken => ({ by, hello: r.hello, text: r.text, tag: r.tag ? { text: r.tag, tone: r.tag === 'Warning' || r.tag === 'Hurt' || r.tag === 'Trouble' ? 'bad' : 'bank' } : undefined });
 /** Buttons that are only passing the time, which they answer with whatever is on their mind. */
 const CHAT = /^(Stop and talk|Catch up|Pass the time)/i;
 
@@ -93,6 +93,7 @@ export class Convo {
   }
   /** What the numbered replies are, with room kept for asking. */
   replies(list: Group[]): Action[] { const ask = this.ask(), picks = choices(list); return ask ? [...picks.slice(0, CHOICES - 1), ask] : picks; }
+  open(line: Spoken) { const rest = this.log.filter(l => !l.hello); this.log.length = 0; this.log.push(line, ...rest); }
   add(...lines: Spoken[]) { this.heard += lines.filter(l => l.by && l.by !== 'you').length; this.log.push(...lines); if (this.log.length > KEPT) this.log.splice(0, this.log.length - KEPT); }
   /** Runs a button and writes down both sides of it. A button that only turns a page says nothing. */
   press(a: Action, run: Action['run']) {
@@ -131,8 +132,9 @@ export function drawTalk(el: HTMLElement, c: Convo, rows: Row[], d: Draw): () =>
   // What the screen itself has in quotes is them talking.
   for (const g of list) g.rows = g.rows.filter(r => {
     const words = 'p' in r ? speech(r.p) : null; if (!words) return true;
-    const had = (t: string) => c.log.slice(-8).some(l => l.text === t);
-    if (!had(words.said)) c.add({ by: main.id, text: words.said });
+    const had = (t: string) => c.log.some(l => l.text === t);
+    // A hello of the screen's own opens the talk, ahead of anything else.
+    if (!had(words.said)) { if (c.log.length && c.log.every(l => l.by === main.id)) c.open({ by: main.id, text: words.said }); else c.add({ by: main.id, text: words.said }); }
     if (words.then && !had(words.then)) c.add({ by: '', text: words.then });
     return false;
   });
@@ -171,7 +173,8 @@ export function drawTalk(el: HTMLElement, c: Convo, rows: Row[], d: Draw): () =>
     b.onclick = () => d.press(a); tray.append(b);
   });
   const x = h('button', '', d.close); x.onclick = d.shut;
-  foot.append(h('p', 'msg', d.msg));
+  // What the feed already says is not said again underneath.
+  if (!c.log.some(l => l.text === d.msg)) foot.append(h('p', 'msg', d.msg));
   if (d.back) { const b = h('button', 'back', '← Back'); b.onclick = d.back; foot.append(b); }
   foot.append(x); col.append(head, feed, tray, foot);
 

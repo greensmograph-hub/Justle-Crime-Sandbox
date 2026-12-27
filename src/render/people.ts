@@ -26,7 +26,7 @@ export interface Trade {
 export interface Grip { body: Body; right: [number, number, number]; left: [number, number, number]; rightAxis: [number, number, number]; leftAxis: [number, number, number] }
 /** A crate in somebody's arms, where their hands are this frame. */
 export interface Carried { item: Load; furn: null; x: number; y: number; z: number; yaw: number; size: number }
-const HANDS = [bone('handL'), bone('handR')], HIPS_BONE = bone('hips');
+const HANDS = [bone('handL'), bone('handR')], HIPS_BONE = bone('hips'), HEAD_BONE = bone('head');
 /** A crate in the arms is a little smaller than one set down. */
 const HELD = 0.8;
 /** From the wrists up to the top of an upturned palm. */
@@ -204,6 +204,13 @@ export class PeopleView {
   }
   /** How tall somebody who has been drawn is, against the common build. */
   tallOf(b: Body) { return this.at.get(b)?.tall ?? 1; }
+  /** Where their head is, from between their feet, as they were last posed. Short legs, a lean or a stoop all move it. */
+  headOf(b: Body) {
+    const s = this.at.get(b); if (!s) return { x: 0, y: 1.5, z: 0 };
+    const d = this.pose.image.data as Float32Array, o = s.index * ROW * 4 + HEAD_BONE * 12, j = HEAD_BONE * 3;
+    const row = (r: number) => d[o + r] * s.points[j] + d[o + r + 1] * s.points[j + 1] + d[o + r + 2] * s.points[j + 2] + d[o + r + 3];
+    return { x: row(0) - b.x, y: row(4) - b.y, z: row(8) - b.z };
+  }
   update(everyone: Body[], camera: THREE.Camera, dt: number) {
     this.frame++; const eye = camera.position, d = this.pose.image.data as Float32Array, near: Slot[] = []; let fresh = 0;
     this.view.setFromProjectionMatrix(this.PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
