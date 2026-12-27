@@ -1,0 +1,173 @@
+# Passing the time: the hour, being tired, their routine, idle talk.
+# One line of speech per line. Add new lines at the END of a group. How to write them: docs/dialogue.md
+
+# Badly short of sleep.
+[energy.exhausted]
+I’ve been up way too long. Talk before I fall over.
+I need my bed.
+My eyes are closing on their own.
+
+# A bit tired.
+[energy.tired]
+I could use a coffee.
+My feet are killing me.
+
+# Very well rested.
+[energy.rested]
+Slept like a log. Feels illegal.
+
+# Police officer, 11pm to 5am.
+[hour.cop.late]
+Nothing good happens at this hour. Go home.
+
+# Gang member, 11pm to 5am.
+[hour.goon.late]
+You’re out late for a stranger.
+
+# Police officer or gang member, 5am to 10am.
+[hour.tough.morning]
+Too early for this.
+
+# Police officer, 5pm to 11pm.
+[hour.cop.evening]
+Night shift. Lucky me.
+
+# Gang member, 5pm to 11pm.
+[hour.goon.evening]
+Evenings are when it gets busy.
+
+# Shop owner, 11pm to 5am.
+[hour.owner.late]
+I should’ve locked up an hour ago.
+Late one. You and the roaches.
+
+# Anybody else, 11pm to 5am.
+[hour.late]
+Little late to be out, isn’t it?
+Nothing good happens at this hour.
+
+# Shop owner, 5am to 10am.
+[hour.owner.morning]
+First customer. Don’t make me open the register twice.
+Coffee’s still brewing.
+
+# Anybody else, 5am to 10am.
+[hour.morning]
+Too early for this.
+Morning. Allegedly.
+
+# Shop owner, 5pm to 11pm.
+[hour.owner.evening]
+Almost closing time. Almost.
+Evening rush did me in.
+
+# Anybody else, 5pm to 11pm.
+[hour.evening]
+Finally off my feet for the night.
+Good night for it.
+
+# Their own clothes are not very clean.
+[look.laundry]
+Don’t mind the clothes. Laundry day keeps moving.
+
+# Gang member small talk.
+[street.goon]
+This is our corner.
+Long night.
+Boss wants it quiet.
+Keep walking or keep talking.
+Nothing moves here without us seeing it.
+My shift ends when somebody says it ends.
+
+# Police officer small talk.
+[street.cop]
+Ten more hours of this.
+Somebody’s always double parked.
+Quiet shift. Keep it that way.
+The paperwork alone, I swear.
+Third noise complaint today, same stereo.
+My radio hasn’t shut up all day.
+
+# Shop owner small talk.
+[street.owner]
+Slow one today.
+Exact change helps.
+Delivery guy was late again.
+Who keeps leaving fingerprints on the glass?
+The building owner wants a word. I bet he does.
+My back says close early.
+Somebody paid me in quarters this morning.
+The sign’s been flickering all week.
+I keep meaning to repaint this place.
+People come in just to use the phone.
+
+# Small talk from your own people.
+[street.crew]
+Same old. Keeping busy.
+Nothing you need to worry about.
+Work’s work.
+
+# Street small talk that somebody renting from you never says.
+[street.person.renter-skips]
+Rent went up again.
+
+# Street person small talk.
+[street.person]
+You see the game last night?
+That bus is never on time.
+This block has changed.
+Payday can’t come soon enough.
+Lotto’s up to nine million. I’m feeling it.
+My upstairs neighbor practices drums. Badly.
+Laundromat ate my socks again.
+I’ve got a cousin who swears pigeons follow him.
+There’s a new place doing noodles. Too salty.
+I need new shoes. These are done.
+Radio’s played that song nine times today.
+
+# Out on a club floor.
+[venue.club]
+WHAT? I can’t hear you over this!
+This song. This song right here.
+Meet me by the bar, it’s too loud.
+
+# At a gambling table.
+[venue.tables]
+Not now, I’m on a streak.
+One more hand and I’m even.
+Don’t stand behind me. It’s bad luck.
+
+# Owner of a shop that never closes.
+[routine.always-open]
+We never close. I never sleep.
+
+# Owner close to closing time. {shut} is closing time.
+# Blanks: {shut}
+[routine.closing]
+I shut at {shut}. Buy something or walk me out.
+
+# Owner telling you their hours. {open} and {shut} are the times.
+# Blanks: {open} {shut}
+[routine.hours]
+I’m here {open} to {shut}. Every day.
+
+# Your own person, about their shift. {shut} is when it ends.
+# Blanks: {shut}
+[routine.shift]
+I’m off at {shut}, boss.
+
+# Street person about to go home.
+[routine.heading-home]
+I’m about ready to head home.
+Another hour and I’m on my couch.
+
+# Street person about when they are out. {open} and {shut} are the times.
+# Blanks: {open} {shut}
+[routine.out]
+You’ll find me out here from {open} or so.
+I’m usually home by {shut}.
+
+# Late at night in a club or at the tables.
+[drinking]
+I’ve had four of these and I love everybody.
+Buy me one more. I’ll pay you back in compliments.

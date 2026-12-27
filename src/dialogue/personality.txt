@@ -1,0 +1,107 @@
+# Their temper, who they know, and what they remember about you.
+# One line of speech per line. Add new lines at the END of a group. How to write them: docs/dialogue.md
+
+# Something good you did for them this week. {memory} is what they remember, in lower case.
+# Blanks: {memory}
+[remembered.good]
+I haven’t forgotten: {memory}. That meant something.
+
+# Something bad you did to them this week. {memory} is what they remember, in lower case.
+# Blanks: {memory}
+[remembered.bad]
+Don’t think I forgot: {memory}.
+
+# Somebody greedy.
+[temper.greedy]
+Talk’s free. Barely.
+Everything’s got a price, sweetheart.
+
+# Somebody generous.
+[temper.generous]
+You eaten? You look like you haven’t eaten.
+Whatever I’ve got, we’ll work it out.
+
+# Somebody brave.
+[temper.brave]
+Nobody on this block scares me.
+Somebody’s got to say it to their faces.
+
+# Somebody timid.
+[temper.timid]
+Not so loud, okay?
+I don’t want any trouble.
+
+# A hothead.
+[temper.hothead]
+Don’t start with me today.
+Some guy just cut me in line. I almost lost it.
+
+# Somebody calm.
+[temper.calm]
+No rush. It’ll keep.
+Breathe. Most things sort themselves out.
+
+# Somebody crooked.
+[temper.crooked]
+If it fell off a truck, I didn’t see which truck.
+Cash is quieter than checks.
+
+# Somebody upright.
+[temper.upright]
+I pay my taxes and I sleep fine.
+Keep it clean around me.
+
+# Somebody discreet.
+[temper.discreet]
+I didn’t see anything. I never do.
+What’s said here stays here.
+
+# A loudmouth.
+[temper.loudmouth]
+Stop me if you’ve heard this one. You haven’t.
+You will not believe what I just heard.
+
+# Somebody loyal.
+[temper.loyal]
+I stick by my people.
+You do right by me, I don’t forget it.
+
+# Somebody who holds grudges.
+[temper.grudge]
+Some people still owe me an apology from ’94.
+I remember everything. Everything.
+
+# A hard worker.
+[temper.grafter]
+No rest. Bills don’t.
+I’ve done more before noon than most do all week.
+
+# Somebody idle.
+[temper.idler]
+I’d help, but I’m on a break.
+Tomorrow’s a fine day for that.
+
+# A relative of theirs, {name}, likes you.
+# Blanks: {name}
+[ties.good.family]
+{name} says you treat people right. We’re family, so that counts.
+
+# A friend of theirs, {name}, likes you.
+# Blanks: {name}
+[ties.good.friend]
+My friend {name} says you treat people right.
+
+# {name}, who they know, is sore at you, and this person likes you anyway.
+# Blanks: {name}
+[ties.sore.friendly]
+{name}’s sore at you. I told them you’re all right with me.
+
+# {name}, who they know, told them what you did, and this person is wary.
+# Blanks: {name}
+[ties.sore]
+{name} told me what you did. I’m keeping my eye on you.
+
+# They do not get on with {name} either, and {name} does not like you.
+# Blanks: {name}
+[ties.rivals]
+You and {name} don’t get along? That makes two of us.
