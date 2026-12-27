@@ -93,7 +93,7 @@ export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: n
   /** Improved at a workbench, and the part of an extra unit left over from the last batch. See upgrades.ts. */ better?: boolean; part?: number;
   /** A plant in the ground, see grow.ts: hours it went dry, the share of it lost, and whether it has mold. */ crop?: boolean; parched?: number; hurt?: number; mold?: boolean;
   /** The day this crop was last sprayed with fertilizer, and the share of it a burn will leave dry. */ fed?: number; burnt?: number;
-  /** Units waiting that came out as dry weed. */ shake?: number; /** What a batch begun under older rules makes over or under today's. */ was?: number }
+  /** Units waiting that came out as dry weed. */ shake?: number; /** The batch running was made from dry weed. */ dry?: boolean; /** What a batch begun under older rules makes over or under today's. */ was?: number }
 export interface Biz {
   lot: number; owner: number; status: 'free' | 'front' | 'owned' | 'gang' | 'shut'; faction: Faction | -1; since: number;
   demand: Partial<Record<Item, number>>; tier: Tier; tierUntil: number; goodwillDay: number; goodwill: number; dealDay: number; chopDay: number;
@@ -124,7 +124,7 @@ export type Result = { ok: boolean; text: string };
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export { money };
 /** Chance in trade. Foreign goods and building materials have their own, so that the rest of a city's economy runs the same with or without them. */
-const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip', 'bugspray', 'handtruck', 'shake', 'paint', 'tile', 'fert', 'baggies', 'propane', 'empties', 'labels', 'rotgut', 'aged'];
+const OWN_LUCK: Item[] = [...FOREIGN, ...MATERIALS, 'chip', 'bugspray', 'handtruck', 'shake', 'paint', 'tile', 'fert', 'baggies', 'propane', 'empties', 'labels', 'rotgut', 'aged', 'drybags'];
 const roll = (rng: Rng, k: Item, lo: number, hi: number, salt: number) => (OWN_LUCK.includes(k) ? new Rng(Math.imul(salt + 1, 0x9e3779b1) ^ (OWN_LUCK.indexOf(k) + 1) * 7919).range(lo, hi) : rng.range(lo, hi));
 /** What "empty my pockets" leaves on a rack: goods to sell, jewelry and supplies. Food and job things stay with you. */
 const stowed = (k: Item) => PRODUCTS.includes(k) || RARE.includes(k) || JEWELRY.includes(k) || (ITEMS[k].pocket && !ITEMS[k].illegal && k !== 'snacks');
@@ -503,6 +503,8 @@ export class Sim {
   }
   /** A few small goods to somebody in the street, once a day each. */
   sellStreet(p: Person, item: Item = 'weed'): Result {
+    // Nobody takes dry bud loose, and asking does not use them up for the day.
+    if (item === 'shake') return no(`${p.first} won't touch loose dry weed. Bag it first.`);
     const each = STREET[item];
     if (!each || this.carrying(item) < 1) return no("You're not holding.");
     if (p.rel < -5) return no(`${p.first} isn't interested.`);
@@ -717,10 +719,17 @@ export class Sim {
       const a = Math.min(this.carrying(k), this.loadCap(f, k) - (f.load[k] ?? 0));
       if (a > 0) { this.spend(k, a); f.load[k] = (f.load[k] ?? 0) + a; moved += a; }
     }
+    // What it takes instead goes in only when it is in hand, or there is none of the usual to put in.
+    const alt = r.alt;
+    if (alt && (h?.item === alt.take || !moved)) {
+      const a = Math.min(this.carrying(alt.take), this.loadCap(f, Object.keys(r.needs)[0] as Item) - (f.load[alt.take] ?? 0));
+      if (a > 0) { this.spend(alt.take, a); f.load[alt.take] = (f.load[alt.take] ?? 0) + a; moved += a; }
+    }
     if (!moved) return no(`Needs ${(Object.keys(r.needs) as Item[]).map(k => `${r.needs[k]} ${ITEMS[k].name.toLowerCase()}`).join(' and ')}.`);
     this.work(f, 0);
     if (f.kind !== 'planter' || f.left > 0) this.bump('started');
     const lack = (Object.keys(r.needs) as Item[]).filter(k => (f.load[k] ?? 0) < r.needs[k]!);
+    if (f.left <= 0 && alt && f.load[alt.take]) return ok(`Loaded. It needs ${r.needs[lack[0]]} ${ITEMS[alt.take].name.toLowerCase()} for a batch.`);
     return ok(f.left > 0 ? `${r.verb}. Ready in ${Math.ceil(f.left)} hours.` : `Loaded. It still needs ${lack.map(k => ITEMS[k].name.toLowerCase()).join(' and ')}.`);
   }
   /** The most of one supply a machine holds. */
@@ -781,8 +790,10 @@ export class Sim {
       f.left -= progress(this, f, h) * skillPace(this, f.kind) * workPace(this, f.lot);
       if (f.left <= 1e-6 && r.clicks) { f.left = 0; const n = Math.round(r.clicks * betterBy(this, f)); this.state.online.clicks += n; noteMade(this, f.lot, {}, 0, n); }
       else if (f.left <= 1e-6) {
-        const had = yieldOf(f), cash = cashOf(f);
+        const had = yieldOf(f), cash = cashOf(f), extra = f.extra ?? 0;
         f.left = 0; f.done++; const rough = firstJar(this, f), spoiled = finishBatch(f); if (spoiled) this.bump('weedSpoiled', spoiled); batchDone(this, f);
+        // Everything a dry batch gives, extras and all, comes out dry.
+        if (f.dry) { delete f.dry; f.shake = (f.shake ?? 0) + Math.max(0, Object.values(r.out).reduce((a, n) => a + n, 0) + (f.extra ?? 0) - extra); }
         const got = yieldOf(f); for (const k of Object.keys(got) as Item[]) got[k]! -= had[k] ?? 0;
         noteMade(this, f.lot, got, cashOf(f) - cash);
         if (f.kind === 'still') shareOut(this, f.lot, got.hooch ?? 0);
@@ -791,10 +802,11 @@ export class Sim {
       }
     }
     // Machines stop when three batches are waiting to be emptied.
-    if (f.left <= 0 && f.done < 3 && !this.clicksFull(f) && (Object.keys(r.needs) as Item[]).every(k => (f.load[k] ?? 0) >= r.needs[k]!)) {
+    const full = (Object.keys(r.needs) as Item[]).every(k => (f.load[k] ?? 0) >= r.needs[k]!), dry = !full && !!r.alt && (f.load[r.alt.take] ?? 0) >= Object.values(r.needs)[0]!;
+    if (f.left <= 0 && f.done < 3 && !this.clicksFull(f) && (full || dry)) {
       if (f.kind === 'press') f.flaw = inkFlaw(f.load.dtgink ?? 0);
-      for (const k of Object.keys(r.needs) as Item[]) f.load[k]! -= r.needs[k]!;
-      batchStarted(this, f);
+      if (dry) { f.load[r.alt!.take]! -= Object.values(r.needs)[0]!; f.dry = true; }
+      else { delete f.dry; for (const k of Object.keys(r.needs) as Item[]) f.load[k]! -= r.needs[k]!; batchStarted(this, f); }
       const b = this.bizAt(f.lot);
       f.left = r.hours / (b && BIZ[this.kind(b)].works === f.kind ? TRADE_PACE : 1);
       if (f.kind === 'planter') { sow(f); this.bump('sown'); }
