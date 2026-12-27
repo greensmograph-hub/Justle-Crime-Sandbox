@@ -46,6 +46,9 @@ import { faultLine, type Harm } from './damage';
 import { drawOf, powerFree, powerShort } from './power';
 import { isStraight, keepsClean } from './straight';
 import { needsCollector, noteCollection } from './bust';
+import { is } from './persona';
+import { askOnTheirGround } from './fronts';
+import { backing, groundOf, ringThem, squeeze } from './squeeze';
 import { collected, cornerNote, riskPay, type Manner, type Push } from './collect';
 import { crewBars, isHideout } from './rivals';
 import { lastTable, loseBank } from './gambling';
@@ -440,9 +443,15 @@ export class Sim {
   threaten(p: Person): Result {
     if (p.leanDay > this.state.day - 3) return no(`${p.first} has nothing left to give you.`);
     p.leanDay = this.state.day; this.feel(p, -18, 'You threatened them');
+    const theirs = p.job === 'owner' ? this.bizByLot.get(p.lot) : undefined, was = groundOf(this, theirs);
+    // Somebody with a gang behind them may well say no, and ring it.
+    if (was && !is(p, 'timid') && this.rng.chance(backing(this, theirs) * 2)) {
+      this.crime(this.district(p.lot), 8); const rung = ringThem(this, theirs, p, 'lean', 80, this.rng.next());
+      return no(rung ? rung.text : `${p.first} keeps the register shut. "I have people."`);
+    }
     const shop = p.job === 'owner' ? this.bizByLot.get(p.lot) : undefined, nerve = this.bend('scare', p), take = Math.round(shop ? clamp(this.rng.int(60, 180) * nerve, 0, Math.max(0, shop.till)) : this.rng.int(15, 70) * nerve);
     if (shop) shop.till -= take;
-    this.state.dirty += take; this.crime(this.district(p.lot), 8);
+    this.state.dirty += take; this.crime(this.district(p.lot), 8); if (was) squeeze(this, shop, p, 'lean', take);
     return ok(`${p.first} hands over ${money(take)}. People will hear about this.`);
   }
 
@@ -561,7 +570,8 @@ export class Sim {
     return ok(`${this.lotName(b.lot)} answers to you now. The ${this.factionName(g)} won't forget it.`);
   }
   askProtection(b: Biz): Result {
-    const p = this.state.people[b.owner];
+    const p = this.state.people[b.owner], was = groundOf(this, b);
+    if (was && !b.protect) return askOnTheirGround(this, b, p, was);
     if (this.control(this.lot(b).corner) !== 0) return no("This isn't your corner yet.");
     const never = refusal(this, 'protect', p); if (never) { refused(this, b); return no(never); }
     if (p.rel < this.trustFor('protect', p)) { refused(this, b); return no(`${p.first} tells you to get lost.`); }

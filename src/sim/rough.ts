@@ -6,6 +6,8 @@ import { ITEMS, type Gang, type Item } from './data';
 import type { Feature } from './features';
 import { breakDeals, crewsHere, die, learnLair, low, outfitOf, person, shopsOf, the, type CornerCrew } from './rivals';
 import { hallText } from './hangouts';
+import { shopOf } from './gambling';
+import { squeeze } from './squeeze';
 import { dig } from './nemesis';
 import { called, edge, jobDone, tally } from './rise';
 import { FLEET, haul, load, vanOf, type Van } from './routes';
@@ -93,7 +95,7 @@ function runErrand(sim: Sim, errand: string): string | null {
     const mine = Math.round((s.dirty - before) * ROUGH.share); s.dirty = before + mine; return `They collected it. Your end is ${money(mine)}`;
   }
   const r = s.x.gambling.regulars.find(q => q.who === id && q.debt >= 1 && !q.promise); if (!r) return null;
-  const p = s.people[r.who], mine = Math.round(r.debt * ROUGH.share); r.debt = 0; r.stuck = -1; r.leaned = false; s.dirty += mine; sim.bump('earned', mine); sim.bump('debts'); sim.feel(p, -8, 'You sent people round about a debt');
+  const p = s.people[r.who], mine = Math.round(r.debt * ROUGH.share); r.debt = 0; r.stuck = -1; r.leaned = false; s.dirty += mine; sim.bump('earned', mine); sim.bump('debts'); sim.feel(p, -8, 'You sent people round about a debt'); squeeze(sim, shopOf(sim, r), p, 'lean', mine);
   return `${sim.name(p)} paid up. Your end is ${money(mine)}`;
 }
 

@@ -78,7 +78,7 @@ describe('pressing somebody who does not trust the player', () => {
       const { sim, job, p } = set(); job.id = id;
       outfitOf(sim, 1).members[0] && (sim.state.people[outfitOf(sim, 1).members[0].who].family = p.family);
       const r = ask(sim, job); if (r.what !== 'gang') continue;
-      expect(r.step).toBe('warned'); expect(job.rang).toBe(true); expect(turfOf(sim, 1).level).toBe(1); return;
+      expect(['warned', 'demand']).toContain(r.step); expect(job.rang).toBe(true); expect(turfOf(sim, 1).level).toBeGreaterThan(0); return;
     }
     throw new Error('never rang');
   });

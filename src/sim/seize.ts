@@ -1,6 +1,7 @@
 import { money } from '../core/money';
 import type { Gambler } from './gambling';
 import { flatAt } from './landlord';
+import { squeeze } from './squeeze';
 import type { Job, Person, Sim } from './sim';
 import type { Find } from './street';
 import { livesAt } from './visits';
@@ -43,6 +44,7 @@ export function seize(sim: Sim, place: number, worth: number, name: string): str
   }
   const r = debtor(sim, place); if (!r) return null;
   const who = sim.state.people[r.who].first;
+  squeeze(sim, sim.bizAt(place), sim.state.people[r.who], 'goods', worth);
   sim.state.dirty += worth; r.debt = Math.max(0, r.debt - worth);
   if (r.debt >= 1) return `${name}, ${money(worth)} off what ${who} owes you: ${money(r.debt)} left`;
   r.debt = 0; r.stuck = -1; r.leaned = false; sim.bump('debts');

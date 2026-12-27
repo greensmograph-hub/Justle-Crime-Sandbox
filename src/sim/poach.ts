@@ -24,8 +24,8 @@ const HURT: Record<Temper, number> = { hothead: 2, proud: 3, greedy: 4, careful:
 export interface Turf { /** How far it has got. */ level: number; /** The day of the last step. */ step: number; /** Sales there today. */ sales: number; /** The pass runs until this day. */ pass: number; /** The player gives them a share. */ cut: boolean; /** Who talked last, and whether the player has found out. */ talker: number; told: boolean; /** Their end of a collection, still owed. */ due?: number }
 export interface Pending { who: number; gang: Gang; at: number; /** What they thought of the player then. */ rel: number; /** It was a collection, not a sale. */ job?: Collection }
 /** A debt collected on their corner: how many steps it counts for, and what they would take to square it. */
-export interface Collection { weight: number; due: number }
-export interface Poach { gangs: Turf[]; pending: Pending[] }
+export interface Collection { weight: number; due: number; /** The shop pays them, so no arrangement covers it. */ client?: boolean }
+export interface Poach { gangs: Turf[]; pending: Pending[]; /** Shops paying the player on a gang's ground, and shops whose arrangement the player knows. See squeeze.ts. */ won?: number[]; known?: number[]; door?: { lot: number; gang: Gang; step: 'demand' | 'violent' } }
 const blank = (): Turf => ({ level: 0, step: -9, sales: 0, pass: 0, cut: false, talker: -1, told: false });
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 const of = (sim: Sim): Poach => sim.state.x.poach;
@@ -42,7 +42,7 @@ export const allowed = (sim: Sim, g: Gang) => sim.state.day < turfOf(sim, g).pas
 // ---------- who would talk ----------
 export type Tie = 'kin' | 'hurt' | null;
 export type Nature = 'loose' | 'keen' | 'close' | null;
-const luck = (sim: Sim, p: Person, salt: number) => new Rng(sim.state.seed ^ Math.imul(p.look + 1, 2654435761) ^ salt).next();
+export const luck = (sim: Sim, p: Person, salt: number) => new Rng(sim.state.seed ^ Math.imul(p.look + 1, 2654435761) ^ salt).next();
 /** What a buyer is to a gang: somebody of theirs they are close to, or somebody they have done wrong by. */
 export function tieTo(sim: Sim, p: Person, g: Gang): Tie {
   const o = outfitOf(sim, g), link = p.links.find(l => o.members.some(m => m.who === l.id));
@@ -63,15 +63,15 @@ export function talkOdds(sim: Sim, p: Person, g: Gang): number {
 export interface Step { what: 'warned' | 'demand' | 'violent'; text: string }
 /** One step further, and no more than one a day. `seen`: one of theirs saw it, rather than hearing of it. */
 export function caughtOut(sim: Sim, g: Gang, seen: boolean, job?: Collection): Step | null {
-  const x = turfOf(sim, g), o = outfitOf(sim, g), s = sim.state; if (o.gone || vassal(sim, g) || allowed(sim, g) || x.step === s.day) return null;
+  const x = turfOf(sim, g), o = outfitOf(sim, g), s = sim.state; if (o.gone || vassal(sim, g) || (allowed(sim, g) && !job?.client) || x.step === s.day) return null;
   x.step = s.day; x.level += job?.weight ?? 1;
   if (s.day < POACH.grace) x.level = 1;
-  remember(sim, g, job ? 'collected' : 'poached');
+  remember(sim, g, job ? (job.client ? 'shookdown' : 'collected') : 'poached');
   const view = opinion(sim, g).total, hurt = HURT[o.temper] + (view >= BOSS.warm ? 1 : 0), deal = (o.temper === 'greedy' || o.temper === 'careful') && view > -15;
   const angry = (n: number) => { s.hostility[g] = clamp(Math.max(s.hostility[g], 0) + n, 0, 100); };
   // Somebody the player holds something over only ever grumbles.
-  if (x.level === 1 || quiet(sim, g)) { angry(4); return { what: 'warned', text: `${seen ? '"This is our corner. Take it somewhere else."' : `Word from ${low(sim, g)}: that was their corner you ${job ? 'collected' : 'sold'} on. ${job ? 'Ask first next time' : 'Don\'t do it again'}`}${deal ? ' "Or we can talk about a cut."' : ''}` }; }
-  if (x.level < hurt) { angry(10); if (job) x.due = Math.max(x.due ?? 0, job.due); return { what: 'demand', text: job ? `${the(sim, g)} want ${money(x.due!)} out of what you collected on their corner. See Rivals` : `${the(sim, g)} want a share of what you sell on their corners, or you off them. See Rivals` }; }
+  if (x.level === 1 || quiet(sim, g)) { angry(4); return { what: 'warned', text: `${seen ? '"This is our corner. Take it somewhere else."' : `Word from ${low(sim, g)}: that was their corner you ${job ? (job.client ? 'shook down one of theirs' : 'collected') : 'sold'} on. ${job ? 'Ask first next time' : 'Don\'t do it again'}`}${deal ? ' "Or we can talk about a cut."' : ''}` }; }
+  if (x.level < hurt) { angry(10); if (job) x.due = Math.max(x.due ?? 0, job.due); return { what: 'demand', text: job ? `${the(sim, g)} want ${money(x.due!)} out of what you took on their corner. See Rivals` : `${the(sim, g)} want a share of what you sell on their corners, or you off them. See Rivals` }; }
   x.due = 0;
   s.hostility[g] = clamp(Math.max(s.hostility[g] + 20, 70), 0, 100); return { what: 'violent', text: `${the(sim, g)} are done asking. They are coming for you` };
 }

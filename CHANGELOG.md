@@ -5,6 +5,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 ## Unreleased
 
 - **Gangs notice collections.** A collection job on a gang's corner says so and pays more. Word of it can reach them, sooner and harder the rougher it got: a warning, their end of what you collected, or people at the door. A pass, a cut or a truce keeps them off.
+- **Shops on gang corners have backing.** Most pay the gang. Protection, debts, threats, takings and crews all go by one rule there: harder to push, likelier to ring, and heard by the gang. Ask at the counter who looks after a place, and win it over with real trust or force.
 - **Not everybody pays for the asking.** Somebody who doesn't trust you may stall, refuse, ring the police or the gang, or come at you. You can lean on them, once, or take it out in valuables.
 - Gangs now notice when you sell by hand on their corners. One of theirs who sees it speaks up at once, and a buyer may talk later. It goes from a warning, to wanting a share, to coming for you. You can pay for a pass, give them a cut, hold a truce, or keep a nervous buyer quiet.
 - The war for the city is rebuilt. There is no start button and no time limit: it begins when you go after a gang, and the city is yours when no boss left will stand against you.
