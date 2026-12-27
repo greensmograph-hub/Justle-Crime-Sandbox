@@ -4,6 +4,11 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Car lots, the first business outdoors. Every new city has a junk lot (cash, about $300 to $900), a used car lot (cash or bank, about $900 to $3,500) and a dealership (bank money only, and it expects some style). Walk up to a car to see its price, condition, faults, style and speed. Test drive it with the salesman beside you, haggle, or trade your own car in. Beaters look worn and drive worse until fixed.
+- Body shops no longer sell from a list in a game with all three lots. Some have one or two tired cars out front, for cash. Motorcycles, crew vehicles and the nicer cars are sold at the lots. Repairs, parts and custom work are unchanged, and so are chop shops.
+- Games you already have get lots on open ground, with no building renumbered. A city with no room for all three keeps its body shops selling.
+- Having a car you bought used repaired and brought round now costs more than $40, by how damaged it is.
+- Test tour: new checks for the three lots and the body shop cars.
 - People indoors are no longer invisible when the streets around are busy. Only so many people can be drawn at once, and the nearest now get those places.
 - The drag race window and the car view in a garage no longer freeze the game.
 - A block on Brick now runs down further. Streets near it are walled off with concrete barriers, and shops pull down roll-up gates, more of both as more Brick sells. Traffic, taxis, vans and your route line go round. Shops you own, know or have a job with stay open, and each closed street leaves a gap you can squeeze out through.

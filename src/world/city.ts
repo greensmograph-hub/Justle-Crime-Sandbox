@@ -1,5 +1,6 @@
 import { Rng, clamp, dist2 } from '../core/rng';
 import { makeNamer, ordinal } from './names';
+import type { CarLot } from './carlots';
 import { shapeOf, type CityType } from './types';
 import { backDoorsOf, backStep, footing, frontStep, meets } from './backdoors';
 import { backyards } from './backyards';
@@ -81,6 +82,7 @@ export type Pt = [number, number];
 /** Quay on one side of the city, spanning t0 to t1 along that side. */
 export interface Dock { side: Facing; t0: number; t1: number; piers: (Strip & { block: number })[] }
 export interface City {
+  /** Worked out on every load, see carlots.ts. */ carLots?: CarLot[];
   seed: number; districts: District[]; corners: Corner[]; blocks: Block[]; lots: Lot[]; alleys: Strip[];
   parked: Spot[]; props: Prop[]; gangs: string[]; roadX: number[]; roadZ: number[]; home: number;
   /** Open road edges, as pairs of corner ids. Avenue edges join corners that differ in both i and j. */

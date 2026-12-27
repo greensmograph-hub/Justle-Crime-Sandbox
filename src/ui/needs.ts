@@ -1,10 +1,11 @@
+import { lotsSell } from '../sim/carlots';
 import type { Result } from '../sim/sim';
 import { called } from '../world/brands';
 import { harmRows } from './damage';
 import { callCar, carFromGarage, keepRide } from '../game/needs';
 import { SPECS, type CarKind } from '../game/carPhysics';
 import type { Game } from '../game/game';
-import { ARRESTS, CAR_STYLE, COFFEE, DISH_KEYS, ENERGY, HAIRCUT, HAIRCUT_STYLE, dish, eatTakeout, fedOn, takeAway, takeout, TAKEOUT, warmFor, PIECE_KEYS, REST, SHOWROOM, SLOTS, TRADE_IN, VALET, WASH, buyPiece, coffee, fatigue, haircut, me, meal, owns, piece, rank, ridePrice, style, wash, wear, wearGoods, type PieceId, type Slot } from '../sim/needs';
+import { ARRESTS, CAR_STYLE, COFFEE, DISH_KEYS, ENERGY, HAIRCUT, HAIRCUT_STYLE, dish, eatTakeout, fedOn, takeAway, takeout, TAKEOUT, warmFor, PIECE_KEYS, REST, SHOWROOM, SLOTS, TRADE_IN, valetCost, WASH, buyPiece, coffee, fatigue, haircut, me, meal, owns, piece, rank, ridePrice, style, wash, wear, wearGoods, type PieceId, type Slot } from '../sim/needs';
 import { money } from '../sim/sim';
 import { flash, level, standsOut } from '../sim/flash';
 import type { Screen } from './features';
@@ -38,7 +39,7 @@ function you(g: Game): Row[] {
     ...(s.closet.length || goods.length || held.length ? [{ h: 'Closet and pockets', tone: 'bank' } as Row] : []),
     ...[...s.closet, ...held].map((id): Action => ({ icon: piece(id).item ?? piece(id).slot, label: `Wear the ${piece(id).name.toLowerCase()}`, note: versus(g, id), run: () => wear(sim, id) })),
     ...goods.map((id): Action => ({ icon: piece(id).item ?? piece(id).slot, label: `Keep a ${piece(id).name.toLowerCase()} for yourself`, note: `${versus(g, id)} · uses one you carry`, run: () => wearGoods(sim, id) })),
-    ...(s.ride ? [{ h: 'Your car', tone: 'you' } as Row, { icon: 'car', label: `Have your ${SPECS[s.ride.kind as CarKind].name} brought round`, note: `${money(VALET)}, repairs included`, off: sim.state.dirty < VALET, run: () => callCar(g) } as Row]
+    ...(s.ride ? [{ h: 'Your car', tone: 'you' } as Row, { icon: 'car', label: `Have your ${SPECS[s.ride.kind as CarKind].name} brought round`, note: `${money(valetCost(sim))}, repairs included`, off: sim.state.dirty < valetCost(sim), run: () => callCar(g) } as Row]
       : sim.state.x.unlocks.all ? [{ h: 'Your car', tone: 'you' } as Row, { chips: [{ text: 'No car' }] } as Row, { tip: 'Garages sell cars for clean money. A stolen one counts for less, and dents show.' } as Row] : []),
     { h: 'If you are arrested', tone: 'bad', n: ARRESTS[s.arrest].name }, { tip: ARRESTS[s.arrest].note },
   ];
@@ -74,7 +75,8 @@ export const needsScreen: Screen = {
     const wares = PIECE_KEYS.filter(id => (piece(id).at as string[]).includes(k));
     if (wares.length) rows.push({ h: 'Something to wear', tone: 'you', n: `Style ${style(sim)}` }, ...wares.map((id): Action => ({ icon: piece(id).slot, label: owns(sim, id) ? `${called(sim.lot(b), id, piece(id).name)}: owned` : called(sim.lot(b), id, piece(id).name), note: owns(sim, id) ? `Style ${piece(id).style}. Change clothes on your phone, under You` : `${money(piece(id).cost)} · ${versus(g, id)}`, off: owns(sim, id) || cash < piece(id).cost, run: () => buyPiece(sim, b, id) })));
     if (k === 'garage') keepRide(g); // the car as it stands now is what they look at
-    if (k === 'garage') rows.push({ h: 'Cars for sale', tone: 'bank', n: 'Paid from the bank' }, ...(s.ride ? [{ p: `They take your ${SPECS[s.ride.kind as CarKind].name} in part exchange, for up to ${TRADE_IN * 100}% of its price.${s.ride.damage > 0.05 ? ` It is in ${Math.round((1 - s.ride.damage) * 100)}% condition, and that comes off.` : ''}` }, ...harmRows(s.ride.damage, s.ride.harm)] : []),
+    if (k === 'garage' && lotsSell(sim)) rows.push({ p: 'Cars are sold at the car lots now. Some weeks there is a used one or two parked out front here.' });
+    else if (k === 'garage') rows.push({ h: 'Cars for sale', tone: 'bank', n: 'Paid from the bank' }, ...(s.ride ? [{ p: `They take your ${SPECS[s.ride.kind as CarKind].name} in part exchange, for up to ${TRADE_IN * 100}% of its price.${s.ride.damage > 0.05 ? ` It is in ${Math.round((1 - s.ride.damage) * 100)}% condition, and that comes off.` : ''}` }, ...harmRows(s.ride.damage, s.ride.harm)] : []),
       ...SHOWROOM.map((c): Action => { const cost = ridePrice(sim, c.kind), mine = s.ride?.kind === c.kind; return { icon: 'car', label: mine ? `${name(c.kind)}: yours` : name(c.kind), note: `${money(mine ? c.cost : cost)} in the bank · style +${CAR_STYLE[c.kind]}`, off: mine || sim.state.bank < cost, run: () => carFromGarage(g, c.kind) }; }));
     return rows;
   },

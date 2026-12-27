@@ -1,3 +1,4 @@
+import { lotsSell } from './carlots';
 import { mouthOf, waysAt } from '../world/country';
 import { handsFull, settleHand } from './dolly';
 import { winBack } from './hotcar';
@@ -121,7 +122,7 @@ export interface Offer { kind: string; cost: number; wear: number }
 /** What stands on the forecourt. It changes every three days. Chop shops sell worn ones for less. */
 export function forecourt(sim: Sim, b: Biz): Offer[] {
   const used = sim.kind(b) === 'chop', kinds = Object.keys(FLEET), spell = Math.floor(sim.state.day / 3), h = (n: number) => hashSeed(`${sim.state.seed}/${b.lot}/${spell}/${n}`);
-  if (!used && sim.kind(b) !== 'garage') return [];
+  if (!used && (sim.kind(b) !== 'garage' || lotsSell(sim))) return [];
   const picked = kinds.filter((_, i) => h(i) % 100 < 55); if (!picked.some(k => FLEET[k].big)) picked.push(['pickup', 'van'][h(20) % 2]);
   return picked.map((kind, i) => ({ kind, cost: Math.round((FLEET[kind].cost * (used ? ROUTES.used : 1) * law(sim).vehicles) / 10) * 10, wear: used ? 0.4 + (h(40 + i) % 25) / 100 : 0 }));
 }

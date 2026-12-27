@@ -1,3 +1,4 @@
+import { carLotsOf, frameOf } from '../world/carlots';
 import { ask, dryBuyer } from '../sim/drybuyer';
 import { approach } from '../sim/cartel';
 import { afterTheWar } from './afterwar';
@@ -406,6 +407,11 @@ const passerby = (behind: boolean, weapon: number): Jump => ({
 /** Fresh from two hard crashes: the nose and left side pushed in, the windscreen cracked, the left windows out and a front tire gone. */
 const dented = (): Harm => ({ ...fresh(), dents: [{ x: -0.5, z: -1, deep: 0.24 }, { x: 0.45, z: -1, deep: 0.1 }, { x: -1, z: 0.15, deep: 0.16 }], glass: [1, 0, 2, 0], tires: [1, 0, 0, 0] });
 /** A dented car that was seen being taken, outside a garage whose owner knows the player. */
+/** Standing on the pavement outside a car lot, looking in. */
+const lotVisit = (tier: 0 | 1 | 2, hour: number, pocket: number, bank: number): Jump => ({ sim: s => { cash(s, pocket, bank); s.state.hour = hour; }, place: g => {
+  const l = carLotsOf(g.city).find(q => q.tier === tier); if (!l) return;
+  const f = frameOf(l), [x, z] = f.at(f.w / 2, -1.2), [ix, iz] = f.at(f.w / 2, f.d / 2); stand(g, { x, z, y: CURB }); face(g, { x: ix, z: iz }); g.waypoint = { x: ix, z: iz, label: l.name };
+} });
 const carSale = (): Jump => {
   let lot = -1;
   return {
@@ -786,7 +792,7 @@ export const CHECKS: Check[] = [
     { id: 'full-map', title: 'Full-screen map', todo: 'Press M. Drag the map, scroll to zoom in and out, and try Whole city and Find me. Point at shops. Right-click two places to pin them, then click a pin in the column. Pick "Pawn shop" under Find a shop, and switch Turf off and on.', expect: 'The map fills the screen and stays smooth. Each shop has a picture, with names as you zoom in and a card when you point at one. Pins stay after you close the map, only the shops you picked stand out, and what you switch off disappears.', go: { place: () => {} } },
     { id: 'map-turf', title: 'Territory colors on the map', todo: 'Press M and look at who holds what from the whole city, then zoom in where two sides meet. Point at the shops along the border, and switch Turf off and on. Glance at the small map too.', expect: 'Pointing at a shop shows a card with coloured tags for its status, and the district listed separately under it. Held ground is tinted and edged along the blocks, with its buildings coloured more strongly. Streets and water stay clear, rival ground has a faint pattern, and shop pictures stay easy to read.', go: { place: () => {} } },
     { id: 'plan-map', title: 'Planning a round on the full map', todo: 'Open Empire on the phone and press Plan a new route. Click three buildings, then drag, zoom and open Filters to find a shop. Click a number on the map, move that stop Later, and go back. Pick the driver and send them out.', expect: 'The map fills the screen beside the round. Each building you click gets the next number and the line follows the streets. A number opens that stop\u2019s orders with the map still showing, and the driver and buying cash are in the column.',
-      go: { sim: s => { s.state.x.unlocks.all = true; cash(s, 40000, 20000); const b = shop(s, 'garage', 'chop'), h = own(s, shop(s, 'corner', 'video', 'diner')), p = hands(s, 1)[0]; openUp(s, b); s.assign(p, 'runner', h.lot); buyVan(s, b, forecourt(s, b)[0].kind); giveKeys(s, haul(s).vans[0], p); }, place: () => {} } },
+      go: { sim: s => { s.state.x.unlocks.all = true; cash(s, 40000, 20000); const b = shop(s, 'chop'), h = own(s, shop(s, 'corner', 'video', 'diner')), p = hands(s, 1)[0]; openUp(s, b); s.assign(p, 'runner', h.lot); buyVan(s, b, forecourt(s, b)[0].kind); giveKeys(s, haul(s).vans[0], p); }, place: () => {} } },
     { id: 'route', title: 'Route to your marker', todo: 'Look at the small map, then press M. Follow the line to the marker, on foot or by car. Then click somewhere else on the map.', expect: 'A line runs along the streets from you to the marker, crossing the water only on bridges. It updates as you move, moves when you set a new marker, and goes when you arrive.',
       go: { options: { map: 'river' }, place: g => { const far = (l: Lot) => Math.hypot(l.x0 - g.player.x, l.z0 - g.player.z), l = g.city.lots.filter(q => q.biz).reduce((a, b) => (far(b) > far(a) ? b : a)); mark(g, l, g.sim.lotName(l.id)); } } },
     { id: 'bridges', title: 'Crossing bridges', todo: 'Walk across the bridge in front of you. Then get in the car beside you (E) and drive over it and back.', expect: 'You stay on the deck on foot and in the car. A caged footway runs along each side over the water: walk through it and on and off at both ends, look out through the chain link, and some people use it. The far end joins the road cleanly.',
@@ -1170,6 +1176,12 @@ export const CHECKS: Check[] = [
         sim: (s: Sim) => { lot = own(s, shop(s, 'video', 'pawn', 'corner')).lot; const who = hands(s, 1)[0]; who.rel = s.trustFor('hire', who) + 20; s.assign(who, 'guard', lot); Object.assign(me(s).worn, { top: 'leather', shoes: 'trainers', chain: 'gold', watch: 'steel' }); cash(s, 900); s.state.bag.weed = 8; s.state.hour = 14; },
         place: (g: Game) => { const l = g.sim.lot(g.sim.bizAt(lot)!); stand(g, { ...lotPoint(l, -2.9), y: CURB }); const q = lotPoint(l, -1.1), y = outwardYaw(l); face(g, { x: q.x + Math.cos(y) * 2.4, z: q.z - Math.sin(y) * 2.4 }); },
       }; })() },
+  ]),
+  ...group('New: Car lots', [
+    { id: 'lot-junk', title: 'The junk lot', todo: 'Walk the rows. Look over a few beaters, haggle on one, then buy it with cash and drive it out. Try one you can\u2019t afford too.', expect: 'A gravel yard behind chain link with a trailer, a dog and stripped shells. Prices on the windshields, $300 to $900. The beaters look worn and drive worse until they are fixed. No police come for a car you paid for.', go: lotVisit(0, 13, 1200, 0) },
+    { id: 'lot-used', title: 'The used car lot', todo: 'Pick a car, take the test drive and bring it back. Then buy one with your old car in part exchange. Come back after 9 PM.', expect: 'Asphalt, pennants, light poles and a salesman who won\u2019t stop talking. $900 to $3,500, cash or bank. The test drive ends when you stop back on the lot. At night it is shut and lit.', go: lotVisit(1, 13, 800, 6000) },
+    { id: 'lot-dealer', title: 'The dealership', todo: 'Look over the cars in the showroom and outside, dressed as you are. Then dress up and try again.', expect: 'A glass showroom with two cars inside and a neat row outside. Bank money only. They turn you away until you have some style, and say so.', go: lotVisit(2, 13, 0, 30000) },
+    { id: 'lot-shopcars', title: 'Cars at the body shop', todo: 'Go to a few body shops on different weeks. Look for a car or two parked out front, and buy one with cash. Then break into a car on any lot and drive off.', expect: 'Some days a body shop has one or two tired cars for sale, some days none. Taking one without paying is car theft like any other.', go: lotVisit(0, 13, 2500, 0) },
   ]),
   ...group('App and menu', [
     { id: 'title-screen', title: 'Title screen', todo: 'Start Justle World and look and listen on the title screen for a minute. Then turn Sound off under Options, and on again.', expect: 'A tilted, deep-sided logo with graffiti on brick for "Justle", shimmering gold for "World" and a chain swinging under it, pulsing gently in time with a 90s rap beat that loops without a gap. Sound off silences it.', menu: 'options' },

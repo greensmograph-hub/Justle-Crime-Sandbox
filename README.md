@@ -548,6 +548,12 @@ Limits, enforced by `test/budget.test.ts`: 12,000 triangles, 500 solid boxes and
 - `src/render/carModels.ts` unpacks the shapes and skins before the first frame, and `src/render/cars.ts` draws them in two calls: one batch for every body, wheel, door, seat and crate, and one for lamps, shadows and smoke. A car is 300 to 1,050 triangles with its wheels, plus about 200 for the cabin while a door is open.
 - `src/game/theft.ts` has the rules of the slim jim and hot-wire games, and `src/ui/hotwire.ts` draws them.
 
+### Car lots
+
+The lots are outdoor businesses, not buildings, so they are not in `city.lots` and nothing is renumbered. `src/world/carlots.ts` works them out from the city every load (`placeCarLots`): a new city holds a block back for each (`options.carLots`), and an older one fits them into its open ground and parks. `src/sim/carlots.ts` has the stock (seeded by city, place and three-day spell, a week for body shops), the prices, haggling, trust and buying, and `src/sim/carworth.ts` is the one place that says what a used car's condition, faults and value are. `src/game/carlots.ts` puts the cars and staff in the street and runs test drives and theft, `src/render/carlots.ts` draws the ground, offices, pennants, signs and windshield prices, and `src/ui/carlots.ts` is the window you get on walking up to a car.
+
+No trade may pay: part exchange is at most 80% of what was paid, a race prize sale at most 75%, repairs add no more than they cost, and a crew vehicle is never priced low enough to sell to a chop shop at a profit. `test/carlots.test.ts` checks each of these, older saves, and that every bay can be driven out of.
+
 ### Cars put away
 
 `src/sim/carstore.ts` (numbers in `STORE`) keeps cars in places of the player's own: a warehouse unit with a big door on the ground floor, or a garage or chop shop they own. Lock-ups are basements and take none. Each car has a patch of floor, found with `floorFree`, so a shop's counter and doorways stay clear, and `sim.fits` refuses furniture on it. They are drawn with the cars in body shops (`storedCars` in `render/indoorCars.ts`) and are solid (`game/carstore.ts`). A race prize can be sent there (`stowPrize`), and the phone's Empire page puts the player's car away, brings one round by swapping the two, or sells it. A place that stops being the player's moves its cars to another, or sells them. `test/carstore.test.ts` checks it.

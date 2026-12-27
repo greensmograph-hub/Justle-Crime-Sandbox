@@ -8,7 +8,7 @@ import type { Game } from '../game/game';
 import { slotOf, WEAPONS, choose, inSlot, weaponsOwned } from '../sim/arms';
 import { contraband } from '../sim/laws';
 import { flash, level, standsOut } from '../sim/flash';
-import { ARRESTS, PIECE_KEYS, TAKEOUT, VALET, dish, eatTakeout, fatigue, fedOn, me, owns, piece, rank, style, takeout, wear, wearGoods, type PieceId, type Slot } from '../sim/needs';
+import { ARRESTS, PIECE_KEYS, TAKEOUT, valetCost, dish, eatTakeout, fatigue, fedOn, me, owns, piece, rank, style, takeout, wear, wearGoods, type PieceId, type Slot } from '../sim/needs';
 import { CASH, ITEMS, ITEM_KEYS, POCKET, type Item } from '../sim/data';
 import { bundle, pocketCash, pocketRoom } from '../sim/cash';
 import { dressDown, dressUp, escort, fits, sendBack } from '../sim/flash';
@@ -140,7 +140,7 @@ export function meView(g: Game, panel: Panel): HTMLElement {
     el('h3', '', self.ride ? SPECS[self.ride.kind as CarKind].name : 'Vehicle', el('em', '', `Trunk ${s.trunk.length} / 8`)),
     svg(CAR, '0 0 260 126', 'mecarpic'),
     el('div', 'pgrid two', ...s.trunk.map(c => el('div', `pslot${bad(c.item) ? ' hot' : ''}`, ...(bad(c.item) ? [el('em', '', 'HOT')] : []), img(c.item ?? 'boxed'), el('b', '', c.furn ? '' : `×${c.n}`), el('small', '', c.item ? tagged(c.item, sim.heldName(c)) : sim.heldName(c)))), ...empty(Math.max(0, 8 - s.trunk.length))),
-    ...(self.ride ? [(() => { const b = press(panel, 'act main', () => callCar(g), el('span', '', el('b', '', `Call your car · ${money(VALET)}`), el('small', '', 'Brought outside, repaired'))); b.disabled = s.dirty < VALET; return b; })()] : [])) : null;
+    ...(self.ride ? [(() => { const b = press(panel, 'act main', () => callCar(g), el('span', '', el('b', '', `Call your car · ${money(valetCost(g.sim))}`), el('small', '', 'Brought outside, repaired'))); b.disabled = s.dirty < valetCost(g.sim); return b; })()] : [])) : null;
 
   // The extras get a column of their own, beside the loadout and pockets, once there is any.
   const extras = [...(cash ? [cash] : []),
