@@ -110,6 +110,8 @@ import { RUN_SAVE, saveSlot, TOUR_SAVE } from './tour/store';
 import { pointTheWay, setScenarioStreet, setUpScenario, watchScenario } from './game/scenarios';
 import { showRunEnd, showScenarioEnd, tellStory } from './ui/finale';
 import { escapeScene } from './ui/escapeScene';
+import { SlipView } from './render/slip';
+import { SlipWindow } from './ui/slip';
 import { money } from './core/money';
 import { advanceRun, beginRun, runLines, runOf, type Scenario } from './tour/scenarios';
 import { Tour } from './tour/ui';
@@ -188,6 +190,9 @@ class Session {
   /** The same for a car being taken apart. */
   private breaker: BreakerScene | null = null;
   private drawBreaker(dt: number) { const m = this.game.mini?.game; if (!(m instanceof BreakerView)) return; (this.breaker ??= new BreakerScene(material, carModels)).draw(psx, m.scene, dt, m.picture, PW, PH); m.paint(this.breaker); }
+  /** And the yard slipped across to get out of the country. */
+  private yard: SlipView | null = null;
+  private drawSlip(dt: number) { const m = this.game.mini?.game; if (!(m instanceof SlipWindow)) return; m.paint((this.yard ??= new SlipView(material)).draw(psx, m.slip, dt, m.picture, outfit(me(this.game.sim)), m.company)); }
   private drawRace(dt: number) { const m = this.game.mini?.game; if (!(m instanceof RaceView)) return; (this.strip ??= new StripView(material, carModels)).draw(psx, m.race, dt, m.picture, outfit(me(this.game.sim))); m.paint(); }
   /** The car in the garage set, while it is worked on there. Made the first time. */
   private garage: GarageStage | null = null;
@@ -238,7 +243,7 @@ class Session {
     this.heard = now;
   }
   draw(dt: number, menu: number | null) {
-    const g = this.game, p = g.player, s = g.sim.state, d = g.drone; this.drawRace(dt); this.drawBreaker(dt);
+    const g = this.game, p = g.player, s = g.sim.state, d = g.drone; this.drawRace(dt); this.drawBreaker(dt); this.drawSlip(dt);
     setTimeOfDay(menu === null ? s.hour : 18.7); uniforms.uFogFar.value = VIEW * (d.on ? 1.25 : 1);
     camera.rotation.order = 'YXZ'; if (!g.bay || menu !== null) closeUp(camera); if (menu !== null || d.on || g.driving || g.riding) plainLens(camera);
     if (menu !== null) { const a = menu * 0.05; camera.position.set(Math.cos(a) * 70, 26, Math.sin(a) * 70); camera.rotation.set(-0.22, Math.PI / 2 - a, 0); }
