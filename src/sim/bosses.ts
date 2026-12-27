@@ -11,7 +11,7 @@ import { onDeed, warNow } from './war';
  * What each gang's boss makes of the player: an opinion with its reasons, how scared they are, and the move they make when the
  * player goes after somebody. Every boss decides for themselves, in character. They don't gang up as a matter of course.
  */
-export type Deed = 'killed' | 'killedBoss' | 'shop' | 'robbed' | 'police' | 'broke' | 'faithless' | 'kept' | 'stoodUp' | 'truce' | 'gift' | 'enemy' | 'noise' | 'spurned' | 'plotted' | 'sent' | 'exposed' | 'leaked';
+export type Deed = 'killed' | 'killedBoss' | 'shop' | 'robbed' | 'police' | 'broke' | 'faithless' | 'kept' | 'stoodUp' | 'truce' | 'gift' | 'enemy' | 'noise' | 'spurned' | 'plotted' | 'sent' | 'exposed' | 'leaked' | 'poached';
 /** `n`: what one is worth, `most`: the furthest they add up to. */
 export const DEEDS: Record<Deed, { n: number; most: number; why: string }> = {
   killed: { n: -12, most: -36, why: 'You killed one of theirs' }, killedBoss: { n: -40, most: -60, why: 'You killed their old boss' },
@@ -21,7 +21,7 @@ export const DEEDS: Record<Deed, { n: number; most: number; why: string }> = {
   enemy: { n: 12, most: 36, why: 'You hurt a gang they hate' }, noise: { n: -4, most: -20, why: 'You are making noise in their city' }, spurned: { n: -12, most: -24, why: 'They asked you to make peace, and you didn\'t' },
   sent: { n: -20, most: -30, why: 'You sent people after them' },
   plotted: { n: -30, most: -45, why: 'You turned one of theirs against them' },
-  exposed: { n: -30, most: -60, why: 'You put their business in the street' }, leaked: { n: -20, most: -40, why: 'Their secret got out while you had it' },
+  exposed: { n: -30, most: -60, why: 'You put their business in the street' }, leaked: { n: -20, most: -40, why: 'Their secret got out while you had it' }, poached: { n: -8, most: -24, why: 'You sold on their corner' },
 };
 /** The deeds that are a blow to the gang they are done to. */
 const BLOWS: Deed[] = ['killed', 'killedBoss', 'shop', 'robbed', 'police', 'plotted', 'sent', 'exposed'];

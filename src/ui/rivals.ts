@@ -16,6 +16,7 @@ import { knownCrew, knownGang } from '../sim/unlocks';
 import type { Screen } from './features';
 import type { Action, Row, View } from './panel';
 import { sideTone } from './tone';
+import { turfRows } from './poach';
 import { workRows } from './rough';
 import { answers, called, riseOf } from '../sim/rise';
 import { bossRows, warRows } from './war';
@@ -82,7 +83,7 @@ function warmUp(g: Game, gang: Gang, p: Person): Row[] {
     { label: 'Buy them a drink', note: p.leanDay === day ? 'They had one today' : `${money(CHAIN.round)} · goes down better than talk`, off: p.leanDay === day || sim.state.dirty < CHAIN.round, run: () => drinks(sim, gang, p) }];
 }
 /** Rows for a gang's shopkeepers and lookouts. */
-export const gangRows = (g: Game, gang: Gang, p?: Person): Row[] => (outfitOf(g.sim, gang).gone ? [{ p: 'Nobody is left to answer for them.' }] : [...wayUp(g, gang, p), ...tradeRows(g, gang)]);
+export const gangRows = (g: Game, gang: Gang, p?: Person): Row[] => (outfitOf(g.sim, gang).gone ? [{ p: 'Nobody is left to answer for them.' }] : [...wayUp(g, gang, p), ...turfRows(g, gang), ...tradeRows(g, gang)]);
 
 /** At the table with a boss: what the player wants on one side, and what they give for it on the other. */
 function tableView(g: Game, o: Outfit): View {

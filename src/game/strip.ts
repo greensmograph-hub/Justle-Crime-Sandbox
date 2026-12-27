@@ -51,16 +51,18 @@ function bikePieces(): Piece[] {
 /** How far a pull has to go, in pixels, and how fast is a yank. */
 export const PULL = 140, YANK = 1500;
 const PULLS = 6, SETTLE = 0.35, SAW = 1100, BIND = 2200, NEAR = 46;
-interface State { step: number; /** Bolts, nuts or wires done in this step. */ done: Set<number>; grades: number[]; fines: number }
+interface State { step: number; /** Bolts, nuts or wires done in this step. */ done: Set<number> }
+/** A bolt let go this far outside the green is damaged, and mashing the same mistake counts once in this long. */
+const SPOIL = 0.25, AGAIN = 1.2;
 
 /** Takes a car apart. Pick a section, then do the work on it by hand. What is still in the way of it has to come off first. */
 export class Strip extends Job {
   readonly pieces: Piece[]; /** How well each section came off, 0 to 1. */ off = new Map<string, number>(); /** Single parts that have come away, in order. */ gone: string[] = [];
   /** The section being worked on. */ on: Piece | null = null; /** The bolt being turned, or the nut spinning off, and how far. */ bolt = -1; turn = 0; /** How far the pull, the hoist or the saw has got. */ progress = 0;
-  /** Times a section was forced out of order. */ wrong = 0; says = ''; /** Since the last slip. */ since = 9; /** Since the last pull on the chain. */ swing = 9; readonly band: [number, number];
-  private states = new Map<string, State>(); private click = 0; private grab: Spot | null = null; private last: Spot = [0, 0]; private yanked = false; private nut = -1;
+  /** Times a section was forced out of order. */ wrong = 0; /** Every mistake, in order, and the section it was made on. Each one costs a crate of parts. */ faults: { section: string; why: string }[] = []; says = ''; /** Since the last slip. */ since = 9; /** Since the last pull on the chain. */ swing = 9; readonly band: [number, number];
+  private states = new Map<string, State>(); private forced = new Set<string>(); private click = 0; private grab: Spot | null = null; private last: Spot = [0, 0]; private yanked = false; private nut = -1;
   constructor(readonly bike: boolean, hand = 1, random: () => number = Math.random, body: Body = { doors: 2, trunk: false }) { super(hand, random); this.pieces = bike ? bikePieces() : carPieces(body); const half = 0.1 * (0.5 + hand / 2); this.band = [0.74 - half, 0.74 + half]; }
-  state(p: Piece): State { let s = this.states.get(p.name); if (!s) this.states.set(p.name, s = { step: 0, done: new Set(), grades: [], fines: 0 }); return s; }
+  state(p: Piece): State { let s = this.states.get(p.name); if (!s) this.states.set(p.name, s = { step: 0, done: new Set() }); return s; }
   get now(): Step | null { return this.on && this.on.steps[this.state(this.on).step] || null; }
   /** Which bolts, nuts or wires of the step in hand are done. */
   get did(): ReadonlySet<number> { return this.on ? this.state(this.on).done : new Set(); }
@@ -75,15 +77,15 @@ export class Strip extends Job {
   }
   private drop() { this.on = null; this.bolt = this.nut = -1; this.turn = this.progress = 0; this.grab = null; this.held = false; }
   private take(p: Piece) {
-    if (this.on === p) return; if (!this.free(p)) { this.wrong++; this.slip(p.why); return; } this.drop(); this.says = ''; this.on = p;
+    if (this.on === p) return; if (!this.free(p)) { if (!this.forced.has(p.name)) { this.forced.add(p.name); this.wrong++; this.faults.push({ section: p.name, why: p.why }); } this.slip(p.why); return; } this.drop(); this.says = ''; this.on = p;
   }
   private slip(why: string) { this.since = 0; this.says = why; this.sounds.push('slip'); }
-  private fine(why: string, n = 0.15) { this.state(this.on!).fines += n; this.slip(why); }
+  private fine(why: string) { if (why !== this.says || this.since > AGAIN) this.faults.push({ section: this.on!.name, why }); this.slip(why); }
   protected tap(down: boolean) {
     if (!this.on) { if (down) { const p = this.under; if (p) this.take(p); } return; }
     const step = this.now!, did = this.state(this.on).done, at = step.at.findIndex((p, i) => !did.has(i) && this.dist(p) < NEAR);
     if (!down) { if (this.bolt >= 0 && step.kind !== 'star' && this.turn > 0.12) this.loosen(); if (step.kind !== 'star') { this.bolt = -1; this.turn = 0; } if (step.kind === 'drag') { this.grab = null; this.progress = 0; } return; }
-    if (step.kind === 'bolts' || step.kind === 'terminals') { if (at < 0) return; if (step.kind === 'terminals' && at === 1 && !did.has(0)) { this.fine('Black lead first, or the spanner arcs to the body', 0.25); this.sounds.push('crackle'); return; } this.says = ''; this.bolt = at; this.turn = 0; }
+    if (step.kind === 'bolts' || step.kind === 'terminals') { if (at < 0) return; if (step.kind === 'terminals' && at === 1 && !did.has(0)) { this.fine('Black lead first, or the spanner arcs to the body'); this.sounds.push('crackle'); return; } this.says = ''; this.bolt = at; this.turn = 0; }
     else if (step.kind === 'star') {
       if (at < 0 || this.bolt >= 0) return; const gap = (at - this.nut + 5) % 5; if (did.size && gap !== 2 && gap !== 3) { this.fine('Not the one beside it. Cross over, like a star'); return; }
       this.says = ''; this.bolt = this.nut = at; this.turn = 0; this.sounds.push('crank');
@@ -94,17 +96,18 @@ export class Strip extends Job {
       this.says = ''; this.swing = 0; this.progress = Math.min(1, this.progress + 1 / PULLS); this.sounds.push('crank'); if (this.progress > 0.99) this.next();
     } else { this.last = [this.x, this.y]; this.yanked = false; }
   }
-  /** A bolt comes undone. Too early or too late and it is scarred. */
+  /** A bolt comes undone. Too early or too late and it is damaged. */
   private loosen() {
-    const [a, b] = this.band, v = this.turn, miss = v < a ? (a - v) / 0.4 : v > b ? (v - b) / 0.14 : 0, s = this.state(this.on!); s.grades.push(clamp(1 - miss, 0, 1)); s.done.add(this.bolt); this.sounds.push(miss < 0.5 ? 'pin' : 'ram');
+    const [a, b] = this.band, v = this.turn, miss = v < a ? (a - v) / 0.4 : v > b ? (v - b) / 0.14 : 0, s = this.state(this.on!); s.done.add(this.bolt);
+    if (miss > SPOIL) { this.faults.push({ section: this.on!.name, why: v < a ? 'Let go too soon and the thread stripped' : 'Held too long and the head rounded off' }); this.slip(this.faults.at(-1)!.why); this.sounds.push('ram'); } else { this.says = ''; this.sounds.push('pin'); }
     this.bolt = -1; this.turn = 0; if (s.done.size === this.now!.at.length) { this.held = false; this.next(); }
   }
   private next() {
     const p = this.on!, s = this.state(p), step = this.now!; if (step.frees) { this.gone.push(step.frees); this.sounds.push('drop'); }
     s.step++; s.done.clear(); this.bolt = this.nut = -1; this.turn = this.progress = 0; this.grab = null; this.held = false;
     if (s.step < p.steps.length) return;
-    this.off.set(p.name, clamp((s.grades.length ? s.grades.reduce((n, q) => n + q, 0) / s.grades.length : 1) - s.fines, 0, 1)); this.on = null; this.says = '';
-    if (this.off.size === this.pieces.length) this.finish([...this.off.values()].reduce((n, q) => n + q, 0) / this.pieces.length - this.wrong * 0.1);
+    this.off.set(p.name, clamp(1 - this.faults.filter(q => q.section === p.name).length * 0.35, 0, 1)); this.on = null; if (this.since > AGAIN) this.says = '';
+    if (this.off.size === this.pieces.length) this.finish(clamp(1 - this.faults.length * 0.1, 0, 1));
   }
   protected run(dt: number) {
     this.since += dt; this.swing += dt; const step = this.now; if (!step) return;
@@ -115,11 +118,11 @@ export class Strip extends Job {
     if (step.kind === 'bolts' || step.kind === 'terminals') { if (this.bolt < 0) return; this.turn += dt * 0.95; if ((this.click -= dt) <= 0) { this.click = 0.12; this.sounds.push('tick'); } if (this.turn >= 1) { this.loosen(); this.held = false; } return; }
     const moved = Math.hypot((this.x - this.last[0]) * PW, (this.y - this.last[1]) * PH), was = this.last; this.last = [this.x, this.y];
     if (step.kind === 'drag' && this.grab) {
-      if (moved > YANK * Math.max(dt, 1 / 30) && !this.yanked) { this.yanked = true; this.fine('Easy. Yank it like that and you bend it', 0.1); }
+      if (moved > YANK * Math.max(dt, 1 / 30) && !this.yanked) { this.yanked = true; this.fine('Easy. Yank it like that and you bend it'); }
       this.progress = clamp(((this.x - this.grab[0]) * PW * step.dir![0] + (this.y - this.grab[1]) * PH * step.dir![1]) / PULL, 0, 1); if (this.progress >= 1) this.next();
     } else if (step.kind === 'saw') {
       if (Math.abs(this.y - step.at[0][1]) * PH > 60 || Math.abs(this.x - step.at[0][0]) * PW > 170) return; const across = Math.abs(this.x - was[0]) * PW;
-      if (across > BIND * Math.max(dt, 1 / 30)) { if (!this.yanked) { this.yanked = true; this.fine('The blade binds. Ease off', 0.1); } return; }
+      if (across > BIND * Math.max(dt, 1 / 30)) { if (!this.yanked) { this.yanked = true; this.fine('The blade binds. Ease off'); } return; }
       this.progress += across / SAW; if (across > 1 && (this.click -= dt) <= 0) { this.click = 0.09; this.sounds.push('tick'); } if (this.progress >= 1) this.next();
     }
   }

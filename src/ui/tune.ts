@@ -68,7 +68,7 @@ export const tuneScreen: Screen = {
       const back = () => { const a = g.crowd.list.find(q => q.person === p); if (a && !g.fallen && !g.cuffing) g.hooks.talk(a); }, pay = (n: number, go: () => void) => () => { if (sim.state.dirty < n) return 'Not enough cash.'; sim.state.dirty -= n; panel.close(); go(); return ''; }, body = dented(c), off = bare(c) >= 0;
       if (body || off) rows.push({ h: `Fix the ${SPECS[c.kind].name} yourself`, tone: 'you', n: `${Math.round((1 - c.damage) * 100)}% condition` });
       if (body) rows.push({ label: `Hammer the dents out · ${money(TUNE.filler)}`, note: 'You pay for the filler. A straighter car sells for more', off: sim.state.dirty < TUNE.filler, run: pay(TUNE.filler, () => beat(g, c, back)) });
-      if (off) rows.push({ label: `Put a wheel on · ${money(TUNE.wheel)}`, note: 'Tighten the nuts across from each other', off: sim.state.dirty < TUNE.wheel, run: pay(TUNE.wheel, () => boltOn(g, c, back)) });
+      if (off) rows.push({ label: `Put a wheel on · ${money(TUNE.wheel)}`, note: 'Tighten the nuts across from each other', off: sim.state.dirty < TUNE.wheel, run: pay(TUNE.wheel, () => boltOn(g, c, back, true)) });
     }
     if (!ride || !works(sim, b)) return rows;
     const near = !!carAt(g, b), name = SPECS[ride.kind as keyof typeof SPECS].name;
