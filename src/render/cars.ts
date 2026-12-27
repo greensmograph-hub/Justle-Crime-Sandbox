@@ -63,7 +63,7 @@ export class CarView {
     const row = this.rows++; dressRow(this.table, row, c, this.coat); return row;
   }
   /** `cargo` is how many crates are in the car the player last drove. `alert` sets police lights flashing. */
-  update(t: Traffic, camera: THREE.Camera, far: number, night: number, loaded: Car | null = null, cargo = 0, alert = false) {
+  update(t: Pick<Traffic, 'cars' | 'decor' | 'scrap' | 'tires' | 'marks' | 'puffs' | 'clock' | 'shown' | 'inside'>, camera: THREE.Camera, far: number, night: number, loaded: Car | null = null, cargo = 0, alert = false) {
     const eye = camera.position, look = camera.getWorldDirection(this.V), { M, B, G, T, E, sprites } = this; this.used = 0; this.rows = 1; sprites.begin();
     const p = this.viewer, within = (l: Landmark, x: number, z: number) => Math.abs(x - l.x) < l.w! / 2 && Math.abs(z - l.z) < l.d! / 2, inside = this.garages.find(l => within(l, eye.x, eye.z) && within(l, p.x, p.z) && eye.y < 4 * DECKS.high);
     for (const c of t.decor.length ? [...t.cars, ...t.decor] : t.cars) {

@@ -1,7 +1,7 @@
 """
 Turns the PSX Style Cars pack (GGBot, CC0, https://ggbot.itch.io/psx-style-cars) into src/render/carData.ts.
 
-    python3 tools/build-cars.py --from-game    rebuild work vehicles from the existing carData.ts
+    python3 tools/build-cars.py --from-game    rebuild work and street vehicles from the existing carData.ts
     python3 tools/build-cars.py <folder of the unpacked zip>     needs numpy and Pillow
 
 Wheels are lifted out, doors and trunks are cut along the seams painted on the skins, brand badges are painted over, and new
@@ -258,11 +258,13 @@ def variants(data):
     # Street cars retain the donor's indexed mesh, shades and 128px skin.
     # Store only the changes to its three position columns (half mm).
     # Work in body space even for doors, then return to each hinge frame.
-    def fit(name, base, *, width=1, lift=0, roof=1, rake=0, length=1, radius=None, colors=None):
+    def fit(name, base, *, width=1, lift=0, roof=1, rake=0, length=1, radius=None, colors=None, tail=0):
         k = kinds[name] = deepcopy(kinds[base])
         def shape(x, y, z):
             high = max(0, y - .93)
-            return (x * width, y + lift + high * (roof - 1), z * length + high * rake)
+            # Change the overhang behind the wheel well. The hub stays put.
+            overhang = tail * min(1, max(0, (z - 1.5) / .5))
+            return (x * width, y + lift + high * (roof - 1), z * length + high * rake - overhang)
 
         def change(mesh, at=(0, 0, 0)):
             start, n, _ = mesh
@@ -285,12 +287,14 @@ def variants(data):
             x, y, z, w, h = k[key]
             k[key] = [round(v, 3) for v in (*shape(x, y, z), w * width, h)]
         for key in ('len', 'front', 'back', 'rear'): k[key] = round(k[key] * length, 3)
+        k['rear'] = round(k['rear'] - tail, 3)
+        k['len'] = round(k['len'] - tail, 3)
         k['wide'] = round(k['wide'] * width, 3)
         k['tall'] = round(shape(0, k['tall'], 0)[1], 3)
         k['track'] = [round(x * width, 3) for x in k['track']]
         k['r'] = radius or k['r']
         y, front, back = k['cargo']
-        k['cargo'] = [round(y + lift, 3), round(front * length, 3), round(back * length, 3)]
+        k['cargo'] = [round(y + lift, 3), round(front * length, 3), round(back * length - tail, 3)]
         if colors: k['skins'] = colors
         return k
 
@@ -337,8 +341,8 @@ def variants(data):
     k.update(wheel=103, thick=.339)
     dark, body, alloy = px(103, 2), px(50, 114), px(103, 9)
     f = slope(-.844, .195, -2.071, .844, .296, -1.79, .047, .044, dark)
-    f += slope(-.29, .709, -1.62, .29, .906, -1.06, .056, .04, body)
-    f += box(-.194, .82, -1.614, .194, .88, -1.58, dark)
+    f += slope(-.29, .774, -1.62, .29, 1.015, -1.06, .056, .04, body)
+    f += box(-.194, .914, -1.61, .194, .989, -1.565, dark)
     wing = box(-.778, 1.455, 1.481, .778, 1.498, 1.69, body)
     for side in [-1, 1]:
         x = side * .81
@@ -350,24 +354,35 @@ def variants(data):
     k['tall'] = 1.54
 
     # Wide grand tourer. Rake the greenhouse and tuck the tail under the lid.
-    k = fit('gt', 'coupe', width=1.087, lift=-.061, roof=.82, rake=.40, length=.956, radius=.349, colors=[30, 31, 16, 15])
-    f = slope(-.942, .206, -2.27, .942, .396, -1.84, .065, .075, coat)
-    f += box(-.516, .24, -2.272, .516, .338, -2.213, black)
+    k = fit('gt', 'coupe', width=1.087, lift=-.061, roof=.82, rake=.47, length=.98, tail=.235, radius=.349, colors=[30, 31, 16, 15])
+    # The last six boxes in the muscle car are its scoop, pipes and
+    # spoiler. Drop their triangles without duplicating the donor shell.
+    k['body'][2] -= 6 * 12 * 3
+    f = slope(-.942, .206, -2.324, .942, .396, -1.84, .065, .075, coat)
+    f += box(-.516, .24, -2.327, .516, .338, -2.213, black)
     for side in [-1, 1]:
         x = side * .92
         f += slope(x - .069, .201, -.764, x + .069, .312, .544, .018, .036, coat)
-        f += box(x - .046, .222, 1.63, x + .046, .318, 2.076, black)
+        f += box(x - .046, .222, 1.56, x + .046, .318, 1.922, black)
+    # Buttresses slope down to either side of the shorter trunk.
+    for side in [-1, 1]:
+        x = side * .741
+        f += slope(x - .068, .882, .58, x + .068, 1.165, 1.587, .028, .137, coat)
+        for face in f[-6:]:
+            for point in face:
+                if point[2] > 1.5 and point[1] > 1: point[1] = .95
     trim(k, f)
-    on_door(k['parts'][-1], slope(-.679, .805, 1.926, .679, .963, 2.191, .047, .148, coat))
+    on_door(k['parts'][-1], slope(-.679, .833, 1.764, .679, 1.018, 1.987, .047, .148, coat))
 
-    # Bring the van roof forward at the back and sweep the windshield back.
+    # Shorten the van pillars and sweep the windshield back.
     k = fit('minivan', 'van', width=.91, lift=-.062, roof=.878, rake=.257, radius=.352, colors=[11, 14, 13, 12])
     dark, finish = px(18, 0), px(70, 106)
     f = slope(-.853, .266, -2.31, .853, .568, -2.026, .024, .086, finish)
+    f += box(-.482, .354, -2.302, .482, .453, -2.269, dark)
     for side in [-1, 1]:
         x = side * .899
         f += box(x - .055, .218, -1.14, x + .055, .31, .96, dark)
-        f += box(x * .7 - .021, 1.815, -.258, x * .7 + .021, 1.89, 1.827, dark)
+        f += box(x * .7 - .021, 1.732, -.258, x * .7 + .021, 1.89, 1.827, dark)
     trim(k, f)
 
     # Long-roof estate. The folded curtains on the rear doors move with them.
@@ -375,21 +390,33 @@ def variants(data):
     dark, material, bright = px(110, 0), px(70, 63), px(56, 9)
     f = slope(-.747, 1.51, -.73, .747, 1.791, 1.738, .067, .295, dark)
     for side in [-1, 1]:
-        x = side * .753
-        f += box(x - .032, 1.027, .035, x + .032, 1.536, 1.774, dark)
-        for i in range(9):
-            z = .075 + i * .181
-            f += box(x - .047, 1.091, z, x + .047, 1.481, z + .117, bright)[:4]
-        f += box(x - .068, .981, .035, x + .068, 1.042, 1.782, bright)
+        door = next(p for p in k['parts'] if p.get('row') == 1 and p['side'] == side)
+        for start, end, count in [(.022, 1.127, 12), (1.135, 1.773, 7)]:
+            panels = box(.726, 1.041, start, .839, 1.56, end, dark)
+            # Pleats follow the slope of the side glass.
+            for j in range(count):
+                z = start + j * (end - start) / count
+                for za, zb, xa, xb in [(z, z + .045, .847, .875), (z + .045, z + .092, .875, .847)]:
+                    panels.append(flat([(xa, 1.096, za), (xa, 1.49, za), (xb, 1.49, zb), (xb, 1.096, zb)], bright))
+            for face in panels:
+                for p in face: p[0] -= (p[1] - 1.04) * .2
+            panels += box(.762, 1.027, start, .86, 1.066, end, bright)
+            if side < 0: panels = [face[::-1] for face in scale(panels, -1)]
+            if start < 1: on_door(door, panels)
+            else: f += panels
     trim(k, f)
 
     # The pickup becomes a two-door utility. The rear glass swings up
     # separately from the original drop gate with its spare carrier.
     k = fit('trail', 'pickup', lift=.185, roof=1.22, radius=.413, colors=[16, 31, 15, 30])
-    f = slope(-.844, 1.156, .483, .844, 1.86, 2.185, .095, .043, ivory)
+    f = slope(-.778, 1.736, .422, .778, 1.86, 2.205, .045, .043, ivory)
+    k['bed'] = False
     for side in [-1, 1]:
         x = side * .786
-        f += slope(x - .069, 1.304, .719, x + .069, 1.746, 2.035, .049, .092, px(72, 105))
+        f += box(x - .057, 1.182, .587, x + .057, 1.304, 2.205, ivory)
+        for z in [.587, 2.041]:
+            f += box(x - .061, 1.304, z, x + .041, 1.74, z + .164, ivory)
+        f += box(x - .024, 1.304, .747, x + .024, 1.736, 2.042, px(72, 105))
         f += box(x - .143, .39, -.753, x + .143, .49, .497, black)
     f += box(-.861, .518, -2.388, .861, .689, -2.25, black)
     trim(k, f)
@@ -400,13 +427,13 @@ def variants(data):
     k['parts'][-1]['mesh'].extend(write(spare))
     k.update(len=4.889, rear=2.474)
     k['parts'].append(dict(kind='up', side=0, at=[0, 1.78, 2.196],
-        mesh=write(box(-.668, -.512, -.008, .668, 0, .021, px(72, 105)))))
+        mesh=write(box(-.753, -.633, -.008, .753, 0, .021, px(72, 105)))))
 
     # A four-door estate on tall springs, continuous shoulders and twin rails.
     k = fit('luxsuv', 'wagon', width=1.082, length=1.054, lift=.155, roof=1.21, radius=.398, colors=[2, 4, 3, 1])
     f = slope(-.782, 1.747, -.684, .782, 1.911, 1.609, .034, .163, material)
-    f += box(-.907, .441, -2.392, .907, .696, -2.188, dark)
-    f += box(-.479, .693, -2.334, .479, 1.048, -2.146, dark)
+    f += box(-.907, .408, -2.392, .907, .656, -2.188, dark)
+    f += box(-.479, .655, -2.334, .479, 1.048, -2.146, dark)
     for y in [.741, .823, .905, .987]:
         f += box(-.406, y, -2.344, .406, y + .021, -2.324, bright)
     for side in [-1, 1]:
@@ -651,7 +678,7 @@ for name, o in OUT.items():
         bar=[m(o['bar'][0]), m(o['bar'][1]), m(-(o['bar'][2] - zc))] if o['bar'] else None, rear=m(-(lo[2] - zc)), bed=bool(o['carry']), cargo=[m(o['cargo'][0]), m(-(o['cargo'][2] - zc)), m(-(o['cargo'][1] - zc))] if o.get('cargo') else None,
         parts=[dict(mesh=pack(p['f'], p['at']), at=[m(-p['at'][0]), m(p['at'][1]), m(-(p['at'][2] - zc))], kind=p['kind'], side=-p['side'], **({'travel': m(p['travel']), 'row': p['row'], 'z': m(-(p['z'] - zc))} if 'travel' in p else {})) for p in o['parts']])
     print(f"{name:9} {(meta[name]['body'][2] + sum(p['mesh'][2] for p in meta[name]['parts'])) // 3:4} triangles, {meta[name]['len']:.2f} x {meta[name]['wide']:.2f} x {meta[name]['tall']:.2f} m, axles {meta[name]['front']} {meta[name]['back']}, wheel {meta[name]['r']}, parts {[(p['kind'], p['mesh'][2] // 3) for p in meta[name]['parts']]}")
-wheels = {n: pack([[np.array([p[0] / K, p[1] / K, p[2] / K, p[3], p[4]]) for p in f] for f in w]) for n, w in WHEEL.items()}
+wheels = {str(n): pack([[np.array([p[0] / K, p[1] / K, p[2] / K, p[3], p[4]]) for p in f] for f in w]) for n, w in WHEEL.items()}
 crate = [[np.array([*p[:3], (0.5 + 62 * u) / 128, (64.5 + 62 * v) / 128]) for p, (u, v) in zip(f, ((0, 1), (1, 1), (1, 0), (0, 0)))] for f in box(-.3, 0, -.3, .3, .5, .3, (0, 0))]
 
 TYPES = '''/** Where a mesh starts in the data, how many corners it has and how many indices. */
