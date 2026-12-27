@@ -286,7 +286,7 @@ Six mash barrels, a still and a bottling table with four operators on day and ni
 
 ## Packaging weed
 
-`src/sim/packaging.ts` gives each weed product a showiness level, named after Flash's levels (the product's own, separate from the player's), and says who takes it in the street, how much of a corner's weed crowd comes for it and how much the police care. `bagger` (the bagging table) is an ordinary machine: 8 weed in, 8 `baggies` out in an hour. Somebody offered loose or dry weed usually says no. Shops that take weed also take bags. A corner's weed seller reaches for bags, then jars, edibles, loose and dry weed. `test/packaging.test.ts` checks it.
+`src/sim/packaging.ts` gives each weed product a showiness level, named after Flash's levels (the product's own, separate from the player's), and says who takes it in the street, how much of a corner's weed crowd comes for it and how much the police care. `bagger` (the bagging table) is an ordinary machine: 8 weed in, 8 `baggies` out in an hour. Somebody offered loose weed usually says no, and loose dry weed always. The table also takes 8 dry weed (`shake`, the recipe's `alt`) and gives 8 `drybags`, cheap but bought. Shops that take weed also take bags. A corner's weed seller reaches for bags, then jars, edibles, loose weed and dry bags. `src/sim/drybuyer.ts` (numbers in `DRY`) is the pillow stuffer, who buys loose dry weed in bulk for very little and only turns up while the player holds some. `test/drybags.test.ts` covers both. `test/packaging.test.ts` checks it.
 
 ## Growing weed
 
@@ -594,7 +594,7 @@ What thirty days bring, from the lists and prices in the game (`thirty days` in 
 
 ### Motorcycles
 
-`roadster`, `sportbike` and `steambike` are car kinds (at the end of `KINDS`) with `bike` set in their `CarSpec`, so they are driven, saved, damaged, sold and bought like cars. `tools/build-bikes.py` turns the owner's three model folders (kept outside the repository) into `src/render/bikeData.ts`, and `src/render/vehicles.ts` puts their measurements beside the cars'. They have no doors, trunk, glass or loose tires. The rider is a figure from the people renderer (`src/render/riders.ts`), and a car draws no driver. Paint is the skin picked by `color`, as on cars, so a respray or later parts and tuning work on both.
+`roadster`, `sportbike` and `steambike` are car kinds (at the end of `KINDS`) with `bike` set in their `CarSpec`, so they are driven, saved, damaged, sold and bought like cars. `tools/build-bikes.py` turns the owner's three model folders (kept outside the repository) into `src/render/bikeData.ts`. The models are posed leaning on a stand, so it stands each one upright first (a tipped wheel wobbles as it spins) and lights the wheels the same all round. `src/render/vehicles.ts` puts their measurements beside the cars'. They have no doors, trunk, glass or loose tires. The rider is a figure from the people renderer (`src/render/riders.ts`), and a car draws no driver. Paint is the skin picked by `color`, as on cars, so a respray or later parts and tuning work on both.
 
 ### Drag racing
 

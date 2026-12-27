@@ -306,10 +306,11 @@ export class Game {
       const own = PLAYS.reduce<ReturnType<NonNullable<Play['furn']>>>((o, k) => o ?? k.furn?.(this, f, t) ?? null, null);
       if (own) out.push({ ...t, alt: box(f), ...own });
       else if (r) {
-        const wants = arms?.item && r.needs[arms.item], loaded = Object.entries(f.load).filter(e => e[1]).map(e => `${e[1]} ${ITEMS[e[0] as keyof typeof ITEMS].name.toLowerCase()}`).join(', ');
+        const wants = arms?.item && (r.needs[arms.item] || arms.item === r.alt?.take), loaded = Object.entries(f.load).filter(e => e[1]).map(e => `${e[1]} ${ITEMS[e[0] as keyof typeof ITEMS].name.toLowerCase()}`).join(', ');
         const lack = Object.keys(r.needs).filter(k => !f.load[k as keyof typeof ITEMS]).map(k => ITEMS[k as keyof typeof ITEMS].name.toLowerCase()).join(', ');
+        const short = r.alt && f.load[r.alt.take] ? `more ${ITEMS[r.alt.take].name.toLowerCase()}` : lack;
         const ink = f.load.dtgink ?? 0, tank = f.kind === 'press' ? ` · ink ${ink}/${INK_TANK}${ink === 0 ? ', empty' : ink === 1 ? ', running low' : ''}` : '';
-        const status = f.left > 0 ? `${r.verb}, ${Math.ceil(f.left)}h left` : loaded ? `Holding ${loaded}${lack ? `, needs ${lack}` : ''}` : 'Empty';
+        const status = f.left > 0 ? `${r.verb}, ${Math.ceil(f.left)}h left` : loaded ? `Holding ${loaded}${short ? `, needs ${short}` : ''}` : 'Empty';
         const idle = isMachine(f.kind) && !f.done ? lacking(this.sim, f) : '';
         if (idle) out.push({ ...t, label: `${spec.name} ${idle}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
         else if (f.done && !wants) out.push({ ...t, label: `Collect from ${spoken(f.kind)}${f.done > 1 ? ` (${f.done} batches)` : ''}`, act: () => { if (this.say(this.sim.collect(f, at()))) collected(this, f); } });

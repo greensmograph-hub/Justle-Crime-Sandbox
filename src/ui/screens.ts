@@ -191,10 +191,12 @@ export class Screens {
   }
   private street(p: Person, a: Actor): View {
     const { sim } = this.g, d = this.g.corner().district;
-    const WARE = { weed: 'weed', shake: 'dry weed', baggies: 'bagged weed', jars: 'cured jars', edibles: 'edibles', chip: 'Brick chips' } as const;
+    const WARE = { weed: 'weed', shake: 'loose dry weed', drybags: 'bagged dry weed', baggies: 'bagged weed', jars: 'cured jars', edibles: 'edibles', chip: 'Brick chips' } as const;
     const offer = (k: keyof typeof WARE): Action => {
+      // Listed so that the player learns why, not offered.
+      if (k === 'shake') return { icon: k, label: 'Loose dry weed', note: `Nobody takes it loose. Bag it at a bagging table · You have ${sim.carrying(k)}`, off: true, run: () => {} };
       const risk = saleRisk(this.g, a, k), word = { none: 'No risk', low: 'Low risk', high: 'Risky', seen: 'Bad idea' }[risk.level], bad = risk.level === 'high' || risk.level === 'seen';
-      return { icon: k, label: `Offer them some ${WARE[k]}`, note: `${isWeed(k) ? `${showOf(k)}${k === 'weed' || k === 'shake' ? ', rarely bought' : ''} · ` : ''}You have ${sim.carrying(k)} · ${word}: ${risk.why}`, off: !sim.carrying(k), tone: bad ? 'bad' : undefined, alert: bad, run: () => { const now = saleRisk(this.g, a, k), had = sim.state.dirty, r = sim.sellStreet(p, k); if (r.ok) { handOver(this.g, p, sim.state.dirty - had); sold(this.g, now); } return r; } };
+      return { icon: k, label: `Offer them some ${WARE[k]}`, note: `${isWeed(k) ? `${showOf(k)}${k === 'weed' ? ', rarely bought' : k === 'drybags' ? ', cheap' : ''} · ` : ''}You have ${sim.carrying(k)} · ${word}: ${risk.why}`, off: !sim.carrying(k), tone: bad ? 'bad' : undefined, alert: bad, run: () => { const now = saleRisk(this.g, a, k), had = sim.state.dirty, r = sim.sellStreet(p, k); if (r.ok) { handOver(this.g, p, sim.state.dirty - had); sold(this.g, now); } return r; } };
     };
     return { title: sim.name(p), sub: `${sim.trustWord(p.rel)} (${signed(p.rel)})`, rows: [
       { label: 'Stop and talk', note: 'Trust +2', off: Math.abs(p.chatDay) === sim.state.day, run: () => sim.chat(p) },
