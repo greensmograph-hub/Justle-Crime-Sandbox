@@ -117,10 +117,9 @@ export const ROUTES: Record<string, Route> = {
   bags: chain({ planter: 1, bagger: 1 }),
   jars: chain({ planter: 1, dryer: 1 }),
   handmade: chain({ planter: 1, dryer: 1 }, { hands: true }),
-  brick: chain({ kneader: 1, kiln: 1 }, { hunted: true, machines: 4 }),
   sparkle: chain({ trap: 1, dome: 1 }, { hunted: true, machines: 4 }),
-  moonshine: chain({ still: 1 }),
-  topshelf: chain({ still: 2, bottler: 1 }),
+  moonshine: chain({ mashbarrel: 3, still: 1 }),
+  topshelf: chain({ mashbarrel: 6, still: 1, bottler: 1 }),
   counterfeit: chain({ printer: 2, cutter: 1 }),
   ids: chain({ laminator: 1 }),
   bootlegs: chain({ burner: 1 }),
@@ -131,16 +130,16 @@ export const ROUTES: Record<string, Route> = {
   crypto: chain({ rig: 1 }),
   clickfarm: chain({ phonewall: 1 }),
   renderfarm: chain({ node: 1 }),
-  haulier: chain({ still: 2, bottler: 1, planter: 1 }, { vans: true }),
+  haulier: chain({ mashbarrel: 4, still: 1, bottler: 1, planter: 1 }, { vans: true }),
   gambling: { build: { cardtable: 3, blackjack: 2, slots: 2, bookdesk: 1, roulette: 1 }, machines: 10, jobs: true, fronts: 3, buys: 'income', house: true },
   smuggler: { build: { planter: 1 }, machines: 8, jobs: true, fronts: 3, buys: 'income', smuggle: true },
-  club: chain({ still: 2, bottler: 1, planter: 1 }, { club: true }),
+  club: chain({ mashbarrel: 4, still: 1, bottler: 1, planter: 1 }, { club: true }),
   builder: chain({ planter: 1, dryer: 1 }, { builds: true }),
-  schemer: chain({ still: 2, bottler: 1, planter: 1 }, { schemes: true }),
+  schemer: chain({ mashbarrel: 4, still: 1, bottler: 1, planter: 1 }, { schemes: true }),
   fixer: { build: { planter: 1, dryer: 1 }, machines: 6, jobs: true, fronts: 4, buys: 'income', fixer: true },
 };
 /** Production routes, whose machines are what set them apart. */
-export const CHAINS = ['weed', 'bags', 'edibles', 'vapes', 'jars', 'handmade', 'brick', 'sparkle', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones', 'streetwear', 'jewelry', 'chopshop', 'crypto', 'clickfarm', 'renderfarm'];
+export const CHAINS = ['weed', 'bags', 'edibles', 'vapes', 'jars', 'handmade', 'sparkle', 'moonshine', 'topshelf', 'counterfeit', 'ids', 'bootlegs', 'phones', 'streetwear', 'jewelry', 'chopshop', 'crypto', 'clickfarm', 'renderfarm'];
 
 interface Move { value: number; lot: number; hours: number; run: () => void }
 const keys = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys(o) as K[];

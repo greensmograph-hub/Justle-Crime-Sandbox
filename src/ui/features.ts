@@ -26,6 +26,7 @@ import { racesScreen } from './races';
 import { carstoreScreen } from './carstore';
 import { roughScreen } from './rough';
 import { cornersScreen } from './corners';
+import { shineScreen } from './shine';
 import { hangoutsScreen } from './hangouts';
 import { leaseScreen } from './lease';
 import { namesScreen } from './names';
@@ -35,6 +36,9 @@ import { routesScreen } from './routes';
 import { smugglingScreen } from './smuggling';
 import { hallScreen } from './hall';
 import { wholesaleScreen } from './wholesale';
+import { cartelScreen } from './cartel';
+import { sparkleScreen } from './sparkle';
+import { dryBuyerScreen } from './drybuyer';
 import { tiedScreen } from './tied';
 import { schemesScreen } from './schemes';
 import { upgradesScreen } from './upgrades';
@@ -91,9 +95,9 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   rivalsScreen,
   riseScreen, warScreen, endingsScreen, handoverScreen, prisonScreen,
   clubsScreen,
-  cornersScreen, racesScreen, carstoreScreen,
+  cornersScreen, shineScreen, racesScreen, carstoreScreen,
   routesScreen,
-  smugglingScreen, hallScreen, wholesaleScreen,
+  smugglingScreen, hallScreen, wholesaleScreen, cartelScreen, sparkleScreen, dryBuyerScreen,
   schemesScreen,
   upgradesScreen,
   storyScreen,

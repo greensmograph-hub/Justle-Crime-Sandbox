@@ -1,8 +1,9 @@
 import { dist2 } from '../core/rng';
-import { ROUTES, Walk, caught, depart, hardness, planOf, type Route } from '../sim/leaving';
+import { ROUTES, caught, depart, hardness, party, planOf, type Route } from '../sim/leaving';
+import { Slip } from '../sim/slip';
 import { pierOf } from '../world/landings';
 import { CURB } from '../world/city';
-import { WalkOut } from '../ui/walkout';
+import { SlipWindow } from '../ui/slip';
 import { airfieldOf } from './airport';
 import type { Play } from './features';
 import type { Game } from './game';
@@ -14,12 +15,13 @@ export function boardingSpot(g: Game, route: Route) {
   const q = airfieldOf(g)!.spots[route === 'jet' ? 'pilot' : 'clerk'];
   return { x: q.x, y: CURB, z: q.z };
 }
-/** The last stretch, played out. Getting through ends the game. */
+/** The last stretch, played out: across the yard without being seen. Getting through ends the game. */
 export function board(g: Game) {
   const x = planOf(g.sim); if (!x?.out || !x.route) return;
   if (g.wanted) { g.hooks.toast('Not with police after you. Lose them first', 'bad'); g.sfx('deny'); return; }
-  const route = x.route, walk = new Walk(g.sim.rng, hardness(g.sim));
-  g.startMini(new WalkOut(walk, ROUTES[route].where, n => g.sfx(n)), o => {
+  const route = x.route, slip = new Slip(g.sim.rng, route, hardness(g.sim));
+  const company = party(g.sim).map(id => { const p = g.sim.state.people[id]; return { look: p.look, first: p.first }; });
+  g.startMini(new SlipWindow(slip, ROUTES[route].where, company, (n, v) => g.sfx(n, v)), o => {
     if (o === 'won') { g.sfx('done'); g.hooks.fade(ROUTES[route].gone); depart(g.sim); }
     else if (o === 'lost') { caught(g.sim); g.hooks.toast('A hand on your shoulder. You tear loose, but your passage is gone', 'bad'); g.setWanted(2); }
   });

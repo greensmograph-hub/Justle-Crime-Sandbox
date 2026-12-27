@@ -15,7 +15,9 @@ import { evidence } from './feds';
 import type { Feature } from './features';
 import { aired, GROW, lampsAt } from './grow';
 import { DIRT, dirtAt } from './dirt';
+import { SHINE, spread } from './shine';
 import { pestsAt } from './pests';
+import { cooled, finishTank, lit } from './sparkle';
 import { wiring } from './hardware';
 import { drawAt } from './power';
 import type { Biz, Furn, Sim, State } from './sim';
@@ -26,15 +28,17 @@ export interface Risks {
 }
 export interface Hazard { /** What can happen. */ risk: string; /** Equipment that protects against it, any of them. */ guard: FurnKind[]; machines: FurnKind[] }
 export const HAZARDS: Hazard[] = [
-  { risk: 'smell complaints', guard: ['filter'], machines: ['planter', 'bagger', 'dryer', 'oven', 'vaper', 'cutting'] },
+  { risk: 'smell complaints', guard: ['filter'], machines: ['planter', 'bagger', 'dryer', 'oven', 'vaper', 'cutting', 'mashbarrel'] },
   { risk: 'mold', guard: ['fan'], machines: ['planter'] },
-  { risk: 'fire', guard: ['vent', 'extinguisher'], machines: ['still', 'bottler', 'kneader', 'kiln'] },
+  { risk: 'fire', guard: ['vent', 'extinguisher'], machines: ['still', 'bottler'] },
   { risk: 'traced bills and IDs', guard: ['uvcheck'], machines: ['printer', 'cutter', 'laminator'] },
   { risk: 'crooked seams', guard: ['stitchlamp'], machines: ['jeanssew', 'bagsew'] },
   { risk: 'wobbly wheels', guard: ['wheelstand'], machines: ['bikestand'] },
   { risk: 'bad burns', guard: ['duplicator'], machines: ['burner'] },
   { risk: 'bricked phones', guard: ['simcheck'], machines: ['lab'] },
-  { risk: 'defective pieces', guard: ['scope'], machines: ['crucible', 'setter', 'trap', 'dome'] },
+  { risk: 'defective pieces', guard: ['scope'], machines: ['crucible', 'setter', 'dome'] },
+  { risk: 'strong batches', guard: ['tester'], machines: ['trap'] },
+  { risk: 'glow through windows', guard: ['blackout'], machines: ['trap'] },
   { risk: 'tracked cars', guard: ['scanner'], machines: ['lift'] },
   { risk: 'audits', guard: ['books'], machines: ['server'] },
 ];
@@ -73,11 +77,13 @@ export function finishRisk(sim: Sim, f: Furn): string {
   if (!b) return '';
   if (hazardOf(f.kind)?.risk === 'fire') {
     const rng = dice(sim, 'fire'), vent = has(sim, f.lot, 'vent');
-    if (!rng.chance(RISK.fire * (vent ? RISK.vented : 1))) return '';
+    const still = f.kind === 'still';
+    if (!rng.chance((still ? SHINE.fire.odds : RISK.fire) * (vent ? RISK.vented : 1))) return '';
     if (has(sim, f.lot, 'extinguisher') && rng.chance(RISK.put_out)) { sim.say(`A small fire at the ${name} at ${at}. The extinguisher put it out.`, 'good'); return ''; }
-    f.done = Math.max(0, f.done - 1); f.load = {}; f.care = undefined;
+    f.done = Math.max(0, f.done - 1); f.load = {}; f.care = undefined; if (f.shake) f.shake = Math.min(f.shake, f.done * (FURN[f.kind].recipe!.out.hooch ?? 0));
     sim.crime(sim.district(f.lot), 6);
-    return `Fire at ${at}. The ${name} lost its batch and everything loaded in it. A vent hood or an extinguisher would have saved it.`;
+    const more = still ? spread(sim, f, rng) : '';
+    return `Fire at ${at}. The ${name} lost its batch and everything loaded in it.${more} A vent hood or an extinguisher would have saved it.`;
   }
   if (f.kind === 'printer' || f.kind === 'cutter' || f.kind === 'laminator') {
     const rng = dice(sim, 'trace');
@@ -85,6 +91,7 @@ export function finishRisk(sim: Sim, f: Furn): string {
     sim.crime(sim.district(f.lot), 14); evidence(sim, 'marked', `A bad batch traced back to ${at}`);
     return `A bad batch from the ${name} at ${at} was traced. Police are asking around. A UV checker catches them first.`;
   }
+  if (f.kind === 'trap') return finishTank(sim, f);
   const chance = flawChance(sim, f); if (!chance) return '';
   const out = FURN[f.kind].recipe!.out, units = Object.values(out).reduce((a, n) => a + n, 0), rng = dice(sim, 'flaw');
   let lost = 0; for (let i = 0; i < units; i++) if (rng.chance(chance)) lost++;
@@ -147,6 +154,7 @@ export function threats(sim: Sim, b: Biz): Threat[] {
   if (dirtAt(sim, b.lot) >= DIRT.warnAt) out.push({ risk: 'filth drawing pests', covered: false, fix: 'clean with a broom or mop' });
   if (here.filter(f => f.kind === 'planter').length >= GROW.farm) out.push({ risk: 'thieves after the crop', covered: here.some(f => f.kind === 'camera') || !!nightWatch(sim, b.lot).guards, fix: 'no camera or guard at night' });
   if (lampsAt(sim, b.lot) > GROW.lamps) out.push({ risk: 'police noticing the power', covered: false, fix: `over ${GROW.lamps} grow lights in one place` });
+  if (here.some(f => f.kind === 'trap')) { out.push({ risk: 'warm tanks', covered: cooled(sim, b.lot), fix: 'not enough air conditioners' }, { risk: 'light spoiling crystals', covered: !lit(sim, b.lot), fix: 'a lamp, TV or grow light in the room' }); }
   if (here.some(f => f.kind === 'press')) out.push({ risk: 'misprints', covered: !here.some(f => f.kind === 'press' && (f.load.ink ?? 0) <= 1), fix: 'a DTG printer is low on ink' });
   if (isBackroom(sim, b) && loot(sim, b) > 0) out.push({ risk: 'burglars', covered: here.some(f => f.kind === 'camera' || f.kind === 'fobdoor') || !!nightWatch(sim, b.lot).guards, fix: 'no camera, fob lock or guard at night' });
   return out;

@@ -7,7 +7,7 @@ import { watched } from '../sim/hotcar';
 import { fireAtPlayer } from './ballistics';
 import { attacked, wrong } from './rescue';
 import { dist2, wrapAngle } from '../core/rng';
-import { SIDEWALK, CURB, blockAt, entryU, groundHeight, lotOf, onLot, lotPoint, shopDepth, shopLevel, streetShop, skeleton, lotFrame, outwardYaw, nearestCornerId, houseOf, WALL, type Block } from '../world/city';
+import { SIDEWALK, CURB, blockAt, isWater, entryU, groundHeight, lotOf, onLot, lotPoint, shopDepth, shopLevel, streetShop, skeleton, lotFrame, outwardYaw, nearestCornerId, houseOf, WALL, type Block } from '../world/city';
 import { shopLayout } from '../render/cityMesh';
 import type { Body } from '../render/people';
 import type { Scene } from '../render/wardrobe';
@@ -124,10 +124,26 @@ export class Crowd {
     if (Math.random() < 0.3) {
       const di = a.corner === 0 || a.corner === 3 ? -1 : 1, dj = a.corner < 2 ? -1 : 1, across = Math.random() < 0.5;
       const n = streets(blocks).find(q => q.i === b.i + (across ? di : 0) && q.j === b.j + (across ? 0 : dj));
-      if (n) { a.block = n.id; a.corner = across ? [1, 0, 3, 2][a.corner] : [3, 2, 1, 0][a.corner]; [a.tx, a.tz] = this.cornerPoint(n, a.corner); return; }
+      const to = across ? [1, 0, 3, 2][a.corner] : [3, 2, 1, 0][a.corner];
+      if (n) { a.block = n.id; a.corner = to; [a.tx, a.tz] = this.cornerPoint(n, to); return; }
+      // No block next door: there may be one over a bridge, along its footway.
+      const over = this.overBridge(b, a.corner, to, across ? di : 0, across ? 0 : dj);
+      if (over) { a.block = over.id; a.corner = to; [a.tx, a.tz] = this.cornerPoint(over, to); return; }
     }
     a.corner = (a.corner + (Math.random() < 0.5 ? 1 : 3)) % 4;
     [a.tx, a.tz] = this.cornerPoint(b, a.corner);
+  }
+  /** The first block further on that can be walked to in a straight line from this corner without getting wet. */
+  private overBridge(b: Block, corner: number, to: number, di: number, dj: number): Block | null {
+    const { city } = this.g, [x, z] = this.cornerPoint(b, corner);
+    for (let k = 2; k <= 4; k++) {
+      const n = streets(city.blocks).find(q => q.i === b.i + di * k && q.j === b.j + dj * k);
+      if (!n) continue;
+      const [tx, tz] = this.cornerPoint(n, to), steps = Math.ceil(Math.hypot(tx - x, tz - z) / 2);
+      for (let s = 1; s < steps; s++) { const px = x + ((tx - x) * s) / steps, pz = z + ((tz - z) * s) / steps; if (isWater(city, px, pz) || city.high.some(h => px > h.x0 && px < h.x1 && pz > h.z0 && pz < h.z1)) return null; }
+      return n;
+    }
+    return null;
   }
   /** The corner of a building's block, on the side it faces, that is farther from the player. */
   farCorner(lot: number) {

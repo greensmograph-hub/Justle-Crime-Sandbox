@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { DETAIL, MAX, MIDDLE, NEAR, PeopleView, type Body } from '../src/render/people';
 import { BODY, BONES, FIXED, LEGR, LODS, PARTS, VERTS, bone, dress, point } from '../src/render/peopleBody';
-import { lookFor, settle, wear } from '../src/render/peopleLooks';
+import { lookFor, riderLook, settle, wear } from '../src/render/peopleLooks';
 import { BOTTOMS, HAIRS, HATS, SHOES, TOPS, type Look } from '../src/render/peopleWear';
 import { GANGWEAR, RACKS, nameGangs, racksFor, type District } from '../src/render/wardrobe';
 import { UPPER_W, length, solve, type Clip, type Pose } from '../src/render/peopleMotion';
@@ -12,6 +12,44 @@ const pose = (clip: Clip, t: number): Pose => ({ a: { clip, t }, b: { clip, t },
 const kinds = [['civ', ''], ['cop', ''], ['goon', ''], ['clerk', ''], ['resident', 'worker'], ['resident', 'staff'], ['resident', 'guest'], ['resident', 'dancer']];
 
 describe('people', () => {
+  it('fit a helmet only on motorcycles and leave the saved outfit alone', () => {
+    const original = wear(lookFor({ seed: 27, kind: 'civ' }), { hat: 'cap', top: 'jacket' });
+    const saved = structuredClone(original);
+    expect(riderLook(original)).toBe(original);
+    expect(riderLook(original, 0, 0)).toBe(original);
+    expect(riderLook(original, -0.2, 1)).toBe(original);
+    for (const lean of [0, -0.25, 0.3]) {
+      const rider = riderLook(original, lean);
+      expect(rider.hat).toBe('helmet');
+      expect(rider.topColor).toBe(original.topColor);
+      expect(rider.print).toBe(original.print);
+    }
+    expect(original).toEqual(saved);
+  });
+  it('join both edges of gathered hair in position and lighting', () => {
+    const v = new Float32Array(VERTS * 4), [start, end] = PARTS.drape;
+    for (const hairKind of ['tail', 'bun'] as const) {
+      dress({ ...lookFor({ seed: 11, kind: 'civ' }), hat: 'none', hairKind }, v);
+      const cols = (end - start) / 6;
+      for (let i = start; i < end; i += cols) {
+        const j = i + cols - 1;
+        expect(v.slice(i * 4, i * 4 + 4)).toEqual(v.slice(j * 4, j * 4 + 4));
+      }
+    }
+  });
+  it('are drawn when they turn up nearby after the places for drawing people are all taken', () => {
+    const view = new PeopleView(), camera = new THREE.PerspectiveCamera(72, 1, 0.06, 400); camera.position.set(0, 1.6, 0); camera.updateMatrixWorld();
+    const inner = view as unknown as { slots: { body: Body; used: number }[]; frame: number }, drawn = () => new Set(inner.slots.filter(q => q.used === inner.frame).map(q => q.body));
+    const person = (look: number, x: number, z: number): Body => ({ x, y: 0, z, yaw: 0, look, walk: 0, swing: 0, down: 0, kind: 'civ' });
+    const street = Array.from({ length: MAX + 8 }, (_, i) => person(i, (i % 10) - 5, -20 - i));
+    for (let i = 0; i < 20; i++) view.update(street, camera, 0.016);
+    expect(drawn().size).toBe(MAX);
+    // A floor loads: its people come last in the list.
+    const staff = person(500, 0, -3), guest = person(501, 1, -3);
+    view.update([...street, staff, guest], camera, 0.016);
+    expect(drawn().size).toBe(MAX); expect(drawn().has(staff)).toBe(true); expect(drawn().has(guest)).toBe(true);
+    expect(drawn().has(street[MAX + 7])).toBe(false);
+  });
   it('stay inside the drawing budget', () => {
     expect(DETAIL[0]).toBeLessThanOrEqual(3600); expect(DETAIL[1]).toBeLessThanOrEqual(910); expect(DETAIL[2]).toBeLessThanOrEqual(400);
     expect(NEAR.most * DETAIL[0] + MIDDLE.most * DETAIL[1] + (MAX - NEAR.most - MIDDLE.most) * DETAIL[2]).toBeLessThan(150000);
@@ -183,7 +221,8 @@ describe('people', () => {
   it('has all 16 new clips within the 300 KB peopleData.ts growth budget', () => {
     const added: Clip[] = ['talk2', 'talk3', 'point', 'shrug', 'wave', 'crossArms', 'drink', 'handOver', 'walkBrisk', 'walkCasual', 'turnSpot', 'stepBack', 'crouchTend', 'leanTable', 'leanWall', 'stagger'];
     for (const c of added) expect(HEAD.clips[c], c).toBeDefined();
-    expect(Object.keys(HEAD.clips).length).toBe(33 + 9);
+    // Nine for the apartment trades, and three dances for a block on vapes.
+    expect(Object.keys(HEAD.clips).length).toBe(33 + 9 + 3);
   });
   it('picks varied walks, stances and talk styles by seed, consistently per person', () => {
     const view = new PeopleView(), cam = new THREE.PerspectiveCamera(72, 1.7, 0.06, 400); cam.position.set(0, 1.6, 5); cam.updateMatrixWorld();

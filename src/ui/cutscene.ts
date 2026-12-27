@@ -20,6 +20,7 @@ export interface SceneOptions {
   id: string; sound: (n: Sfx, volume?: number) => void;
   /** Called once, when the player skips or calls for the end. Show the last picture, with `button` to leave by. */ end(scene: Scene): void;
   /** Called once, after the scene is gone. */ done?: () => void;
+  /** Skipping takes two presses, so a key or a click still on its way does not throw the scene away. */ sure?: boolean;
 }
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, c = '', text = '') => { const e = document.createElement(t); e.className = c; if (text) e.textContent = text; return e; };
 
@@ -29,15 +30,20 @@ export function cutscene(o: SceneOptions): Scene {
   let frames: number[] = [], ended = false, gone = false, leave: HTMLButtonElement | null = null;
   const stop = () => { for (const t of timers) clearTimeout(t); for (const f of frames) cancelAnimationFrame(f); frames = []; };
   const swallow = (e: KeyboardEvent) => e.stopPropagation();
+  let asked = 0;
+  const skip = () => {
+    if (o.sure && !ended && performance.now() - asked > 4000) { asked = performance.now(); hint.textContent = 'Press again to skip'; hint.classList.add('asked'); return; }
+    scene.finish();
+  };
   const key = (e: KeyboardEvent) => {
     e.stopPropagation(); if (e.repeat) return e.preventDefault();
-    if (!ended) { e.preventDefault(); scene.finish(); } else if (e.code === 'Escape') leave?.click();
+    if (!ended) { e.preventDefault(); skip(); } else if (e.code === 'Escape') leave?.click();
   };
   addEventListener('keydown', key, true); addEventListener('keyup', swallow, true);
   // A mouse the game still holds, or gets a moment late, could not press anything up here.
   const unlock = () => { if (document.pointerLockElement) document.exitPointerLock(); };
   document.addEventListener('pointerlockchange', unlock); unlock();
-  root.onclick = () => scene.finish();
+  root.onclick = () => skip();
   const scene = {
     root,
     at: (s: number, run: () => void) => { timers.push(window.setTimeout(run, s * 1000)); },
@@ -46,6 +52,8 @@ export function cutscene(o: SceneOptions): Scene {
       frames.push(requestAnimationFrame(step));
     },
     splash: (word: string, line = '') => {
+      // No word takes the last one down.
+      if (!word) return words.replaceChildren();
       const s = el('div', 'splash'); s.append(el('strong', '', word));
       words.replaceChildren(s, ...(line ? [el('p', '', line)] : []));
     },

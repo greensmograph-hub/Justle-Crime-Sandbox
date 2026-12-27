@@ -112,7 +112,7 @@ export const LEGACY: Legacy[] = [
   { id: 'metro', text: 'Spend 3 nights out with people who matter', hint: 'Get invited to parties, lunches and card games.', have: stat('parties'), want: 3, only: { city: 'metro' } },
   { id: 'border', text: 'Move 25 loads across the border', hint: 'By train or by boat.', have: s => stat('ships:rail')(s) + stat('ships:sea')(s), want: 25, only: { city: 'border' } },
   { id: 'resort', text: 'Win $20,000 at your tables', hint: 'What your gambling houses earn after costs.', have: stat('gambling'), want: 20000, cash: true, only: { city: 'resort' } },
-  { id: 'mill', text: 'Sell 400 bottles from your stills', hint: 'Moonshine and fake top shelf.', have: s => stat('sold:hooch')(s) + stat('sold:topshelf')(s), want: 400, only: { city: 'mill' } },
+  { id: 'mill', text: 'Sell 400 bottles from your stills', hint: 'Moonshine and fake top shelf.', have: s => ['hooch', 'topshelf', 'aged', 'rotgut'].reduce((n, k) => n + stat(`sold:${k}`)(s), 0), want: 400, only: { city: 'mill' } },
   { id: 'capital', text: 'Win 5 ward elections', hint: 'The wards vote every two weeks.', have: s => s.state.x.politics.wins, want: 5, only: { city: 'capital' } },
   { id: 'oldport', text: 'Rob the bank twice', hint: 'Case it, crack the vault and get away with it.', have: stat('heists'), want: 2, only: { city: 'oldport' } },
   // And what would make the old neighborhood proud.

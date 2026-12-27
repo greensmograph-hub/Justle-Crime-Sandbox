@@ -1,6 +1,7 @@
 import { waters } from './posts';
 import { FURN, type FurnKind, type Item } from './data';
 import { GROW, lampRate } from './grow';
+import { oldRun } from './shine';
 import type { Feature } from './features';
 import type { Furn, Sim } from './sim';
 
@@ -11,15 +12,14 @@ import type { Furn, Sim } from './sim';
 export const craft = { fresh: () => ({}) } satisfies Feature<object>;
 
 /** The jobs there are to do by hand. */
-export type Task = 'sow' | 'water' | 'trim' | 'heat' | 'fill' | 'weigh' | 'knead' | 'cut' | 'pack' | 'harvest' | 'load' | /** Fertilizer spray, see grow.ts. */ 'mist' | /** Renovating, see reno.ts. */ 'roll' | 'lay';
+export type Task = 'sow' | 'water' | 'trim' | 'heat' | 'fill' | 'weigh' | 'cut' | 'harvest' | 'load' | /** Fertilizer spray, see grow.ts. */ 'mist' | /** Renovating, see reno.ts. */ 'roll' | 'lay' | /** The first jar off the still, see shine.ts. */ 'jar';
 /** The job a running batch offers on each machine. */
-export const TASK: Partial<Record<FurnKind, Task>> = { planter: 'sow', still: 'heat', oven: 'heat', vaper: 'fill', bottler: 'fill', bagger: 'weigh', dryer: 'weigh', kneader: 'knead', cutting: 'cut', kiln: 'pack', trap: 'harvest', dome: 'load' };
+export const TASK: Partial<Record<FurnKind, Task>> = { planter: 'sow', still: 'jar', oven: 'heat', vaper: 'fill', bottler: 'fill', bagger: 'weigh', dryer: 'weigh', cutting: 'cut', trap: 'harvest', dome: 'load' };
 export const CRAFT = {
   /** Most that good work adds to a batch, as a share of it: sowing and trimming for plants, one job for everything else. */ sow: 0.1, trim: 0.2, work: 0.25,
   /** Soil goes from soaked to dry in this many hours of growing, for a plant begun under the old rules. */ soak: 10, /** How fast plants grow in dry soil. */ dry: 0.6,
   /** Below this, soil looks dry and can be watered. */ thirsty: 0.4,
-  /** Each other kiln lit in the room makes a kiln this much faster, up to a limit. */ warm: 0.1, warmest: 0.3,
-  /** How fast crystal tanks grow after dark, and by day. */ night: 1.4, day: 0.75,
+  /** How fast crystal tanks grow after dark, and by day: they only grow in the dark, so they give one harvest a night. */ night: 1, day: 0,
 };
 /** How wet a planter's soil is, 0 to 1. Every planting starts soaked. */
 export const wetness = (f: Furn) => f.wet ?? 1;
@@ -35,9 +35,8 @@ export function drawWater(s: Sim, lot: number, byHand = false) {
 }
 /** Whether crystal tanks are growing at their best. */
 export const dark = (hour: number) => hour >= 20 || hour < 6;
-/** How many hours of work a machine gets done in h hours. Plants slow in dry soil, kilns warm each other, and crystal tanks like the cool of night. */
+/** How many hours of work a machine gets done in h hours. Plants slow in dry soil, and crystal tanks only grow at night. */
 export function progress(s: Sim, f: Furn, h: number) {
-  if (f.kind === 'kiln') return h * (1 + Math.min(CRAFT.warmest, CRAFT.warm * s.state.furn.filter(o => o !== f && o.lot === f.lot && o.kind === 'kiln' && o.left > 0).length));
   if (f.kind === 'trap') return h * (dark(s.state.hour) ? CRAFT.night : CRAFT.day);
   if (f.kind !== 'planter' || h <= 0) return h;
   const soak = f.crop ? GROW.soak : CRAFT.soak, rate = lampRate(s, f);
@@ -53,13 +52,14 @@ export function progress(s: Sim, f: Furn, h: number) {
 }
 const units = (f: Furn) => Object.values(FURN[f.kind].recipe?.out ?? {}).reduce((a, n) => a + n, 0);
 /** Whether the running batch still has its job by hand to do. */
-export const canWork = (f: Furn) => !!TASK[f.kind] && f.left > 0 && f.care === undefined;
+export const canWork = (f: Furn) => !!TASK[f.kind] && f.left > 0 && f.care === undefined && !oldRun(f);
 /** Records how well a job went, 0 to 1. The batch pays it back when it is done. */
 export function workByHand(f: Furn, score: number) { if (canWork(f)) f.care = score; }
 /** A batch has just finished: turn the care it got into goods, and take off what happened to a plant while it grew. Says how much of a crop was lost. */
 export function finishBatch(f: Furn) {
   let spoiled = 0;
-  const bonus = f.care === undefined ? 0 : Math.round(units(f) * (f.kind === 'planter' ? CRAFT.sow : CRAFT.work) * f.care);
+  // The first jar off a still adds nothing; skipping it costs, see shine.ts.
+  const bonus = f.care === undefined || f.kind === 'still' ? 0 : Math.round(units(f) * (f.kind === 'planter' ? CRAFT.sow : CRAFT.work) * f.care);
   let change = bonus + (f.was ?? 0);
   if (f.kind === 'planter' && f.crop) {
     const lost = Math.round(units(f) * Math.min(GROW.ruined, (f.hurt ?? 0) + Math.min(GROW.most, (f.parched ?? 0) * GROW.wilt)));
@@ -82,7 +82,10 @@ export const cashOf = (f: Furn) => { const r = FURN[f.kind].recipe; return r?.ca
 export function yieldOf(f: Furn): Partial<Record<Item, number>> {
   const out = { ...FURN[f.kind].recipe?.out }; let extra = f.extra ?? 0;
   for (const k of Object.keys(out) as Item[]) { out[k] = out[k]! * f.done + extra; extra = 0; }
-  const dry = Math.min(f.shake ?? 0, out.weed ?? 0);
-  if (dry > 0) { out.shake = dry; out.weed! -= dry; if (!out.weed) delete out.weed; }
+  // What came out worse than it should: dry weed off a plant, rough liquor off a still.
+  for (const [good, poor] of [['weed', 'shake'], ['baggies', 'drybags'], ['hooch', 'rotgut']] as const) {
+    const n = Math.min(f.shake ?? 0, out[good] ?? 0);
+    if (n > 0) { out[poor] = n; out[good]! -= n; if (!out[good]) delete out[good]; }
+  }
   return out;
 }

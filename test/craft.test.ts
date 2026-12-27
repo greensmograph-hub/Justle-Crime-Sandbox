@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
-import { Cut, Fill, Harvest, Heat, Knead, Load, PLANTS, Pack, Pour, Trim, newJob, type Job } from '../src/game/craftRules';
+import { Cut, Fill, Harvest, Heat, Load, PLANTS, Pour, Trim, newJob, type Job } from '../src/game/craftRules';
 import { CRAFT, canWork, progress, workByHand, type Task } from '../src/sim/craft';
 import type { FurnKind } from '../src/sim/data';
 import { Sim } from '../src/sim/sim';
@@ -20,8 +20,6 @@ function play(j: Job, limit = 90) {
     } else if (j instanceof Heat) { if (wait <= 0) { j.press(j.heat < j.mark); wait = 0.12; } }
     else if (j instanceof Cut) { const top = j.deep < 1e-6, gx = j.line(j.at, Math.min(1, j.deep + 0.02)), gy = Cut.TOP + Math.min(1, j.deep + (top ? 0 : 0.06)) * (Cut.BOTTOM - Cut.TOP); j.x += Math.max(-0.01, Math.min(0.01, gx - j.x)); j.y += Math.max(-0.03, Math.min(0.03, gy - j.y)); j.press(Math.abs(j.x - gx) < 0.012 && j.reach >= j.deep && j.reach - j.deep < 0.2); if (!j.held && top) j.y = Math.min(j.y, gy); else if (j.held && top) j.y += 0.004; }
     else if (j instanceof Fill) j.press(j.level[j.at] < j.line[j.at] - (j.lumpy ? 0.03 : 0.05));
-    else if (j instanceof Knead) { const due = j.beats.findIndex((b, i) => j.marks[i] === null && b <= j.time + 0.03); if (due >= 0) { j.press(true); j.press(false); } }
-    else if (j instanceof Pack) { if (wait <= 0) { const q = j.queue[0]; if (JSON.stringify(q.cells) !== JSON.stringify(q.home.cells)) j.hit('KeyW'); else if (j.col !== q.home.x) j.hit(j.col < q.home.x ? 'KeyD' : 'KeyA'); else { j.press(true); j.press(false); } wait = 0.35; } }
     else if (j instanceof Harvest) { const c = j.crystals.filter(k => k.mark === null).sort((a, b) => a.peak - b.peak)[0]; if (c) { if (j.rod !== c.rod) { if (wait <= 0) { j.hit(j.rod < c.rod ? 'KeyD' : 'KeyA'); wait = 0.12; } } else if (j.time >= c.peak - 0.03) { j.press(true); j.press(false); } } }
     else if (j instanceof Load) { const u = j.under; if (wait <= 0 && j.chambers[u.at] === null && u.off <= 0.06) { j.press(true); j.press(false); wait = 0.2; } }
     j.step(DT);
@@ -30,9 +28,9 @@ function play(j: Job, limit = 90) {
 }
 /** Somebody mashing the button without looking. */
 function mash(j: Job) { let t = 0; for (; !j.done && t < 120; t += DT) { j.press(Math.floor(t * 1.7) % 2 === 0); j.nudge(Math.sin(t * 2) > 0 ? 1 : -1, Math.cos(t * 3) > 0 ? 1 : -1); j.step(DT); } return j.score; }
-const TASKS: Task[] = ['sow', 'water', 'trim', 'heat', 'fill', 'weigh', 'knead', 'cut', 'pack', 'harvest', 'load'];
+const TASKS: Task[] = ['sow', 'water', 'trim', 'heat', 'fill', 'weigh', 'cut', 'harvest', 'load'];
 const rand = (seed: number) => { const r = new Rng(seed); return () => r.next(); };
-const make = (t: Task, seed: number, hand = 1): Job => (t === 'sow' ? new Pour('soil', hand, rand(seed)) : t === 'water' ? new Pour('water', hand, rand(seed)) : t === 'trim' ? new Trim(hand, rand(seed)) : t === 'heat' ? new Heat(hand, rand(seed)) : t === 'knead' ? new Knead(hand, rand(seed)) : t === 'cut' ? new Cut(hand, rand(seed)) : t === 'pack' ? new Pack(hand, rand(seed)) : t === 'harvest' ? new Harvest(hand, rand(seed)) : t === 'load' ? new Load(hand, rand(seed)) : new Fill(t === 'weigh', hand, rand(seed)));
+const make = (t: Task, seed: number, hand = 1): Job => (t === 'sow' ? new Pour('soil', hand, rand(seed)) : t === 'water' ? new Pour('water', hand, rand(seed)) : t === 'trim' ? new Trim(hand, rand(seed)) : t === 'heat' ? new Heat(hand, rand(seed)) : t === 'cut' ? new Cut(hand, rand(seed)) : t === 'harvest' ? new Harvest(hand, rand(seed)) : t === 'load' ? new Load(hand, rand(seed)) : new Fill(t === 'weigh', hand, rand(seed)));
 
 describe('jobs by hand', () => {
   it.each(TASKS)('%s rewards care, ends in good time, and gets harder with unsteady hands', t => {
@@ -45,13 +43,32 @@ describe('jobs by hand', () => {
   });
 });
 
+describe('bagging and jarring by hand', () => {
+  /** Holds until the line, but only lets go a quarter of a second after seeing it get there. */
+  const slow = (j: Fill) => { let late = 0; for (let t = 0; !j.done && t < 60; t += DT) { if (j.held) { if (j.level[j.at] >= j.line[j.at] - 0.03) late += DT; if (late > 0.25) { j.press(false); late = 0; } } else if (j.level[j.at] < 0.3) j.press(true); j.step(DT); } return j.score; };
+  /** Holds for most of the way, then taps in the last buds one at a time. */
+  const tapper = (j: Fill) => { let tapping = false, was = 0, wait = 0; for (let t = 0; !j.done && t < 60; t += DT) { if (j.at !== was) { was = j.at; tapping = false; } wait -= DT; const short = j.line[j.at] - j.level[j.at];
+    if (j.held) { if (tapping || short < 0.3) { j.press(false); tapping = true; wait = 0.25; } } else if (short > 0.03 && wait <= 0) j.press(true); j.step(DT); } return j.score; };
+  const mean = (f: (j: Fill) => number, chunky: boolean) => [1, 2, 3, 4, 5, 6, 7, 8].reduce((a, s) => a + f(new Fill(true, 1, rand(s), chunky)), 0) / 8;
+  it.each([['bags', true], ['jars', false]])('%s punish holding until the last moment, and reward tapping in the end', (_, chunky) => {
+    expect(mean(slow, chunky)).toBeLessThan(0.5); expect(mean(tapper, chunky)).toBeGreaterThan(0.85);
+  });
+  it('takes about half as many buds to fill a bag as a jar', () => {
+    const [bag, jar] = [true, false].map(chunky => { const j = new Fill(true, 1, rand(3), chunky); play(j); return j.pieces.flat().length / 5; });
+    expect(bag).toBeLessThan(7); expect(jar).toBeGreaterThan(8);
+  });
+  it('gives the bagging table the big buds', () => {
+    expect((newJob('weigh', 1, 'bagger') as Fill).chunky).toBe(true); expect((newJob('weigh', 1, 'dryer') as Fill).chunky).toBe(false);
+  });
+});
+
 describe('batches', () => {
   const at = { x: 0, y: 0, z: 0 }, SOW = { soil: 1, seeds: 1, water: 1 };
   const machine = (kind: FurnKind, load: object) => { const s = new Sim(21); s.state.furn = [{ id: 900, kind, lot: s.city.home, u: 2, v: 2, rot: 0, load: {}, left: 0, done: 0 }]; Object.assign(s.state.bag, load); const f = s.state.furn[0]; expect(s.load(f).ok).toBe(true); return { s, f }; };
   it('pay back work by hand, and stay as they were without it', () => {
     for (const [score, want] of [[undefined, 8], [0, 8], [1, 10]] as const) {
-      const { s, f } = machine('still', { sugar: 4 }); expect(canWork(f)).toBe(true); if (score !== undefined) { workByHand(f, score); expect(canWork(f)).toBe(false); }
-      s.advance(4.1); s.collect(f, at); expect(s.carrying('hooch')).toBe(want); expect(f.extra).toBe(0);
+      const { s, f } = machine('bottler', { hooch: 8, labels: 1 }); expect(canWork(f)).toBe(true); if (score !== undefined) { workByHand(f, score); expect(canWork(f)).toBe(false); }
+      s.advance(4.1); s.collect(f, at); expect(s.carrying('topshelf')).toBe(want); expect(f.extra).toBe(0);
     }
   });
   it('add up sowing and trimming on plants', () => {
@@ -89,18 +106,15 @@ describe('batches', () => {
     expect(JSON.stringify(s.snapshot())).not.toContain('"kit"');
     expect(s.state.biz.some(b => b.stock.soil! > 0)).toBe(true);
   });
-  it('runs both invented chains from supplies to the counter', () => {
-    for (const [first, supply, second, extra, out, n] of [['kneader', { clay: 6 }, 'kiln', { paper: 1 }, 'brick', 4], ['trap', { neon: 4 }, 'dome', { inhaler: 8 }, 'sparkle', 8]] as const) {
-      const { s, f } = machine(first, supply); s.advance(6); expect(f.done).toBe(1); s.collect(f, at);
+  it('runs the Sparkle chain from supplies to the counter', () => {
+    for (const [first, supply, second, extra, out, n] of [['trap', { neon: 2 }, 'dome', { inhaler: 8, shimmer: 8 }, 'sparkle', 8]] as const) {
+      const { s, f } = machine(first, supply); s.state.hour = 20; s.advance(8.1); expect(f.done).toBe(1); s.collect(f, at);
       Object.assign(f, { kind: second, left: 0, load: {} }); Object.assign(s.state.bag, extra); expect(s.load(f).ok).toBe(true); s.advance(4.1); s.collect(f, at); expect(s.carrying(out)).toBeGreaterThanOrEqual(n - 2); expect(s.carrying(out)).toBeLessThanOrEqual(n); // a press can clog on some
     }
   });
-  it('fires faster beside other lit kilns, and grows crystals best at night', () => {
-    const { s, f } = machine('kiln', { slab: 6, paper: 1 }), alone = progress(s, f, 1); s.state.furn.push({ ...f, id: 901, load: {} }); expect(alone).toBe(1); expect(progress(s, f, 1)).toBeCloseTo(1 + CRAFT.warm);
-    for (let i = 0; i < 6; i++) s.state.furn.push({ ...f, id: 902 + i, load: {} }); expect(progress(s, f, 1)).toBeCloseTo(1 + CRAFT.warmest);
-    f.kind = 'trap'; s.state.hour = 23; expect(progress(s, f, 1)).toBe(CRAFT.night); s.state.hour = 12; expect(progress(s, f, 1)).toBe(CRAFT.day);
+  it('grows crystals only at night', () => {
+    const { s, f } = machine('trap', { neon: 2 }); s.state.hour = 23; expect(progress(s, f, 1)).toBe(CRAFT.night); s.state.hour = 12; expect(progress(s, f, 1)).toBe(CRAFT.day);
   });
-  it('always deals chunks that fill the mould', () => { for (let i = 1; i < 60; i++) { const j = new Pack(1, rand(i)); expect(j.queue).toHaveLength(6); expect(play(j).score).toBe(1); } });
   it('runs weed through the drying rack', () => {
     const { s, f } = machine('dryer', { weed: 8 }); s.advance(4.1); s.collect(f, at); expect(s.carrying('jars')).toBe(8);
     const bar = s.state.biz.find(b => b.owner >= 0 && s.state.people[b.owner].rel === 20)!; expect(s.sell(bar, 'jars').ok).toBe(true);

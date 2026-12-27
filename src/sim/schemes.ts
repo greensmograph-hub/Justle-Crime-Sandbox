@@ -201,13 +201,15 @@ export function targets(sim: Sim, id: SchemeId): Target[] {
     }
     case 'dirt': return officers(sim).map((o, d) => ({ o, d, n: sim.owned().filter(b => sim.district(b.lot) === d).length })).filter(q => q.o.until - sim.now() < 72).sort((a, b) => b.n - a.n).slice(0, 3).map(({ o, d, n }) => ({ id: d, label: rankName(o), note: `${sim.city.districts[d].name}, where you have ${n} ${n === 1 ? 'place' : 'places'}` }));
     case 'seat': return wards(sim).map((w, d) => ({ w, d })).filter(q => !q.w.loyal).sort((a, b) => worth(sim, b.d, b.w.seat) - worth(sim, a.d, a.w.seat)).slice(0, 3).map(({ w, d }) => ({ id: d, label: nameOf(w.seat), note: `Holds the seat for ${sim.city.districts[d].name}. Worth about ${worth(sim, d, w.seat) + A.seat} influence` }));
-    case 'inside': { const need = wanted(sim), all = rng.shuffle([...LOADS]).slice(0, 2); if (need) all.unshift(need); return all.map(k => ({ id: PRODUCTS.includes(k) ? PRODUCTS.indexOf(k) : -2 - NEEDS.indexOf(k), label: ITEMS[k].name, note: `About ${loadOf(k)}, worth ${money(loadOf(k) * ITEMS[k].price)}${k === need ? '. Your machines use it' : ''}` })); }
+    case 'inside': { const need = wanted(sim), all = rng.shuffle([...LOADS]).slice(0, 2); if (need) all.unshift(need); return all.map(k => ({ id: WARES.includes(k) ? WARES.indexOf(k) : -2 - NEEDS.indexOf(k), label: ITEMS[k].name, note: `About ${loadOf(k)}, worth ${money(loadOf(k) * ITEMS[k].price)}${k === need ? '. Your machines use it' : ''}` })); }
     case 'tip': return GANGS.filter(g => !outfitOf(sim, g).gone && shopsOf(sim, g).length).map(g => ({ id: g, label: `The ${sim.factionName(g)}`, note: `${shopsOf(sim, g).length} shops, ${outfitOf(sim, g).members.length} people${outfitOf(sim, g).treaties.some(t => t.until > sim.now()) ? '. You have a deal with them' : ''}` })).sort((a, b) => s.hostility[b.id] - s.hostility[a.id]);
   }
 }
 /** Plain supplies, in an order that never changes, because saves store places in it. */
-const NEEDS: Item[] = ['soil', 'seeds', 'water', 'snacks', 'sugar', 'paper', 'ink', 'cards', 'shells', 'discs', 'tees', 'stones', 'sims', 'clay', 'neon', 'inhaler'];
-const goodsOf = (n: number): Item => (n >= 0 ? PRODUCTS[n] : NEEDS[-2 - n]);
+const NEEDS: Item[] = ['soil', 'seeds', 'water', 'snacks', 'sugar', 'paper', 'ink', 'cards', 'shells', 'discs', 'tees', 'stones', 'sims', /* where ember clay was */ 'sims', 'inhaler'];
+/** Goods for sale in the same places. Brick stands in for raw slabs, which are gone. */
+const WARES = PRODUCTS.flatMap<Item>(k => (k === 'brick' ? [k, k] : [k]));
+const goodsOf = (n: number): Item => (n >= 0 ? WARES[n] : NEEDS[-2 - n]);
 /** What a scheme that is under way is about, in a few words. */
 export function aim(sim: Sim, r: Run): string {
   switch (r.id) {

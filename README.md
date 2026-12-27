@@ -269,15 +269,26 @@ The framework for anything that produces: it is an object placed in a space the 
 Every machine runs by itself at its usual rate. Working a batch by hand is optional and makes it bigger, by up to 30% for plants and 25% elsewhere, so crew can take all of it over.
 
 - `src/sim/craft.ts` has the numbers (`CRAFT`), which machine offers which job (`TASK`), and how soil dries. A planting takes 1 potting soil, 1 seed packet and 1 water, and 3 game days. Soil stays wet for a day, and each watering uses another water. Plants grow at 60% speed in dry soil. A drip pump or an operator in the room does the watering with water from the racks there.
-- `src/game/craftRules.ts` has the rules of each job, without drawing: `Pour` (soil, seeds, water), `Trim`, `Heat` (still, oven), `Fill` (vapes, bottles, jars), `Knead` (clay kneader), `Pack` (block kiln), `Harvest` (crystal tank) and `Load` (inhaler press). All take the player's `dexterity`. `src/ui/craft.ts` draws them.
+- `src/game/craftRules.ts` has the rules of each job, without drawing: `Pour` (soil, seeds, water), `Trim`, `Heat` (still, oven), `Fill` (vapes, bottles, jars), `Harvest` (crystal tank) and `Load` (inhaler press). All take the player's `dexterity`. `src/ui/craft.ts` draws them.
 - `src/game/craft.ts` decides what using a machine does. To give another machine a job, add it to `TASK` and `VERB`.
 - `test/craft.test.ts` has a careful player and a button masher try every job. The `handmade` route in `test/players.ts` checks that hand work doesn't out-earn everything else.
-- **Brick and Sparkle** are made up, and so is every ingredient and step. Keep it that way. Brick: `clay` to `slab` in a kneader, then to `brick` in a kiln, and kilns side by side keep each other hot. The `cutting` table cuts a Brick into `CHIPS.per` pocket-sized `chip`s (its recipe; the job by hand is `Cut` in `src/game/craftRules.ts`), sold in the street (`STREET`) and by some shops. Sparkle is a crystal drug taken through inhalers: `neon` (glint salts) to `shimmer` (raw Sparkle) in a crystal tank, which grows best in the cool of night, then with `inhaler` (blank inhalers) to `sparkle` (Sparkle inhalers) in an inhaler press. The machine and item ids are the old ones, so that saves load.
+- **Brick and Sparkle** are made up, and so is every ingredient and step. Keep it that way. Brick is bought from its cartel. The `cutting` table cuts a Brick into `CHIPS.per` pocket-sized `chip`s (its recipe; the job by hand is `Cut` in `src/game/craftRules.ts`), sold in the street (`STREET`) and by some shops. Sparkle is a crystal drug taken through inhalers: `neon` (glint salts) to `shimmer` (raw Sparkle) in a crystal tank, which gives one harvest a night, then with `inhaler` (blank inhalers) to `sparkle` (Sparkle inhalers) in an inhaler press. The machine and item ids are the old ones, so that saves load.
 - Both sell for far more than weed and draw federal agents. `FEDS.dealt` is what each one sold adds to the file and `FEDS.hot` what each running machine adds a day. Any new way to sell goods must call `dealt(sim, item, n)` from `src/sim/feds.ts`.
+
+- **Sparkle is the nightlife chain** (`src/sim/sparkle.ts`, numbers in `SPARKLE`). A tank turns 2 salts into 4 raw Sparkle and grows only after dark. It needs an air conditioner for every 6 tanks, curtains (`blackout`) against the glow, and a testing kit (`tester`) for strong harvests; a lamp, TV or grow light in the room spoils a batch. Inhalers sell by hand to people in bars and cellar clubs from 9 pm, and after 8 sales at one place its promoter offers three nights a week. A nightclub of your own can sell them too.
+- **Cartels** (`src/sim/cartel.ts`): suppliers who sell in bulk, front goods on a deadline and ask favors. The glint salt contact is in the lobby of a hotel, and the Brick supplier in a garage (`src/sim/brick.ts` has Brick's stick-ups, and pays old saves back for homemade Brick).
+
+## Moonshine
+
+A mash barrel takes 8 sugar and 4 water and gives a crate of mash in two days. A still turns mash, propane and 16 empty bottles into 16 bottles in six hours. `src/sim/shine.ts` (numbers in `SHINE`) is the rest: the first jar poured off while the still runs (skipped, half the batches come out rough, and rough liquor sells for less and costs trust), a fire that spreads to what stands nearby, the upscale places that spot fake top shelf, and weekend demand in bars. An oak barrel ages 16 bottles for five days into aged liquor. The bottling table needs printed labels. Liquor moves by the crate, never in pockets. A still loaded or running in an older save keeps its batch and its sugar goes back on the racks. `test/shine.test.ts` checks all of it, and the Moonshine run on the test tour plays it through.
+
+Each place with a still shares out its runs (`splitOf`, set on the phone under Empire): so much bottled, so much aged, and the rest sold plain, half bottled and a quarter aged until the player says otherwise. A share with no table or barrel to take it is sold plain. Operators load only what is set aside, and sellers leave it on the racks. Liquor's price falls a quarter as fast as other goods' as it sells (`SHINE.glut`).
+
+Six mash barrels, a still and a bottling table with four operators and two runners, over 30 days in 12 cities with no local raids, make about $800 a day after supplies and wages with 16 shops dealing, $750 with 8 and $900 with every shop that will. With local police raids left on it is $600 to $850. An oak barrel adds about $200. All the crew have to fit: more than a place can hide draws federal agents, who carry off the machines.
 
 ## Packaging weed
 
-`src/sim/packaging.ts` gives each weed product a showiness level, named after Flash's levels (the product's own, separate from the player's), and says who takes it in the street, how much of a corner's weed crowd comes for it and how much the police care. `bagger` (the bagging table) is an ordinary machine: 8 weed in, 8 `baggies` out in an hour. Somebody offered loose or dry weed usually says no. Shops that take weed also take bags. A corner's weed seller reaches for bags, then jars, edibles, loose and dry weed. `test/packaging.test.ts` checks it.
+`src/sim/packaging.ts` gives each weed product a showiness level, named after Flash's levels (the product's own, separate from the player's), and says who takes it in the street, how much of a corner's weed crowd comes for it and how much the police care. `bagger` (the bagging table) is an ordinary machine: 8 weed in, 8 `baggies` out in an hour. Somebody offered loose weed usually says no, and loose dry weed always. The table also takes 8 dry weed (`shake`, the recipe's `alt`) and gives 8 `drybags`, cheap but bought. Shops that take weed also take bags. A corner's weed seller reaches for bags, then jars, edibles, loose weed and dry bags. `src/sim/drybuyer.ts` (numbers in `DRY`) is the pillow stuffer, who buys loose dry weed in bulk for very little and only turns up while the player holds some. `test/drybags.test.ts` covers both. `test/packaging.test.ts` checks it.
 
 ## Growing weed
 
@@ -584,7 +595,7 @@ What thirty days bring, from the lists and prices in the game (`thirty days` in 
 
 ### Motorcycles
 
-`roadster`, `sportbike` and `steambike` are car kinds (at the end of `KINDS`) with `bike` set in their `CarSpec`, so they are driven, saved, damaged, sold and bought like cars. `tools/build-bikes.py` turns the owner's three model folders (kept outside the repository) into `src/render/bikeData.ts`, and `src/render/vehicles.ts` puts their measurements beside the cars'. They have no doors, trunk, glass or loose tires. The rider is a figure from the people renderer (`src/render/riders.ts`), and a car draws no driver. Paint is the skin picked by `color`, as on cars, so a respray or later parts and tuning work on both.
+`roadster`, `sportbike` and `steambike` are car kinds (at the end of `KINDS`) with `bike` set in their `CarSpec`, so they are driven, saved, damaged, sold and bought like cars. `tools/build-bikes.py` turns the owner's three model folders (kept outside the repository) into `src/render/bikeData.ts`. The models are posed leaning on a stand, so it stands each one upright first (a tipped wheel wobbles as it spins) and lights the wheels the same all round. `src/render/vehicles.ts` puts their measurements beside the cars'. They have no doors, trunk, glass or loose tires. The rider is a figure from the people renderer (`src/render/riders.ts`), and a car draws no driver. Paint is the skin picked by `color`, as on cars, so a respray or later parts and tuning work on both.
 
 ### Drag racing
 
@@ -799,7 +810,7 @@ One of the ways out (`src/sim/handover.ts`, numbers in `HANDOVER`). The player l
 
 ## Federal prison
 
-`src/sim/prison.ts` has the rules and every number (`PRISON`), `src/ui/prison.ts` the Feds page rows, `src/ui/prisonScene.ts` the scene (cell door, sentence, time-lapse, release; any key skips to the end), `src/game/prison.ts` lets the player out. `test/prison.test.ts` checks them.
+`src/sim/prison.ts` has the rules and every number (`PRISON`), `src/ui/prison.ts` the Feds page rows, `src/ui/prisonScene.ts` the scene (court, bus, intake, cell, a picture for every year, the gate, release; skipping takes two presses; `SCENE` has the timings), `src/ui/prisonArt.ts` its pictures, `src/game/prison.ts` lets the player out. `test/prison.test.ts` checks them.
 
 - **When.** A federal arrest (there is a warrant) with something serious on file. `charges` counts bank jobs (2 years each, at most 4), a war for the city (4), hurting an agent (2 each, at most 4) or an officer, Brick and Sparkle by weight and a large floor of illegal machines, 10 years at most. With nothing serious, the arrest costs a day and part of the bank, as before. Local arrests never change. Nothing is charged twice.
 - **In a war.** Being sentenced while the war for the city is still being fought loses it, whoever was leading it (`takenFromWar` in `src/sim/war.ts`). There are no ways out afterwards, and in the Full Grow House story the run is lost.
@@ -814,7 +825,7 @@ A run can end, or pass to somebody else. `src/sim/endings.ts` holds what every w
 
 ### Leaving the country
 
-`src/sim/leaving.ts` (rules and numbers, `ROUTES` and `LEAVE`), `src/game/leaving.ts` (the street), `src/ui/walkout.ts` (the last stretch) and `src/ui/escapeScene.ts` (the closing scene, on the shared layer in `src/ui/cutscene.ts`).
+`src/sim/leaving.ts` (rules and numbers, `ROUTES` and `LEAVE`), `src/game/leaving.ts` (the street), `src/sim/slip.ts` (the last stretch: the yards, the agents' rounds and sight, numbers in `SLIP`), `src/ui/slip.ts` and `src/render/slip.ts` (its window and picture) and `src/ui/escapeScene.ts` (the closing scene, on the shared layer in `src/ui/cutscene.ts`).
 
 | Way out | From | Passage and papers | Seats besides yours | Most cash |
 | --- | --- | --- | --- | --- |
@@ -822,7 +833,7 @@ A run can end, or pass to somebody else. `src/sim/endings.ts` holds what every w
 | Private jet | the pilot in the hangar | $7,000 and $1,500 | 2 | $50,000 |
 | Freighter | the end of the pier | $3,000 and $1,000 | 4 | $200,000 |
 
-A city without an airfield has the freighter only. Each person brought costs $800 in papers, and papers take 10 hours. Setting out keeps the way open for 12 hours even if the four days end, and puts the police on the player. Aboard the last stretch, a heavier federal file and more company make the agents look longer and more often, and a baggage handler paid for the day helps at the airfield. Caught, the passage is lost and the papers are not. The bank, the places and everybody not brought stay behind.
+A city without an airfield has the freighter only. Each person brought costs $800 in papers, and papers take 10 hours. Setting out keeps the way open for 12 hours even if the four days end, and puts the police on the player. On the last stretch, a heavier federal file and more company make the agents see further and be sure of you sooner, and from `hardness` 1.2 a fourth agent walks. A baggage handler paid for the day helps at the airfield. Caught, the passage is lost and the papers are not. The bank, the places and everybody not brought stay behind.
 
 ## Fronts and protection
 Rules are in `src/sim/fronts.ts`, the street in `src/game/fronts.ts`, the screens in `src/ui/fronts.ts`, and every number in `FRONTS` in `src/sim/data.ts`. Checked by `test/fronts.test.ts`, and the `racketeer` route in `test/players.ts` lives off it.

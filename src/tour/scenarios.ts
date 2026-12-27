@@ -25,7 +25,7 @@ import { GANGS, JEWELRY } from '../sim/data';
 import { seeCrew } from '../sim/unlocks';
 import { nameWord } from '../sim/racing';
 import { atHome, byCorner, byCrew, byRaces, raceNight, type Check, type Jump } from './checks';
-import { face, front, furnish, home, own, owner, shop, shops, stand } from './stage';
+import { face, front, furnish, home, own, owner, shop, shops, stand, standBy } from './stage';
 import type { Marks } from './store';
 
 export interface Task extends Check { done(sim: Sim): boolean }
@@ -46,6 +46,9 @@ const FLASH_GOAL = 500, show = (id: string, title: string, todo: string, expect:
 const reno = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('reno', id, title, todo, expect, done);
 const RENT_GOAL = 1000, land = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('land', id, title, todo, expect, done);
 const WEED_GOAL = 5000, weed = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('weed', id, title, todo, expect, done);
+const SHINE_GOAL = 3000, shine = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('shine', id, title, todo, expect, done);
+/** The place of the player's that the still stands in. */
+const stillLot = (sim: Sim) => sim.state.furn.find(f => f.kind === 'still' && sim.bizAt(f.lot)?.faction === 0)?.lot ?? -1;
 const CORNER_GOAL = 3000, corner = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('corner', id, title, todo, expect, done);
 const RACE_GOAL = 1000, race = (id: string, title: string, todo: string, expect: string, done: Task['done']) => task('race', id, title, todo, expect, done);
 const crew = (id: string, title: string, todo: string, expect: string, done: Task['done']): Task => task('crew', id, title, todo, expect, done);
@@ -205,6 +208,46 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    id: 'shine', title: 'Moonshine run',
+    brief: `A still and two mash barrels in a place of yours, and a few shops that will take a crate. Turn it into a run that sells ${money(SHINE_GOAL)} of liquor. It is slow and it can burn, so plan ahead.`,
+    kit: '$900 in your pocket and a place of yours with a ready barrel of mash, a second one half fermented, a still, a bottling table and a rack with sugar, water, propane, empty bottles and labels. Your cousin\'s bar and two more shops will buy, and two people are ready to work for you. Rival gangs are calm. Police and fire behave as usual.',
+    goal: { text: `Sell ${money(SHINE_GOAL)} of liquor`, want: SHINE_GOAL, have: s => stat(s, 'shineCash'), show: money, par: 14 },
+    start: {
+      locked: true, options: { rivals: 0, cash: 900 },
+      sim: s => {
+        const b = own(s, shop(s, 'laundry', 'diner', 'corner', 'video'));
+        const ready = furnish(s, b.lot, 'mashbarrel'), working = furnish(s, b.lot, 'mashbarrel');
+        furnish(s, b.lot, 'still'); furnish(s, b.lot, 'bottler'); furnish(s, b.lot, 'shelf');
+        if (ready) ready.done = 1;
+        if (working) working.left = 24;
+        Object.assign(b.store, { sugar: 24, water: 12, propane: 4, empties: 48, labels: 4 });
+        for (const q of shops(s, (q, k) => ['liquor', 'bar', 'corner'].includes(k) && q.status === 'free' && !isStraight(s, q) && owner(s, q).rel < 8).slice(0, 2)) { const p = owner(s, q); p.rel = s.trustFor('deal', p) + 2; p.met = true; }
+        for (const p of s.state.people.filter(q => q.job === 'street' && !q.crew && q.lot < 1000).slice(0, 2)) { p.rel = s.trustFor('hire', p) + 2; p.met = true; }
+        s.state.hour = 9;
+      },
+      place: g => {
+        const still = g.sim.state.furn.find(f => f.kind === 'still' && f.lot === stillLot(g.sim))!, at = g.furnPoint(still);
+        stand(g, at); standBy(g, { ...at, y: at.y + 0.8 }, t => t.label.length > 0, at.y);
+        const garden = shops(g.sim, (_, k) => k === 'garden')[0];
+        if (garden) g.waypoint = { ...lotPoint(g.sim.lot(garden), 0), label: 'Garden supply: propane, empty bottles, water' };
+      },
+    },
+    tasks: [
+      shine('mash', 'Set a barrel of mash', 'Collect the ready barrel, then fill a mash barrel with 8 sugar and 4 water.', 'It bubbles for two days, then hands you one crate of mash.', s => stat(s, 'mashed') > 0 && stat(s, 'started') > 0),
+      shine('run', 'Run the still and pour off the first jar', 'Load the still with mash, propane and 16 empty bottles. While it runs, pour off the first jar by hand.', 'The pouring game runs. Six hours later there are 16 bottles. Skip the jar and some batches come out rough.', s => stat(s, 'jarsPoured') > 0),
+      shine('sell', 'Sell a crate', 'Carry a crate of moonshine to your cousin\'s bar, a liquor store or a Corner of yours.', 'Liquor moves by the crate, not in pockets. Bars want more of it at the weekend.', s => stat(s, 'shineSold') > 0),
+      shine('label', 'Dress it up as top shelf', 'Buy labels at the print shop and put 8 moonshine and 1 label in the bottling table.', 'You get fake top shelf, worth more. Upscale places can spot it.', s => stat(s, 'shineBottled') > 0),
+      shine('age', 'Age a barrel in oak', 'Order an oak barrel on your computer and fill it with 16 moonshine.', 'Five days later it is aged liquor at about three times the price.', s => stat(s, 'shineAged') > 0),
+      shine('protect', 'Make it safe from fire', 'Put a vent and an extinguisher in with the still.', 'A still can catch fire and take what stands next to it. Both lower the chance.', s => s.has(stillLot(s), 'vent') && s.has(stillLot(s), 'extinguisher')),
+      shine('operator', 'Put an operator on it', 'Hire one of the people who know you (Tab, People) and make them the operator where the still is.', 'They tend the barrels and the still and pour off the first jar, better with experience.', s => s.crew().some(p => p.crew === 'operator')),
+      shine('goal', `Sell ${money(SHINE_GOAL)} of liquor`, 'Keep the barrels full and the still running until the sales add up.', 'The goal ticks over, and the Scenarios tab shows days taken and the numbers.', s => stat(s, 'shineCash') >= SHINE_GOAL),
+    ],
+    numbers: s => [
+      ['Liquor sold', `${stat(s, 'shineSold')} for ${money(stat(s, 'shineCash'))}`], ['Rough batches', `${stat(s, 'roughBatches')}`], ['Fakes spotted', `${stat(s, 'fakesSpotted')}`],
+      ['Supplies', money(stat(s, 'paidSupplies'))], ['Equipment', money(stat(s, 'paidGear'))], ['Wages and hiring', money(stat(s, 'paidWages'))], ['Cash and bank now', money(s.state.dirty + s.state.bank)],
+    ],
+  },
+  {
     id: 'crew', title: 'From one corner',
     brief: 'A crew of a few people stands on one corner, and its leader has started to trust you. Get behind them and help them along until they are a small gang. They decide for themselves, and they can turn on you.',
     kit: '$900 in your pocket, a corner store of yours with weed on the shelf, a planter and what it needs, a pistol and a bat, and two people ready to work for you. Other gangs live next door to the crew, and behave as usual.',
@@ -271,7 +314,7 @@ export const SCENARIOS: Scenario[] = [
       after('look', 'See where you stand', 'Open the phone (Tab) and go to Rivals.', 'It says how the war ended, how long is left, and lists the ways out.', s => stat(s, 'afterLooked') > 0),
       after('handover', 'Hand it over', 'Under Rivals, pick one of your people to take over. Read the warning, say not yet, then pick again and say yes. Look at Empire and Feds afterwards.', 'Each name says how ready they are. Nothing changes before you say yes. Then you are that person, with their hands, the federal file is at half or less, a rougher choice costs cash, goodwill and crew, and Empire says who runs it and who did before.', s => stat(s, 'ending:handover') > 0),
       after('plea', 'Take a plea', 'Under Feds, pick who looks after things. Then, under Rivals, choose "Take a plea" and then "Yes: Take a plea".', 'You come out at Central Booking to a Released card: the years counted off, then what became of your money, places, crew and the town.', s => stat(s, 'ending:prison') > 0),
-      after('leave', 'Plan your way out', 'Under "Leave the country", pick a way, pay for it, order papers, choose who comes and how much cash, then set out. Sleep while the papers are made.', 'Police start looking for you, the way out is marked, and two federal agents are waiting near it.', s => stat(s, 'leaveSetOut') > 0),
+      after('leave', 'Plan your way out', 'Under "Leave the country", pick a way, pay for it, order papers, choose who comes and how much cash, then set out. Sleep while the papers are made.', 'Police start looking for you, the way out is marked, two federal agents are waiting near it, and boarding means slipping past them unseen.', s => stat(s, 'leaveSetOut') > 0),
       after('gone', 'Get aboard', 'Lose the police, then go aboard at the end of the pier, or talk to the clerk or pilot at the airfield. Hold W to walk, and stand still when they look.', 'The game ends on a screen with the money, places, crew, corners, the war, and who left or stayed. You can go back to before you set out.', s => stat(s, 'ending:abroad') > 0),
     ],
     numbers: s => [['Federal file', `${Math.round(s.state.x.feds.file)}`], ['Cash and bank now', money(s.state.dirty + s.state.bank)], ['How it ended', s.state.x.endings.over?.title ?? 'not yet']],

@@ -47,7 +47,7 @@ describe('upgrades', () => {
     const { s, home } = start(), f = put(s, home.lot, 'laminator'), out = count(FURN.laminator.recipe!.out); have(s, home, 'line'); for (let i = 0; i < 40; i++) batchDone(s, f); expect((f.extra ?? 0) + (f.part ?? 0)).toBeCloseTo(40 * out * BUILD.more, 5); expect(betterBy(s, put(s, home.lot, 'still', { better: true }))).toBeCloseTo(1.35);
   });
   it('save a tenth of the supplies', () => {
-    const { s, home } = start(), f = put(s, home.lot, 'still'), need = FURN.still.recipe!.needs.sugar!; have(s, home, 'filters'); for (let i = 0; i < 20; i++) batchStarted(s, f); expect(f.load.sugar).toBe(Math.floor(20 * need * BUILD.saves + 1e-9));
+    const { s, home } = start(), f = put(s, home.lot, 'mashbarrel'), need = FURN.mashbarrel.recipe!.needs.sugar!; have(s, home, 'filters'); for (let i = 0; i < 20; i++) batchStarted(s, f); expect(f.load.sugar).toBe(Math.floor(20 * need * BUILD.saves + 1e-9));
   });
   it('keep the best goods out of sight of agents and raiders', () => {
     const { s } = start(), b = own(s); b.store.weed = 30; b.store.gold = 25; b.store.snacks = 50; expect(evidenceAt(s, b).goods).toBe(55); have(s, b, 'hidden'); expect(hiddenGoods(s, b)).toEqual({ gold: 25, weed: 15 }); expect(evidenceAt(s, b).goods).toBe(15);

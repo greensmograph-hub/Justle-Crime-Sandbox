@@ -5,27 +5,29 @@ import { sceneOf, stepScene } from '../src/sim/scenes';
 import { Sim, type State } from '../src/sim/sim';
 import { furnish, own, shop } from '../src/tour/stage';
 import { openCorner } from '../src/sim/corners';
+import { closures, shutStreets, shuttered } from '../src/sim/rundown';
+import { roadsAt } from '../src/world/country';
 import { CURB, ROAD_HALF, SIDEWALK, lotFrame } from '../src/world/city';
 import { halves, inTheWay, layoutOf, SIZES } from '../src/world/blockScene';
 import { put, street } from './street';
 
-const GOODS: Good[] = ['chip', 'vapes', 'weed'], MOOD = { weed: 'relaxed', vapes: 'trendy', chip: 'rough' } as const;
+const GOODS: Good[] = ['chip', 'vapes', 'weed'], MOOD = { weed: 'relaxed', vapes: 'trendy', chip: 'rough', hooch: 'relaxed' } as const;
 const keep = (s: Sim, c: number) => { s.state.influence[c] = s.state.influence[c].map((_, f) => (f === 0 ? 80 : 0)); };
 function set(seed: number, good: Good, second?: Good) {
   const s = new Sim(seed), b = own(s, shop(s, 'corner', 'laundry', 'diner', 'video')), c = s.lot(b).corner, p = s.state.people.filter(q => q.job === 'street').slice(-1)[0];
-  furnish(s, b.lot, 'shelf'); Object.assign(b.store, { weed: 900, vapes: 900, chip: 900 }); s.assign(p, 'runner', b.lot); keep(s, c); s.state.hour = 12; expect(openCorner(s, c, p, good, second).ok).toBe(true);
+  furnish(s, b.lot, 'shelf'); Object.assign(b.store, { weed: 900, vapes: 900, chip: 900, hooch: 900 }); s.assign(p, 'runner', b.lot); keep(s, c); s.state.hour = 12; expect(openCorner(s, c, p, good, second).ok).toBe(true);
   return { s, b, c, p };
 }
 const days = (s: Sim, c: number, n: number) => { for (let h = 0; h < n * 24; h++) { keep(s, c); s.state.heat.fill(0); s.advance(1); } };
 /** A corner made to look like this all the way, without the weeks of selling. */
-const looks = (s: Sim, c: number, good: Good, level = 100) => { s.state.x.corners.moods[c] = { relaxed: 0, trendy: 0, rough: 0, [MOOD[good]]: level }; (s.state.x.corners.scenes ??= {})[c] = { good, level, sold: {} }; };
+const looks = (s: Sim, c: number, good: Exclude<Good, 'hooch'>, level = 100) => { s.state.x.corners.moods[c] = { relaxed: 0, trendy: 0, rough: 0, [MOOD[good]]: level }; (s.state.x.corners.scenes ??= {})[c] = { good, level, sold: {} }; };
 
 describe('the look of a block', () => {
   it('builds up a step a day with what sells, and goes when selling stops', () => {
     for (const good of GOODS) {
       const { s, c } = set(4, good), seen: number[] = [];
       for (let d = 0; d < 6; d++) { days(s, c, 1); seen.push(sceneOf(s, c)?.level ?? 0); }
-      expect(sceneOf(s, c)!.good).toBe(good); expect(seen[0]).toBeLessThanOrEqual(20); expect(seen[5]).toBeGreaterThanOrEqual(CORNERS.shows);
+      expect(sceneOf(s, c)!.good).toBe(good === 'hooch' ? 'weed' : good); expect(seen[0]).toBeLessThanOrEqual(20); expect(seen[5]).toBeGreaterThanOrEqual(CORNERS.shows);
       seen.forEach((v, i) => expect(v - (seen[i - 1] ?? 0)).toBeLessThanOrEqual(20));
       delete s.state.x.corners.pitches[c]; const top = sceneOf(s, c)!.level; days(s, c, 2); expect(sceneOf(s, c)?.level ?? 0).toBeLessThan(top); days(s, c, 40); expect(sceneOf(s, c)).toBeNull();
     }
@@ -60,7 +62,7 @@ describe('the look of a block', () => {
       for (const corner of city.corners.filter(q => q.adj.length).filter((_, i) => i % 5 === 0)) for (const good of GOODS) for (const o of layoutOf(city, corner.id, good).items) {
         const [hx, hz] = halves(o.kind, o.yaw), why = inTheWay(city, city.lots, o.x, o.z, hx, hz), at = `${seed}/${corner.id} ${good} ${o.kind}`; pieces++;
         if (why) bad.push(`${at}: ${why}`);
-        const car = o.kind === 'wreck' || o.kind === 'tuner' || o.kind === 'show';
+        const car = o.kind === 'wreck' || o.kind === 'tuner' || o.kind === 'show' || o.kind === 'truck';
         // Inside its block, or in the parking lane at its edge, clear of the middle of the road and of the crossing.
         const b = city.blocks.find(q => o.x > q.x0 - 2 && o.x < q.x1 + 2 && o.z > q.z0 - 2 && o.z < q.z1 + 2); if (!b) { bad.push(`${at}: road`); continue; }
         const inset = Math.min(o.x - hx - b.x0, b.x1 - o.x - hx, o.z - hz - b.z0, b.z1 - o.z - hz);
@@ -83,6 +85,22 @@ describe('the look of a block', () => {
     // Selling stops while the player looks at it: it stays until they turn away.
     delete s.state.x.corners.scenes![c]; delete s.state.x.corners.moods[c]; put(g, solid.x, CURB, solid.z + 8); g.player.yaw = 0; dressBlocks(g); expect(dressed(g).items).toContainEqual(expect.objectContaining({ x: solid.x, z: solid.z }));
     put(g, solid.x + 400, CURB, solid.z); dressBlocks(g); expect(dressed(g).items).toHaveLength(0); const again = { x: solid.x, z: solid.z }; g.walls.resolve(again, 0.3, CURB); expect(Math.hypot(again.x - probe.x, again.z - probe.z)).toBeGreaterThan(0);
+  });
+  it('gates shops and closes streets on a Brick block, leaves every corner reachable, and undoes it all', () => {
+    let gates = 0, streets = 0;
+    for (const seed of [4, 7920, 23758]) {
+      const s = new Sim(seed), city = s.city, all = (s.state.x.corners.scenes ??= {});
+      const reached = () => { const seen = new Set([0]), todo = [0]; while (todo.length) for (const b of roadsAt(city.corners[todo.pop()!])) if (!seen.has(b)) { seen.add(b); todo.push(b); } return seen.size; };
+      const before = reached();
+      for (const c of city.corners) if (c.adj.length) all[c.id] = { good: 'chip', level: 100, sold: {} };
+      const list = closures(s); shutStreets(city, list); streets += list.length; expect(reached()).toBe(before);
+      for (const [a, b] of list) { expect(roadsAt(city.corners[a])).not.toContain(b); expect(roadsAt(city.corners[b])).not.toContain(a); }
+      for (const b of s.state.biz) if (shuttered(s, b)) { gates++; expect(b.status).toBe('free'); expect(s.isClosed(b)).toBe(true); }
+      const met = s.state.biz.find(b => shuttered(s, b))!; s.state.people[met.owner].met = true; expect(shuttered(s, met)).toBe(false);
+      for (const k of Object.keys(all)) delete all[+k];
+      shutStreets(city, closures(s)); expect(s.state.biz.some(b => shuttered(s, b))).toBe(false); expect(city.corners.every(c => !c.shut)).toBe(true);
+    }
+    expect(gates).toBeGreaterThan(20); expect(streets).toBeGreaterThan(5);
   });
   it('leaves the front of the player\'s own places alone', () => {
     const { s, c, b } = set(4, 'chip'), g = street(4, s); Object.assign(g, { drone: { on: false } }); looks(s, c, 'chip'); looks(s, c, 'weed'); dressBlocks(g, true);
