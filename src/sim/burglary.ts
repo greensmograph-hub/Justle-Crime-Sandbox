@@ -71,7 +71,8 @@ export interface Owned { id: number; thing: Thing; u: number; v: number }
  * Nothing in the player's own places is anybody else's.
  */
 export function ownedIn(sim: Sim, place: number): Owned[] {
-  if (emptyFlat(sim, place) || onView(sim, place)) return [];
+  // What is in a storage unit is the storage business's own, see sim/storage.ts.
+  if (emptyFlat(sim, place) || onView(sim, place) || unitOf(sim.city, place)?.kind === 'storage') return [];
   const b = sim.bizAt(place), s = sim.state; if (b && (b.faction === 0 || sim.kind(b) !== 'home')) return [];
   // A place with a debt to collect has enough lying about to cover it, shut down or not.
   const job = collecting(sim, place), planted: Owned[] = [];

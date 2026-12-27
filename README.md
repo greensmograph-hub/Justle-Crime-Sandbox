@@ -377,6 +377,17 @@ Places the player owns or rents gather dirt (`src/sim/dirt.ts`, numbers in `DIRT
 
 `src/sim/names.ts` keeps the player's own names for places; `lotName` returns them, and `customName` is for anything that shows a building's or unit's own name. `src/sim/porch.ts` (`PORCH`) lets an order left at the door be stolen. Checked by `test/porch.test.ts`.
 
+## Self storage
+
+Padlock Self Storage is one building of three or four floors with roll-up doors and numbered units (`src/world/storage.ts`, rules in `src/sim/storage.ts`, the street in `src/game/storage.ts`). A new game has it. A game saved before it existed does not, so that no building in an old city changes.
+
+- Auctions: every three days, announced two days ahead, up to three units from 10 AM to 6 PM. A look from the doorway, then bidding in cash against three regulars: one chases furniture, one bluffs, one stops early. A bid is binding. Some things cannot be seen from the door.
+- Clearing: the winner has 48 hours. Things go to the hands, a pushed hand truck or the floor. A car or motorcycle goes into a garage with room, or to the kerb, or is sold where it stands. Cartons, tools and records sell at pawn shops.
+- Afterwards an owner may ask for something back, or a detective about something illegal. Answer at the desk or on the phone under Empire.
+- Renting: units by the month from the manager, cash first and then from the bank. Three days late and it is emptied.
+- Break-ins: other units open with the usual lock game. A camera sweeps each corridor and a guard walks the floors.
+- Not built yet: the player owning the business.
+
 ## Hand trucks
 
 A hand truck moves up to four crates on foot, before there is a car with a trunk (a trunk holds eight). Rules and numbers are in `src/sim/dolly.ts` (`DOLLY`), pushing in `src/game/dolly.ts`, the model in `src/render/dolly.ts`, the shop row and the Bag page in `src/ui/dolly.ts`. Checked by `test/dolly.test.ts`.

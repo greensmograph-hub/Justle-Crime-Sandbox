@@ -14,6 +14,7 @@ export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop'
   | 'whistle'
   /** Small hard wheels and a loose steel frame. */
   | 'rattle'
+  /** A storage unit's door going up its tracks, and an auctioneer's hammer. */ | 'rollup' | 'gavel'
   /** Trade work: a hammer on a nail, a hand saw through a board and a trowel drawn across plaster. */
   | 'hammer' | 'saw' | 'trowel'
   /** A bicycle: one click of the freewheel, its bell, and a playing card in the spokes. */
@@ -278,6 +279,12 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
   } },
   // The bell over a shop door.
   chime: { level: 0.1, variants: 2, bend: 0.02, gap: 0.4, wave: () => close(normal(make(0.7, t => bell(t, 2090, 0.16) + 0.8 * bell(t - 0.09, 2480, 0.2) + 0.35 * bell(t - 0.19, 2090, 0.14)))) },
+  rollup: { level: 0.24, variants: 2, bend: 0.05, wave: () => {
+    const f = band(1900, 1.4), g = low(600), T = 0.9;
+    // Slats clattering over the drum, faster as it gathers, and a bang at the top.
+    return close(normal(make(1.1, t => { const run = t < T ? 1 : 0, slat = (t * (9 + 16 * t)) % 1; return run * (f(rnd()) * 2 * decay(slat / 24, 0.012) + g(rnd()) * 1.4) * Math.min(1, t * 8) + (t < T ? 0 : g(rnd()) * 4 * decay(t - T, 0.04) + 0.6 * bell(t - T, 310, 0.08)); })));
+  } },
+  gavel: { level: 0.34, variants: 2, bend: 0.03, wave: () => { const f = band(1100, 3), body = sweep(420, 190, 0.015); return close(normal(make(0.3, t => f(rnd()) * 2 * decay(t, 0.006) + body(t) * decay(t, 0.05) + 0.25 * bell(t, 640, 0.05)))); } },
   tick: { level: 0.09, variants: 3, bend: 0.1, wave: () => { const f = band(3200, 3); return close(normal(make(0.05, t => f(rnd()) * decay(t, 0.006)))); } },
   pin: { level: 0.2, variants: 2, bend: 0.05, wave: () => { const f = band(2700, 3); return close(normal(make(0.16, t => f(rnd()) * decay(t, 0.006) + 0.5 * bell(t, 1650, 0.03)))); } },
   slip: { level: 0.18, variants: 2, bend: 0.08, wave: () => { const f = band(1500, 4); return close(normal(make(0.18, t => f(rnd()) * (decay(t, 0.012) + 0.7 * decay(t - 0.05, 0.01) + 0.5 * decay(t - 0.09, 0.012))))); } },
