@@ -1,6 +1,9 @@
 # Changelog
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
+- Working on your own car at a shop now shows it inside the garage, like a customer's car: the workshop, spraying, tuning, hammering dents and a wheel put on there. A spare wheel changed out in the street is still done where the car stands.
+- Taking a car apart: every mistake now spoils a crate of parts, shows what it cost and is totted up under the list. A clean job pays what it did before.
+- At a race meet only one car plays music, and elsewhere you hear one parked car's speakers at a time, never two.
 
 ## Unreleased
 
