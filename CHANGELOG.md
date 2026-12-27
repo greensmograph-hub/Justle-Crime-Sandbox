@@ -2,6 +2,11 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Cars can be sold. A lot takes one when you talk to its staff, and a private buyer from the Empire page. Fix a beater first and there is a little money in it; sell it straight back and you lose.
+- You can buy the junk lot and build it up into a used car lot, then a dealership. Stock it, set prices, hire a salesman, a mechanic and a night guard, fit protection against night thieves, wash some cash through the books, or put false papers on a stolen car at your own risk.
+
 ## 0.80.0
 
 - The bosses can call a meeting. Work on their votes beforehand, then go to the warehouse or large club and sit down at the long table with them. You can end up heading the table without killing anybody. It can also be a trap, and shooting in that room starts a war with every gang.
@@ -24,8 +29,6 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Games you already have get lots on open ground, with no building renumbered. A city with no room for all three keeps its body shops selling.
 - Having a car you bought used repaired and brought round now costs more than $40, by how damaged it is.
 - Test tour: new checks for the three lots and the body shop cars.
-- Cars can be sold. A lot takes one when you talk to its staff, and a private buyer from the Empire page. Fix a beater first and there is a little money in it; sell it straight back and you lose.
-- You can buy the junk lot and build it up into a used car lot, then a dealership. Stock it, set prices, hire a salesman, a mechanic and a night guard, fit protection against night thieves, wash some cash through the books, or put false papers on a stolen car at your own risk.
 
 ## 0.79.0
 
