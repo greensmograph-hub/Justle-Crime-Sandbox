@@ -3,7 +3,7 @@ import { Rng } from '../core/rng';
 import { fobCabinet } from '../world/fobs';
 import { MeshBuilder, type Paint } from '../render/mesh';
 import { cashRegister, counterStools, holding, type Holds } from '../render/models';
-import { isStation, WALL, clip, depthAt, houseOf, lotFrame, lotHeight, shopFrom, shopSpan, skeleton, slice, streetShop, vacant, within, type Pt, type City } from '../world/city';
+import { isStation, WALL, clip, depthAt, houseOf, lotFrame, lotHeight, shopFrom, shopSpan, skeleton, slice, streetShop, vacant, within, type Pt, type City, type BizKind } from '../world/city';
 import { slantOf, slantPanes, windowsOf } from '../world/facade';
 import { DOOR_H, levelY, hangoutRooms, liftOf, wardOffices, type Level, type Plan, type Rect, type Room, type RoomKind } from '../world/interior';
 import { Kit, type Decorator, type PersonSpot, type Side, type Skin } from './kit';
@@ -41,7 +41,7 @@ export interface Solid { u0: number; v0: number; u1: number; v1: number; y0: num
 export interface Cache { kind: Furnishing; x: number; y: number; z: number; place: number; room: RoomKind; id: number; /** Only from the far side of this line, the staff side of a counter: how far a point is past it is (x - px) * nx + (z - pz) * nz. */ behind?: { px: number; pz: number; nx: number; nz: number } }
 /** A thing that can be smashed, see src/sim/breaking.ts. It is drawn on its own, so that breaking it does not rebuild the floor. */
 export interface Breakable {
-  site: SiteKind; /** Which one of that kind, such as the lot of a shop, and which of its pieces. */ id: number; i: number; kind: Fixture;
+  biz: BizKind; site: SiteKind; /** Which one of that kind, such as the lot of a shop, and which of its pieces. */ id: number; i: number; kind: Fixture;
   /** Its frame: where its back left corner stands, and where a metre along it and a metre out from it go. */ ox: number; oy: number; oz: number; ax: number; az: number; bx: number; bz: number; glow: number;
   /** The space it takes, in the world. */ x0: number; y0: number; z0: number; x1: number; y1: number; z1: number;
 }
@@ -217,7 +217,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       // A small shop may have no clear wall: then it stands free, and as a last resort just inside the door, to one side.
       const spot = kit.against(w, d, h, 0.35, sides) ?? kit.against(w, d, h, 0, sides) ?? kit.middle(w, d, 0.25) ?? kit.frame('left', i * (w + 0.1), i ? kit.w - d : 0, w, d);
       const [ox, oz] = spot.at(0, 0), [ax, az] = spot.at(1, 0), [bx, bz] = spot.at(0, 1), [cx, cz] = spot.at(w, d);
-      breakables.push({ site: 'shop', id: l.id, i, kind, ox, oy: y, oz, ax: ax - ox, az: az - oz, bx: bx - ox, bz: bz - oz, glow: kit.glow, x0: Math.min(ox, cx), y0: y, z0: Math.min(oz, cz), x1: Math.max(ox, cx), y1: y + h, z1: Math.max(oz, cz) });
+      breakables.push({ biz: l.biz!, site: 'shop', id: l.id, i, kind, ox, oy: y, oz, ax: ax - ox, az: az - oz, bx: bx - ox, bz: bz - oz, glow: kit.glow, x0: Math.min(ox, cx), y0: y, z0: Math.min(oz, cz), x1: Math.max(ox, cx), y1: y + h, z1: Math.max(oz, cz) });
     });
   }
 

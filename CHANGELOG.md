@@ -8,6 +8,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Five ways to finish a gang: wipe them out, starve them, lock their leaders up with a sergeant's help, make their boss work for you, or turn one of their lieutenants.
 - Every boss has an opinion of you with the reasons listed, and can be scared of you. When you hit a gang, each of the others decides for themselves what to do about it.
 - A small gang you raised can be set on any one gang. A war already under way in an older save carries on under the new rules.
+- The equipment you can smash in shops has its own look for each kind: drinks coolers, display cases with the shop's goods, a copier, coffee machine, washers, barber and tattoo chairs, a treadmill and the garage machines. Cracks show on each of them.
 - Bagging and jarring weed by hand take quicker reflexes: the buds speed up much faster while you hold the button, so let go early and tap the last ones in. Bags now take a few big buds each. You get the same goods for the same work, and crew results are unchanged.
 - Test tour: the bagging check is updated, and there is a new one for jarring.
 - People's clothes: cloth folds are drawn a new way, to get rid of the thin lines over them. Vests, sleeves, tank tops, collars and cuffs fit better, long hair hangs as one piece, and motorcycle riders wear full-face helmets.
