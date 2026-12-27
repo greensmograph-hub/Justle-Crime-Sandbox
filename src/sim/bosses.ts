@@ -10,7 +10,7 @@ import { onDeed, warNow } from './war';
  * What each gang's boss makes of the player: an opinion with its reasons, how scared they are, and the move they make when the
  * player goes after somebody. Every boss decides for themselves, in character. They don't gang up as a matter of course.
  */
-export type Deed = 'killed' | 'killedBoss' | 'shop' | 'robbed' | 'police' | 'broke' | 'faithless' | 'kept' | 'stoodUp' | 'truce' | 'gift' | 'enemy' | 'noise' | 'spurned' | 'plotted';
+export type Deed = 'killed' | 'killedBoss' | 'shop' | 'robbed' | 'police' | 'broke' | 'faithless' | 'kept' | 'stoodUp' | 'truce' | 'gift' | 'enemy' | 'noise' | 'spurned' | 'plotted' | 'sent';
 /** `n`: what one is worth, `most`: the furthest they add up to. */
 export const DEEDS: Record<Deed, { n: number; most: number; why: string }> = {
   killed: { n: -12, most: -36, why: 'You killed one of theirs' }, killedBoss: { n: -40, most: -60, why: 'You killed their old boss' },
@@ -18,10 +18,11 @@ export const DEEDS: Record<Deed, { n: number; most: number; why: string }> = {
   broke: { n: -30, most: -60, why: 'You broke your word to them' }, faithless: { n: -10, most: -30, why: 'You don\'t keep your word' }, stoodUp: { n: -10, most: -20, why: 'You stood them up' },
   kept: { n: 15, most: 30, why: 'You kept a deal with them' }, truce: { n: 6, most: 18, why: 'You paid your respects in cash' }, gift: { n: 6, most: 18, why: 'You sent something ahead' },
   enemy: { n: 12, most: 36, why: 'You hurt a gang they hate' }, noise: { n: -4, most: -20, why: 'You are making noise in their city' }, spurned: { n: -12, most: -24, why: 'They asked you to make peace, and you didn\'t' },
+  sent: { n: -20, most: -30, why: 'You sent people after them' },
   plotted: { n: -30, most: -45, why: 'You turned one of theirs against them' },
 };
 /** The deeds that are a blow to the gang they are done to. */
-const BLOWS: Deed[] = ['killed', 'killedBoss', 'shop', 'robbed', 'police', 'plotted'];
+const BLOWS: Deed[] = ['killed', 'killedBoss', 'shop', 'robbed', 'police', 'plotted', 'sent'];
 export type Move = 'out' | 'profit' | 'back' | 'broker' | 'arm' | 'both' | 'strike';
 export const BOSS = {
   /** A boss this scared keeps quiet, however much they hate the player. */ scared: 60,

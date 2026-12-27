@@ -20,7 +20,7 @@ import { workRows } from './rough';
 import { answers, called, riseOf } from '../sim/rise';
 import { bossRows, warRows } from './war';
 import { takeOver, proud } from '../sim/ways';
-import { opinion, opinionWord } from '../sim/bosses';
+import { opinion, opinionWord, vassal } from '../sim/bosses';
 import { backedRows, coldView, crewChips, crewTable, crewTone, helpRows } from './rise';
 import { hangoutRows } from './hangouts';
 import { jobOf, laidUp } from '../sim/rough';
@@ -35,7 +35,7 @@ const markYard = (g: Game, lot: number) => { const q = yardBy(g.city, lot); g.wa
 const markTalk = (g: Game) => { const t = g.sim.state.x.rivals.talk; if (t) g.waypoint = { x: t.x, z: t.z, label: `Sit-down ${venueName(g.sim, t)}` }; };
 /** In a word, how a gang stands with the player. */
 export function stance(sim: Sim, o: Outfit) {
-  const h = sim.state.hostility[o.gang]; if (o.gone) return o.looted ? 'finished' : 'nobody left'; if (o.war) return 'at war with you';
+  const h = sim.state.hostility[o.gang]; if (o.gone) return o.looted ? 'finished' : 'nobody left'; if (vassal(sim, o.gang)) return 'works for you'; if (o.war) return 'at war with you';
   return dealWith(sim, o.gang, 'pact') ? 'on your side' : dealWith(sim, o.gang, 'peace') ? 'at peace with you' : h > 60 ? 'out for you' : h > 35 ? 'on edge' : 'relaxed';
 }
 const against = (sim: Sim, t: { kind: Term['kind']; against: Gang | 0 }) => (t.against ? `${DEALS[t.kind].label} against the ${sim.factionName(t.against)}` : DEALS[t.kind].label);

@@ -5,7 +5,7 @@ import { GANGS, type Gang } from './data';
 import type { Feature } from './features';
 import { JOBS, crowned, fileOf, fullName, known, scattered } from './nemesis';
 import { officers, paidOff, rankName } from './precinct';
-import { askTalk, bossOf, low, memberBy, outfitOf, person, posts, shopsOf, startWar, the, type Member, type Outfit } from './rivals';
+import { askTalk, bossOf, low, memberBy, outfitOf, person, posts, shopsOf, startWar, starving, the, type Member, type Outfit } from './rivals';
 import type { Result, Sim } from './sim';
 import { fallen } from './war';
 
@@ -15,7 +15,7 @@ import { fallen } from './war';
  */
 export type Way = 'wiped' | 'starved' | 'locked' | 'taken' | 'turned';
 export const WAYS = {
-  /** Mornings with no shop and no corner before the rest of them drift away. */ starve: 3,
+  /** Mornings with no shop before the rest of them drift away. */ starve: 3,
   /** What one favor from a paid sergeant adds to a case, a tip to police, and a raid. It takes 100. */ favor: 25, tip: 35, raid: 20,
   /** A gang is beaten down with this few shops or people, and folds if its boss is this scared. */ shops: 1, people: 2, fold: 45,
   /** What a lieutenant wants for each of their levels, and days until they move. */ price: 600, plot: 3,
@@ -111,9 +111,9 @@ function day(sim: Sim) {
     const o = outfitOf(sim, g), m = mindOf(sim, g); if (o.gone) continue;
     if (m.works) { const n = Math.min(sim.state.gangCash[g], shopsOf(sim, g).length * WAYS.tribute); sim.state.gangCash[g] -= n; sim.state.dirty += n; if (n) sim.bump('earned', n); continue; }
     // Starving: only a gang the player has gone after, so the city doesn't empty on its own.
-    if (Object.keys(m.blows).length && !shopsOf(sim, g).length && !sim.corners(g)) {
+    if (starving(sim, g)) {
       if (++m.starved >= WAYS.starve) finishOff(sim, o, 'starved');
-      else if (m.starved === 1) say(sim, `${the(sim, g)} have nothing left to sell from. Keep it that way and they break up`, 'good');
+      else if (m.starved === 1) say(sim, `${the(sim, g)} have no shop left to sell from. Keep it that way and they break up`, 'good');
     } else m.starved = 0;
   }
 }

@@ -1,6 +1,6 @@
 import { clamp, dist2 } from '../core/rng';
 import { money } from '../core/money';
-import { mindOf, vassal, type Deed } from './bosses';
+import { mindOf, remember, vassal, type Deed } from './bosses';
 import { CORNERS, pitchAt } from './corners';
 import { fought } from './crew';
 import { GANGS, RIVALS, type Gang } from './data';
@@ -112,7 +112,7 @@ export function sendCrew(sim: Sim, g: Gang): Result {
   const f = forces(sim)[0], o = outfitOf(sim, g); if (!f) return no('Only a small gang you raised can take on a gang.'); if (o.gone || vassal(sim, g)) return no('There is nobody to go after.');
   if (dealWith(sim, g, 'peace') || dealWith(sim, g, 'pact') || dealWith(sim, g, 'turf')) return no('You have a deal with them.'); if (aftermath(sim)) return no('This city has had its war.');
   const w = begin(sim, `${cap(called(sim, f.c))} are going after ${low(sim, g)}`)!; callOff(sim);
-  w.crew = f.c.corner; w.target = g; f.r.war = true; f.r.trouble = null; f.r.offer = null; startWar(sim, g, `${the(sim, g)} are coming for you and ${called(sim, f.c)}`);
+  w.crew = f.c.corner; w.target = g; f.r.war = true; f.r.trouble = null; f.r.offer = null; startWar(sim, g, `${the(sim, g)} are coming for you and ${called(sim, f.c)}`); remember(sim, g, 'sent');
   flashpoint(sim, w); return ok(`${cap(called(sim, f.c))} go after ${low(sim, g)}.`);
 }
 export function callOff(sim: Sim): Result {

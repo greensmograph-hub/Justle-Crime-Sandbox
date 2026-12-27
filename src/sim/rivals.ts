@@ -84,6 +84,8 @@ export const stashAt = (sim: Sim, place: number) => of(sim).crews.find(c => c.st
 /** A gang's or a crew's hideout, one of the smugglers' rooms, or a council office: nobody else gets to use those, and they are not for sale. */
 export const isHideout = (sim: Sim, place: number) => !!lairAt(sim, place) || hangoutAt(sim, place) !== null || !!stashAt(sim, place) || roomAt(sim, place) !== null || officeAt(sim, place) !== null || wholesaleAt(sim, place) >= 0;
 export const dealWith = (sim: Sim, g: Gang, kind: Deal) => outfitOf(sim, g).treaties.find(t => t.kind === kind && t.until > sim.now());
+/** A gang the player has struck that has no shop left. */
+export const starving = (sim: Sim, g: Gang) => !shopsOf(sim, g).length && Object.keys(mindOf(sim, g).blows).length > 0;
 /** A treaty that says no violence, or a gang that works for the player. */
 export const atPeace = (sim: Sim, g: Gang) => vassal(sim, g) || !!(dealWith(sim, g, 'peace') ?? dealWith(sim, g, 'pact'));
 /** Where somebody in a gang is right now: a shop, the safehouse, a sit-down or a cell. */
@@ -336,7 +338,8 @@ export function emptyStash(sim: Sim, c: CornerCrew): { cash: number; goods: { it
 /** How hard the gangs push, as chosen for this game. */
 const pushOf = (sim: Sim) => MOOD[sim.options.rivals].push;
 function grow(sim: Sim, o: Outfit) {
-  if (vassal(sim, o.gang)) return;
+  // A gang the player has struck and left with no shop can't simply open another, or take one: that is how it is starved.
+  if (vassal(sim, o.gang) || starving(sim, o.gang)) return;
   const s = sim.state, g = o.gang, r = of(sim), { rng } = sim, turf = new Set(sim.city.corners.filter(c => sim.control(c.id) === g).map(c => c.id));
   for (const b of shopsOf(sim, g)) turf.add(sim.lot(b).corner);
   if (s.gangCash[g] > RIVALS.growCost && rng.chance(RIVALS.grow * pushOf(sim))) {

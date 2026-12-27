@@ -37,7 +37,7 @@ function wayList(g: Game, G: Gang): Row[] {
   const { sim } = g, o = outfitOf(sim, G), m = mindOf(sim, G), shops = shopsOf(sim, G).length, cash = sim.state.dirty, c = contact(sim), why = proud(sim, G), crew = forces(sim)[0], out = pushing(sim);
   const rows: Row[] = [
     { p: `Wipe them out: put down all ${o.members.length} of them, then empty their safehouse.` },
-    { p: `Starve them: leave them no shop and no corner for ${WAYS.starve} mornings. They have ${shops} ${shops === 1 ? 'shop' : 'shops'} and ${sim.corners(G)} corners.` },
+    { p: `Starve them: take every shop they have and they break up after ${WAYS.starve} mornings. They have ${shops} ${shops === 1 ? 'shop' : 'shops'}.` },
     { p: `Lock up their leaders: a case of 100, built by a sergeant you pay. A police tip and a police raid add to it too.` },
     { meters: [{ label: 'The case', n: m.file, of: 100, value: `${m.file} / 100`, tone: m.file >= 60 ? 'cash' : 'goal' }] },
     { label: 'Have a sergeant add to the case', note: c ? (m.filed === sim.state.day ? 'Once a day' : `Costs a favor. +${WAYS.favor}`) : 'You need a sergeant on your payroll who owes you a favor', off: !c || m.filed === sim.state.day, run: () => buildCase(sim, G) },

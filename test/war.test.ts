@@ -10,7 +10,7 @@ import { Sim } from '../src/sim/sim';
 import { WAR, aftermath, buyOff, buyoffPrice, callOff, curfew, daysLeft, flashWon, forces, odds, parley, buyGuns, sendCrew, sendMen, standing, warNow, warrantComing, windowOpen } from '../src/sim/war';
 import { WAYS, approachable, beaten, buildCase, finished, proud, takeOver, turnLieutenant } from '../src/sim/ways';
 import { fileOf } from '../src/sim/nemesis';
-import { rivalsScreen } from '../src/ui/rivals';
+import { rivalsScreen, stance } from '../src/ui/rivals';
 import { bossRows, warRows } from '../src/ui/war';
 import { lotPoint } from '../src/world/city';
 import { street, put } from './street';
@@ -75,7 +75,7 @@ describe('the five ways to finish a gang', () => {
     emptyLair(s, o); expect(finished(s, 1)).toBe(true); expect(standing(s)).not.toContain(1);
   });
   it('starves a gang the player went after, and leaves the others be', () => {
-    const s = new Sim(7); s.signOver(shopsOf(s, 1)[0], 'front'); for (const g of [1, 2] as Gang[]) { for (const b of shopsOf(s, g)) { b.faction = -1; b.status = 'free'; } for (const v of s.state.influence) v[g] = 0; }
+    const s = new Sim(7); s.signOver(shopsOf(s, 1)[0], 'front'); for (const g of [1, 2] as Gang[]) { for (const b of shopsOf(s, g)) { b.faction = -1; b.status = 'free'; } }
     for (let i = 0; i < WAYS.starve + 1; i++) day(s); expect(finished(s, 1)).toBe(true); expect(finished(s, 2)).toBe(false);
   });
   it('locks their leaders up with a sergeant’s help', () => {
@@ -90,7 +90,7 @@ describe('the five ways to finish a gang', () => {
   it('takes them over across the table, once they are beaten down and scared', () => {
     const s = new Sim(7); expect(proud(s, 1)).toContain('Beat them down'); beatDown(s, 1); expect(proud(s, 1)).toBeNull();
     expect(takeOver(s, 1).ok).toBe(false); expect(askTalk(s, 1).ok).toBe(true); expect(takeOver(s, 1).ok).toBe(true);
-    expect(vassal(s, 1)).toBe(true); expect(atPeace(s, 1)).toBe(true); expect(standing(s)).not.toContain(1);
+    expect(vassal(s, 1)).toBe(true); expect(stance(s, outfitOf(s, 1))).toBe('works for you'); expect(atPeace(s, 1)).toBe(true); expect(standing(s)).not.toContain(1);
     const cash = s.state.dirty, their = shopsOf(s, 1).length; s.state.gangCash[1] = 5000; s.state.day++; s.advance(30); if (their) expect(s.state.dirty).toBeGreaterThan(cash - 200);
     crossed(s, 1, 4); expect(vassal(s, 1)).toBe(false); expect(outfitOf(s, 1).war).toBeGreaterThan(0);
   });
