@@ -13,7 +13,7 @@ import { knownGang } from '../sim/unlocks';
 import { lotPoint } from '../world/city';
 import type { Screen } from './features';
 import { meetingRows } from './meeting';
-import { meetingNow } from '../sim/meeting';
+import { MEET, meetingNow } from '../sim/meeting';
 import type { Row } from './panel';
 import { sideTone } from './tone';
 import { wayRows } from './endings';
@@ -140,7 +140,7 @@ function after(g: Game): Row[] {
 export const warRows = (g: Game): Row[] => (warNow(g.sim) ? running(g) : aftermath(g.sim) ? after(g) : []);
 export const warScreen: Screen = {
   hud(g) {
-    const w = warNow(g.sim), m = meetingNow(g.sim); if (w) return [{ text: `The city: ${GANGS.length - standing(g.sim).length} of ${GANGS.length} bosses dealt with`, tone: 'bad' }, ...(m && m.day <= g.sim.state.day ? [{ text: 'The bosses meet tonight', tone: 'bad' as const }] : [])];
+    const w = warNow(g.sim), m = meetingNow(g.sim); if (w) return [{ text: `The city: ${GANGS.length - standing(g.sim).length} of ${GANGS.length} bosses dealt with`, tone: 'bad' }, ...(m && m.day <= g.sim.state.day ? [{ text: `The bosses meet tonight, from ${MEET.from - 12} PM`, tone: 'bad' as const }] : [])];
     if (!windowOpen(g.sim) || g.sim.state.x.feds.indicted) return [];
     return [warrantComing(g.sim) ? { text: `Federal warrant in ${inDays(g.sim)}`, tone: 'bad' } : { text: `Warrant held off, ${inDays(g.sim)} to go`, tone: 'cash' }];
   },

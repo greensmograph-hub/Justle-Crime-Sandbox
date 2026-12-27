@@ -10,7 +10,7 @@ import { Sim } from '../src/sim/sim';
 import { WAR, aftermath, begin, buyOff, buyoffPrice, callOff, curfew, daysLeft, flashWon, forces, odds, parley, buyGuns, sendCrew, sendMen, standing, warNow, warrantComing, windowOpen } from '../src/sim/war';
 import { WAYS, approachable, beaten, buildCase, finished, proud, takeOver, turnLieutenant } from '../src/sim/ways';
 import { fileOf } from '../src/sim/nemesis';
-import { MEET, bribe, bribePrice, callFavor, callOut, canStrike, carries, head, lean, massacre, meetingNow, motions, propose, sit, threaten, voters, vote, walkOut, type Motion } from '../src/sim/meeting';
+import { MEET, halls, bribe, bribePrice, callFavor, callOut, canStrike, carries, head, lean, massacre, meetingNow, motions, propose, sit, threaten, voters, vote, walkOut, type Motion } from '../src/sim/meeting';
 import { PACT, allianceNow, needed, out, strength } from '../src/sim/alliance';
 import { addHelper, helpersFor, slipOdds, turnOdds } from '../src/sim/ways';
 import { askAbout, askStayOut, expose, holdOf, holdOver, holding, pullFile, quiet, secretOf } from '../src/sim/leverage';
@@ -274,8 +274,12 @@ describe('slow schemes', () => {
 });
 
 describe('the bosses’ meeting', () => {
-  function table(motion: Motion = 'truce') { const { s } = ready(); begin(s, 'test'); s.state.x.meeting.now = { motion, on: 0, day: s.state.day + 3, pledged: [], silenced: [], seated: false, backed: 0, trap: 0 }; s.state.dirty = 9e5; return s; }
-  const today = (s: Sim) => { s.state.x.meeting.now!.day = s.state.day; };
+  it('has big rooms to be held in, and opens in the evening', () => {
+    for (const seed of [3, 7, 11, 19]) expect(halls(new Sim(seed)).length).toBeGreaterThan(3);
+    const s = new Sim(7); s.state.x.meeting.now = { motion: 'truce', on: 0, day: s.state.day, place: 1, x: 0, z: 0, pledged: [], silenced: [], seated: false, backed: 0, trap: 0 }; s.state.hour = 12; expect(sit(s).ok).toBe(false); s.state.hour = 20; expect(sit(s).ok).toBe(true);
+  });
+  function table(motion: Motion = 'truce') { const { s } = ready(); begin(s, 'test'); s.state.x.meeting.now = { motion, on: 0, day: s.state.day + 3, place: 1, x: 0, z: 0, pledged: [], silenced: [], seated: false, backed: 0, trap: 0 }; s.state.dirty = 9e5; return s; }
+  const today = (s: Sim) => { s.state.x.meeting.now!.day = s.state.day; s.state.hour = 21; };
   it('is only called once a war has been on a while, with days of notice', () => {
     let called = 0;
     for (const seed of [3, 7, 11, 19]) {
@@ -297,7 +301,7 @@ describe('the bosses’ meeting', () => {
   });
   it('gives a seat, and then the player chooses what is put to them', () => {
     const s = table('seat'); expect(motions(s)).toHaveLength(0); for (const g of GANGS) { holdOf(s, g).favors = 1; callFavor(s, g); } today(s); sit(s); vote(s); expect(s.state.x.meeting.standing).toBe(1);
-    s.state.x.meeting.now = { motion: 'truce', on: 0, day: s.state.day, pledged: [], silenced: [], seated: false, backed: 0, trap: 0 };
+    s.state.x.meeting.now = { motion: 'truce', on: 0, day: s.state.day, place: 1, x: 0, z: 0, pledged: [], silenced: [], seated: false, backed: 0, trap: 0 };
     expect(propose(s, 'hit', 1).ok).toBe(true); for (const g of GANGS) if (g !== 1) { holdOf(s, g).favors = 1; callFavor(s, g); } vote(s);
     const before = opinion(s, 2).total; remember(s, 1, 'shop'); expect(opinion(s, 2).total).toBe(before);
   });
@@ -306,8 +310,8 @@ describe('the bosses’ meeting', () => {
     expect(meetingNow(s)).toBeNull(); expect(GANGS.filter(g => outfitOf(s, g).war).length).toBeGreaterThan(1);
   });
   it('can be a trap, or a massacre', () => {
-    const a = table(); a.state.x.meeting.now!.trap = 2; today(a); expect(sit(a).ok).toBe(false); expect(a.state.health).toBeLessThan(100); expect(outfitOf(a, 2).war).toBeGreaterThan(0); expect(meetingNow(a)).toBeNull();
-    const c = new Sim(7); c.state.x.meeting.now = { motion: 'truce', on: 0, day: c.state.day, pledged: [], silenced: [], seated: false, backed: 0, trap: 0 }; sit(c); expect(massacre(c).ok).toBe(false);
+    const a = table(); a.state.x.meeting.now!.trap = 2; today(a); expect(sit(a).ok).toBe(false); expect(outfitOf(a, 2).war).toBeGreaterThan(0); expect(meetingNow(a)).toBeNull();
+    const c = new Sim(7); c.state.hour = 21; c.state.x.meeting.now = { motion: 'truce', on: 0, day: c.state.day, place: 1, x: 0, z: 0, pledged: [], silenced: [], seated: false, backed: 0, trap: 0 }; sit(c); expect(massacre(c).ok).toBe(false);
     const b = table(), bosses = GANGS.map(g => bossOf(outfitOf(b, g))!.who); today(b); sit(b); expect(canStrike(b)).toBe(true); expect(massacre(b).ok).toBe(true);
     for (const g of GANGS) expect(bossOf(outfitOf(b, g))?.who).not.toBe(bosses[g - 1]); expect(b.state.heat[0]).toBe(100); expect(meetingNow(b)).toBeNull();
   });

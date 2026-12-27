@@ -6,12 +6,16 @@ import type { Feature } from './features';
 import { expose, holdOf, holding, secretOf } from './leverage';
 import { allianceNow } from './alliance';
 import { backed } from './rise';
-import { bossOf, fell, fighting, low, outfitOf, person, seal, startWar, the, type Temper } from './rivals';
+import { lotOf, lotPoint } from '../world/city';
+import { placeLevel, planOf } from '../world/interior';
+import { fieldOffice } from './feds';
+import { bossOf, fell, fighting, isHideout, low, outfitOf, person, seal, startWar, the, type Temper } from './rivals';
 import type { Result, Sim } from './sim';
 import { warNow } from './war';
 
 /**
  * The bosses' meeting. It is called rarely, over something that concerns everybody, with a few days' notice to work on them.
+ * It is held in the evening in one of the big rooms in town: the table itself is set up by src/game/meeting.ts.
  * Each boss votes for their own reasons. It is how the city can be won without finishing anybody off, and it can also be a trap.
  */
 export type Motion = 'seat' | 'head' | 'truce' | 'corners' | 'supply' | 'hit' | 'you';
@@ -20,11 +24,12 @@ export const MEET = {
   /** Daily odds of one being called once there is something to talk about, and the heat that counts as something. */ odds: 0.25, heat: 40, rise: 40,
   /** What a boss wants to vote the player's way, before temper, and the fear at which a threat works. */ bribe: 2000, scare: 45,
   /** How long what is agreed lasts, and what each boss in on the shared order is worth to the player a day. */ lasts: 10, share: 150,
-  /** The health a trap takes, and what each guard or muscle of the player's crew saves of it. */ trap: 80, saved: 12,
+  /** The hour the table is open from, and how wide and long a room has to be to hold it. */ from: 20, wide: 8, long: 9,
 };
 const BRIBE: Record<Temper, number> = { greedy: 0.6, careful: 1, hothead: 1.3, proud: 2 };
 export interface Meeting {
   motion: Motion; /** Whom a `hit` is about, or 0. */ on: Gang | 0; day: number;
+  /** The room it is held in, by place number, and the building's front, to find it by. */ place: number; x: number; z: number;
   /** Bosses whose vote the player already has, and those whose vote no longer counts. */ pledged: Gang[]; silenced: Gang[];
   /** The player is at the table. */ seated: boolean; backed: Gang | 0; /** A boss means to have the player killed there, or 0. */ trap: Gang | 0;
 }
@@ -98,16 +103,49 @@ export function threaten(sim: Sim, g: Gang): Result {
 }
 
 // ---------- at the table ----------
-export const canSit = (sim: Sim) => !!of(sim).now && sim.state.day >= of(sim).now!.day;
-const armed = (sim: Sim) => sim.crew().filter(p => p.crew === 'guard').length + Math.floor(backed(sim).filter(q => !q.c.hustle && q.r.standing === 'with').reduce((n, q) => n + q.r.shape.muscle, 0) / 20);
+export const canSit = (sim: Sim) => !!of(sim).now && sim.state.day === of(sim).now!.day && sim.state.hour >= MEET.from;
+/** How many people with guns the player can bring: guards, and one for every 20 of a backed crew's muscle. */
+export const armed = (sim: Sim) => sim.crew().filter(p => p.crew === 'guard').length + Math.floor(backed(sim).filter(q => !q.c.hustle && q.r.standing === 'with').reduce((n, q) => n + q.r.shape.muscle, 0) / 20);
 export function sit(sim: Sim): Result {
-  const m = of(sim).now; if (!m || !canSit(sim)) return no('It is not the day yet.'); if (m.seated) return no('You are at the table.');
+  const m = of(sim).now; if (!m || !canSit(sim)) return no(`They sit down on the night, from ${MEET.from - 12} PM.`); if (m.seated) return no('You are at the table.');
   m.seated = true;
   if (!m.trap) return ok('Everybody is here. Nobody takes their coat off.');
-  const g = m.trap, hurt = Math.max(0, MEET.trap - armed(sim) * MEET.saved); of(sim).now = null; of(sim).next = sim.state.day + MEET.apart;
-  sim.state.health = Math.max(1, sim.state.health - hurt); remember(sim, g, 'noise'); startWar(sim, g, `It was a set-up. ${bossName(sim, g)} had guns waiting under the table`);
-  return no(hurt ? 'It was a trap. You get out bleeding.' : 'It was a trap, and your people were ready for it.');
+  // The shooting itself happens in the room.
+  const g = m.trap; of(sim).now = null; of(sim).next = sim.state.day + MEET.apart;
+  remember(sim, g, 'noise'); startWar(sim, g, `It was a set-up. ${bossName(sim, g)} had guns waiting at the table`);
+  return no('It\'s a setup!');
 }
+/** Somebody started something at the table: it is over, and nobody who came forgives it. */
+export function broken(sim: Sim): void {
+  const t = of(sim); if (!t.now) return; t.now = null; t.next = sim.state.day + MEET.apart;
+  for (const g of table(sim)) if (!vassal(sim, g)) startWar(sim, g, `The meeting ended in blood. ${the(sim, g)} blame you`);
+}
+
+// ---------- where ----------
+export interface Hall { place: number; x: number; z: number }
+/** Warehouses and cellar clubs with room for a long table, that are neither the player's nor anybody's home. */
+export function halls(sim: Sim): Hall[] {
+  const { city } = sim, office = fieldOffice(sim), out: Hall[] = [];
+  for (const l of city.lots) {
+    if (!l.id || l.id === city.home || l.slant || l.mark || sim.bizAt(l.id)?.faction === 0) continue;
+    const at = lotPoint(l, 0);
+    for (const level of planOf(city, l.id).levels) for (const r of level.rooms) {
+      if ((r.kind !== 'warehouse' && r.kind !== 'club') || r.place < 0 || r.place === office || isHideout(sim, r.place) || placeLevel(city, r.place) !== level.n) continue;
+      const a = r.u1 - r.u0, b = r.v1 - r.v0; if (Math.min(a, b) < MEET.wide || Math.max(a, b) < MEET.long || out.some(q => q.place === r.place)) continue;
+      out.push({ place: r.place, ...at });
+    }
+  }
+  return out;
+}
+/** The room picked turned out to be too full. Somewhere else, the same night. */
+export function moveMeeting(sim: Sim): { x: number; z: number; label: string } | null {
+  const m = of(sim).now; if (!m) return null; const rooms = halls(sim).filter(q => q.place !== m.place); if (!rooms.length) return null;
+  // Each try is another room, so it can't go back and forth between two full ones.
+  Object.assign(m, rooms[(rooms.findIndex(q => q.place > m.place) + rooms.length) % rooms.length]);
+  say(sim, `They moved the meeting. It is at ${venue(sim)} now`); return { x: m.x, z: m.z, label: 'The bosses\' meeting' };
+}
+/** Where it is, in words. */
+export const venue = (sim: Sim) => { const m = of(sim).now!; return `${sim.lotName(lotOf(m.place))}, ${sim.directions(lotOf(m.place))}`; };
 /** Side with one boss in front of the others. Their vote is yours, and anyone feuding with them takes note. */
 export function back_(sim: Sim, g: Gang): Result {
   const m = of(sim).now; if (!m?.seated || m.backed) return no(m?.backed ? 'You have already picked a side.' : 'You are not at the table.');
@@ -176,9 +214,9 @@ function cause(sim: Sim): { motion: Motion; on: Gang | 0; why: string } | null {
 export function call(sim: Sim, motion: Motion, on: Gang | 0, why: string, rng: Rng) {
   // Somebody who hates the player, and isn't scared or held, may mean to end it at the table.
   const sore = table(sim).find(g => !vassal(sim, g) && !holding(sim, g) && opinion(sim, g).total <= -50 && fear(sim, g) < MEET.scare && (outfitOf(sim, g).temper === 'hothead' || !!allianceNow(sim)?.members.includes(g)));
-  const trap = sore && rng.chance(0.4) ? sore : 0;
-  of(sim).now = { motion, on, day: sim.state.day + MEET.notice, pledged: [], silenced: [], seated: false, backed: 0, trap };
-  say(sim, `The bosses meet in ${MEET.notice} days. ${why}`, motion === 'you' ? 'bad' : 'info');
+  const trap = sore && rng.chance(0.4) ? sore : 0, rooms = halls(sim); if (!rooms.length) return;
+  of(sim).now = { motion, on, day: sim.state.day + MEET.notice, ...rng.pick(rooms), pledged: [], silenced: [], seated: false, backed: 0, trap };
+  say(sim, `The bosses meet in ${MEET.notice} days, at ${venue(sim)}. ${why}`, motion === 'you' ? 'bad' : 'info');
   if (trap && rng.chance(0.6)) say(sim, `Your people don't like it. ${bossName(sim, trap)} has been asking who you will bring`, 'bad');
 }
 function day(sim: Sim) {

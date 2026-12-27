@@ -10,7 +10,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Bosses can owe you a favor, spent once: have them stay out, back you, end a war, or tell you another boss's secret. A secret held over a boss keeps them from moving against you until it gets out.
 - Unhappy bosses can quietly team up against you, never all of them. You hear of it, and you can break it up before they move.
 - Turning a lieutenant takes five days, and you can bring in help that makes it likelier to work and likelier to get out.
-- The bosses can call a meeting. Work on their votes beforehand, take your seat, and you can end up heading the table without killing anybody. It can also be a trap.
+- The bosses can call a meeting. Work on their votes beforehand, then go to the warehouse or club and sit down at the long table with them. You can end up heading the table without killing anybody. It can also be a trap, and shooting in that room starts a war with every gang.
 - A small gang you raised can be set on any one gang. A war already under way in an older save carries on under the new rules.
 - A block on Brick now runs down further. Streets near it are walled off with concrete barriers, and shops pull down roll-up gates, more of both as more Brick sells. Traffic, taxis, vans and your route line go round. Shops you own, know or have a job with stay open, and each closed street leaves a gap you can squeeze out through.
 - A block on vapes has more of a party: salsa, Charleston and twist dancing, people on milk crates and folding chairs round a boombox, cards and drinks behind the buildings, food trucks at the kerb, and after dark a DJ with a crowd in the biggest open space.
