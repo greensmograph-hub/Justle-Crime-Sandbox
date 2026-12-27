@@ -125,27 +125,6 @@ export class Fill extends Job {
   }
 }
 
-/** Folds clay in time: press as each ring closes on it. The beat speeds up. */
-export class Knead extends Job {
-  readonly beats: number[] = []; readonly marks: (number | null)[] = []; time = 0; stray = 0; readonly room: number; static readonly COUNT = 14;
-  constructor(hand = 1, random: () => number = Math.random) {
-    super(hand, random); this.room = 0.13 * (0.5 + hand / 2); let t = 1.6;
-    // Now and then a beat is held back, so counting alone is not enough.
-    for (let i = 0; i < Knead.COUNT; i++) { this.beats.push(t); this.marks.push(null); t += (1 - 0.028 * i) * (i > 2 && random() < 0.25 ? 1.5 : 1); }
-  }
-  get folds() { return this.marks.filter(m => m !== null && m > 0).length; }
-  protected tap(down: boolean) {
-    if (!down) return;
-    const i = this.beats.findIndex((b, k) => this.marks[k] === null && Math.abs(b - this.time) <= this.room * 1.5);
-    if (i < 0) { this.stray++; this.sounds.push('slip'); return; }
-    this.marks[i] = clamp(1.5 - Math.abs(this.beats[i] - this.time) / this.room); this.sounds.push(this.marks[i]! > 0.5 ? 'hit' : 'drop');
-  }
-  protected run(dt: number) {
-    this.time += dt; this.beats.forEach((b, i) => { if (this.marks[i] === null && this.time > b + this.room * 1.5) this.marks[i] = 0; });
-    if (this.marks.every(m => m !== null)) this.finish(this.marks.reduce<number>((a, m) => a + m!, 0) / Knead.COUNT - this.stray * 0.06);
-  }
-}
-
 /** Draws a blade down the scored lines of a Brick, one after another. The scores wander, so the hand has to follow them. */
 export class Cut extends Job {
   static readonly CUTS = 4; static readonly TOP = 0.15; static readonly BOTTOM = 0.85; static readonly LIMIT = 28;
@@ -173,61 +152,6 @@ export class Cut extends Job {
     this.marks.push(clamp(this.good * 1.08)); this.sounds.push(this.marks[this.marks.length - 1] > 0.5 ? 'snap' : 'drop');
     this.deep = 0; this.good = 0; this.held = false; if (this.marks.length >= Cut.CUTS) this.end();
   }
-}
-
-type Cells = [number, number][];
-/** Clay chunks to pack, each of four squares, as [across, up]. */
-const CHUNKS: Cells[] = [[[0, 0], [1, 0], [2, 0], [3, 0]], [[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [1, 0], [2, 0], [1, 1]], [[0, 0], [1, 0], [2, 0], [0, 1]], [[0, 0], [1, 0], [2, 0], [2, 1]], [[0, 0], [1, 0], [1, 1], [2, 1]], [[1, 0], [2, 0], [0, 1], [1, 1]]];
-const settle = (c: Cells): Cells => { const x = Math.min(...c.map(p => p[0])), y = Math.min(...c.map(p => p[1])); return c.map(([a, b]) => [a - x, b - y] as [number, number]).sort((p, q) => p[1] - q[1] || p[0] - q[0]); };
-const turned = (c: Cells) => settle(c.map(([x, y]) => [y, -x]));
-/** Packs chunks into a mould from above. The set always fits exactly, in the order it comes. */
-export class Pack extends Job {
-  static readonly W = 6; static readonly H = 4;
-  /** Which chunk fills each square, from the bottom left, or -1. */ readonly mould: number[] = Array(Pack.W * Pack.H).fill(-1);
-  /** Chunks still to come, the first one in hand, and where each would fit. */ readonly queue: { cells: Cells; home: { cells: Cells; x: number } }[] = []; time = 0; readonly limit: number; wasted = 0; private n = 0;
-  constructor(hand = 1, random: () => number = Math.random) {
-    super(hand, random); this.limit = 45 * (0.5 + hand / 2);
-    for (let tries = 0; !this.queue.length && tries < 500; tries++) this.queue.push(...(this.cut() ?? []));
-  }
-  /** Cuts a full mould into chunks, in an order they can be dropped in. Null when a cut leaves gaps or chunks hook under each other. */
-  private cut() {
-    const { W, H } = Pack, grid = Array(W * H).fill(-1) as number[], parts: { cells: Cells; x: number; y: number }[] = [];
-    for (let at = 0; at < W * H; at++) {
-      if (grid[at] >= 0) continue; const x0 = at % W, y0 = Math.floor(at / W), fits: Cells[] = [];
-      for (const c of CHUNKS) { let t = settle(c); for (let r = 0; r < 4; r++) { const o = t[0][0]; if (t.every(([x, y]) => { const a = x0 + x - o, b = y0 + y; return a >= 0 && a < W && b < H && grid[b * W + a] < 0; })) fits.push(t); t = turned(t); } }
-      if (!fits.length) return null;
-      const t = fits[Math.floor(this.random() * fits.length)], o = t[0][0]; for (const [x, y] of t) grid[(y0 + y) * W + x0 + x - o] = parts.length; parts.push({ cells: t, x: x0 - o, y: y0 });
-    }
-    const left = new Set(parts.keys()), order: number[] = [];
-    while (left.size) {
-      const free = [...left].filter(i => parts[i].cells.every(([x, y]) => { for (let b = parts[i].y + y - 1; b >= 0; b--) { const o = grid[b * W + parts[i].x + x]; if (o !== i && left.has(o)) return false; } return true; }));
-      if (!free.length) return null; const i = free[Math.floor(this.random() * free.length)]; left.delete(i); order.push(i);
-    }
-    return order.map(i => { let cells = parts[i].cells; for (let r = Math.floor(this.random() * 4); r > 0; r--) cells = turned(cells); return { cells, home: { cells: parts[i].cells, x: parts[i].x } }; });
-  }
-  get wide() { return this.queue.length ? Math.max(...this.queue[0].cells.map(c => c[0])) + 1 : 1; }
-  get col() { return Math.min(Pack.W - this.wide, Math.floor(this.x * (Pack.W - this.wide + 1))); }
-  set col(c: number) { this.x = (clamp(c, 0, Pack.W - this.wide) + 0.5) / (Pack.W - this.wide + 1); }
-  get filled() { return this.mould.filter(v => v >= 0).length / this.mould.length; }
-  /** How high the chunk in hand would come to rest. */
-  get rest() {
-    let y = Pack.H; const free = (h: number) => this.queue[0].cells.every(([a, b]) => h + b >= Pack.H || this.mould[(h + b) * Pack.W + this.col + a] < 0);
-    while (y > 0 && free(y - 1)) y--; return y;
-  }
-  hit(code: string) {
-    if (this.done) return false;
-    if (code === 'KeyA' || code === 'ArrowLeft') this.col--; else if (code === 'KeyD' || code === 'ArrowRight') this.col++;
-    else if (code === 'KeyW' || code === 'KeyR' || code === 'ArrowUp') { const c = this.col; this.queue[0].cells = turned(this.queue[0].cells); this.col = c; this.sounds.push('tick'); } else return false;
-    return true;
-  }
-  protected tap(down: boolean) {
-    if (!down) return;
-    const { cells } = this.queue[0], y = this.rest, c = this.col;
-    // Whatever sticks out of the mould is sliced off and lost.
-    for (const [a, b] of cells) if (y + b < Pack.H) this.mould[(y + b) * Pack.W + c + a] = this.n; else this.wasted++;
-    this.n++; this.queue.shift(); this.sounds.push('drop'); this.x = 0.5; if (!this.queue.length) this.finish(this.filled);
-  }
-  protected run(dt: number) { this.time += dt; if (this.time >= this.limit) this.finish(this.filled); }
 }
 
 /** A crystal growing on one of the rods in the tank. `peak` is when it is at its best. */
@@ -374,11 +298,11 @@ export class Mist extends Job {
 const JOBS: Record<Task, (hand: number) => Job> = {
   mist: h => new Mist(h),
   sow: h => new Pour('soil', h), water: h => new Pour('water', h), trim: h => new Trim(h), heat: h => new Heat(h), fill: h => new Fill(false, h), weigh: h => new Fill(true, h),
-  knead: h => new Knead(h), cut: h => new Cut(h), pack: h => new Pack(h), harvest: h => new Harvest(h), load: h => new Load(h),
+  cut: h => new Cut(h), harvest: h => new Harvest(h), load: h => new Load(h),
   roll: h => new Roll(h), lay: h => new Lay(h),
 };
 export const newJob = (task: Task, hand: number): Job => JOBS[task](hand);
-const TITLE: Record<Task, string> = { sow: 'Planting', water: 'Watering', trim: 'Trimming', heat: 'Heat', fill: 'Filling', weigh: 'Jarring', knead: 'Folding', cut: 'Cutting', pack: 'Packing the mould', harvest: 'Harvesting crystals', load: 'Loading inhalers', mist: 'Spraying fertilizer', roll: 'Painting', lay: 'Laying' };
+const TITLE: Record<Task, string> = { sow: 'Planting', water: 'Watering', trim: 'Trimming', heat: 'Heat', fill: 'Filling', weigh: 'Jarring', cut: 'Cutting', harvest: 'Harvesting crystals', load: 'Loading inhalers', mist: 'Spraying fertilizer', roll: 'Painting', lay: 'Laying' };
 /** What the player is asked to do, by machine. */
-export const VERB: Partial<Record<FurnKind, string>> = { planter: 'Plant by hand', still: 'Watch the heat yourself', oven: 'Bake it yourself', vaper: 'Fill them by hand', bottler: 'Bottle by hand', bagger: 'Bag it by hand', dryer: 'Jar it by hand', kneader: 'Fold it by hand', cutting: 'Cut it yourself', kiln: 'Pack the mould yourself', trap: 'Harvest the crystals yourself', dome: 'Load the inhalers yourself' };
+export const VERB: Partial<Record<FurnKind, string>> = { planter: 'Plant by hand', still: 'Watch the heat yourself', oven: 'Bake it yourself', vaper: 'Fill them by hand', bottler: 'Bottle by hand', bagger: 'Bag it by hand', dryer: 'Jar it by hand', cutting: 'Cut it yourself', trap: 'Harvest the crystals yourself', dome: 'Load the inhalers yourself' };
 export const titleOf = (task: Task, kind: FurnKind) => (kind === 'planter' ? TITLE[task] : `${FURN[kind].name}: ${(kind === 'bagger' ? 'Bagging' : TITLE[task]).toLowerCase()}`);
