@@ -325,58 +325,528 @@ function drawSticker(g: Pen, kind: 'grade' | 'cash' | 'hot', x: number, y: numbe
   }
 }
 
-function paintBodyBase(g: Pen, w: number, h: number, d: FoodTruckDesign) {
-  g.fillStyle = css(d.body);
-  g.fillRect(0, 0, w, h);
-  // Two-tone lower band & trim stripe
-  g.fillStyle = css(d.trim);
-  g.fillRect(0, Math.round(h * 0.68), w, h - Math.round(h * 0.68));
-  g.fillStyle = css(d.accent);
-  g.fillRect(0, Math.round(h * 0.65), w, 3);
-  g.fillStyle = css(d.trim);
-  g.fillRect(0, 0, w, 4);
-  g.fillStyle = css(d.accent);
-  g.fillRect(0, 4, w, 2);
+function drawCheckers(g: Pen, x: number, y: number, w: number, h: number, s: number, colA: string, colB: string) {
+  for (let py = y; py < y + h; py += s) {
+    for (let px = x; px < x + w; px += s) {
+      g.fillStyle = ((Math.floor((px - x) / s) + Math.floor((py - y) / s)) % 2) ? colB : colA;
+      g.fillRect(px, py, Math.min(s, x + w - px), Math.min(s, y + h - py));
+    }
+  }
+}
+
+/** Crisp pixel saguaro cactus with arms and optional yellow desert blossom. */
+function drawCactus(g: Pen, cx: number, bottomY: number, scale: number, blossom = true) {
+  const u = Math.max(1, Math.round(scale));
+  const px = (dx: number, dy: number, w: number, h: number, col: string) => {
+    g.fillStyle = col;
+    g.fillRect(Math.round(cx + dx * u), Math.round(bottomY + dy * u), w * u, h * u);
+  };
+  // Dark outline / shadow behind trunk & arms
+  px(-2, -17, 5, 17, '#154421');
+  px(-6, -12, 4, 3, '#154421'); px(-6, -16, 3, 6, '#154421');
+  px(3, -10, 4, 3, '#154421'); px(4, -14, 3, 6, '#154421');
+  // Bright green fill
+  px(-1, -16, 3, 16, '#2e9e42');
+  px(0, -16, 1, 16, '#4cc45a');
+  // Left arm
+  px(-5, -11, 4, 2, '#2e9e42'); px(-5, -15, 2, 5, '#2e9e42');
+  px(-4, -15, 1, 4, '#4cc45a');
+  // Right arm
+  px(2, -9, 4, 2, '#2e9e42'); px(4, -13, 2, 5, '#2e9e42');
+  px(5, -13, 1, 4, '#4cc45a');
+  // Subtle ribs / needles
+  px(-1, -13, 1, 1, '#d8f4b8'); px(1, -8, 1, 1, '#d8f4b8'); px(-1, -4, 1, 1, '#d8f4b8');
+  if (blossom) {
+    px(-1, -18, 3, 2, '#ffd838');
+    px(0, -18, 1, 1, '#ff6830');
+  }
+}
+
+/** Papel-picado triangle pennant banner along top edge for El Gallo Tacos. */
+function drawPapelPicado(g: Pen, w: number, y: number, h: number) {
+  const cols = ['#26a844', '#f4cf38', '#e63028', '#ff92c2', '#38b6d8'];
+  g.fillStyle = '#241812';
+  g.fillRect(0, y, w, 1);
+  const sw = 10;
+  for (let i = 0; i * sw < w; i++) {
+    const x0 = i * sw;
+    g.fillStyle = cols[i % cols.length];
+    g.beginPath();
+    g.moveTo(x0, y + 1);
+    g.lineTo(x0 + sw, y + 1);
+    g.lineTo(x0 + sw / 2, y + h);
+    g.closePath();
+    g.fill();
+    g.fillStyle = 'rgba(0,0,0,0.22)';
+    g.fillRect(x0 + Math.floor(sw / 2), y + 3, 1, 2);
+  }
+}
+
+/** Large, expressive pixel-art cartoonish chicken mascot for Big Lou's Chicken. */
+function drawCartoonChicken(g: Pen, cx: number, cy: number, s: number, headOnly = false) {
+  const u = Math.max(1, Math.round(s));
+  const px = (dx: number, dy: number, w: number, h: number, col: string) => {
+    g.fillStyle = col;
+    g.fillRect(Math.round(cx + dx * u), Math.round(cy + dy * u), w * u, h * u);
+  };
+  const top = headOnly ? -11 : -13;
+  if (!headOnly) {
+    // Tight silhouette outline for tail, body, legs
+    px(-14, top + 9, 6, 3, '#1c1010');
+    px(-15, top + 12, 7, 3, '#1c1010');
+    px(-9, top + 10, 16, 13, '#1c1010');
+    px(-8, top + 9, 14, 15, '#1c1010');
+    // Flaring tail feathers on the left
+    px(-13, top + 10, 5, 2, '#f4eedc');
+    px(-14, top + 12, 5, 2, '#e8dcc0');
+    // Plump white body + shading + wing
+    px(-8, top + 10, 14, 13, '#fffaf0');
+    px(-7, top + 19, 12, 4, '#e0d6c2');
+    px(-5, top + 13, 8, 6, '#e8e0cf');
+    px(-4, top + 14, 7, 4, '#ffffff');
+    px(-6, top + 16, 4, 2, '#cfc4b0');
+    // Cartoon stick legs & orange feet
+    px(-4, top + 23, 2, 4, '#f0a61e'); px(-6, top + 26, 4, 2, '#f0a61e');
+    px(1, top + 23, 2, 4, '#f0a61e'); px(1, top + 26, 4, 2, '#f0a61e');
+  }
+  // Tight rounded outline for head & neck
+  px(-6, top + 2, 11, 10, '#1c1010');
+  px(-7, top + 4, 13, 8, '#1c1010');
+  px(-5, top + 1, 9, 12, '#1c1010');
+  // Head & neck
+  px(-5, top + 2, 9, 10, '#fffaf0');
+  px(-6, top + 5, 11, 7, '#fffaf0');
+  px(-5, top + 10, 9, 2, '#e4dac6');
+  // Big floppy red comb
+  px(-4, top - 2, 3, 4, '#d81e24');
+  px(-1, top - 4, 3, 6, '#ee282e');
+  px(2, top - 2, 3, 4, '#d81e24');
+  px(0, top - 3, 1, 2, '#ff6a64');
+  // Tiny tilted chef hat perched atop left of comb
+  px(-8, top - 5, 6, 4, '#1c1010');
+  px(-7, top - 4, 4, 3, '#ffffff');
+  px(-8, top - 6, 5, 2, '#ffffff');
+  px(-7, top - 2, 4, 1, '#e0d8c8');
+  // Wide goofy cartoon eyes
+  px(-2, top + 4, 3, 4, '#1c1010'); px(-1, top + 5, 2, 2, '#ffffff'); px(0, top + 5, 1, 2, '#1c1010');
+  px(2, top + 4, 3, 4, '#1c1010'); px(3, top + 5, 2, 2, '#ffffff'); px(3, top + 5, 1, 2, '#1c1010');
+  // Raised cocky brow
+  px(-3, top + 3, 4, 1, '#1c1010'); px(2, top + 3, 4, 1, '#1c1010');
+  // Big grinning yellow beak
+  px(4, top + 6, 6, 3, '#1c1010');
+  px(4, top + 7, 5, 2, '#ffd028');
+  px(4, top + 8, 4, 1, '#e69814');
+  px(5, top + 9, 3, 2, '#ffd028'); // open lower beak
+  // Wobbly red wattle
+  px(3, top + 10, 3, 4, '#d81e24');
+  px(4, top + 11, 1, 2, '#ff5c5c');
+}
+
+/** Sunburst rays radiating behind a focal mascot or burger. */
+function drawSunburst(g: Pen, cx: number, cy: number, r: number, rays: number, col: string) {
+  g.save();
+  g.fillStyle = col;
+  for (let i = 0; i < rays; i++) {
+    const a0 = (i / rays) * Math.PI * 2;
+    const a1 = a0 + Math.PI / rays;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.lineTo(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r);
+    g.lineTo(cx + Math.cos(a1) * r, cy + Math.sin(a1) * r);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+}
+
+/** Repeating geometric diamond tile band for Crescent Halal. */
+function drawDiamondBand(g: Pen, y: number, w: number, h: number) {
+  g.fillStyle = '#0d2e6e';
+  g.fillRect(0, y, w, h);
+  g.fillStyle = '#f5d238';
+  g.fillRect(0, y, w, 1);
+  g.fillRect(0, y + h - 1, w, 1);
+  const step = 12, mid = y + h / 2, r = h / 2 - 1.5;
+  for (let x = -step / 2; x < w + step; x += step) {
+    g.fillStyle = '#f5d238';
+    g.beginPath();
+    g.moveTo(x, mid - r); g.lineTo(x + step / 2 - 1, mid); g.lineTo(x, mid + r); g.lineTo(x - step / 2 + 1, mid);
+    g.closePath(); g.fill();
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.moveTo(x, mid - r + 2); g.lineTo(x + step / 2 - 3, mid); g.lineTo(x, mid + r - 2); g.lineTo(x - step / 2 + 3, mid);
+    g.closePath(); g.fill();
+    g.fillStyle = '#e62c2c';
+    g.fillRect(Math.round(x - 1), Math.round(mid - 1), 2, 2);
+  }
+}
+
+/** Steaming coffee mug with a tiny stylized night owl perched on the rim + glazed donut. */
+function drawOwlMug(g: Pen, cx: number, cy: number, s: number) {
+  const u = Math.max(1, Math.round(s));
+  const px = (dx: number, dy: number, w: number, h: number, col: string) => {
+    g.fillStyle = col;
+    g.fillRect(Math.round(cx + dx * u), Math.round(cy + dy * u), w * u, h * u);
+  };
+  // Steam wisps
+  px(-4, -12, 1, 3, '#c8d0e4'); px(-3, -14, 1, 2, '#c8d0e4');
+  px(2, -13, 1, 3, '#c8d0e4'); px(3, -15, 1, 2, '#c8d0e4');
+  // Tall ceramic coffee mug (tight outline around body + handle separately)
+  px(-7, -3, 11, 9, '#0e1430');
+  px(-6, -4, 9, 11, '#0e1430');
+  px(3, -3, 4, 8, '#0e1430');
+  px(-6, -3, 9, 9, '#f6ebd4');
+  px(-6, -1, 9, 3, '#d98a2b'); // amber stripe
+  px(-5, 3, 7, 1, '#c8b698');
+  px(3, -2, 3, 6, '#f6ebd4'); px(3, 0, 2, 2, '#1a2450'); // handle
+  // Tiny perched owl on rim (left side)
+  px(-5, -10, 6, 7, '#0e1430');
+  px(-4, -9, 4, 6, '#c88034'); // body
+  px(-4, -10, 1, 1, '#c88034'); px(-1, -10, 1, 1, '#c88034'); // ear tufts
+  px(-3, -8, 1, 1, '#fff4b0'); px(-1, -8, 1, 1, '#fff4b0'); // glowing eyes
+  px(-2, -7, 1, 1, '#ffd028'); // beak
+  px(-3, -5, 2, 2, '#f0d8b0'); // belly
+  // Glazed donut beside mug
+  px(4, 1, 7, 7, '#0e1430');
+  px(5, 2, 5, 5, '#d69048');
+  px(5, 2, 5, 3, '#ff8eb0');
+  px(6, 2, 1, 1, '#ffe66a'); px(8, 3, 1, 1, '#68e4ff'); // sprinkles
+  px(7, 4, 1, 1, '#1a2450'); // donut hole
+}
+
+/** Big layered pixel double cheeseburger for Smashbox Burgers. */
+function drawBigBurger(g: Pen, cx: number, cy: number, s: number) {
+  const u = Math.max(1, Math.round(s));
+  const px = (dx: number, dy: number, w: number, h: number, col: string) => {
+    g.fillStyle = col;
+    g.fillRect(Math.round(cx + dx * u), Math.round(cy + dy * u), w * u, h * u);
+  };
+  // Tight rounded bun-shaped dark outline (no square backing box)
+  px(-7, -8, 14, 16, '#141210');
+  px(-8, -6, 16, 13, '#141210');
+  px(-9, -4, 18, 10, '#141210');
+  // Top sesame bun
+  px(-7, -7, 14, 2, '#e8b658');
+  px(-8, -5, 16, 3, '#d89a38');
+  px(-5, -6, 1, 1, '#fff4cc'); px(-1, -6, 1, 1, '#fff4cc'); px(3, -5, 1, 1, '#fff4cc'); px(5, -6, 1, 1, '#fff4cc');
+  // Lettuce + tomato
+  px(-8, -2, 16, 2, '#34a83c');
+  px(-7, -1, 3, 1, '#58d45c'); px(2, -1, 4, 1, '#58d45c');
+  px(-7, 0, 14, 1, '#d8281c');
+  // First patty + melted cheese drip
+  px(-8, 1, 16, 2, '#5a2c16');
+  px(-8, 2, 16, 1, '#f6c828');
+  px(-5, 3, 2, 2, '#f6c828'); px(3, 3, 2, 2, '#f6c828');
+  // Second patty + bottom bun
+  px(-8, 3, 16, 2, '#4a2210');
+  px(-7, 5, 14, 2, '#c88830');
+  px(-6, 6, 12, 1, '#a86a20');
+}
+
+/** Large folded takeout noodle carton with spilling noodles & crossed chopsticks, drawn at any angle. */
+function drawNoodleCarton(g: Pen, cx: number, cy: number, s: number, angleRad: number) {
+  g.save();
+  g.translate(Math.round(cx), Math.round(cy));
+  g.rotate(angleRad);
+  const u = Math.max(1, Math.round(s));
+  const px = (dx: number, dy: number, w: number, h: number, col: string) => {
+    g.fillStyle = col;
+    g.fillRect(Math.round(dx * u), Math.round(dy * u), w * u, h * u);
+  };
+  // Crossed wooden chopsticks sticking out of top
+  px(-2, -15, 2, 10, '#8c5a28'); px(-1, -15, 1, 10, '#c89250');
+  px(2, -14, 2, 9, '#8c5a28'); px(3, -14, 1, 9, '#c89250');
+  // Wire handle loop arching behind
+  px(-8, -7, 1, 8, '#6a7076'); px(7, -7, 1, 8, '#6a7076');
+  // Open folded white oyster-pail flaps
+  px(-10, -7, 20, 4, '#241818');
+  px(-9, -6, 18, 3, '#f6f2ea');
+  px(-10, -5, 4, 2, '#e4dcd0'); px(6, -5, 4, 2, '#e4dcd0');
+  // Mound of golden lo mein noodles spilling out
+  px(-7, -8, 14, 4, '#c88a1e');
+  px(-6, -9, 12, 3, '#f4d048');
+  px(-5, -8, 3, 1, '#ffe88a'); px(1, -8, 4, 1, '#ffe88a');
+  px(-3, -6, 6, 1, '#d89a28');
+  // Crisp green scallion flecks & red chili bits
+  px(-4, -8, 1, 1, '#2f9838'); px(2, -7, 1, 1, '#2f9838'); px(0, -8, 1, 1, '#d82820');
+  // Main tapered white takeout carton body (dark outline + shadow side + front face)
+  px(-8, -3, 16, 13, '#241818');
+  px(-7, -2, 14, 11, '#fffaf0');
+  px(3, -2, 4, 11, '#dfd6c6'); // right shadow fold
+  // Classic crimson bands & pagoda motif on front of carton
+  px(-7, -1, 14, 2, '#c8221e');
+  px(-7, 7, 14, 2, '#c8221e');
+  // Stylized red pagoda roof + pillars
+  px(-5, 2, 8, 1, '#c8221e');
+  px(-4, 1, 6, 1, '#c8221e');
+  px(-3, 3, 1, 3, '#c8221e'); px(0, 3, 1, 3, '#c8221e');
+  px(-3, 4, 4, 1, '#f2c230'); // gold lantern glow inside
+  // Subtle carton fold crease lines
+  px(-2, -2, 1, 11, 'rgba(0,0,0,0.12)');
+  px(3, -2, 1, 11, 'rgba(0,0,0,0.22)');
+  g.restore();
+}
+
+/** Traditional crimson double-border with fret/key corners for Kowloon Noodles. */
+function drawCrimsonFrame(g: Pen, w: number, h: number) {
+  g.strokeStyle = '#b82420';
+  g.lineWidth = 3;
+  g.strokeRect(2.5, 2.5, w - 5, h - 5);
+  g.strokeStyle = '#f2c230';
+  g.lineWidth = 1;
+  g.strokeRect(5.5, 5.5, w - 11, h - 11);
+  // Corner fret L-brackets
+  g.fillStyle = '#b82420';
+  for (const [cx, cy, sx, sy] of [[4, 4, 1, 1], [w - 5, 4, -1, 1], [4, h - 5, 1, -1], [w - 5, h - 5, -1, -1]]) {
+    g.fillRect(cx, cy, sx * 8, sy * 2);
+    g.fillRect(cx, cy, sx * 2, sy * 8);
+  }
 }
 
 function paintStreetSide(g: Pen, w: number, h: number, d: FoodTruckDesign, r: Rng) {
-  paintBodyBase(g, w, h, d);
-  // Diagonal speed stripe behind emblem
-  g.fillStyle = css(d.accent, 0.25);
-  g.beginPath();
-  g.moveTo(0, h * 0.65); g.lineTo(w * 0.24, 6); g.lineTo(w * 0.36, 6); g.lineTo(w * 0.12, h * 0.65);
-  g.closePath(); g.fill();
-  drawEmblem(g, d.emblem, 38, 34, 42);
-  pxText(g, d.name, 126, 26, 118, 28, css(d.ink), '#111111');
-  pxText(g, d.short, 126, 48, 118, 20, css(d.accent), '#111111');
-  pxText(g, d.tagline, 96, 73, 160, 10, '#fff6e0', 'rgba(0,0,0,0.6)');
-  drawSticker(g, 'cash', w - 26, h - 26);
-  drawSticker(g, 'hot', 8, h - 24);
+  if (d.id === 'tacos') {
+    // Burnt-orange desert sky with repeating saguaro cactus pattern & papel-picado flags
+    g.fillStyle = '#d4601e'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#e07a2c'; g.fillRect(0, 0, w, 34);
+    g.fillStyle = '#b84218'; g.fillRect(0, 58, w, h - 58); // terracotta desert ground
+    g.fillStyle = '#f4cf38'; g.fillRect(0, 57, w, 2);
+    // Repeating varied-height cactus pattern across background
+    for (const [cx, by, sc, fl] of [[14, 72, 2, true], [40, 62, 1, false], [62, 74, 2, true], [98, 63, 1, true], [134, 72, 2, false], [160, 62, 1, true], [180, 74, 2, true]] as const) {
+      drawCactus(g, cx, by, sc, fl);
+    }
+    drawPapelPicado(g, w, 0, 9);
+    // Small taco badge bottom-left + bold centered-high lettering
+    drawEmblem(g, 'taco', 34, 52, 26);
+    pxText(g, d.name, 102, 28, 128, 28, '#fff6dc', '#182c16');
+    g.fillStyle = '#1f6e32'; g.fillRect(62, 42, 86, 18);
+    g.strokeStyle = '#f4cf38'; g.lineWidth = 1.5; g.strokeRect(62.5, 42.5, 85, 17);
+    pxText(g, d.short, 105, 51, 78, 16, '#ffe66a', '#0f2814');
+    pxText(g, d.tagline, 105, 73, 118, 9, '#fff6e0', 'rgba(0,0,0,0.65)');
+    drawSticker(g, 'hot', 8, h - 22);
+    drawSticker(g, 'cash', w - 26, h - 22);
+  } else if (d.id === 'chicken') {
+    // Candy-red sunburst + LARGE cartoonish chicken mascot on left + checkered bottom border
+    g.fillStyle = '#b01622'; g.fillRect(0, 0, w, h);
+    drawSunburst(g, 48, 38, 160, 14, 'rgba(240,194,46,0.28)');
+    drawCheckers(g, 0, 71, w, 17, 6, '#f6eed8', '#221414');
+    g.fillStyle = '#f0c22e'; g.fillRect(0, 69, w, 3);
+    drawCartoonChicken(g, 50, 42, 2.0, false);
+    pxText(g, d.name, 134, 24, 108, 26, '#fff8e6', '#1c0c0c');
+    g.fillStyle = '#f0c22e'; g.fillRect(88, 37, 94, 19);
+    g.strokeStyle = '#1c0c0c'; g.lineWidth = 2; g.strokeRect(88, 37, 94, 19);
+    pxText(g, d.short, 135, 47, 86, 17, '#1c0c0c');
+    pxText(g, d.tagline, 135, 62, 92, 9, '#fff0c4', '#2a0c0c');
+    drawSticker(g, 'cash', w - 24, h - 19);
+  } else if (d.id === 'halal') {
+    // Royal blue upper / diamond tile waist band / taxi-yellow lower, symmetrical centered crest
+    g.fillStyle = '#14459c'; g.fillRect(0, 0, w, 51);
+    g.fillStyle = '#d6ae1c'; g.fillRect(0, 51, w, h - 51);
+    drawDiamondBand(g, 49, w, 11);
+    // Centered arched blue & gold crest plaque
+    g.fillStyle = '#0d2e6e';
+    g.beginPath(); g.arc(w / 2, 34, 46, Math.PI, 0); g.lineTo(w / 2 + 46, 52); g.lineTo(w / 2 - 46, 52); g.closePath(); g.fill();
+    g.strokeStyle = '#f5d238'; g.lineWidth = 2; g.stroke();
+    // Crescent moon & stars flanking crest
+    g.fillStyle = '#ffe052';
+    g.beginPath(); g.arc(w / 2, 13, 6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#0d2e6e';
+    g.beginPath(); g.arc(w / 2 + 2.5, 12, 5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffe052';
+    for (const [sx, sy] of [[24, 16], [34, 28], [168, 16], [158, 28]]) g.fillRect(sx, sy, 3, 3);
+    pxText(g, d.name, w / 2, 29, 136, 25, '#ffffff', '#0a1e44');
+    g.fillStyle = '#d82820'; g.fillRect(60, 41, 72, 15);
+    g.strokeStyle = '#f5d238'; g.lineWidth = 1.5; g.strokeRect(60.5, 41.5, 71, 14);
+    pxText(g, d.short, w / 2, 49, 66, 13, '#ffffff', '#3a0a0a');
+    drawEmblem(g, 'halal', 26, 73, 22);
+    pxText(g, d.tagline, w / 2, 73, 100, 11, '#0d2e6e', '#fff6c8');
+    drawSticker(g, 'cash', w - 26, h - 22);
+  } else if (d.id === 'coffee') {
+    // Full starry midnight sky — FLIPPED layout: neon plaque LEFT, owl-on-mug RIGHT
+    g.fillStyle = '#141c42'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1f2b5e'; g.fillRect(0, 0, w, 40);
+    // Twinkling pixel stars
+    for (let i = 0; i < 28; i++) {
+      g.fillStyle = i % 3 ? 'rgba(255,244,196,0.72)' : '#ffd470';
+      const sz = i % 5 === 0 ? 2 : 1;
+      g.fillRect(r.int(4, w - 4), r.int(3, h - 18), sz, sz);
+    }
+    // Glowing amber crescent moon upper-left
+    g.fillStyle = '#ffd268';
+    g.beginPath(); g.arc(20, 17, 9, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#1f2b5e';
+    g.beginPath(); g.arc(24, 15, 8, 0, Math.PI * 2); g.fill();
+    // Retro double-bordered neon plaque on the LEFT
+    g.fillStyle = '#1a1510'; g.fillRect(14, 24, 106, 42);
+    g.strokeStyle = '#d98a2b'; g.lineWidth = 2; g.strokeRect(14, 24, 106, 42);
+    g.strokeStyle = '#ffdf9a'; g.lineWidth = 1; g.strokeRect(17, 27, 100, 36);
+    pxText(g, d.name, 67, 38, 94, 20, '#fff0d4', '#1a120a');
+    pxText(g, d.short, 67, 54, 92, 16, '#ffb84a', '#1a120a');
+    // Large owl-on-mug + donut artwork on the RIGHT
+    drawOwlMug(g, 154, 46, 3);
+    // Thin amber pinstripe & bottom tagline
+    g.fillStyle = '#d98a2b'; g.fillRect(0, 72, w, 2);
+    pxText(g, d.tagline, 67, 80, 110, 9, '#f5e0b8', '#0c1028');
+    drawSticker(g, 'cash', w - 26, h - 14);
+  } else if (d.id === 'burgers') {
+    // Racing green, checkered top trim, bold diagonal amber/red racing stripes, stacked SMASH / BOX left, giant burger right
+    g.fillStyle = '#1c5938'; g.fillRect(0, 0, w, h);
+    drawCheckers(g, 0, 0, w, 8, 4, '#f2d99b', '#142e20');
+    // Twin bold diagonal racing stripes sweeping across the middle
+    g.save();
+    g.fillStyle = '#e89f1e';
+    g.beginPath(); g.moveTo(64, h); g.lineTo(104, 8); g.lineTo(122, 8); g.lineTo(82, h); g.closePath(); g.fill();
+    g.fillStyle = '#d83b24';
+    g.beginPath(); g.moveTo(86, h); g.lineTo(126, 8); g.lineTo(140, 8); g.lineTo(100, h); g.closePath(); g.fill();
+    g.restore();
+    // Stacked stencil wordmark on the LEFT
+    pxText(g, 'SMASH', 46, 26, 80, 26, '#fff6dc', '#0e2418');
+    pxText(g, 'BOX', 46, 46, 80, 24, '#ffd04c', '#0e2418');
+    g.fillStyle = '#d83b24'; g.fillRect(10, 60, 74, 15);
+    pxText(g, d.short, 47, 68, 68, 12, '#ffffff', '#2a0c08');
+    // Starburst + giant double cheeseburger on the RIGHT
+    drawSunburst(g, 148, 43, 44, 10, 'rgba(255,214,72,0.28)');
+    drawBigBurger(g, 148, 43, 3.2);
+    pxText(g, d.tagline, 140, 79, 96, 8, '#fff6dc', '#0e2418');
+    drawSticker(g, 'hot', 8, 8);
+    drawSticker(g, 'cash', w - 24, h - 14);
+  } else {
+    // KOWLOON NOODLES: cream body with crimson double border + fret corners + LARGE diagonal takeout carton
+    g.fillStyle = '#eae2d2'; g.fillRect(0, 0, w, h);
+    drawCrimsonFrame(g, w, h);
+    // Subtle gold diagonal accent ribbon behind carton
+    g.fillStyle = 'rgba(242,194,48,0.28)';
+    g.beginPath(); g.moveTo(8, h - 6); g.lineTo(54, 6); g.lineTo(94, 6); g.lineTo(48, h - 6); g.closePath(); g.fill();
+    // LARGE takeout noodle carton tilted diagonally across the side
+    drawNoodleCarton(g, 52, 48, 2.7, -0.36);
+    // Upper-right bold crimson title + gold shadow, red seal stamp NOODLES
+    pxText(g, d.name, 138, 28, 96, 26, '#b82420', '#f6dc84');
+    g.fillStyle = '#b82420'; g.fillRect(98, 42, 80, 18);
+    g.strokeStyle = '#f2c230'; g.lineWidth = 1.5; g.strokeRect(98.5, 42.5, 79, 17);
+    pxText(g, d.short, 138, 51, 72, 14, '#ffe684', '#380a08');
+    pxText(g, d.tagline, 138, 70, 88, 9, '#6e1c14');
+    drawSticker(g, 'hot', w - 24, h - 16);
+  }
   applyWear(g, w, h, r);
 }
 
 function paintServeSide(g: Pen, w: number, h: number, d: FoodTruckDesign, r: Rng) {
-  paintBodyBase(g, w, h, d);
-  // Left half (rear of truck in serve-side view, behind hatch): bold brand + emblem
-  drawEmblem(g, d.emblem, 32, 31, 34);
-  pxText(g, d.name, 33, 52, 60, 12, css(d.ink), '#111111');
-  pxText(g, d.short, 33, 72, 60, 13, css(d.accent), '#111111');
-  // Under-hatch painted panel (right two-thirds, under counter at y ~ 40)
-  pxText(g, d.tagline, 128, 72, 112, 10, '#fff6e0', 'rgba(0,0,0,0.6)');
-  // Stickers near hatch edge
-  drawSticker(g, 'grade', 58, 42);
-  drawSticker(g, 'cash', 164, 48);
+  if (d.id === 'tacos') {
+    g.fillStyle = '#d4601e'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#b84218'; g.fillRect(0, 58, w, h - 58);
+    g.fillStyle = '#f4cf38'; g.fillRect(0, 57, w, 2);
+    for (const [cx, by, sc] of [[12, 80, 1], [34, 82, 1], [76, 82, 1], [116, 82, 1], [164, 80, 1], [184, 82, 1]] as const) {
+      drawCactus(g, cx, by, sc, cx > 50);
+    }
+    drawPapelPicado(g, w, 0, 8);
+    g.fillStyle = '#1f6e32'; g.fillRect(88, 66, 88, 14);
+    pxText(g, `${d.name} • ${d.short}`, 132, 73, 84, 9, '#ffe66a', '#0f2814');
+  } else if (d.id === 'chicken') {
+    g.fillStyle = '#b01622'; g.fillRect(0, 0, w, h);
+    drawSunburst(g, 30, 34, 70, 10, 'rgba(240,194,46,0.22)');
+    drawCheckers(g, 0, 74, w, 14, 5, '#f6eed8', '#221414');
+    g.fillStyle = '#f0c22e'; g.fillRect(0, 71, w, 3);
+    drawCartoonChicken(g, 32, 62, 1.3, true);
+    g.fillStyle = '#1c0c0c'; g.fillRect(88, 59, 94, 12);
+    pxText(g, `${d.name} • ${d.tagline}`, 135, 65, 88, 8.5, '#ffe66a');
+  } else if (d.id === 'halal') {
+    g.fillStyle = '#14459c'; g.fillRect(0, 0, w, 58);
+    g.fillStyle = '#d6ae1c'; g.fillRect(0, 58, w, h - 58);
+    drawDiamondBand(g, 56, w, 10);
+    pxText(g, `${d.name} ${d.short}`, 132, 76, 108, 10, '#0d2e6e', '#fff6c8');
+  } else if (d.id === 'coffee') {
+    g.fillStyle = '#141c42'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 20; i++) {
+      g.fillStyle = 'rgba(255,244,196,0.68)';
+      g.fillRect(r.int(2, w - 2), r.int(2, h - 10), 1, 1);
+    }
+    g.fillStyle = '#d98a2b'; g.fillRect(0, 66, w, 2);
+    pxText(g, `${d.name} • ${d.tagline}`, 132, 76, 112, 9, '#f5e0b8', '#0c1028');
+  } else if (d.id === 'burgers') {
+    g.fillStyle = '#1c5938'; g.fillRect(0, 0, w, h);
+    drawCheckers(g, 0, 0, w, 7, 4, '#f2d99b', '#142e20');
+    g.fillStyle = '#e89f1e';
+    g.beginPath(); g.moveTo(92, h); g.lineTo(118, 56); g.lineTo(132, 56); g.lineTo(106, h); g.closePath(); g.fill();
+    g.fillStyle = '#d83b24';
+    g.beginPath(); g.moveTo(110, h); g.lineTo(136, 56); g.lineTo(148, 56); g.lineTo(122, h); g.closePath(); g.fill();
+    pxText(g, `${d.name} ${d.short}`, 136, 73, 102, 10, '#fff6dc', '#0e2418');
+  } else {
+    g.fillStyle = '#eae2d2'; g.fillRect(0, 0, w, h);
+    drawCrimsonFrame(g, w, h);
+    // Red lantern dots & tagline under counter
+    for (const lx of [106, 176]) {
+      g.fillStyle = '#c8221e'; g.beginPath(); g.arc(lx, 73, 4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#f2c230'; g.fillRect(lx - 1, 68, 2, 2);
+    }
+    pxText(g, d.tagline, 141, 73, 58, 9, '#8c1c16');
+  }
+  drawSticker(g, 'grade', 58, 60);
+  drawSticker(g, 'cash', 164, 62);
   // Grease runs heavily under the serving hatch counter (right two-thirds of serve panel, z=+0.95..-0.28)
-  applyWear(g, w, h, r, [96, 188, 38]);
+  applyWear(g, w, h, r, [96, 188, 58]);
 }
 
 function paintRear(g: Pen, w: number, h: number, d: FoodTruckDesign, r: Rng) {
-  paintBodyBase(g, w, h, d);
-  // Painted rear door emblem & huge name
-  pxText(g, d.name, w / 2, 19, w - 12, 20, css(d.ink), '#111111');
-  pxText(g, d.short, w / 2, 35, w - 16, 16, css(d.accent), '#111111');
-  drawEmblem(g, d.emblem, w / 2, 56, 30);
-  pxText(g, 'OPEN LATE', w / 2, 77, w - 16, 9, '#fff6e0', 'rgba(0,0,0,0.65)');
+  if (d.id === 'tacos') {
+    g.fillStyle = '#d4601e'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#b84218'; g.fillRect(0, 62, w, h - 62);
+    g.fillStyle = '#f4cf38'; g.fillRect(0, 61, w, 2);
+    drawPapelPicado(g, w, 0, 8);
+    drawCactus(g, 18, 70, 2, true);
+    drawCactus(g, w - 18, 70, 2, true);
+    pxText(g, d.name, w / 2, 22, w - 20, 19, '#fff6dc', '#182c16');
+    drawEmblem(g, 'taco', w / 2, 48, 26);
+    g.fillStyle = '#1f6e32'; g.fillRect(14, 68, w - 28, 13);
+    pxText(g, 'TACOS • OPEN LATE', w / 2, 74.5, w - 32, 8, '#ffe66a', '#0f2814');
+  } else if (d.id === 'chicken') {
+    g.fillStyle = '#b01622'; g.fillRect(0, 0, w, h);
+    drawSunburst(g, w / 2, 46, 80, 12, 'rgba(240,194,46,0.28)');
+    drawCheckers(g, 0, 72, w, 16, 5, '#f6eed8', '#221414');
+    pxText(g, d.name, w / 2, 16, w - 12, 18, '#fff8e6', '#1c0c0c');
+    drawCartoonChicken(g, w / 2, 49, 2, true);
+    pxText(g, 'OPEN LATE', w / 2, 79, w - 20, 8, '#ffe66a', '#1c0c0c');
+  } else if (d.id === 'halal') {
+    g.fillStyle = '#d6ae1c'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#0d2e6e';
+    g.beginPath(); g.arc(w / 2, 42, 42, Math.PI, 0); g.lineTo(w / 2 + 42, 66); g.lineTo(w / 2 - 42, 66); g.closePath(); g.fill();
+    g.strokeStyle = '#f5d238'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#ffe052'; g.beginPath(); g.arc(w / 2, 16, 6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#0d2e6e'; g.beginPath(); g.arc(w / 2 + 2.5, 15, 5, 0, Math.PI * 2); g.fill();
+    pxText(g, d.name, w / 2, 34, w - 18, 17, '#ffffff', '#0a1e44');
+    g.fillStyle = '#d82820'; g.fillRect(24, 45, w - 48, 14);
+    pxText(g, d.short, w / 2, 52, w - 54, 12, '#ffffff', '#3a0a0a');
+    drawDiamondBand(g, 74, w, 9);
+    g.fillStyle = '#0d2e6e'; g.fillRect(28, 63, w - 56, 10);
+    pxText(g, 'OPEN LATE', w / 2, 68, w - 60, 7, '#ffe052');
+  } else if (d.id === 'coffee') {
+    g.fillStyle = '#141c42'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 20; i++) {
+      g.fillStyle = i % 3 ? 'rgba(255,244,196,0.72)' : '#ffd470';
+      g.fillRect(r.int(4, w - 4), r.int(3, h - 14), 1, 1);
+    }
+    g.fillStyle = '#1a1510'; g.fillRect(10, 8, w - 20, 22);
+    g.strokeStyle = '#d98a2b'; g.lineWidth = 1.5; g.strokeRect(10, 8, w - 20, 22);
+    pxText(g, d.name, w / 2, 19, w - 26, 15, '#fff0d4');
+    drawOwlMug(g, w / 2, 52, 2.3);
+    g.fillStyle = '#d98a2b'; g.fillRect(0, 71, w, 2);
+    pxText(g, 'OPEN LATE', w / 2, 80, w - 16, 8, '#f5e0b8');
+  } else if (d.id === 'burgers') {
+    g.fillStyle = '#1c5938'; g.fillRect(0, 0, w, h);
+    drawCheckers(g, 0, 0, w, 6, 4, '#f2d99b', '#142e20');
+    // Twin vertical racing stripes down center seam
+    g.fillStyle = '#e89f1e'; g.fillRect(w / 2 - 14, 6, 10, h - 6);
+    g.fillStyle = '#d83b24'; g.fillRect(w / 2 + 4, 6, 10, h - 6);
+    pxText(g, d.name, w / 2, 20, w - 10, 18, '#fff6dc', '#0e2418');
+    drawBigBurger(g, w / 2, 48, 2.3);
+    g.fillStyle = '#d83b24'; g.fillRect(18, 69, w - 36, 13);
+    pxText(g, 'BURGERS', w / 2, 75.5, w - 42, 11, '#ffffff', '#2a0c08');
+  } else {
+    g.fillStyle = '#eae2d2'; g.fillRect(0, 0, w, h);
+    drawCrimsonFrame(g, w, h);
+    pxText(g, d.name, w / 2, 18, w - 14, 18, '#b82420', '#f6dc84');
+    drawNoodleCarton(g, w / 2, 46, 1.85, -0.22);
+    g.fillStyle = '#b82420'; g.fillRect(10, 68, w - 20, 14);
+    pxText(g, 'NOODLES • OPEN LATE', w / 2, 75, w - 24, 8, '#ffe684', '#380a08');
+  }
   // Rear door center split seam + rubber hinges + latch
   g.fillStyle = '#18181a';
   g.fillRect(Math.floor(w / 2) - 1, 0, 2, h);
@@ -384,19 +854,44 @@ function paintRear(g: Pen, w: number, h: number, d: FoodTruckDesign, r: Rng) {
   for (const hy of [16, 62]) { g.fillRect(1, hy, 4, 5); g.fillRect(w - 5, hy, 4, 5); }
   g.fillRect(Math.floor(w / 2) - 6, 46, 3, 10);
   g.fillRect(Math.floor(w / 2) + 3, 46, 3, 10);
-  // Bumper hazard strips & stickers
+  // Bumper stickers
   drawSticker(g, 'grade', 8, 42);
   drawSticker(g, 'cash', w - 26, 68);
   applyWear(g, w, h, r);
 }
 
 function paintBrow(g: Pen, w: number, h: number, d: FoodTruckDesign, r: Rng) {
-  g.fillStyle = css(d.trim);
-  g.fillRect(0, 0, w, h);
-  g.fillStyle = css(d.accent);
-  g.fillRect(0, 0, w, 2);
-  g.fillRect(0, h - 2, w, 2);
-  pxText(g, `${d.name} ${d.short}`, w / 2, h / 2 + 1, w - 8, 14, '#fff8e8', '#141210');
+  if (d.id === 'chicken') {
+    g.fillStyle = '#b01622'; g.fillRect(0, 0, w, h);
+    drawCheckers(g, 0, 0, w, 4, 4, '#f6eed8', '#221414');
+    drawCheckers(g, 0, h - 4, w, 4, 4, '#f6eed8', '#221414');
+    pxText(g, `${d.name} ${d.short}`, w / 2, h / 2 + 1, w - 8, 12, '#fff8e6', '#1c0c0c');
+  } else if (d.id === 'noodles') {
+    g.fillStyle = '#eae2d2'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#b82420'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2);
+    g.strokeStyle = '#f2c230'; g.lineWidth = 1; g.strokeRect(3, 3, w - 6, h - 6);
+    pxText(g, `${d.name} ${d.short}`, w / 2, h / 2 + 1, w - 12, 13, '#b82420', '#f6dc84');
+  } else if (d.id === 'burgers') {
+    g.fillStyle = '#1c5938'; g.fillRect(0, 0, w, h);
+    drawCheckers(g, 0, 0, w, 4, 4, '#f2d99b', '#142e20');
+    g.fillStyle = '#d83b24'; g.fillRect(0, h - 3, w, 3);
+    pxText(g, `${d.name} ${d.short}`, w / 2, h / 2 + 1, w - 8, 13, '#ffd04c', '#0e2418');
+  } else if (d.id === 'coffee') {
+    g.fillStyle = '#141c42'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#d98a2b'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2);
+    g.fillStyle = '#ffd268'; g.fillRect(5, 5, 2, 2); g.fillRect(w - 7, h - 7, 2, 2);
+    pxText(g, `${d.name} ${d.short}`, w / 2, h / 2 + 1, w - 12, 13, '#fff0d4', '#1a120a');
+  } else if (d.id === 'halal') {
+    g.fillStyle = '#14459c'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#f5d238'; g.fillRect(0, 0, w, 2); g.fillRect(0, h - 2, w, 2);
+    g.fillStyle = '#d82820'; g.fillRect(0, 2, w, 2); g.fillRect(0, h - 4, w, 2);
+    pxText(g, `${d.name} ${d.short}`, w / 2, h / 2 + 1, w - 8, 13, '#ffffff', '#0a1e44');
+  } else {
+    g.fillStyle = '#d4601e'; g.fillRect(0, 0, w, h);
+    drawPapelPicado(g, w, 0, 5);
+    g.fillStyle = '#1f6e32'; g.fillRect(0, h - 3, w, 3);
+    pxText(g, `${d.name} ${d.short}`, w / 2, h / 2 + 2, w - 8, 13, '#fff6dc', '#182c16');
+  }
   // Light weather/bug specks
   for (let i = 0; i < 14; i++) {
     g.fillStyle = 'rgba(28,22,16,0.22)';
