@@ -1,7 +1,7 @@
 """
 Turns the PSX Style Cars pack (GGBot, CC0, https://ggbot.itch.io/psx-style-cars) into src/render/carData.ts.
 
-    python3 tools/build-cars.py --from-game    rebuild work vehicles from the existing carData.ts
+    python3 tools/build-cars.py --from-game    rebuild work and street vehicles from the existing carData.ts
     python3 tools/build-cars.py <folder of the unpacked zip>     needs numpy and Pillow
 
 Wheels are lifted out, doors and trunks are cut along the seams painted on the skins, brand badges are painted over, and new
@@ -102,7 +102,9 @@ def pack(faces, at=(0, 0, 0)):
 # Here dimensions are game metres, with the nose at negative z.
 WORK = ('tow', 'boxtruck', 'ambulance', 'armored')
 
-def work_vehicles(data):
+STREET = ('lowrider', 'compact', 'gt', 'minivan', 'hearse', 'trail', 'luxsuv')
+
+def variants(data):
     from copy import deepcopy
     kinds = data['kinds']
 
@@ -118,7 +120,10 @@ def work_vehicles(data):
 
     def donor(name, base):
         k = kinds[name] = deepcopy(kinds[base])
-        return k, read(k['body'])
+        return k, read(k['body']) if name == 'boxtruck' else []
+
+    def attach(mesh, extra):
+        return [*mesh, -1, *write(extra)]
 
     def beam(x0, y0, z0, x1, y1, z1, width, uv):
         # A square section following the boom, ram or cable.
@@ -154,7 +159,7 @@ def work_vehicles(data):
     f += box(-.066, 1.47, 2.23, .066, 1.61, 2.35, amber)
     for y, z, Y, Z in [(1.48, 2.295, 1.33, 2.295), (1.33, 2.295, 1.29, 2.16), (1.29, 2.16, 1.39, 2.13)]:
         f += beam(0, y, z, 0, Y, Z, .028, dark)
-    k.update(body=write(f), tall=2.218, cargo=[.628, 1.57, 2.184])
+    k.update(body=attach(k['body'], f), tall=2.218, cargo=[.628, 1.57, 2.184])
 
     # Keep the van's side sliders and rear leaves clear of the raised cap.
     k, f = donor('ambulance', 'van')
@@ -183,8 +188,8 @@ def work_vehicles(data):
             if part['side'] != side or 'row' not in part: continue
             extra = box(1.011, .994, .046, 1.057, 1.13, 1.056, red)
             if side < 0: extra = [face[::-1] for face in scale(extra, -1)]
-            part['mesh'] = write(read(part['mesh']) + move(extra, x=-part['at'][0]))
-    k.update(body=write(f), tall=2.62, bar=[.58, 2.56, -.285])
+            part['mesh'] = attach(part['mesh'], move(extra, x=-part['at'][0]))
+    k.update(body=attach(k['body'], f), tall=2.62, bar=[.58, 2.56, -.285])
 
     dark, silver, paint, amber = px(18, 0), px(19, 10), px(45, 85), px(97, 4)
     # Cut the step van behind the doors and above the wheel arches. Keep
@@ -247,15 +252,357 @@ def work_vehicles(data):
             armor += box(.385, .822, .058, .43, 2.012, .105, silver)
             for y in [1.02, 1.77]: armor += box(.01, y, .058, .128, y + .11, .091, dark)
         if (p['side'] < 0) == ('row' in p): armor = [face[::-1] for face in scale(armor, -1)]
-        p['mesh'] = write(read(p['mesh']) + armor)
-    k.update(body=write(f), tall=2.51, wide=2.094, len=5.136)
-    for name in WORK:
+        p['mesh'] = attach(p['mesh'], armor)
+    k.update(body=attach(k['body'], f), tall=2.51, wide=2.094, len=5.136)
+    # Variants are rebuilt after the crate, including these extra palettes.
+    layers = data['layers']
+    layers[:] = [layer for layer in layers if data['palettes'] + layer[1] < data['crate'][0]]
+
+    def palette(layer):
+        at = data['palettes'] + layers[layer][1]
+        return np.frombuffer(blob, np.uint8, 144, at).reshape(48, 3).copy()
+
+    def tint(pic, base, alternate, rgb):
+        # Only recolor palette entries that change across factory paints.
+        colors = palette(base)
+        paint = np.max(abs(colors.astype(int) - palette(alternate)), axis=1) > 22
+        intensity = colors[paint].max(1) / colors[paint].max(1).mean()
+        colors[paint] = np.clip(intensity[:, None] * rgb, 0, 255)
+        layers.append([pic, len(blob) - data['palettes']])
+        blob.extend(colors.tobytes())
+        return len(layers) - 1
+
+    # Retain the donor UVs. Refinish the chrome bumpers and cut five
+    # spokes directly into the original wheel drawing at its native size.
+    size = 128 * 128
+    source = data['pictures'] + layers[15][0] * size
+    art = np.frombuffer(blob, np.uint8, size, source).reshape(128, 128).copy()
+    paint = art[63, 70]
+    art[:20, 41:101] = paint
+    art[120:127, 34:85] = paint
+    window = art[76:109, 40:102]
+    window[palette(15)[window].min(2) > 85] = art[1, 17]
+    arch = art[110:127]
+    arch[palette(15)[arch].min(2) > 95] = paint
+    y, x = np.mgrid[:128, :128] - 20.5
+    radius = np.hypot(x, y)
+    rim = radius < 11
+    art[rim] = art[1, 17]
+    spoke = np.abs(np.sin(2.5 * np.arctan2(x, y))) * radius < 4.3
+    art[rim & (spoke | (radius > 9.6) | (radius < 3))] = art[3, 37]
+    art[radius < 1.6] = art[9, 37]
+    # Pictures are addressed by whole 128x128 layers from the pack origin.
+    blob.extend(bytes((data['pictures'] - len(blob)) % size))
+    pic = (len(blob) - data['pictures']) // size
+    blob.extend(art.tobytes())
+    red_gt = tint(pic, 15, 31, [150, 14, 23])
+    black_gt = tint(pic, 15, 31, [27, 28, 33])
+    coach_black = tint(layers[3][0], 3, 4, [24, 25, 30])
+
+    # STREET MODELS
+    # Street cars retain the donor's indexed mesh, shades and 128px skin.
+    # Store only the changes to its three position columns (half mm).
+    # Work in body space even for doors, then return to each hinge frame.
+    def fit(name, base, *, width=1, lift=0, roof=1, rake=0, length=1, radius=None, colors=None, tail=0, contour=None):
+        k = kinds[name] = deepcopy(kinds[base])
+        def shape(x, y, z):
+            high = max(0, y - .93)
+            # Change the overhang behind the wheel well. The hub stays put.
+            overhang = tail * min(1, max(0, (z - 1.5) / .5))
+            return (x * width, y + lift + high * (roof - 1), z * length + high * rake - overhang)
+
+        def change(mesh, at=(0, 0, 0)):
+            start, n, _ = mesh
+            old = np.frombuffer(blob, '<i2', 3 * n, start).reshape(3, n).cumsum(1).T
+            # Contoured bodies and cabins use vehicle space. Only hinged
+            # pieces need their transformed origin subtracted again.
+            pivot = 0 if contour and not any(at) else np.round(shape(*at), 3)
+            moved = np.array([shape(*point) for point in old / 2000 + at])
+            if contour:
+                moved = np.array([contour(*point) for point in moved])
+            offset = len(blob)
+            blob.extend((np.rint((moved - pivot) * 2000) - old).T.astype('<i2').tobytes())
+            return [*mesh, offset]
+
+        for key in ('body', 'inside'):
+            k[key] = change(k[key])
+        for part in k['parts']:
+            part['mesh'] = change(part['mesh'], part['at'])
+            part['at'] = [round(v, 3) for v in shape(*part['at'])]
+            if 'row' in part:
+                part['z'] = round(part['z'] * length, 3)
+                part['travel'] = round(part['travel'] * length, 3)
+        for key in ('head', 'tail'):
+            x, y, z, w, h = k[key]
+            k[key] = [round(v, 3) for v in (*shape(x, y, z), w * width, h)]
+        for key in ('len', 'front', 'back', 'rear'): k[key] = round(k[key] * length, 3)
+        k['rear'] = round(k['rear'] - tail, 3)
+        k['len'] = round(k['len'] - tail, 3)
+        k['wide'] = round(k['wide'] * width, 3)
+        k['tall'] = round(shape(0, k['tall'], 0)[1], 3)
+        k['track'] = [round(x * width, 3) for x in k['track']]
+        k['r'] = radius or k['r']
+        y, front, back = k['cargo']
+        k['cargo'] = [round(y + lift, 3), round(front * length, 3), round(back * length - tail, 3)]
+        if colors: k['skins'] = colors
+        return k
+
+    def trim(k, faces):
+        k['body'].extend(write(faces))
+        k['tall'] = max(k['tall'], round(float(bounds(faces)[1][1]), 3))
+
+    def on_door(part, faces):
+        part['mesh'].extend(write(move(faces, *-np.array(part['at']))))
+
+    def slope(x, y, z, X, Y, Z, inset, setback, uv):
+        faces = box(x, y, z, X, Y, Z, uv)
+        for face in faces:
+            for p in face:
+                if p[1] == Y:
+                    p[0] += inset if p[0] == x else -inset
+                    if p[2] == z: p[2] += setback
+        return faces
+
+    # A lowered four-door with paired bright strips and narrow whitewalls.
+    black, chrome, ivory, coat = px(17, 1), px(37, 9), px(37, 3), px(70, 63)
+    k = fit('lowrider', 'cruiser', lift=-.085, roof=.87, radius=.323, colors=[16, 15, 17, 31])
+    wheel = read(data['wheels']['5'])
+    for side in [-1, 1]:
+        def edge(i, r):
+            a = i * math.pi / 6
+            return [side * .318, math.cos(a) * r, math.sin(a) * r]
+        for i in range(12):
+            face = flat([edge(i, .71), edge(i, .85), edge(i + 1, .85), edge(i + 1, .71)], ivory)
+            wheel.append(face if side > 0 else face[::-1])
+    data['wheels']['105'] = write(wheel)
+    k['wheel'] = 105
+    f = box(-.88, .226, -2.721, .88, .31, -2.627, chrome)
+    for side in [-1, 1]:
+        x = side * .844
+        f += box(x - .047, .187, -1.19, x + .047, .253, .89, chrome)
+        f += box(x - .034, .254, -1.18, x + .034, .288, .88, ivory)
+        f += box(x - .03, .265, 2.32, x + .03, .335, 2.64, chrome)
+    trim(k, f)
+
+    # Compact hatch with a shallow bonnet scoop and a wing carried by the hatch.
+    k = fit('compact', 'hatch', width=1.05, lift=-.046, roof=.87, rake=.12, radius=.325, colors=[10, 9, 8])
+    data['wheels']['103'] = write(scale(read(data['wheels']['3']), x=1.18))
+    k.update(wheel=103, thick=.339)
+    dark, body, alloy = px(103, 2), px(50, 114), px(103, 9)
+    f = slope(-.844, .195, -2.071, .844, .296, -1.79, .047, .044, dark)
+    f += slope(-.29, .774, -1.62, .29, 1.015, -1.06, .056, .04, body)
+    f += box(-.194, .914, -1.61, .194, .989, -1.565, dark)
+    wing = box(-.778, 1.455, 1.481, .778, 1.498, 1.69, body)
+    for side in [-1, 1]:
+        x = side * .81
+        f += box(x - .059, .193, -.87, x + .059, .277, .921, body)
+        wing += beam(side * .48, 1.255, 1.462, side * .48, 1.471, 1.58, .029, dark)
+        wing += box(side * .77 - .014, 1.418, 1.461, side * .77 + .014, 1.54, 1.71, dark)
+    on_door(k['parts'][-1], wing)
+    trim(k, f)
+    k['tall'] = 1.54
+
+    # Roll the ends of the coupe into the new bumper skins.
+    def fastback(x, y, z):
+        # Keep clearance above the tires as the shoulder drops.
+        if abs(x) > .45 and .4 < y < .8 and (.64 < z < 1.48 or -1.68 < z < -.72):
+            y += .055
+        if z < -1.9:
+            x *= .91
+            z = max(z, -2.19 + .18 * x*x)
+            y = .24 + (y - .25) * .54
+        elif z > 1.8 and y < .76:
+            z = min(z, 1.96 - .13 * x*x)
+        elif y > 1.1:
+            # Short roof crown and a longer, shallower backlight.
+            y -= max(0, z - .47) * .29 + .026 * abs(x)
+            z -= max(0, z - .53) * .22
+        return x, y, z
+
+    k = fit('gt', 'coupe', width=1.087, lift=-.061, roof=.82, rake=.47, length=.98,
+            tail=.235, radius=.349, colors=[red_gt, black_gt], contour=fastback)
+    # Remove the donor's scoop, pipes and spoiler.
+    k['body'][2] -= 6 * 12 * 3
+    k['head'] = [.665, .693, -2.098, .333, .09]
+    k['tail'] = [.46, .746, 2.039, .868, .087]
+    smoke, lamp, ruby = px(17, 1), px(38, 1), px(112, 8)
+
+    def mirror(faces):
+        return [face[::-1] for face in scale(faces, -1)]
+
+    def strip(a, b, uv):
+        return [flat([p, q, s, r], uv) for p, q, r, s in zip(a, a[1:], b, b[1:])]
+
+    # Half profiles run from the centreline around the corners to the
+    # wheel openings. Build the fascia, rolled lip and sloping bonnet.
+    chin = [(0,.216,-2.31),(.56,.216,-2.28),(.84,.235,-2.17),(.956,.27,-1.99),(.936,.31,-1.68)]
+    belt = [(0,.49,-2.31),(.56,.50,-2.28),(.84,.52,-2.17),(.956,.52,-1.99),(.93,.55,-1.62)]
+    nose = [(0,.61,-2.27),(.53,.615,-2.23),(.83,.62,-2.13),(.94,.614,-1.96),(.93,.61,-1.59)]
+    hood = [(0,.807,-1.50),(.51,.80,-1.50),(.84,.772,-1.50),(.947,.723,-1.47)]
+    cowl = [(0,.965,-.529),(.51,.965,-.529),(.914,.965,-.454),(.974,.815,-.586)]
+    f = strip(belt, chin, coat) + strip(nose, belt, coat)
+    f += strip(hood, nose, coat) + strip(cowl, hood, coat)
+    f += [flat([nose[3], hood[3], nose[4]], coat),
+          flat([hood[3], cowl[3], (.95,.739,-1.26)], coat),
+          flat([(0,.298,-2.326), (0,.454,-2.326),(.596,.456,-2.298),(.526,.298,-2.305)], black),
+          flat([(.673,.332,-2.252),(.71,.413,-2.238),(.858,.42,-2.164),(.827,.34,-2.197)], smoke)]
+    # Smoke surround under a flush light lens.
+    lens = [(.437,-2.185),(.489,-1.967),(.799,-1.85),(.863,-1.981),(.803,-2.116)]
+    def bezel(scale):
+        points = []
+        for x, z in lens:
+            x, z = .66 + (x-.66)*scale, -2.04 + (z+2.04)*scale
+            points.append((x,.642 + (z+2.19)*.248 + (1-scale)*.079,z))
+        return points
+    outer, inner = bezel(1), bezel(.82)
+    f.append(flat(outer, smoke))
+    f.append(flat(inner, lamp))
+    # A recessed duct in each moving door, just clear of the rear arch.
+    for door in k['parts'][:2]:
+        throat = [(.981,.42,.15),(.99,.582,.335),(.99,.605,.472),(.98,.41,.472)]
+        lip = [(.97,.396,.074),(1.013,.627,.31),(1.018,.65,.498),(.992,.372,.498)]
+        duct = [flat(throat, smoke)] + strip(lip, throat, coat)
+        duct.append(flat([(.988,.48,.27),(.99,.505,.293),(.997,.519,.47),(.997,.494,.47)], black))
+        on_door(door, duct if door['side'] > 0 else mirror(duct))
+    # The rear valance wraps around a continuous light bar below the lid.
+    low = [(0,.243,2.037),(.55,.24,2.017),(.855,.259,1.95),(.947,.319,1.799),(.912,.351,1.47)]
+    mid = [(0,.626,2.059),(.55,.626,2.037),(.863,.626,1.99),(.964,.617,1.838),(.949,.549,1.378)]
+    high = [(0,.793,1.987),(.55,.793,1.971),(.893,.80,1.955),(.948,.804,1.838),(.968,.716,1.18)]
+    f += strip(low, mid, coat) + strip(mid, high, coat)
+    f += strip([(0,.635,2.073),(.63,.635,2.05),(.909,.635,1.983)],
+               [(0,.805,2.009),(.63,.805,1.989),(.909,.805,1.96)], smoke)
+    f += strip([(0,.69,2.069),(.63,.69,2.053),(.904,.69,1.99)],
+               [(0,.786,2.018),(.63,.786,2.00),(.904,.786,1.974)], ruby)
+    f.append(flat([(0,.315,2.06),(.818,.315,1.997),(.766,.445,2.011),(0,.482,2.079)], black))
+    for x in [.565,.715]:
+        def pipe(radius, z):
+            return [(x+radius*math.cos(a), .312+radius*math.sin(a), z) for a in np.arange(6)*math.pi/2.5]
+        f += strip(pipe(.071,1.954)[:3], pipe(.071,2.082)[:3], chrome)
+        f += strip(pipe(.071,2.082), pipe(.055,2.086), ivory)
+        f.append(flat(pipe(.055,2.086)[:-1], black))
+    trim(k, f + mirror(f))
+    # A shallow arch attached to the existing trunk lid.
+    blade = box(0,1.059,1.69,.802,1.106,1.833,coat)
+    for face in blade:
+        for p in face:
+            if p[0] > .7:
+                p[1] -= .059
+                p[2] -= .084
+    del blade[3]  # mirrored centre seam
+    blade += slope(.572,.855,1.567,.738,1.038,1.749,.022,.055,coat)[:4]
+    on_door(k['parts'][-1], blade + mirror(blade))
+
+    # Shorten the van pillars and sweep the windshield back.
+    k = fit('minivan', 'van', width=.91, lift=-.062, roof=.878, rake=.257, radius=.352, colors=[11, 14, 13, 12])
+    dark, finish = px(18, 0), px(70, 106)
+    f = slope(-.853, .266, -2.31, .853, .568, -2.026, .024, .086, finish)
+    f += box(-.482, .354, -2.302, .482, .453, -2.269, dark)
+    for side in [-1, 1]:
+        x = side * .899
+        f += box(x - .055, .218, -1.14, x + .055, .31, .96, dark)
+        f += box(x * .7 - .021, 1.732, -.258, x * .7 + .021, 1.89, 1.827, dark)
+    trim(k, f)
+
+    # Lift the estate's own roof rails, crown and backlight together.
+    # The liftgate pivot remains in its original frame.
+    def coach(x, y, z):
+        lift = np.clip((y - 1.04) / .54, 0, 1) * np.clip((z + 1.08) / 1.2, 0, 1)
+        return x, y + lift * .15, z + lift * .172
+
+    k = fit('hearse', 'wagon', length=1.119, roof=1.13, colors=[coach_black], contour=coach)
+    dark, material, bright = px(110, 0), px(70, 63), px(56, 9)
+    f = []
+    for side in [-1, 1]:
+        door = next(p for p in k['parts'] if p.get('row') == 1 and p['side'] == side)
+        # Long smoked windows with a narrow polished sill and gathered
+        # curtains below a clear strip of glass. Split at the door seam.
+        for start, end, count in [(.025, 1.146, 11), (1.166, 1.945, 8)]:
+            panels = box(.748,1.006,start,.837,1.616,end,dark)
+            step = (end - start - .106)/count
+            glass = px(72,82)
+            panels.append(flat([(.843,1.053,start+.038),(.843,1.573,start+.038),
+                                (.843,1.573,end-.038),(.843,1.053,end-.038)],glass))
+            for j in range(count):
+                z = start + .053 + j*step
+                h = 1.47 - .116*math.sin(math.pi*(j+.5)/count)
+                for offset, uv in [(0,px(24,13)),(.5,px(20,14))]:
+                    a = z + offset*step
+                    b = a + step/2
+                    panels.append(flat([(.852,1.077,a),(.852,h,a),(.852,h,b),(.852,1.077,b)],uv))
+            panels += box(.815,1.026,start,.86,1.051,end,bright)
+            panels += box(.78,1.594,start,.844,1.619,end,material)
+            for face in panels:
+                for p in face:
+                    p[0] -= (p[1] - 1.04) * .18
+                    p[2] -= max(0,p[2]-1.2)*(p[1]-1)*.094
+            if side < 0: panels = mirror(panels)
+            if start < 1: on_door(door, panels)
+            else: f += panels
+    trim(k, f)
+    k['tall'] = 1.791
+
+    # Close the pickup bed with body-colour quarters that meet its sloping
+    # beltline. The roof runs continuously from windscreen to lift glass.
+    def utility(x, y, z):
+        rise = max(0, y - 1.26)
+        return x*(1 + .19*rise), y + rise*.083, z
+
+    k = fit('trail', 'pickup', lift=.185, roof=1.22, radius=.413, colors=[16, 31, 15, 30], contour=utility)
+    k['bed'] = False
+    f = slope(-.763,1.696,.003,.763,1.86,2.214,.074,.091,coat)
+    sidewall = box(.706,.887,.571,.872,1.737,2.214,coat)
+    for face in sidewall:
+        for p in face:
+            if p[1] < 1:
+                p[1] = 1.20 - (p[2]-.571)*.091
+            p[0] -= max(0,p[1]-1.06)*.172
+    # Thin rubber surround and clipped corners on the quarter glass.
+    for inset, uv in [(0,black),(.037,px(72,105))]:
+        window = [(.724,1.196),(.724,1.632),(1.982,1.632),(2.092,1.552),(2.092,1.196)]
+        pane = []
+        for z,y in window:
+            z += inset if z<1 else -inset
+            y += inset if y<1.4 else -inset
+            pane.append((.882 - (y-1.06)*.172 + inset*.15,y,z))
+        sidewall.append(flat(pane,uv))
+    sidewall += box(.855,1.136,.574,.893,1.166,2.214,ivory)
+    sidewall += box(.643,.39,-.753,.929,.49,.497,black)
+    f += sidewall + mirror(sidewall)
+    f += box(-.861, .556, -2.388, .861, .742, -2.14, black)
+    trim(k, f)
+    spare = read(data['wheels']['5'])
+    # Turn the donor wheel across the rear gate.
+    for face in spare:
+        for p in face: p[:3] = [-p[2] * .347, p[1] * .347 + .159, p[0] * .347 + .138]
+    k['parts'][-1]['mesh'].extend(write(spare))
+    k.update(len=4.889, rear=2.474)
+    k['parts'].append(dict(kind='up', side=0, at=[0, 1.78, 2.196],
+        mesh=write(box(-.753, -.633, -.008, .753, 0, .021, px(72, 105)))))
+
+    # A four-door estate on tall springs, continuous shoulders and twin rails.
+    k = fit('luxsuv', 'wagon', width=1.082, length=1.054, lift=.155, roof=1.21, radius=.398, colors=[2, 4, 3, 1])
+    f = slope(-.782, 1.747, -.684, .782, 1.911, 1.609, .034, .163, material)
+    f += box(-.907, .408, -2.392, .907, .656, -2.188, dark)
+    f += box(-.479, .655, -2.334, .479, 1.048, -2.146, dark)
+    for y in [.741, .823, .905, .987]:
+        f += box(-.406, y, -2.344, .406, y + .021, -2.324, bright)
+    for side in [-1, 1]:
+        x = side * .901
+        f += box(x - .073, .359, -1.19, x + .073, .455, .664, dark)
+        f += box(x - .076, .455, -1.19, x + .076, .478, .664, bright)
+        f += box(x * .695 - .028, 1.911, -.353, x * .695 + .028, 1.974, 1.393, dark)
+    trim(k, f)
+
+    def indices(mesh):
+        return mesh[2] + (mesh[6] if len(mesh) == 7 else 0)
+
+    for name in WORK + STREET:
         k = kinds[name]
-        count = (k['body'][2] + sum(p['mesh'][2] for p in k['parts']) + 4 * data['wheels'][str(k['wheel'])][2]) // 3
+        count = (indices(k['body']) + sum(indices(p['mesh']) for p in k['parts']) + 4 * data['wheels'][str(k['wheel'])][2]) // 3
         print(name, count, 'triangles with wheels')
 
 def write_cars(meta_all, TYPES):
-    work_vehicles(meta_all)
+    variants(meta_all)
     z = zlib.compressobj(9, zlib.DEFLATED, -15); shapes = z.compress(bytes(blob)) + z.flush()
     with open(os.path.join(HERE, '../src/render/carData.ts'), 'w') as out:
         out.write('// Made by tools/build-cars.py from PSX Style Cars by GGBot (CC0, https://ggbot.itch.io/psx-style-cars). Do not edit by hand.\n')
@@ -272,6 +619,7 @@ if PACK == '--from-game':
     raw = zlib.decompress(base64.b64decode(rest.split("DATA = '")[1].split("'")[0]), -15)
     blob.extend(raw[:start + n * 11 + n % 2 + size * 2])
     types = header[header.index('/** Where a mesh'):].replace(" | 'leaf';", " | 'leaf' | 'roll';")
+    types = types.replace('type Mesh = [number, number, number];', 'type Mesh = [number, number, number, ...number[]];')
     write_cars(data, types)
     sys.exit()
 
@@ -480,11 +828,11 @@ for name, o in OUT.items():
         bar=[m(o['bar'][0]), m(o['bar'][1]), m(-(o['bar'][2] - zc))] if o['bar'] else None, rear=m(-(lo[2] - zc)), bed=bool(o['carry']), cargo=[m(o['cargo'][0]), m(-(o['cargo'][2] - zc)), m(-(o['cargo'][1] - zc))] if o.get('cargo') else None,
         parts=[dict(mesh=pack(p['f'], p['at']), at=[m(-p['at'][0]), m(p['at'][1]), m(-(p['at'][2] - zc))], kind=p['kind'], side=-p['side'], **({'travel': m(p['travel']), 'row': p['row'], 'z': m(-(p['z'] - zc))} if 'travel' in p else {})) for p in o['parts']])
     print(f"{name:9} {(meta[name]['body'][2] + sum(p['mesh'][2] for p in meta[name]['parts'])) // 3:4} triangles, {meta[name]['len']:.2f} x {meta[name]['wide']:.2f} x {meta[name]['tall']:.2f} m, axles {meta[name]['front']} {meta[name]['back']}, wheel {meta[name]['r']}, parts {[(p['kind'], p['mesh'][2] // 3) for p in meta[name]['parts']]}")
-wheels = {n: pack([[np.array([p[0] / K, p[1] / K, p[2] / K, p[3], p[4]]) for p in f] for f in w]) for n, w in WHEEL.items()}
+wheels = {str(n): pack([[np.array([p[0] / K, p[1] / K, p[2] / K, p[3], p[4]]) for p in f] for f in w]) for n, w in WHEEL.items()}
 crate = [[np.array([*p[:3], (0.5 + 62 * u) / 128, (64.5 + 62 * v) / 128]) for p, (u, v) in zip(f, ((0, 1), (1, 1), (1, 0), (0, 0)))] for f in box(-.3, 0, -.3, .3, .5, .3, (0, 0))]
 
 TYPES = '''/** Where a mesh starts in the data, how many corners it has and how many indices. */
-type Mesh = [number, number, number];
+type Mesh = [number, number, number, ...number[]];
 type Spot = [number, number, number];
 /** A door, tailgate or lid. It turns about `at`, or slides back by `travel` metres. */
 export interface Part { mesh: Mesh; at: Spot; kind: 'door' | 'slide' | 'up' | 'drop' | 'leaf' | 'roll'; /** -1 on the left. */ side: number; travel?: number; /** 0 for the front doors. */ row?: number; /** Its middle along the car. */ z?: number }
