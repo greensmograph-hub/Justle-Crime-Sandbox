@@ -90,8 +90,8 @@ describe('batches', () => {
     expect(s.state.biz.some(b => b.stock.soil! > 0)).toBe(true);
   });
   it('runs both invented chains from supplies to the counter', () => {
-    for (const [first, supply, second, extra, out, n] of [['kneader', { clay: 6 }, 'kiln', { paper: 1 }, 'brick', 4], ['trap', { neon: 4 }, 'dome', { inhaler: 8 }, 'sparkle', 8]] as const) {
-      const { s, f } = machine(first, supply); s.advance(6); expect(f.done).toBe(1); s.collect(f, at);
+    for (const [first, supply, second, extra, out, n] of [['kneader', { clay: 6 }, 'kiln', { paper: 1 }, 'brick', 4], ['trap', { neon: 2 }, 'dome', { inhaler: 8, shimmer: 8 }, 'sparkle', 8]] as const) {
+      const { s, f } = machine(first, supply); if (first === 'trap') s.state.hour = 20; s.advance(first === 'trap' ? 8.1 : 6); expect(f.done).toBe(1); s.collect(f, at);
       Object.assign(f, { kind: second, left: 0, load: {} }); Object.assign(s.state.bag, extra); expect(s.load(f).ok).toBe(true); s.advance(4.1); s.collect(f, at); expect(s.carrying(out)).toBeGreaterThanOrEqual(n - 2); expect(s.carrying(out)).toBeLessThanOrEqual(n); // a press can clog on some
     }
   });

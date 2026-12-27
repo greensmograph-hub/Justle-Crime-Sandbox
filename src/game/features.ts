@@ -28,6 +28,7 @@ import { routesPlay } from './routes';
 import { smugglingPlay } from './smuggling';
 import { hallPlay } from './hall';
 import { wholesalePlay } from './wholesale';
+import { sparklePlay } from './sparkle';
 import { schemesPlay } from './schemes';
 import { upgradesPlay } from './upgrades';
 import { storyPlay } from './story';
@@ -101,7 +102,7 @@ export const PLAYS: Play[] = [needsPlay, flashPlay, heistPlay, fedsPlay, prisonP
   sitdownPlay, nemesisPlay, deliveriesPlay,
   clubsPlay,
   routesPlay,
-  smugglingPlay, hallPlay, wholesalePlay,
+  smugglingPlay, hallPlay, wholesalePlay, sparklePlay,
   schemesPlay,
   upgradesPlay,
   storyPlay,

@@ -11,6 +11,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Fake top shelf now needs printed labels, and upscale places can spot it. Bars buy more liquor at weekends.
 - A still already running in an older save finishes its batch.
 - Test tour: a new Moonshine run.
+- Sparkle is now a nightlife chain. Glint salts are no longer sold in shops: a cartel contact approaches once you are worth their while, sells in bulk at about $40, fronts salts on a deadline and asks for favors.
+- Crystal tanks give one harvest a night. They need an air conditioner, blackout curtains and a testing kit, and lamps spoil them. Tanks you already had keep what was growing.
+- Sell inhalers by hand in bars and cellar clubs at night. Sell enough at one place and its promoter offers to make you the house supplier on Thursdays, Fridays and Saturdays.
+- Sparkle inhalers are worth $90, and shops buy fewer of them.
 
 ## 0.77.0
 

@@ -64,7 +64,7 @@ export const craftPlay: Play = {
     const p = g.player;
     for (const f of g.sim.state.furn) {
       // A barrel of mash gives a bubble now and then.
-      if (f.kind === 'mashbarrel' && f.left > 0 && Math.random() < 0.1) { const at = g.furnPoint(f); if (dist2(at.x, at.z, p.x, p.z) < 100 && Math.abs(at.y - p.y) < 3) puffAt(g, f, 'suds', 1.0); }
+      if (f.kind === 'mashbarrel' && f.left > 0 && Math.random() < 0.1) { const at = g.furnPoint(f); if (dist2(at.x, at.z, p.x, p.z) < 100 && Math.abs(at.y - p.y) < 3) puffAt(g, f, 'suds', 1.2); }
       if ((f.kind !== 'oven' && f.kind !== 'still') || f.left <= 0) continue;
       const at = g.furnPoint(f);
       if (dist2(at.x, at.z, p.x, p.z) < 196 && Math.abs(at.y - p.y) < 3) g.traffic.wisp(at.x, at.y + (f.kind === 'still' ? 1.75 : 1.2), at.z);
@@ -89,7 +89,7 @@ function job(g: Game, f: Furn) {
   const load = { label: `Load ${name}`, act: () => {
     const idle = f.left <= 0; if (!g.say(sim.load(f))) return;
     if (plant) puffAt(g, f, 'soil', 0.4, 'drop', 0.6); else if (f.kind === 'oven') puffAt(g, f, 'spark', 0.9, 'shut', 0.6); else if (f.kind === 'bagger' || f.kind === 'dryer' || f.kind === 'vaper') puffAt(g, f, 'leaf', 1.1, 'drop', 0.5);
-    else if (f.kind === 'mashbarrel') puffAt(g, f, 'splash', 1.08, 'pour', 0.9); else if (f.kind === 'still') puffAt(g, f, 'spark', 0.3, 'shut', 0.6); else if (f.kind === 'oakbarrel') puffAt(g, f, 'splash', 1.0, 'pour', 0.8); else if (f.kind === 'bottler') puffAt(g, f, 'shine', 1.1, 'drop', 0.5);
+    else if (f.kind === 'mashbarrel') puffAt(g, f, 'splash', 1.28, 'pour', 0.9); else if (f.kind === 'still') puffAt(g, f, 'spark', 0.3, 'shut', 0.6); else if (f.kind === 'oakbarrel') puffAt(g, f, 'splash', 1.0, 'pour', 0.8); else if (f.kind === 'bottler') puffAt(g, f, 'shine', 1.1, 'drop', 0.5);
     if (plant && idle && canWork(f)) work(g, f);
   } }, alt = room ? load : undefined;
   if (held && keys.includes(held) && room) return { ...load, label: `Load ${name} · ${f.left > 0 ? left : f.done ? 'Ready' : 'Empty'}` };

@@ -19,7 +19,7 @@ import type { Biz, Person, Result, Sim } from './sim';
  * the everyday signs of a large operation, it empties slowly, and as it fills they do more: watch your places, turn
  * people close to you, choke your bank, search and seize, and in the end come for you.
  */
-export type Proof = 'parcel' | 'robbery' | 'marked' | 'officer' | 'agent' | 'photo' | 'bribe' | 'found' | 'power';
+export type Proof = 'parcel' | 'robbery' | 'marked' | 'officer' | 'agent' | 'photo' | 'bribe' | 'found' | 'power' | 'strong';
 export interface Feds {
   /** 0 to 100. */ file: number; /** The most stages they ever reached, so the player hears of each once. */ told: number; /** They have looked into you before. */ known: boolean;
   /** What is in the file, newest first. */ proof: string[]; /** Hour of the last serious crime. */ last: number;
