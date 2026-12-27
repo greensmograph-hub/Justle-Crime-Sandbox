@@ -1,7 +1,7 @@
 import { it, expect } from 'vitest';
 import * as THREE from 'three';
 import { CityBuilder } from '../src/render/cityKit';
-import { surface } from '../src/render/hillSurface';
+import { surface, turf } from '../src/render/hillSurface';
 import { rangeSurface } from '../src/render/rangeSurface';
 import { layer } from '../src/render/textures';
 import { crossing } from '../src/render/country';
@@ -91,5 +91,33 @@ it.each([true, false])('keeps drones out of hill blocks through the 45 m ceiling
     const drone = { x: block.x0 - .2, z: (block.z0 + block.z1) / 2 };
     expect(walls.resolve(drone, .5, y)).toBe(true);
     expect(drone.x).toBeLessThanOrEqual(block.x0 - .49);
+  }
+});
+
+it('meets the field colour exactly and shades exposed turf progressively', () => {
+  for (const sheet of [0xffffff, 0xd8d8b0]) {
+    expect(turf(.8, 1, 0, sheet)).toBe(sheet);
+    const green = (slope: number) => (turf(slope, 0, 1, sheet) >> 8) & 255;
+    expect(green(0)).toBeGreaterThan(green(.5));
+    expect(green(.5)).toBeGreaterThan(green(1));
+    expect(Math.abs(green(.759) - green(.761))).toBeLessThanOrEqual(1);
+  }
+});
+
+it('keeps the next hill seed and range heights independent of pine grouping and footprint order', () => {
+  const a = new Rng(42), b = new Rng(42);
+  const hills = new Hills(42);
+  hills.add(box, 20, 15, a, 14);
+  for (let i = 0; i < 14 * 4; i++) b.next();
+  expect(a.next()).toBe(b.next());
+
+  const other = { x0: 26, x1: 76, z0: 6, z1: 56 };
+  const build = (parts: typeof box[]) => {
+    const full = new CityBuilder(), lite = new CityBuilder();
+    return rangeSurface(42, parts, () => ({ full, lite }));
+  };
+  const first = build([box, other]), reversed = build([other, box]);
+  for (let x = -30; x < 76; x += 2) {
+    expect(first(x, 28)).toBe(reversed(x, 28));
   }
 });

@@ -49,21 +49,40 @@ export class Hills {
     if (height) this.patches.push({ bounds: s, height, seed, pad: inset });
     else this.footprints.push(s);
     const species = new Rng(seed ^ 0xde71);
+    const stand = new Rng(seed ^ 0xe4b6);
+    let anchor: { x: number; z: number } | undefined;
+    const local: { x: number; z: number }[] = [];
     for (let n = 0; n < count; n++) {
       // Keep the four original draws per tree so the next footprint stays put.
       const side = rng.int(0, 3), g = inset * rng.range(.1, .85), along = rng.range(.12, .88), scale = rng.range(.68, 1.06);
-      const x = side < 2 ? s.x0 + (s.x1 - s.x0) * along : side === 2 ? s.x0 + g : s.x1 - g;
-      const z = side > 1 ? s.z0 + (s.z1 - s.z0) * along : side === 0 ? s.z0 + g : s.z1 - g;
+      let x = side < 2 ? s.x0 + (s.x1 - s.x0) * along : side === 2 ? s.x0 + g : s.x1 - g;
+      let z = side > 1 ? s.z0 + (s.z1 - s.z0) * along : side === 0 ? s.z0 + g : s.z1 - g;
       if (g < (town ? 4 : 1.4)) continue;
       const pine = species.pick(pines);
       if (height) this.plant(x, z, scale, pine, height(x, z));
-      else this.trees.push({ x, z, scale, pine });
+      else {
+        // Move pairs of younger pines around an occasional taller seed tree.
+        // Keep the original budget and never stray outside the assigned strip.
+        if (!anchor || n % 4 === 0) anchor = { x, z };
+        else if (n % 4 !== 3) {
+          const angle = stand.range(0, 2 * Math.PI), radius = stand.range(3.3, 8);
+          const px = anchor.x + Math.cos(angle) * radius, pz = anchor.z + Math.sin(angle) * radius;
+          if (px > s.x0 + 2 && px < s.x1 - 2 && pz > s.z0 + 2 && pz < s.z1 - 2) {
+            x = px;
+            z = pz;
+          }
+        }
+        if (local.some(t => (t.x - x) ** 2 + (t.z - z) ** 2 < 6.25)) continue;
+        local.push({ x, z });
+        const size = scale * (n % 4 === 0 ? 1.32 : n % 4 === 1 ? .83 : 1);
+        this.trees.push({ x, z, scale: size, pine });
+      }
     }
   }
 
-  finish() {
+  finish(grass = 0xffffff) {
     if (!this.footprints.length) return;
-    const height = rangeSurface(this.seed, this.footprints, s => this.batch(s));
+    const height = rangeSurface(this.seed, this.footprints, s => this.batch(s), grass);
     for (const bounds of this.footprints) this.patches.push({ bounds, height, seed: this.patchSeed(bounds), pad: 0 });
     for (const { x, z, scale, pine } of this.trees) this.plant(x, z, scale, pine, height(x, z));
     this.footprints.length = this.trees.length = 0;

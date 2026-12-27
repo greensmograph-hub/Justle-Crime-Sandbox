@@ -25,12 +25,25 @@ export function relief(x: number, z: number) {
   return .79 * (a + .53 * b + .24 * c);
 }
 
+/** Vertex colours interpolate across a face. Ease the grass into the
+ * surrounding sheet at the foot, with drier turf on exposed faces. */
+export function turf(slope: number, exposure: number, edge: number, grass: number) {
+  const dry = smooth(Math.min(1, Math.max(0, .85 * slope + .32 * exposure)));
+  const fade = smooth(Math.min(1, edge));
+  const channel = (shift: number, green: number, straw: number) =>
+    Math.round(mix((grass >> shift) & 255, mix(green, straw, dry), fade));
+  return (channel(16, 215, 202) << 16) | (channel(8, 227, 180) << 8) | channel(0, 179, 137);
+}
+
 // Include both edges of the house pad as grid lines so no triangle cuts across it.
 function axis(lo: number, hi: number, pad: number, step: number) {
   const stops = pad ? [lo, lo + pad, hi - pad, hi] : [lo, hi];
   const out = [lo];
   for (let i = 1; i < stops.length; i++) {
-    const a = stops[i - 1], b = stops[i], n = Math.max(pad ? 2 : 3, Math.ceil((b - a) / step));
+    // Spend vertices across the curved banks. Across the level pad and
+    // along the straight walls an eight-metre span is enough for fog.
+    const span = pad && i === 2 ? 8 : step;
+    const a = stops[i - 1], b = stops[i], n = Math.max(pad ? 2 : 3, Math.ceil((b - a) / span));
     for (let j = 1; j <= n; j++) out.push(mix(a, b, j / n));
   }
   return out;
@@ -73,7 +86,7 @@ export function surface(m: CityBuilder, seed: number, bounds: Strip, h: number, 
   const s = { x0: bounds.x0 + cut, x1: bounds.x1 - cut, z0: bounds.z0 + cut, z1: bounds.z1 - cut };
   const rng = new Rng(seed ^ 0x57e8221);
   const ox = rng.range(-5000, 5000), oz = rng.range(-5000, 5000);
-  const step = h > 16 ? 6.5 : 5.4;
+  const step = town ? 3.5 : 5.4;
   const xs = axis(s.x0, s.x1, pad, step), zs = axis(s.z0, s.z1, pad, step);
   const nx = xs.length - 1, nz = zs.length - 1;
   if (town) terrace(m, bounds, xs, zs);
@@ -83,8 +96,10 @@ export function surface(m: CityBuilder, seed: number, bounds: Strip, h: number, 
     if (pad) {
       const dx = Math.min(1, Math.min(x - s.x0, s.x1 - x) / pad);
       const dz = Math.min(1, Math.min(z - s.z0, s.z1 - z) / pad);
-      const u = dx * dz;
-      return base + (h - base) * Math.min(1, Math.max(.04, mix(u, smooth(u), .53) + .64 * n * u * (1 - u)));
+      // Ease both axes into the flat pad. Broaden the toe at outer corners.
+      const a = mix(dx, smooth(dx), .8), b = mix(dz, smooth(dz), .8);
+      const u = a * b * (1 + (1 - a) * (1 - b));
+      return base + (h - base) * Math.min(1, Math.max(.01, u + .54 * n * u * (1 - u)));
     }
     const u = 2 * i / nx - 1, v = 2 * j / nz - 1;
     const dome = Math.pow((1 - u * u) * (1 - v * v), .83);
@@ -95,13 +110,13 @@ export function surface(m: CityBuilder, seed: number, bounds: Strip, h: number, 
     const dx = (heights[r][j] - heights[l][j]) / (xs[r] - xs[l]);
     const dz = (heights[i][b] - heights[i][t]) / (zs[b] - zs[t]);
     const slope = Math.hypot(dx, dz);
-    return { slope, shade: Math.max(.44, Math.min(1.1, (.95 + .27 * dx + .16 * dz) / Math.hypot(1, .65 * slope))) };
+    return { slope, shade: Math.max(.44, Math.min(1.1, (.98 + .21 * dx + .14 * dz) / Math.hypot(1, .57 * slope))) };
   }));
-  // Light and distant batches must match along the edges and at every root.
+  // Pick the diagonal through the inside vertex at each exposed corner.
   const flip = (i: number, j: number) => i === 0 && j === 0 || i === nx - 1 && j === nz - 1;
   const ids = xs.map((x, i) => zs.map((z, j) => {
     const { slope, shade } = grades[i][j];
-    m.pen({ tex: 'grass', color: slope > .98 ? 0xb8a785 : slope > .62 ? 0xc8bf90 : 0xdbe2b4 });
+    m.pen({ tex: 'grass', color: turf(slope, relief(x * .55 + ox, z * .55 + oz), 1, 0xffffff) });
     return m.vert(x, heights[i][j], z, x / 5, -z / 5, shade);
   }));
   for (let i = 0;i < nx;i++) for (let j = 0;j < nz;j++) {

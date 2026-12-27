@@ -1,7 +1,7 @@
 import { Hills } from './hills';
 import { inYard, yardOf } from '../sim/exporter';
 import { directory, ownSign } from '../world/tenants';
-import { barnTop, county, countyArea, crossing, mouth, roadblock, round, wild } from './country';
+import { barnTop, county, countyArea, countyGrass, crossing, mouth, roadblock, round, wild } from './country';
 import * as terrain from './terrain';
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
@@ -89,8 +89,8 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   const group = new THREE.Group();
   const hills = new Hills(city.seed), lods: LodPair[] = [];
   group.userData.hills = hills.patches;
-  function flushHills() {
-    hills.finish();
+  function flushHills(grass?: number) {
+    hills.finish(grass);
     for (const chunk of hills.chunks.values()) {
       const full = mesh(chunk.full), lite = mesh(chunk.lite);
       full.visible = false;
@@ -290,7 +290,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   group.userData.visit = () => {
     if (!county_.length) return [];
     const before = group.children.length; for (const part of county_.splice(0)) part(false);
-    flushHills();
+    flushHills(countyGrass);
     return group.children.slice(before);
   };
   return group;

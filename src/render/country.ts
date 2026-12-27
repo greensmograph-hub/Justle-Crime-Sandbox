@@ -16,7 +16,8 @@ import type { Hills } from './hills';
 import { sheet } from './terrain';
 
 /** The county outside town: its roads, fields, woods, lake and barns, the hills or the river round it, and the tunnel or bridge at both ends. */
-const GRASS: Paint = { tex: 'grass', scale: 5, color: 0xd8d8b0 }, DIRT: Paint = { tex: 'plaster', scale: 4, color: 0x84694c }, PLANK: Paint = { tex: 'wood', scale: 2, color: 0xa09080 };
+export const countyGrass = 0xd8d8b0;
+const GRASS: Paint = { tex: 'grass', scale: 5, color: countyGrass }, DIRT: Paint = { tex: 'plaster', scale: 4, color: 0x84694c }, PLANK: Paint = { tex: 'wood', scale: 2, color: 0xa09080 };
 const CROPS: Record<Crop, { ground: Paint; row: Paint; tall: number; wide: number; gap: number }> = {
   corn: { ground: { tex: 'plaster', scale: 4, color: 0x77603e }, row: { tex: 'leaves', scale: 1.6, color: 0xb8c060 }, tall: 1.9, wide: 0.5, gap: 1.7 },
   greens: { ground: { tex: 'plaster', scale: 4, color: 0x6c5236 }, row: { tex: 'leaves', scale: 1, color: 0x78b050 }, tall: 0.35, wide: 0.7, gap: 1.7 },
