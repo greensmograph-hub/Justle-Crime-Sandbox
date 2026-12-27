@@ -46,6 +46,8 @@ const TINTS: Record<string, number[]> = {
 const BARNS = [0xb84a3a, 0xa8443a, 0x98605a, 0xc8c0b0];
 /** The wall colours of a district in this city. */
 const tintsOf = (city: City, kind: DistrictKind) => (city.type && PALETTES[city.type]?.[kind]) || TINTS[kind];
+/** Pale cladding, the same in every district. */
+const STORE_TINT: number[] = [0xe6ded0];
 const add = (a: readonly number[], b: readonly number[], k = 1): [number, number, number] => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 
 /** How close a block has to be, in metres, for its small things to be drawn in full. */
@@ -206,7 +208,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     for (const l of city.landmarks) if (l.block === b.id) for (const r of paved(l)) m.carve(slabMark, r.x0, -0.05, r.z0, r.x1, CURB + 0.012, r.z1);
     let soil: THREE.Mesh | undefined;
     if (grows) { soil = mesh(m); show(soil, b); soil.userData.shade = true; m = builder(dry); }
-    for (const l of city.lots) if (l.block === b.id && !l.mark && !l.grown) building(m, l, facadeOf(city, l), l.barn ? BARNS : tintsOf(city, kind), walls, glass, [openSide(city, l, 0), openSide(city, l, 1)], brandingOf(city, l).board, backDoorsOf(city, l.id).map(q => q.u), shops);
+    for (const l of city.lots) if (l.block === b.id && !l.mark && !l.grown) building(m, l, facadeOf(city, l), l.storage ? STORE_TINT : l.barn ? BARNS : tintsOf(city, kind), walls, glass, [openSide(city, l, 0), openSide(city, l, 1)], brandingOf(city, l).board, backDoorsOf(city, l.id).map(q => q.u), shops);
     for (const l of city.landmarks) if (l.block === b.id && l !== site) landmark(m, l, city, walls);
     if (site) { const own = new CityBuilder(), kept = recording(walls); landmark(own, site, city, kept.walls); const q = mesh(own); show(q, b); q.userData.shade = true; growing.sites.set(b.id, { meshes: [q], boxes: kept.boxes, soil: soil! }); }
     else if (soil) growing.sites.set(b.id, { meshes: [], boxes: [], soil });
@@ -220,7 +222,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     const props = city.props.filter(p => within(p, b) || (pier && within(p, pier))); for (const p of props) loose.delete(p); const lots = city.lots.filter(l => l.block === b.id && !l.grown), lod: LodPair = { at: b, near: false };
     for (const lite of [false, true]) {
       const d = pen(dry); for (const p of props) drawProps(d, p, lite ? new Colliders() : walls, kind === 'downtown' || kind === 'projects', lite);
-      for (const l of lots) if (!l.slant && !l.mark) { const [plain, win] = facadeOf(city, l), color = tone(l, l.barn ? BARNS : tintsOf(city, kind)), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite, ownSign(city, l)); for (const q of backDoorsOf(city, l.id)) dressBack(d, l, q.u, lite);
+      for (const l of lots) if (!l.slant && !l.mark && !l.storage) { const [plain, win] = facadeOf(city, l), color = tone(l, l.storage ? STORE_TINT : l.barn ? BARNS : tintsOf(city, kind)), rng = new Rng(city.seed + l.id * 131 + 77); dressFront(d, l, plain, win, color, rng, lite, ownSign(city, l)); for (const q of backDoorsOf(city, l.id)) dressBack(d, l, q.u, lite);
         if (l.barn) { barnTop(d, l, lite ? null : walls, color, lite); continue; }
         if (city.life) { dressDistrict(d, l, kind, plain, color, new Rng(city.seed + l.id * 257 + 5), lite); if (l.crown) crown(d, l, plain, win, color, lite ? null : walls, lite); if (l.yard && !lite) houseWalls(l, walls); if (l.crown || l.yard || (kind === 'industrial' && l.id % 3 === 0)) continue; }
         roofGear(d, l, plain, color, rng, lite ? null : walls, loaded(l), lite); }
@@ -277,7 +279,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   return group;
 
   /** Signs, numbers, boards by the doors and the light from shop windows, which all go by the whole list of buildings. */
-  function paint(): (THREE.Mesh | THREE.InstancedMesh)[] { return [...signs(city, id => productsOf(city).find(p => p.id === id || p.item === id)), plates(city), directories(city), glows(city, glass)]; }
+  function paint(): (THREE.Mesh | THREE.InstancedMesh)[] { return [...signs(city, id => productsOf(city).find(p => p.id === id || p.item === id)), plates(city), ...storageSign(city), directories(city), glows(city, glass)]; }
   /** A building that has gone up, with meshes and walls of its own. */
   function raise(l: Lot) {
     const b = city.blocks[l.block], kind = city.districts[b.district].kind, kept = recording(walls), m = new CityBuilder();
@@ -577,6 +579,22 @@ function plates(city: City): THREE.Mesh {
   const mesh = new THREE.Mesh(geo, sheetMaterial(tex));
   mesh.frustumCulled = false;
   return mesh;
+}
+
+/** The name across the front of the self storage building, orange so it can be found from down the street. */
+function storageSign(city: City): THREE.Mesh[] {
+  const l = city.lots.find(q => q.storage); if (!l) return [];
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+  const g = cv.getContext('2d')!; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#e8742c'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#17181c'; g.fillRect(0, 106, 512, 8);
+  g.fillStyle = '#fff6e4'; g.font = '900 62px "Arial Narrow", Arial, sans-serif'; g.fillText('SELF STORAGE', 256, 44, 492);
+  g.fillStyle = '#17181c'; g.font = '700 30px "Arial Narrow", Arial, sans-serif'; g.fillText('PADLOCK  ·  AUCTIONS', 256, 86, 492);
+  const f = lotFrame(l), pos: number[] = [], wide = lotFrame(l).w, w = Math.min(9, wide - 1.4), y = CURB + GROUND_FLOOR + 0.15;
+  for (const [du, h] of [[-w / 2, 0], [w / 2, 0], [w / 2, w / 4], [-w / 2, w / 4]]) { const [x, z] = f.at(wide / 2 + du, -0.12); pos.push(x, y + h, z); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); geo.setIndex([0, 1, 2, 0, 2, 3]);
+  const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
+  return [new THREE.Mesh(geo, sheetMaterial(tex))];
 }
 
 /** The board by the street door of a building with more than one firm in it: who is in which suite. */

@@ -4,6 +4,7 @@ import { ITEMS, JEWELRY } from '../sim/data';
 import { jewelryPrice } from '../sim/needs';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
+import { secondHandRows } from './storage';
 import type { Row, Slot } from './panel';
 
 /** Pickpocketing and mugging: selling the finds, handing them back, and the squares on the Bag page. */
@@ -15,7 +16,7 @@ export const streetScreen: Screen = {
   shop(g, b) {
     const q = pawnQuote(g.sim, b), { sim } = g;
     const jewels: Row[] = JEWELRY.filter(k => sim.state.bag[k] > 0 && jewelryPrice(sim, b, k)).map(k => ({ icon: k, label: `Sell a ${ITEMS[k].name.toLowerCase()}`, note: `$${jewelryPrice(sim, b, k)} · you have ${sim.state.bag[k]}`, run: () => { const r = sellJewelry(sim, b, k); if (r.ok) g.sfx('cash'); return r; } }));
-    const head: Row[] = jewels.length ? [{ h: 'Jewelry in your pockets', tone: 'cash' }, ...jewels] : [];
+    const head: Row[] = [...(jewels.length ? [{ h: 'Jewelry in your pockets', tone: 'cash' } as Row, ...jewels] : []), ...(q.takes ? secondHandRows(g) : [])];
     if (!q.takes || !sim.state.x.street.loot.length) return head;
     return [...head, { h: 'Sell what you found', tone: 'cash' }, { label: q.n ? `Sell ${q.n} small ${q.n === 1 ? 'thing' : 'things'}` : 'Nothing here they want', note: q.n ? `$${q.pay} for the lot` : 'Try a pawn shop', off: !q.n, run: () => { const r = pawn(g.sim, b); if (r.ok) g.sfx('cash'); return r; } }];
   },

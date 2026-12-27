@@ -5,6 +5,14 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 ## Unreleased
 
 - Set what each of your corners charges: high price, standard or discount, on the corner's card. A high price earns more on each sale but fewer people buy, and a discount brings a bigger crowd and moves stock faster. Where money is tight a discount pays best, and where people are well off a high price holds up.
+- Self storage, in new games: a building of numbered roll-up units with a manager at the desk.
+- Storage auctions: look in from the doorway, outbid three regulars, keep what is inside and clear it within two days. Some units are a loss, and some bring the owner or the police after you.
+- Rent a unit by the month, or break into somebody else's past the cameras and the guard.
+- Test tour: a storage auction and a storage break-in.
+- Lock picks run out. Picking any lock takes a pick in your pockets: doors, safes, display cases, strongboxes and the caretaker's key cabinet. Each slip breaks one, so a clean job costs none.
+- Picks are sold under the table at $15, only to somebody they trust: pawn shop and chop shop owners, your cousin, and some crooked people in the street. Now and then they turn up in drawers, lockers and behind a counter.
+- A new game and an older save start with 5. Each one takes up pocket room like other small things. Prompts say how many are left, and with none a locked door says so and names another way in where there is one. Police who search you may keep them, and an arrest takes them.
+- Test tour: a new check for lock picks.
 
 ## 0.78.0
 
