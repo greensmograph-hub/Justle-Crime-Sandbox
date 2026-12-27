@@ -1,4 +1,4 @@
-import { lotOf, lotPoint, onLot, shopLevel, type City, type Lot } from '../world/city';
+import { lotOf, lotPoint, onLot, shopLevel, type City, type Lot, walkways } from '../world/city';
 import { BIZ, GANGS } from '../sim/data';
 import { errands } from '../sim/missions';
 import { tillOf, waiting } from '../sim/fronts';
@@ -125,6 +125,7 @@ export class CityMap {
     if (far) { for (const f of far.farms) for (const s of f.dirt) r(PAL.dirt, s.x0, s.z0, s.x1, s.z1); g.fillStyle = PAL.water; g.beginPath(); far.lake.forEach(([x, z], i) => (i ? g.lineTo(...this.px(x, z)) : g.moveTo(...this.px(x, z)))); g.fill(); const j = far.jetty; r(PAL.dirt, j.x0, j.z0, j.x1, j.z1); }
     for (const p of city.dock.piers) r(PAL.block, p.x0, p.z0, p.x1, p.z1);
     for (const t of city.water) r(PAL.water, t.x0, t.z0, t.x1, t.z1);
+    for (const t of walkways(city)) r(PAL.block, t.x0, t.z0, t.x1, t.z1);
     for (const t of city.high) r(PAL.hill, t.x0, t.z0, t.x1, t.z1);
     for (const b of city.blocks) if (b.kind === 'hill') r(PAL.slope, b.x0 + 9, b.z0 + 9, b.x1 - 9, b.z1 - 9);
     g.strokeStyle = PAL.road; g.lineWidth = 10 * this.k;

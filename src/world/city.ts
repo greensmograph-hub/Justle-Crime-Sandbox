@@ -834,8 +834,62 @@ export function blockAt(c: City, x: number, z: number): Block | null {
 }
 /** The level of the river and the sea. */
 export const SEA = -1.6;
-/** Whether there is water here: a river or channel inside the town, or the open sea past its edge. */
-export function isWater(c: City, x: number, z: number): boolean {
+/** How far out from the middle of the road a bridge's footway reaches, and how far out it starts: just past the bank wall. */
+export const WALKWAY = ROAD_HALF + 3.1;
+const BESIDE = ROAD_HALF + 0.5;
+/** A footway. The stretches along a bridge are caged over, and say which way they run. */
+export type Footway = Strip & { span?: 'x' | 'z' };
+const footways = new WeakMap<City, Footway[]>();
+/**
+ * The footways along the outer sides of the town's bridges, over the water. Worked out from the bridges and never saved,
+ * so an older game gets them too and nothing in it moves. Where the side street at an end of a bridge is under water as
+ * well, the footway carries on past the crossroads, so it can be got on to and two bridges in a row are joined.
+ */
+export function walkways(c: City): Footway[] {
+  let out = footways.get(c);
+  if (out) return out;
+  footways.set(c, out = []);
+  const H = ROAD_HALF, seen = new Set<string>(), list = out;
+  const add = (s: Footway) => { const k = `${s.x0},${s.z0},${s.x1},${s.z1}`; if (!seen.has(k)) { seen.add(k); list.push(s); } };
+  /** Sides of crossroads that got a footway, to fill in the outside of a bend. */
+  const landed = new Map<number, [number, number][]>();
+  // Past the edge of town the sea wall stands a metre out from the road, where inside it a bank wall is half that.
+  const past = (x: number, z: number) => x < c.roadX[0] - H || x > c.roadX[c.roadX.length - 1] + H || z < c.roadZ[0] - H || z > c.roadZ[c.roadZ.length - 1] + H;
+  for (const [a, b] of c.bridges) {
+    const A = c.corners[a], B = c.corners[b], along = A.i !== B.i;
+    for (const s of [-1, 1]) {
+      /** p runs out from the middle of the road, to this side of it, and q along the road. */
+      const rect = (p0: number, p1: number, q0: number, q1: number): Strip => {
+        const [u, v] = [s * p0, s * p1].sort((m, n) => m - n);
+        return along ? { x0: q0, x1: q1, z0: A.z + u, z1: A.z + v } : { x0: A.x + u, x1: A.x + v, z0: q0, z1: q1 };
+      };
+      const at = (q: number): [number, number] => (along ? [q, A.z + s * (H + 2)] : [A.x + s * (H + 2), q]);
+      const from = Math.min(along ? A.x : A.z, along ? B.x : B.z), to = Math.max(along ? A.x : A.z, along ? B.x : B.z);
+      const mid = at((from + to) / 2);
+      if (!openWater(c, ...mid)) continue;
+      add({ ...rect(past(...mid) ? H + 1 : BESIDE, WALKWAY, from + H, to - H), span: along ? 'x' : 'z' });
+      for (const end of [A, B]) {
+        const q = along ? end.x : end.z;
+        if (!openWater(c, ...at(q))) continue;
+        add(rect(H, WALKWAY, q - H, q + H));
+        const sides = landed.get(end.id) ?? [];
+        landed.set(end.id, sides); sides.push(along ? [0, s] : [s, 0]);
+      }
+    }
+  }
+  for (const [id, sides] of landed) {
+    const k = c.corners[id];
+    for (const [sx] of sides) for (const [, sz] of sides) if (sx && sz) {
+      const [x0, x1] = [k.x + sx * H, k.x + sx * WALKWAY].sort((m, n) => m - n), [z0, z1] = [k.z + sz * H, k.z + sz * WALKWAY].sort((m, n) => m - n);
+      add({ x0, x1, z0, z1 });
+    }
+  }
+  return out;
+}
+const onWalkway = (c: City, x: number, z: number) => walkways(c).some(s => x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1);
+/** Whether there is water here: a river or channel inside the town, or the open sea past its edge, and no footway over it. */
+export function isWater(c: City, x: number, z: number): boolean { return openWater(c, x, z) && !onWalkway(c, x, z); }
+function openWater(c: City, x: number, z: number): boolean {
   if (c.country && inBore(c, x, z) !== null) return false;
   // Where a bridge leads to the county, the river runs along its whole west side.
   if (outOfTown(c, x)) return inLake(c.country!, x, z) || (!c.ringed && x < c.country!.roadX[0] - ROAD_HALF - BANK_OUT);
@@ -849,6 +903,7 @@ export function isWater(c: City, x: number, z: number): boolean {
 }
 export function groundHeight(c: City, x: number, z: number): number {
   if (isWater(c, x, z)) return SEA;
+  if (onWalkway(c, x, z)) return CURB;
   const b = blockAt(c, x, z);
   if (b) return b.cut && Math.abs(offCut(b.cut, x, z)) < ROAD_HALF ? 0 : CURB;
   for (const p of c.dock.piers) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) return CURB;
