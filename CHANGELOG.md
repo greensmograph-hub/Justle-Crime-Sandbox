@@ -10,6 +10,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Bosses can owe you a favor, spent once: have them stay out, back you, end a war, or tell you another boss's secret. A secret held over a boss keeps them from moving against you until it gets out.
 - Unhappy bosses can quietly team up against you, never all of them. You hear of it, and you can break it up before they move.
 - Turning a lieutenant takes five days, and you can bring in help that makes it likelier to work and likelier to get out.
+- The bosses can call a meeting. Work on their votes beforehand, take your seat, and you can end up heading the table without killing anybody. It can also be a trap.
 - A small gang you raised can be set on any one gang. A war already under way in an older save carries on under the new rules.
 - Dry weed can be bagged at the bagging table. Nobody in the street takes it loose any more, and bagged dry weed sells for about half what good bags do. Corner sellers sell the bags, not the loose stuff. Shops that took it loose take it bagged too.
 - Somebody who stuffs sleep pillows now and then asks for your dry weed, but only while you are holding 20 or more. They wait near home for 3 days, pay $4 each and take up to 60.
