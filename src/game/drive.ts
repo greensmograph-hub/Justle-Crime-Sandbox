@@ -35,7 +35,7 @@ function sitIn(g: Game, c: Car) {
   c.down = false;
   swing(c, () => true, false); swing(c, frontDoor(-1), true, 0.35, 0.8); // the door you came in by falls shut behind you
   if (c.loud) { g.radio = c.loud; c.loud = undefined; }
-  c.mode = 'player'; c.knocked = false; g.driving = c; if (c.stolen && c.crew === undefined && !keeps(g, c)) g.lastCar = c; g.player.yaw = c.yaw; g.player.pitch = 0; g.carYaw = null; g.sfx(SPECS[c.kind].bike ? 'pickup' : 'door');
+  c.mode = 'player'; c.knocked = false; g.driving = c; if (c.stolen && !c.demo && c.crew === undefined && !keeps(g, c)) g.lastCar = c; g.player.yaw = c.yaw; g.player.pitch = 0; g.carYaw = null; g.sfx(SPECS[c.kind].bike ? 'pickup' : 'door');
 }
 /** First the door, then the wires. Getting it wrong three times sets the alarm off, and people look round. */
 export function breakIn(g: Game, c: Car) {
@@ -94,7 +94,7 @@ export function carTargets(g: Game, near: Near, out: Target[]) {
   /** What is in the arms, the top crate off the hand truck, or the empty hand truck itself. */
   const stow = () => g.say(push && !load ? foldAway(g.sim) : withTop(g.sim, () => g.sim.toTrunk())), word = push ? load ? `Put a crate in the trunk · ${load} on the hand truck` : 'Put the hand truck in the trunk' : 'Put it in the trunk';
   for (const c of g.traffic.cars) {
-    if (c.kind === 'wreck' || c.mode === 'player' || c.mode === 'route' || c.mode === 'crew' || SPECS[c.kind].pedal || c.cab?.held || !near(c.x, c.z, 5) || behindDoor(g, c) || Math.abs(c.y - p.y) > 1.6) continue;
+    if (c.kind === 'wreck' || c.sale || c.mode === 'player' || c.mode === 'route' || c.mode === 'crew' || SPECS[c.kind].pedal || c.cab?.held || !near(c.x, c.z, 5) || behindDoor(g, c) || Math.abs(c.y - p.y) > 1.6) continue;
     const spec = SPECS[c.kind], own = c === g.lastCar, free = c.open || c.stolen, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), dx = p.x - c.x, dz = p.z - c.z, across = dx * cs - dz * sn, along = dx * sn + dz * cs;
     const spot = (x: number, y: number, z: number) => ({ x: c.x + x * cs + z * sn, y: c.y + y, z: c.z - x * sn + z * cs });
     if (spec.bike && both) continue; // no trunk, and both hands are needed to ride

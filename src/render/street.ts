@@ -63,7 +63,7 @@ const TURNED = new Set<Prop['kind']>(['payphone', 'news', 'mailbox']);
 export function streetProp(m: MeshBuilder, p: Prop, walls: Colliders, smart: boolean, lite = false) {
   const { x, z, s } = p, face = TURNED.has(p.kind) ? (((p.face ?? 0) ^ 1) as Facing) : p.face ?? 0, rnd = chance(x, z), a = facing(m, x, z, face, CURB, true, lite), wall = (u: number, v: number, h: number) => { const w = face < 2 ? u : v, d = face < 2 ? v : u; walls.add(x - w, z - d, x + w, z + d, 0, h); }, corner = (w: number, d: number) => a.at(-w / 2, 0, -d / 2), dark = a.flat(0x2a2c2e), chrome = a.flat(0xb8bcc0);
   switch (p.kind) {
-    case 'lamp': lamp(a, smart); wall(0.1, 0.1, 5); break;
+    case 'lamp': if (!p.bare) lamp(a, smart); wall(0.1, 0.1, 5); break;
     case 'tree': tree(a.at(0, 0, 0, rnd() * 6), s, species(x, z, s, rnd)); wall(0.2, 0.2, 3); break;
     case 'bush': { const b = BUSH[Math.floor((p.tint ?? 0) * BUSH.length)]; crown(a.at(0, 0, 0, rnd() * 6), b, 0.95 * s, -0.04, (0.85 * 0.95 * s) / b.half, lite ? 2 : 3); break; }
     case 'fence': { if (p.fence === 'gate' || p.fence === 'shutgate') { gate(a, s, p.fence === 'shutgate', wall); break; } const [long, high] = fence(a, p.fence!, p.tint ?? 0, rnd); wall(long / 2, 0.1, high); break; }

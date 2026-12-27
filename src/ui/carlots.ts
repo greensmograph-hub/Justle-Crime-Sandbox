@@ -1,0 +1,58 @@
+import { money } from '../core/money';
+import { carFor, offerOf, purchase, purchaseForCrew, staffLot, testDrive } from '../game/carlots';
+import { SPECS } from '../game/carPhysics';
+import type { Game } from '../game/game';
+import { LOTS, asking, due, haggle, noBuy, placeName, sore, tierAt, of } from '../sim/carlots';
+import { condition, faultsOf } from '../sim/carworth';
+import { carStyle, me, style, tradeValue } from '../sim/needs';
+import { noSpace } from '../sim/routes';
+import { TIERS, carLotsOf } from '../world/carlots';
+import type { Screen } from './features';
+import type { Row, View } from './panel';
+
+/** Looking over a car that is for sale, and a word with whoever is selling it. */
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+export function carView(g: Game, key: string): View {
+  const c = carFor(g, key), o = c && offerOf(g, c), { sim } = g;
+  if (!c || !o) return { title: 'Off the lot', rows: [{ p: 'It is not for sale here any more.' }] };
+  const spec = SPECS[c.kind], tier = tierAt(sim, o.place), ride = me(sim).ride, faults = faultsOf(o.damage, o.harm), price = asking(sim, o);
+  const pays = tier === 2 ? 'Bank money only' : tier === 1 ? 'Cash or bank' : 'Cash';
+  const rows: Row[] = [
+    { total: money(price), tone: tier === 2 ? 'bank' : 'cash' },
+    { chips: [{ text: pays }, { text: condition(o.damage), tone: o.damage < 0.15 ? 'you' : 'bad' }, { text: `Style +${Math.round(carStyle(o.kind, o.damage, true))}` }, { text: `Up to ${Math.round(spec.top * 2.237)} mph` }] },
+    { h: 'Faults', tone: faults.length ? 'bad' : 'you', n: faults.length ? `${Math.round((1 - o.damage) * 100)}% condition` : 'None' },
+    ...(faults.length ? faults.map(f => ({ p: f.what })) : [{ p: 'Nothing wrong that anybody can find.' }]),
+    ...(o.damage > 0.05 ? [{ tip: 'Damage costs you speed until it is put right: by hand at a garage, or by having it brought round by phone, which charges for the repairs.' } as Row] : []),
+    { h: 'Buy it', tone: 'goal' },
+  ];
+  const trade = ride ? tradeValue(sim) : 0;
+  if (ride) {
+    const why = noBuy(sim, o, true);
+    rows.push({ label: `Buy, handing in your ${SPECS[ride.kind as keyof typeof SPECS].name} \u00b7 ${money(due(sim, o, true))}`, note: why || `They give you ${money(trade)} for it`, alert: !!why, off: !!why, main: !why, run: () => purchase(g, key, true) });
+  }
+  const keep = noBuy(sim, o, false);
+  rows.push({ label: ride ? `Buy and keep your ${SPECS[ride.kind as keyof typeof SPECS].name} \u00b7 ${money(price)}` : `Buy it \u00b7 ${money(price)}`, note: keep || (ride ? 'Your old one is driven to a place of yours' : 'The papers go in your name'), alert: !!keep, off: !!keep, main: !ride && !keep, run: () => purchase(g, key, false) });
+  if (o.crew !== undefined) {
+    const theirs = Math.round((o.crew * (1 - (of(sim).off[o.key] ?? 0))) / 10) * 10, full = noSpace(sim, o.kind);
+    rows.push({ icon: 'car', label: `Buy it for your crew \u00b7 ${money(theirs)}`, note: full ?? (tier === 1 ? 'Cash or bank' : 'Cash'), off: !!full || (tier === 1 ? Math.max(sim.state.dirty, sim.state.bank) : sim.state.dirty) < theirs, run: () => purchaseForCrew(g, key) });
+  }
+  rows.push({ label: 'Take it for a test drive', note: tier < 0 ? 'Not from a body shop' : 'A minute, with the salesman beside you', off: tier < 0 || !!g.driving, run: () => { const r = testDrive(g, key); if (!r.ok) return r; return undefined; } });
+  const got = of(sim).off[o.key] ?? 0;
+  rows.push({ h: 'Haggle', tone: 'you', n: got ? `${Math.round(got * 100)}% off` : `Style ${style(sim)}` },
+    { row: LOTS.asks.map(a => ({ label: `Ask ${Math.round(a * 100)}% off`, off: sore(sim, o) || a <= got, run: () => haggle(sim, o, a) })) },
+    { tip: 'Somebody who has dealt with you, and likes the look of you, comes down further. Ask for more than they will give and that is the end of it for the day.' });
+  return { title: cap(spec.name), sub: placeName(sim, o.place), tone: 'goal', rows };
+}
+
+const HELLO = ['"Cash only. You look it over, you drive it off, we never met."', '"Welcome, welcome! Walk up to anything you like. I\u2019ll make you a deal you\u2019ll tell your mother about."', '"Good day. Please, take a look at anything that catches your eye."'];
+export const carlotsScreen: Screen = {
+  meet: (g, a) => {
+    const i = staffLot(a); if (i < 0) return null; const l = carLotsOf(g.city)[i], t = TIERS[l.tier], trust = of(g.sim).trust[l.tier];
+    return { title: cap(a.title ?? 'a salesman'), sub: l.name, tone: 'goal', rows: [
+      { p: HELLO[l.tier] }, { p: `${t.sells}. Open ${t.hours[0]}:00 to ${t.hours[1]}:00.` },
+      { p: l.tier === 2 && style(g.sim) < LOTS.style ? `They are looking at your shoes. You need style ${LOTS.style} to buy here.` : 'Walk up to a car to see its price and faults, take it out, or make an offer.' },
+      ...(trust >= 2 ? [{ p: '"For a regular, I can do a little better."' } as Row] : []),
+    ] };
+  },
+};

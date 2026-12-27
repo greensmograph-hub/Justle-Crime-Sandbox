@@ -78,7 +78,7 @@ describe('planned routes', () => {
 describe('crew cars and vans', () => {
   const garage = (s: Sim, k = 'garage') => s.state.biz.find(b => b.faction === -1 && s.kind(b) === k)!;
   it('need a driver each, and vans need parking', () => {
-    const s = new Sim(4), g = garage(s); s.state.dirty = 90000; const offers = forecourt(s, g), big = offers.find(o => FLEET[o.kind].big)!; expect(big).toBeDefined(); expect(buyVan(s, g, big.kind).ok).toBe(true); expect(buyVan(s, g, big.kind).ok).toBe(false);
+    const s = new Sim(4), g = garage(s, 'chop'); s.state.dirty = 90000; const offers = forecourt(s, g), big = offers.find(o => FLEET[o.kind].big)!; expect(big).toBeDefined(); expect(buyVan(s, g, big.kind).ok).toBe(true); expect(buyVan(s, g, big.kind).ok).toBe(false);
     const was = parking(s).big; g.status = 'owned'; g.faction = 0; expect(parking(s).big).toBe(was + ROUTES.spaces.owned); expect(buyVan(s, g, big.kind).ok).toBe(true);
     const [a, b] = haul(s).vans, p = s.state.people.find(q => q.job === 'street')!; p.crew = 'idle'; giveKeys(s, a, p); giveKeys(s, b, p); expect(a.driver).toBe(-1); expect(vanOf(s, p)).toBe(b);
   });
