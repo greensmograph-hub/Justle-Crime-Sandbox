@@ -29,14 +29,14 @@ describe('crew work', () => {
   });
   it('carries goods between the machines, the rack and the door', () => {
     const { g, s, b } = works(4, ['still', 'shelf']), [o, r] = hands(s, 2);
-    Object.assign(b.store, { sugar: 24, weed: 24 }); s.state.dirty = 500; s.assign(o, 'operator', b.lot); s.assign(r, 'runner', b.lot);
+    Object.assign(b.store, { mash: 3, propane: 3, empties: 48, weed: 24 }); s.state.dirty = 500; s.assign(o, 'operator', b.lot); s.assign(r, 'runner', b.lot);
     const held = new Map<number, Set<string>>([[o.id, new Set()], [r.id, new Set()]]); let atWork = 0;
     run(g, 90, () => { for (const [id, seen] of held) { const a = actorOf(g, id); if (a?.carries) { seen.add(a.carries); if (a.working) atWork++; } } });
-    expect([...held.get(o.id)!]).toContain('sugar'); expect(held.get(r.id)!.size).toBeGreaterThan(0); expect(atWork).toBe(0);
+    expect([...held.get(o.id)!]).toContain('mash'); expect(held.get(r.id)!.size).toBeGreaterThan(0); expect(atWork).toBe(0);
   });
   it('runs only the machines that are theirs', () => {
     const { s, b, made: [still, dryer] } = works(4, ['still', 'dryer', 'shelf']), p = hands(s, 1)[0];
-    Object.assign(b.store, { sugar: 8, weed: 16 }); s.state.dirty = 500; s.assign(p, 'operator', b.lot); giveChain(s, p, 'topshelf'); s.advance(1.01);
+    Object.assign(b.store, { mash: 1, propane: 1, empties: 16, weed: 16 }); s.state.dirty = 500; s.assign(p, 'operator', b.lot); giveChain(s, p, 'topshelf'); s.advance(1.01);
     expect(still.left).toBeGreaterThan(0); expect(dryer.left).toBe(0);
   });
   it('goes back to the same save without the new field', () => {

@@ -12,7 +12,7 @@ describe('weed packaging', () => {
     expect((['weed', 'shake', 'baggies', 'jars', 'edibles', 'hooch'] as const).map(showOf)).toEqual(['Low key', 'Low key', 'Noticed', 'Noticed', 'Flashy', '']);
   });
   it('keeps the new item last, and pays more for each step up', () => {
-    expect(ITEM_KEYS.at(-1)).toBe('baggies');
+    expect(ITEM_KEYS.indexOf('baggies')).toBe(ITEM_KEYS.indexOf('mash') - 1);
     expect(ITEMS.baggies.price).toBeGreaterThan(ITEMS.weed.price);
     expect([STREET.weed!, STREET.baggies!, STREET.jars!, STREET.edibles!]).toEqual([17, 24, 27, 30]);
   });

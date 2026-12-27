@@ -25,8 +25,10 @@ function answer(g: Game, f: Furn, task: Task) {
   else if (f.kind === 'dryer') puffAt(g, f, 'leaf', 1.1);
   else if (f.kind === 'bagger') puffAt(g, f, 'leaf', 1.05);
   else if (f.kind === 'vaper') puffAt(g, f, 'spark', 1.1);
+  else if (f.kind === 'still') { puffAt(g, f, 'splash', 0.45, 'drip'); puffAt(g, f, 'steam', 1.55); }
 }
-const work = (g: Game, f: Furn) => { const task = TASK[f.kind]!; start(g, f, task, score => { workByHand(f, score); answer(g, f, task); g.hooks.toast(`${word(score)}. ${score > 0.3 ? 'This batch will come out bigger.' : 'This batch will be nothing special.'}`, score > 0.3 ? 'good' : 'info'); }); };
+const work = (g: Game, f: Furn) => { const task = TASK[f.kind]!; start(g, f, task, score => { workByHand(f, score); answer(g, f, task); const jar = task === 'jar'; if (jar) g.sim.bump('jarsPoured');
+  g.hooks.toast(`${word(score)}. ${jar ? (score > 0.85 ? 'The first jar is out of it.' : 'Some of the first jar got in.') : score > 0.3 ? 'This batch will come out bigger.' : 'This batch will be nothing special.'}`, score > (jar ? 0.6 : 0.3) ? 'good' : jar ? 'bad' : 'info'); }); };
 const water = (g: Game, f: Furn) => {
   if (!g.sim.carrying('water') && !rackWater(g.sim, f.lot)) { g.say({ ok: false, text: 'You need water. The garden supply sells it.' }); return; }
   start(g, f, 'water', score => { if (!drawWater(g.sim, f.lot, true)) return; f.wet = Math.max(wetness(f), 0.5 + 0.5 * score); puffAt(g, f, 'water', 0.42, 'pour', 1.2); g.hooks.toast(`${word(score)}. The soil will stay wet for about ${Math.max(1, Math.round(f.wet * CRAFT.soak))} hours.`, 'good'); });
@@ -61,6 +63,8 @@ export const craftPlay: Play = {
     smoked.set(g, 0.28);
     const p = g.player;
     for (const f of g.sim.state.furn) {
+      // A barrel of mash gives a bubble now and then.
+      if (f.kind === 'mashbarrel' && f.left > 0 && Math.random() < 0.1) { const at = g.furnPoint(f); if (dist2(at.x, at.z, p.x, p.z) < 100 && Math.abs(at.y - p.y) < 3) puffAt(g, f, 'suds', 1.2); }
       if ((f.kind !== 'oven' && f.kind !== 'still') || f.left <= 0) continue;
       const at = g.furnPoint(f);
       if (dist2(at.x, at.z, p.x, p.z) < 196 && Math.abs(at.y - p.y) < 3) g.traffic.wisp(at.x, at.y + (f.kind === 'still' ? 1.75 : 1.2), at.z);
@@ -85,6 +89,7 @@ function job(g: Game, f: Furn) {
   const load = { label: `Load ${name}`, act: () => {
     const idle = f.left <= 0; if (!g.say(sim.load(f))) return;
     if (plant) puffAt(g, f, 'soil', 0.4, 'drop', 0.6); else if (f.kind === 'oven') puffAt(g, f, 'spark', 0.9, 'shut', 0.6); else if (f.kind === 'bagger' || f.kind === 'dryer' || f.kind === 'vaper') puffAt(g, f, 'leaf', 1.1, 'drop', 0.5);
+    else if (f.kind === 'mashbarrel') puffAt(g, f, 'splash', 1.28, 'pour', 0.9); else if (f.kind === 'still') puffAt(g, f, 'spark', 0.3, 'shut', 0.6); else if (f.kind === 'oakbarrel') puffAt(g, f, 'splash', 1.0, 'pour', 0.8); else if (f.kind === 'bottler') puffAt(g, f, 'shine', 1.1, 'drop', 0.5);
     if (plant && idle && canWork(f)) work(g, f);
   } }, alt = room ? load : undefined;
   if (held && keys.includes(held) && room) return { ...load, label: `Load ${name} · ${f.left > 0 ? left : f.done ? 'Ready' : 'Empty'}` };

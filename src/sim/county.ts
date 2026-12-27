@@ -19,7 +19,7 @@ import type { Biz, Result, Sim } from './sim';
 export type Outfit = 'bikers' | 'family';
 export const OUTFITS: Record<Outfit, { dues: number; /** Share of the street price they pay. */ rate: number; /** What they buy, or anything illegal. */ wants: Item[] | null; note: string }> = {
   bikers: { dues: 150, rate: 0.75, wants: null, note: 'A motorcycle club. They take a cut from anybody who makes anything out here, and buy whatever it is.' },
-  family: { dues: 120, rate: 0.9, wants: ['hooch', 'topshelf'], note: 'They have run liquor through these woods for years. They pay well for yours, and do not like a still they know nothing about.' },
+  family: { dues: 120, rate: 0.9, wants: ['hooch', 'topshelf', 'aged'], note: 'They have run liquor through these woods for years. They pay well for yours, and do not like a still they know nothing about.' },
 };
 export const COUNTY = {
   /** How much faster the city forgets while the player is out here: times the usual cooling, on top of it. */ lieLow: 2,
@@ -90,7 +90,7 @@ export function crossed(sim: Sim, o: Outfit) {
 
 /** Who has a claim on a place out here: the family on a still, the club on everything else that makes something. */
 export function claimant(sim: Sim, b: Biz): Outfit | null {
-  const made = sim.furnIn(b.lot).some(f => f.kind === 'still'), goods = ITEM_KEYS.some(k => ITEMS[k].illegal && b.store[k] > 0);
+  const made = sim.furnIn(b.lot).some(f => f.kind === 'still' || f.kind === 'mashbarrel'), goods = ITEM_KEYS.some(k => ITEMS[k].illegal && b.store[k] > 0);
   return made ? 'family' : goods || sim.furnIn(b.lot).some(f => f.kind === 'planter') ? 'bikers' : null;
 }
 

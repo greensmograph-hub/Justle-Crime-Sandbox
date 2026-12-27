@@ -15,6 +15,7 @@ import { evidence } from './feds';
 import type { Feature } from './features';
 import { aired, GROW, lampsAt } from './grow';
 import { DIRT, dirtAt } from './dirt';
+import { SHINE, spread } from './shine';
 import { pestsAt } from './pests';
 import { cooled, finishTank, lit } from './sparkle';
 import { wiring } from './hardware';
@@ -27,7 +28,7 @@ export interface Risks {
 }
 export interface Hazard { /** What can happen. */ risk: string; /** Equipment that protects against it, any of them. */ guard: FurnKind[]; machines: FurnKind[] }
 export const HAZARDS: Hazard[] = [
-  { risk: 'smell complaints', guard: ['filter'], machines: ['planter', 'bagger', 'dryer', 'oven', 'vaper', 'cutting'] },
+  { risk: 'smell complaints', guard: ['filter'], machines: ['planter', 'bagger', 'dryer', 'oven', 'vaper', 'cutting', 'mashbarrel'] },
   { risk: 'mold', guard: ['fan'], machines: ['planter'] },
   { risk: 'fire', guard: ['vent', 'extinguisher'], machines: ['still', 'bottler'] },
   { risk: 'traced bills and IDs', guard: ['uvcheck'], machines: ['printer', 'cutter', 'laminator'] },
@@ -76,11 +77,13 @@ export function finishRisk(sim: Sim, f: Furn): string {
   if (!b) return '';
   if (hazardOf(f.kind)?.risk === 'fire') {
     const rng = dice(sim, 'fire'), vent = has(sim, f.lot, 'vent');
-    if (!rng.chance(RISK.fire * (vent ? RISK.vented : 1))) return '';
+    const still = f.kind === 'still';
+    if (!rng.chance((still ? SHINE.fire.odds : RISK.fire) * (vent ? RISK.vented : 1))) return '';
     if (has(sim, f.lot, 'extinguisher') && rng.chance(RISK.put_out)) { sim.say(`A small fire at the ${name} at ${at}. The extinguisher put it out.`, 'good'); return ''; }
-    f.done = Math.max(0, f.done - 1); f.load = {}; f.care = undefined;
+    f.done = Math.max(0, f.done - 1); f.load = {}; f.care = undefined; if (f.shake) f.shake = Math.min(f.shake, f.done * (FURN[f.kind].recipe!.out.hooch ?? 0));
     sim.crime(sim.district(f.lot), 6);
-    return `Fire at ${at}. The ${name} lost its batch and everything loaded in it. A vent hood or an extinguisher would have saved it.`;
+    const more = still ? spread(sim, f, rng) : '';
+    return `Fire at ${at}. The ${name} lost its batch and everything loaded in it.${more} A vent hood or an extinguisher would have saved it.`;
   }
   if (f.kind === 'printer' || f.kind === 'cutter' || f.kind === 'laminator') {
     const rng = dice(sim, 'trace');

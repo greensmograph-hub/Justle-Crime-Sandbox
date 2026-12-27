@@ -80,6 +80,25 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       else { a.block(0.06, t, 0.05, w - 0.06, h - 0.05, d * 0.72, p, p, 0.025); for (const [y, z] of [[t + 0.06, 0.1], [t + 0.15, 0.16]]) a.tube(0.12, y, d * 0.72 + z * 0.4, w - 0.12, y, d * 0.72 + z * 0.4, 0.035, a.flat(kind === 'printer' ? 0x3a7a58 : 0xb8a060), 0.035, 9, true); a.quad([0.14, h - 0.03, 0.3], [w - 0.14, h - 0.03, 0.3], [w - 0.14, h + 0.1, 0.06], [0.14, h + 0.1, 0.06], a.flat(0xf0ece0)); a.box(0.13, h - 0.05, 0.06, w - 0.13, h - 0.02, 0.32, dark); a.quad([0.14, t + 0.03, d * 0.72 + 0.02], [0.14, t + 0.005, d - 0.02], [w - 0.14, t + 0.005, d - 0.02], [w - 0.14, t + 0.03, d * 0.72 + 0.02], chrome); panel(w - 0.36, h - 0.2, d * 0.72, 0.26); }
       for (let i = 0; i < done; i++) a.block(0.2, t + 0.012 + i * 0.05, d - 0.2, w * 0.55, t + 0.055 + i * 0.05, d - 0.03, a.flat(0xe8ecdf), a.flat(kind === 'laminator' ? 0x90b0d8 : 0x86b078), 0.004); break;
     }
+    case 'mashbarrel': { // an open barrel on a pallet: foam rising while it works, and a lid on once it is ready
+      const wood = a.tex('grain', 0x9a7450, 0.6), hoop = a.flat(0x6a6e72), x = w / 2, z = d / 2; a.box(x - 0.56, 0, z - 0.56, x + 0.56, 0.09, z + 0.56, a.tex('grain', 0x7a5a38, 0.6));
+      a.lathe(x, z, [[0.44, 0.09], [0.54, 0.36], [0.56, 0.66], [0.51, 0.98], [0.47, 1.18], [0.43, 1.18], [0.43, 1.01]], wood, 14); for (const y of [0.26, 0.67, 1.08]) a.lathe(x, z, [[y === 0.67 ? 0.567 : 0.52, y], [y === 0.67 ? 0.567 : 0.5, y + 0.05]], hoop, 14);
+      if (done) { a.lathe(x, z, [[0.5, 1.18], [0.5, 1.23], [0, 1.24]], wood, 14); a.box(x - 0.07, 1.23, z - 0.07, x + 0.07, 1.28, z + 0.07, hoop); }
+      else { a.lathe(x, z, [[0.435, 1.02], [0, 1.03]], a.flat(on ? 0x9a7a3a : 0x2a2018), 14); if (on) for (let i = 0; i < 16; i++) { const k = i * 2.4, r = 0.05 + Math.sqrt(i) * 0.085; a.lathe(x + Math.cos(k) * r, z + Math.sin(k) * r, [[0.045 + (i % 3) * 0.015, 1.03], [0, 1.06 + (i % 3) * 0.02]], a.flat(0xe0d0a0), 6); } }
+      break;
+    }
+    case 'oakbarrel': { // a barrel on its side in a cradle, with a tap, and filled bottles waiting once it is ready
+      const wood = a.tex('grain', 0x7a4a24, 0.6), hoop = a.flat(0x3a3c40), y = 0.6, z = d / 2;
+      for (const x of [0.16, w - 0.26]) { a.box(x, 0, 0.1, x + 0.1, 0.3, d - 0.1, a.tex('grain', 0x5a3c22, 0.6)); }
+      const rows: [number, number][] = [[0.08, 0.27], [0.28, 0.33], [w / 2, 0.355], [w - 0.28, 0.33], [w - 0.08, 0.27]];
+      for (let i = 1; i < rows.length; i++) a.tube(rows[i - 1][0], y, z, rows[i][0], y, z, rows[i - 1][1], wood, rows[i][1], 14);
+      M.disc(a.at(0.08, 0, z, -Math.PI / 2), 0, y, 0, 0.27, 0, 0.012, wood, 14); M.disc(a.at(w - 0.08, 0, z, Math.PI / 2), 0, y, 0, 0.27, 0, 0.012, wood, 14);
+      for (const [x, r] of [[0.14, 0.295], [0.34, 0.345], [w - 0.34, 0.345], [w - 0.14, 0.295]]) a.tube(x - 0.02, y, z, x + 0.02, y, z, r, hoop, r, 14);
+      a.tube(w / 2, 0.42, z + 0.31, w / 2, 0.4, z + 0.42, 0.018, a.flat(0xc89058), 0.018, 6); a.box(w / 2 - 0.02, 0.42, z + 0.38, w / 2 + 0.02, 0.48, z + 0.4, hoop);
+      if (on) a.face(w / 2 - 0.09, y - 0.02, w / 2 + 0.09, y + 0.09, z + 0.358, a.flat(0xf0e4c0));
+      for (let i = 0; i < done; i++) M.bottle(a, 0.12 + i * 0.14, 0, d - 0.06, 0x9a4a10, 0x2a1c10);
+      break;
+    }
     case 'still': {
       const cu = a.tex('steel', 0xe0925c, 0.8), pipe = a.flat(0xc07a48), x = 0.38, z = 0.4; a.lathe(x, z, [[0.3, 0], [0.3, 0.04], [0.27, 0.05], [0.27, 0.3], [0.31, 0.32], [0, 0.32]], a.flat(0x34302e), 10); a.face(0.24, 0.08, 0.52, 0.25, 0.672, a.flat(on ? 0xff7a28 : 0x141210, 1));
       a.lathe(x, z, [[0.28, 0.32], [0.33, 0.38], [0.34, 0.82], [0.355, 0.83], [0.355, 0.86], [0.33, 0.87], [0.25, 1.02], [0.12, 1.1], [0.1, 1.28], [0.13, 1.36], [0.09, 1.46], [0, 1.5]], cu, 14); for (let i = 0; i < 8; i++) { const k = i * 0.785; a.tube(x + Math.cos(k) * 0.355, 0.845, z + Math.sin(k) * 0.355, x + Math.cos(k) * 0.37, 0.845, z + Math.sin(k) * 0.37, 0.014, pipe, 0.01, 5, true); }

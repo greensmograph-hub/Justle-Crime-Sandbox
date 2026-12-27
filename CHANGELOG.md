@@ -7,6 +7,13 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Brick is now bought from its own cartel. Once you hold some, or somebody sells on your corner and you have earned $2,500, a supplier waits for you in a garage. Brick starts at $80, falls to $65 as you pay for orders, comes in bigger loads each time, and can be taken on two days' credit. This cartel is loud: it asks to borrow a guard or to leave a package, and collects its debts.
 - Homemade Brick is gone, with ember clay, raw slabs, the clay kneader and the block kiln. A save that had any gets the price back in cash, and Brick still in a kiln lands on your racks.
 - Stick-up crews go after a big stash of Brick, ten or more in one place with five chips counting as one. A guard holds most of them off, and a hidden room keeps it out of sight.
+- Moonshine is its own business, slower and riskier. Ferment sugar and water in a mash barrel for two days, then run the still with propane and empty bottles for 16 bottles.
+- Pour off the bad first jar by hand, or let a worker do it. Skip it and the batch can come out rough.
+- Age a batch in an oak barrel for five days and sell it for about three times as much.
+- A still fire can spread to whatever stands nearby. Vents and extinguishers help.
+- Fake top shelf now needs printed labels, and upscale places can spot it. Bars buy more liquor at weekends.
+- A still already running in an older save finishes its batch.
+- Test tour: a new Moonshine run.
 - Sparkle is now a nightlife chain. Glint salts are no longer sold in shops: a cartel contact approaches once you are worth their while, sells in bulk at about $40, fronts salts on a deadline and asks for favors.
 - Crystal tanks give one harvest a night. They need an air conditioner, blackout curtains and a testing kit, and lamps spoil them. Tanks you already had keep what was growing.
 - Sell inhalers by hand in bars and cellar clubs at night. Sell enough at one place and its promoter offers to make you the house supplier on Thursdays, Fridays and Saturdays.

@@ -25,6 +25,7 @@ const STAY = 26, BEATEN = 30;
 const CROWD: Record<Good, { dress: readonly RackName[]; title: string; says: string[] }> = {
   weed: { dress: ['bluecollar', 'casual', 'street'], title: 'the regular', says: ['"Same as Tuesday. Same as every day."', '"Long shift. This is the good part of it."', '"Nice and quiet round here. Let\'s keep it that way."'] },
   vapes: { dress: ['artist', 'hacker', 'geek', 'raver'], title: 'the trendy customer', says: ['"I was into these before the magazine piece."', '"It\'s basically a gadget. That\'s different."', '"Do they come in clear plastic?"'] },
+  hooch: { dress: ['bluecollar', 'drifter', 'casual'], title: 'the thirsty one', says: ['"Smoother than last week\'s."', '"Don\'t tell the liquor store."', '"One for now, one for the porch."'] },
   chip: { dress: ['drifter', 'punk', 'drifter', 'street'], title: 'the jumpy customer', says: ['"What? What are you looking at?"', '"I only need the one."', '"Keep walking."'] },
 };
 /** Where customers stand in front of a seller: how far round, and how far out. */

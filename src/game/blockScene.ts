@@ -1,7 +1,7 @@
 import { Rng } from '../core/rng';
 import { PAINTS, RIMS, STRIPES, NEONS } from '../sim/tune';
 import { sceneOf } from '../sim/scenes';
-import type { Good } from '../sim/corners';
+import type { Habit as Good } from '../sim/corners';
 import { CURB, groundHeight, lotFrame } from '../world/city';
 import { outOfTown } from '../world/country';
 import { halves, layoutOf, SIZES, type Extra, type ExtraBeast, type ExtraSpot, type Keep, type Layout, type Swap } from '../world/blockScene';
