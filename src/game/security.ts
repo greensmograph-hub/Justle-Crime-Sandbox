@@ -1,5 +1,6 @@
 import { isIn, livesAt } from '../sim/visits';
 /** Businesses after hours, as met on foot: cameras, laser beams, the alarm keypad, and the loose things that belong to somebody. */
+import { cartelOpen } from './cartel';
 import { POLICING, policed } from '../world/precinct';
 import type { Cache } from '../interiors/build';
 import { Rng, clamp, wrapAngle } from '../core/rng';
@@ -69,6 +70,8 @@ export const delayOf = (g: Game) => live(g).delay;
 /** The shop or stockroom the player is standing in, if it belongs to a business. */
 function inside(g: Game): Biz | null {
   const p = g.player, r = g.roomAt(p.x, p.z, p.y); if (!r || (r.kind !== 'shop' && r.kind !== 'stock')) return null;
+  // The back room a cartel has arranged is not watched.
+  if (r.kind === 'stock' && cartelOpen(g, { id: 0, kind: 'stock', place: r.lot })) return null;
   return g.sim.bizAt(r.lot) ?? null;
 }
 /** Whether a camera has a clear sight of the player right now. Crouching behind the counter hides you. */

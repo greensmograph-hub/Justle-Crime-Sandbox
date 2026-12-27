@@ -116,6 +116,7 @@ import { escapeScene } from './ui/escapeScene';
 import { SlipView } from './render/slip';
 import { SlipWindow } from './ui/slip';
 import { money } from './core/money';
+import { note } from './sim/notices';
 import { advanceRun, beginRun, runLines, runOf, type Scenario } from './tour/scenarios';
 import { Tour } from './tour/ui';
 import { Hud } from './ui/hud';
@@ -161,7 +162,7 @@ class Session {
     this.panel = new Panel($('panel'), () => { leaveBay(this.game); grab(); }, ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
     nameGangs(sim.city.gangs); racesPanel(this.panel);
     this.game = new Game(sim, {
-      sfx: (n, v, on, at) => audio.play(n, v, on, at && this.ambience.hear(at, carry(n))), toast, flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
+      sfx: (n, v, on, at) => audio.play(n, v, on, at && this.ambience.hear(at, carry(n))), toast: (t, tone) => toast(t, tone, sim), flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
       talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), van: id => this.show(() => openVan(this.game, this.panel, id)), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')), computer: f => this.show(() => this.screens.computer(f)), rest: q => this.show(() => openRest(this.game, this.panel, q)),
       cycles: (lot, id) => this.show(() => openCycles(this.game, this.panel, lot, id)),
       taxi: () => this.show(() => openTaxi(this.game, this.panel)), workshop: (lot, says) => this.show(() => openWorkshop(this.game, this.panel, lot, says)),
@@ -300,7 +301,8 @@ function outfit({ worn }: Self): Body['wears'] {
   const top = piece(worn.top ?? 'tee'), suit = worn.top === 'suit', cut = { tee: 'tee', knockoff: 'tee', hoodie: 'hoodie', track: 'track', leather: 'leather', puffer: 'puffer', suit: 'suit' } as const;
   return { top: cut[worn.top as keyof typeof cut] ?? 'tee', topColor: top.color, shoes: piece(worn.shoes ?? 'worn').color, shoe: worn.shoes === 'loafers' ? 'loafer' : 'sneaker', hat: 'none', shades: 0, gloves: 0, mouth: 'none', watch: worn.watch ? piece(worn.watch).color : 0, bottom: suit ? 'slacks' : 'jeans', bottomColor: suit ? top.color : 0x2c3a55, neckwear: worn.chain ? 'chain' : 'none', neckColor: worn.chain ? piece(worn.chain).color : 0 };
 }
-function toast(text: string, tone: 'info' | 'good' | 'bad' = 'info') {
+function toast(text: string, tone: 'info' | 'good' | 'bad' = 'info', sim: Sim | undefined = session?.game.sim) {
+  if (playing && sim) note(sim.state, text, tone);
   const box = $('toasts'), d = document.createElement('div'); d.append(rich(text)); d.className = tone; box.append(d);
   while (box.children.length > 5) box.firstElementChild!.remove();
   setTimeout(() => d.remove(), 3500 + text.length * 35);
@@ -315,13 +317,15 @@ function begin(sim: Sim | null) {
   if (sim) {
     session.dispose(); $('notes').replaceChildren(); session = new Session(sim);
     setScenarioStreet(session.game);
+    // In play first, so that what is said next is kept with the messages.
+    enter();
     const kin = cousin(sim)!, bar = kin.lot;
     // A scenario has its own first thing to point the way to, so the bar is only named.
     if (!sim.state.x.scenario.id) session.screens.mark(bar);
     toast(`Your cousin ${kin.first} runs ${sim.lotName(bar)}. It's ${sim.state.x.scenario.id ? 'on your map' : 'marked on your map'}.`);
     toast('Need supplies? Order them on your computer at home: walk up to it and press E.');
-  }
-  enter();
+    session.save();
+  } else enter();
 }
 function enter() { playing = true; audio.menu(null); stopTime(); $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save(); }
 /** A game that has ended: nothing more is played, and shutting the screen goes to the title. */

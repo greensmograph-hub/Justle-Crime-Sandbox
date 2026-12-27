@@ -49,7 +49,7 @@ export const EXPORT = {
 export const MODELS: [string, number, number][] = [['steambike', 1500, 3], ['vintage', 1550, 4], ['sportbike', 1650, 3], ['offroad', 1700, 4], ['coupe', 1850, 4], ['limo', 2600, 2]];
 const FOBBED = ['sportbike', 'offroad', 'coupe', 'limo'];
 /** Share of each model that carries a tracker. Ordinary cars hardly ever do. */
-export const TRACKED: Record<string, number> = { limo: 0.5, coupe: 0.4, offroad: 0.35, sportbike: 0.2, cruiser: 0.08 };
+export const TRACKED: Record<string, number> = { gt: 0.45, luxsuv: 0.4, armored: 0.6, limo: 0.5, coupe: 0.4, offroad: 0.35, sportbike: 0.2, cruiser: 0.08 };
 export const of = (sim: Sim): Exporter => sim.state.x.exporter;
 
 // ---------- the lot ----------

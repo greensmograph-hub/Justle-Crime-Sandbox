@@ -1,5 +1,6 @@
 import type { Game } from '../game/game';
 import { looks, startWreck, wreckNote } from '../game/fronts';
+import { groundOf, knows, wonOver } from '../sim/squeeze';
 import { around, canPush, closeFront, dailyTake, errandOf, frontAt, grow, growTime, letOff, payersOf, promised, pullBack, refusalOf, sendCrew, settle, tillOf } from '../sim/fronts';
 import { isBackroom } from '../sim/risks';
 import { away } from '../sim/crew';
@@ -43,13 +44,13 @@ function corners(g: Game, b: Biz): Row[] {
 
 export const frontsScreen: Screen = {
   shop(g, b, p, panel) {
-    const { sim } = g, mine = sim.control(sim.lot(b).corner) === 0;
+    const { sim } = g, mine = sim.control(sim.lot(b).corner) === 0, ground = groundOf(sim, b), paid = !!ground?.client && knows(sim, b.lot);
     if (b.faction === 0) return [...purse(g, b.lot), ...corners(g, b)];
     if (b.faction !== -1 || b.status === 'shut' || sim.kind(b) === 'bank') return [];
     const rows: Row[] = [{ h: 'Protection', tone: 'bad', n: `${money(sim.protection(b))} a day` }], said = refusalOf(sim, b.lot);
-    if (b.protect) return [...rows, { p: `${p.first} pays you, as long as you hold the corner.${b.till < sim.protection(b) ? ' Business is bad, so the envelope is thin.' : ''}` }, { label: 'Let them off paying', note: 'Trust +2', run: () => letOff(sim, b) }];
-    if (!mine) return [...rows, { label: 'Ask for protection money', note: 'Only on a corner you hold', off: true, run: () => {} }];
-    rows.push({ label: said ? 'Ask again for protection money' : 'Ask for protection money', note: said ? `They want ${sim.trustFor('protect', p)} trust, or a reason to be scared` : 'They may refuse', run: () => sim.askProtection(b) });
+    if (b.protect) return [...rows, { p: `${p.first} pays you, as long as ${wonOver(sim, b.lot) ? 'the gang on this corner lets it be' : 'you hold the corner'}.${b.till < sim.protection(b) ? ' Business is bad, so the envelope is thin.' : ''}` }, { label: 'Let them off paying', note: 'Trust +2', run: () => letOff(sim, b) }];
+    if (!mine && !ground) return [...rows, { label: 'Ask for protection money', note: 'Only on a corner you hold', off: true, run: () => {} }];
+    rows.push({ label: paid ? 'Ask them to pay you instead' : said ? 'Ask again for protection money' : 'Ask for protection money', tone: ground ? 'bad' as const : undefined, note: ground ? `${paid ? 'They pay the gang here' : 'On a gang\'s corner'}. Needs real trust, or force, and word gets back` : said ? `They want ${sim.trustFor('protect', p)} trust, or a reason to be scared` : 'They may refuse', run: () => sim.askProtection(b) });
     if (said) rows.push({ label: 'Smash the place up', tone: 'bad', off: !canPush(sim, b), note: canPush(sim, b) ? `${looks(g, b)}. Loud, and it brings police` : 'They have had enough for one day', run: () => { panel.close(); startWreck(g, b); } });
     return rows;
   },

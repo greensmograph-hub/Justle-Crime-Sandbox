@@ -16,6 +16,7 @@ import type { Box } from './physics';
 import type { Emitter } from './hums';
 import { moreSpots } from './life';
 import type { Car } from './traffic';
+import { FOOD_TRUCKS, foodTruckStyle } from '../render/foodTrucks';
 
 /**
  * Puts the looks of blocks round the player into the world, from src/world/blockScene.ts and src/sim/scenes.ts, and takes
@@ -98,9 +99,11 @@ function showCar(g: Game, it: Extra): Car {
   if (it.kind === 'show' && r.chance(0.6)) swing(car, trunk, true, Infinity, 1);
   return car;
 }
-/** A food truck is the step van the city already drives, in one of three coats, with its hatch and awning added by the render. */
+/** The step van's coats whose cab takes paint. The third has a livery of its own, gray with a red band, under any wrap. */
+const PAINTABLE = [0, 1, 3];
+/** A food truck is the step van the city already drives, painted to match one of the textured street-food wraps. */
 function foodTruck(g: Game, it: Extra): Car {
-  const car = g.traffic.dress(it.x, it.z, it.yaw, Math.floor(it.tint * 4), 'truck'); car.tune = { paint: [4, 10, 13][Math.floor(it.tint * 300) % 3] % PAINTS.length }; return car;
+  const car = g.traffic.dress(it.x, it.z, it.yaw, PAINTABLE[Math.floor(it.tint * 300) % PAINTABLE.length], 'truck'); car.tune = { paint: FOOD_TRUCKS[foodTruckStyle(it.tint)].paint % PAINTS.length }; return car;
 }
 function put(g: Game, s: Live, key: string, p: Piece) {
   if (p.what === 'item') {

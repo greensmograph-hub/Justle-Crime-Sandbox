@@ -53,11 +53,13 @@ export function noStrip(sim: Sim, b: Biz): string {
   if (!ours(sim, b) && (sim.kind(b) !== 'chop' || !sim.takesCars(b))) return 'Only in your own garage, or at a chop shop that takes your cars';
   return handsLeft(sim) < 1 ? `You have taken ${CARWORK.aDay} apart today. That is all your back can stand` : '';
 }
+/** What is left of `n` crates after mistakes made by hand: each spoils one, but never more than a little over half. */
+export const spared = (n: number, faults: number) => Math.max(1, Math.round(n * 0.45), n - faults);
 /** The parts from a job by hand. The caller hands over the crate, since it knows where the player stands. */
-export function stripped(sim: Sim, b: Biz, car: { kind: string; damage: number; mark?: Mark }, score: number): { n: number; good?: Salvage; text: string } {
-  const x = of(sim), s = sim.state, y = yieldOf(car.kind, car.damage, score), mine = ours(sim, b), kept = mine ? 0 : Math.ceil(y.n * CARWORK.yard), n = Math.max(1, y.n - kept);
+export function stripped(sim: Sim, b: Biz, car: { kind: string; damage: number; mark?: Mark }, score: number, faults?: number): { n: number; good?: Salvage; text: string } {
+  const x = of(sim), s = sim.state, neat = yieldOf(car.kind, car.damage, score), y = { n: faults === undefined ? neat.n : yieldOf(car.kind, car.damage, 1).n, good: neat.good }, mine = ours(sim, b), kept = mine ? 0 : Math.ceil(y.n * CARWORK.yard), whole = Math.max(1, y.n - kept), n = faults === undefined ? whole : spared(whole, faults), lost = whole - n;
   x.hand = { day: s.day, n: count(x.hand, s.day) + 1 }; if (y.good) x.shelf.push({ ...y.good }); sim.bump('cars'); sim.bump('stripped'); sim.crime(sim.district(b.lot), CARWORK.heat);
-  return { n, good: y.good, text: `${n} car parts${kept ? `, after ${kept} for the yard` : ''}${y.good ? `, and the ${partName(y.good).toLowerCase()} came out whole` : ''}.` };
+  return { n, good: y.good, text: `${n} car parts${kept ? `, after ${kept} for the yard` : ''}${y.good ? `, and the ${partName(y.good).toLowerCase()} came out whole` : ''}.${lost ? ` Your mistakes spoiled ${lost} more.` : ''}` };
 }
 /** Somebody at this shop who knows their way round a car. */
 export const mechanic = (sim: Sim, b: Biz): Person | undefined => sim.crew().find(p => p.post === b.lot && p.crew === 'operator' && working(sim, p) && memberOf(sim, p).level >= CARWORK.skilled && !of(sim).jobs.some(j => j.who === p.id) && !of(sim).orders.some(o => o.by?.who === p.id));
