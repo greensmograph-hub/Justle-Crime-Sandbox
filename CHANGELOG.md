@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Scenarios are now plain files, one each, with a guide (SCENARIOS.md) so new ones can be made without writing code. The Debt, New Blood and War For The City play as before. A scenario can have timed events that change prices, police, shop hours, laws and more for a while.
+
 ## 0.80.0
 
 - The bosses can call a meeting. Work on their votes beforehand, then go to the warehouse or large club and sit down at the long table with them. You can end up heading the table without killing anybody. It can also be a trap, and shooting in that room starts a war with every gang.

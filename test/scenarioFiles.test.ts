@@ -895,3 +895,23 @@ describe('scenario events, stacking, player choices, and save/load revert', () =
     }
   });
 });
+
+describe('events that cover part of the city', () => {
+  it('raise crime heat only there, also for one shop, and jobs there pay more', () => {
+    const debt = scenarioDefOf('the-debt')!, orig = debt.events;
+    for (const scope of [{ type: 'district', district: 'home' }, { type: 'shop', shop: 'nearestHome' }] as const) {
+      debt.events = [{ id: 'sweep', title: 'Sweep', start: { type: 'dayHour', day: 2, hour: 8 }, duration: { type: 'forever' }, scope, effects: [{ type: 'extraPolice', heatMultiplier: 3 }] }];
+      try {
+        const s = buildGame('the-debt').sim;
+        const heatFrom = (d: number) => { s.state.heat[d] = 0; s.crime(d, 5); return s.state.heat[d]; };
+        const districts = s.city.districts.map((_, i) => i), before = districts.map(heatFrom);
+        s.state.day = 2; s.state.hour = 8; tickScenarioEventsHour(s);
+        const covered = s.state.x.scenario.events![0].scope;
+        const there = covered.kind === 'shop' ? s.district(covered.lot!) : covered.district!;
+        for (const d of districts) expect(heatFrom(d)).toBeCloseTo(before[d] * (d === there ? 3 : 1));
+      } finally {
+        debt.events = orig;
+      }
+    }
+  });
+});

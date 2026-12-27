@@ -528,6 +528,19 @@ export function eventBend(sim: Sim, what: Bend, lot?: number): number {
   return clampMult(mult);
 }
 
+/**
+ * Crime heat multiplier for one district from events that cover only part of the city. City-wide ones already come
+ * through `eventBend`, so they are left out here.
+ */
+export function eventDistrictHeatMult(sim: Sim, district: number): number {
+  let mult = 1;
+  for (const { state, def } of activePairs(sim)) {
+    if (state.scope.kind === 'city' || !inScopeDistrict(sim, state.scope, district)) continue;
+    for (const ef of def.effects) if (ef.type === 'extraPolice' && ef.heatMultiplier) mult *= ef.heatMultiplier;
+  }
+  return clampMult(mult);
+}
+
 /** Temporary law rule overlay applied on top of `laws.ts`. Ban wins over legal on conflicts. */
 export function applyEventLawOverlay(sim: Sim, base: Rules): Rules {
   const pairs = activePairs(sim);

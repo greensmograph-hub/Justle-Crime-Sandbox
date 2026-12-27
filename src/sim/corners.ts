@@ -15,7 +15,7 @@ import { onClock, within, type Hours } from './schedule';
 import type { Biz, Person, Result, Sim } from './sim';
 import { sceneOf, stepScene, type Scene } from './scenes';
 import { noteSold } from './tally';
-import { eventCornerPriceMult } from './scenarioEvents';
+import { eventCornerPriceMult, eventDistrictHeatMult } from './scenarioEvents';
 
 /**
  * Corners: selling in the street on a corner the player holds. One of the player's runners stands there and sells one product
@@ -215,7 +215,7 @@ function sell(sim: Sim, corner: number, q: Pitch, p: Person, from: Biz) {
   for (const { k, item, n: left } of stock) {
     const S = SELL[k], n = Math.min(left, wants(sim, corner, k), Math.floor(customers(sim, corner, k) * shareOf(goods, k) * (packOf(item)?.crowd ?? 1) * sim.bend('work', p, p.post) + sim.rng.next())); if (n < 1) continue;
     if (first && ambushed(sim, p, corner)) { from.store[item] -= n; return; }
-    if (first && contraband(sim, item) && sim.rng.chance((s.heat[d] / CORNERS.stop) * sim.bend('heat', p) * seen(sim, corner) * heatOf(item))) {
+    if (first && contraband(sim, item) && sim.rng.chance((s.heat[d] / CORNERS.stop) * sim.bend('heat', p) * eventDistrictHeatMult(sim, d) * seen(sim, corner) * heatOf(item))) {
       const lost = Math.min(left, CORNERS.lose); from.store[item] -= lost; sim.say(`Police stopped ${p.first} on ${name} and took ${lost} ${ITEMS[item].name.toLowerCase()}`, 'bad'); if (sim.rng.chance(CREW.arrest)) arrest(sim, p); return;
     }
     first = false; const share = Math.round(n * cornerPrice(sim, corner, k, item) * cutOf(sim, p)), took = share - skimmed(sim, q, share);

@@ -52,7 +52,7 @@ export function offerBust(sim: Sim, p: Person): Bust | string {
   });
   if (!near.length) return 'Nothing right now';
   const rng = new Rng(Math.imul(s.seed ^ Math.imul(p.id + 11, 0x9e3779b1), 31) + Math.floor((s.day + p.id) / BUST.stands) * 6091), target = rng.pick(near);
-  return { id: 0, giver: p.id, lot: target.lot, why: rng.int(0, WHY.length - 1), pay: Math.round((rng.int(...BUST.pay) * sim.bend('job', p)) / 10) * 10, due: sim.now() + BUST.hours, done: false };
+  return { id: 0, giver: p.id, lot: target.lot, why: rng.int(0, WHY.length - 1), pay: Math.round((rng.int(...BUST.pay) * sim.bend('job', p, target.lot)) / 10) * 10, due: sim.now() + BUST.hours, done: false };
 }
 export function takeBust(sim: Sim, p: Person): Result {
   const j = offerBust(sim, p); if (typeof j === 'string') return no(j);

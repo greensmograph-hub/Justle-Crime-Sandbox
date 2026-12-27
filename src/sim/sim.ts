@@ -8,7 +8,7 @@ import { flatAt } from './landlord';
 import { CELLAR } from './dirt';
 import { heatOf, isWeed, packOf } from './packaging';
 import { curfew } from './war';
-import { eventDemandMult, eventFootfallMult, eventPriceMult, eventShelfPriceMult, eventShopClosed, eventStreetPriceMult, eventSupplyShortage } from './scenarioEvents';
+import { eventDemandMult, eventDistrictHeatMult, eventFootfallMult, eventPriceMult, eventShelfPriceMult, eventShopClosed, eventStreetPriceMult, eventSupplyShortage } from './scenarioEvents';
 import { remember as bossRemembers } from './bosses';
 import { board, handsFull, handy, inTheOpen, pushed, seizeLoad, settleHand, spendLoad } from './dolly';
 import type { Mark as CarMark } from './exporter';
@@ -966,8 +966,7 @@ export class Sim {
   // ---------- police ----------
   /** Raises the heat of a district. `by` is whoever did it for the player, or the other side of the deal. */
   crime(district: number, amount: number, by?: Person) {
-    const repLot = this.city.lots.find(l => this.city.corners[l.corner].district === district)?.id;
-    amount *= this.bend('heat', by, repLot);
+    amount *= this.bend('heat', by) * eventDistrictHeatMult(this, district);
     const bribed = this.state.bribedUntil[district] > this.now();
     this.state.heat[district] = clamp(this.state.heat[district] + amount * POLICE[this.options.police].heat * (policed(this.city, district) ? POLICING.heat : 1) * (bribed ? 0.4 : 1), 0, 100);
     onCrime(this, district, amount);
