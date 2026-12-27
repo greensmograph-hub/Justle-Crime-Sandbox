@@ -6,7 +6,7 @@ import { carName } from '../sim/carstore';
 import { me } from '../sim/needs';
 import { cityHall } from '../sim/politics';
 import { lotOf, lotPoint } from '../world/city';
-import { REG, STOLEN, ask, contactAt, feeFor, jobAt, knows, noPapers, of, papersFee, register, releaseCost, unregistered } from '../sim/registration';
+import { REG, STOLEN, ask, contactAt, feeFor, jobAt, knows, noPapers, of, onHold, papersFee, register, releaseCost, unregistered } from '../sim/registration';
 import type { Screen } from './features';
 import type { Row } from './panel';
 
@@ -38,7 +38,7 @@ export const registrationScreen: Screen = {
   page: {
     Empire(g) {
       const { sim } = g, x = of(sim), rows: Row[] = [], l = station(sim);
-      for (const q of x.pound) rows.push({ label: `Your ${carName(q.car)} is in the police pound`, note: `${money(releaseCost(q))} at the station, within ${Math.ceil((q.until - sim.now()) / 24)} days. Press to mark it`, run: () => mark(g, l?.id, 'Police station') });
+      for (const q of x.pound) rows.push({ label: `Your ${carName(q.car)} is in the police pound`, note: `${money(releaseCost(q))} at the station, ${onHold(sim) ? 'held for you while you have nowhere to keep your other car' : `within ${Math.ceil((q.until - sim.now()) / 24)} days`}. Press to mark it`, run: () => mark(g, l?.id, 'Police station') });
       for (const j of x.jobs) rows.push({ label: `Your ${carName(j.car)} is at ${sim.lotName(j.lot)}`, note: j.ready > sim.now() ? `New papers in ${Math.ceil(j.ready - sim.now())} hours` : 'The new papers are ready', run: () => mark(g, j.lot, 'Your car') });
       if (unregistered(sim).length) rows.push({ tip: `No registration: ${REG.safe} hours in the street, then the police may tow it. City Hall registers it${cityHall(sim) ? '' : ' at its desk'}.` });
       return rows.length ? [{ h: 'Registration', tone: 'cash' }, ...rows] : [];

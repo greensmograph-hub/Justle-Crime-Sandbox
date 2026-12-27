@@ -7,7 +7,7 @@ import { money } from '../core/money';
 import { lotOf } from '../world/city';
 import { hashSeed } from '../core/rng';
 import { SPECS, type CarKind } from '../game/carPhysics';
-import { putAway, withRoom, carName } from './carstore';
+import { driveFee, putAway, withRoom, carName } from './carstore';
 import { CLEAN, cleanValue, valueOf } from './carworth';
 import type { Feature } from './features';
 import type { HotCar } from './hotcar';
@@ -71,6 +71,8 @@ export function impoundRide(sim: Sim, trunk: Held[]): Pounded {
 export const releaseCost = (q: Pounded) => REG.release + feeFor(q.car.kind);
 /** Why the car the player has can't make way for another, or an empty string. */
 const noKeys = (sim: Sim) => (me(sim).ride && !withRoom(sim).length ? 'You have nowhere to keep the car you have now.' : '');
+/** The pound's days stand still while the player could not take the car away, so it is never sold out from under them. */
+export const onHold = (sim: Sim) => !!noKeys(sim);
 /** The car the player had goes back to a place of theirs, and this one is theirs to drive. */
 function hand(sim: Sim, car: Kept, at: { x: number; z: number; yaw: number }): Result {
   const f = me(sim);
@@ -79,7 +81,9 @@ function hand(sim: Sim, car: Kept, at: { x: number; z: number; yaw: number }): R
 }
 export function noRelease(sim: Sim, q: Pounded): string {
   if (!of(sim).pound.includes(q)) return 'They have sent it to the crusher.';
-  return sim.state.dirty < releaseCost(q) ? `Getting it back is ${money(releaseCost(q))}, in cash.` : noKeys(sim);
+  // Somebody has to drive the old car away, and is paid first.
+  const driver = me(sim).ride ? driveFee(sim) : 0;
+  return noKeys(sim) || (sim.state.dirty < releaseCost(q) + driver ? `Getting it back is ${money(releaseCost(q))}${driver ? `, and ${money(driver)} to have your other car driven home` : ''}, in cash.` : '');
 }
 /** Pays the pound and the registration. `at` is where it is brought out to. */
 export function release(sim: Sim, id: number, at: { x: number; z: number; yaw: number }): Result {
@@ -155,6 +159,7 @@ export function collectPapers(sim: Sim, lot: number, at: { x: number; z: number;
 /** The pound does not wait for ever. */
 function hour(sim: Sim) {
   const x = of(sim);
+  if (onHold(sim)) for (const q of x.pound) q.until++;
   for (const q of x.pound.filter(c => c.until <= sim.now())) sim.say(`The police have sold off your ${carName(q.car)}`, 'bad');
   x.pound = x.pound.filter(c => c.until > sim.now());
 }

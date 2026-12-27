@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buy, stock } from '../src/sim/carlots';
 import { DEAL, buyIn, dropOffs, of as lotOf_, priced, putUp, sellCar, step as buildLot, site, takeOut } from '../src/sim/dealing';
+import { STORE } from '../src/sim/carstore';
 import { me, valet } from '../src/sim/needs';
 import { REG, STOLEN, ask, collectPapers, contactAt, impoundRide, jobAt, knows, noPapers, of, papersFee, register, registration, release, releaseCost, skillOf, startPapers, unregistered } from '../src/sim/registration';
 import { Sim, type Biz, type State } from '../src/sim/sim';
@@ -76,6 +77,22 @@ describe('towing', () => {
     expect(q.trunk.map(h => h.item)).toEqual(['snacks']); expect(releaseCost(q)).toBe(REG.release + REG.car);
     const cash = s.state.dirty; expect(release(s, q.id, AT).ok).toBe(true); expect(cash - s.state.dirty).toBe(250);
     expect(me(s).ride!.reg).toBeUndefined(); expect(s.state.trunk.length).toBe(1);
+  });
+  it('never sells one while there is nowhere to keep the car the player has now', () => {
+    const s = rich(); me(s).ride = { kind: 'sedan', color: 0, damage: 0, x: 0, z: 0, yaw: 0, reg: { none: true } };
+    const q = impoundRide(s, []); me(s).ride = { kind: 'hatch', color: 0, damage: 0, x: 0, z: 0, yaw: 0 };
+    expect(release(s, q.id, AT).text).toMatch(/nowhere to keep/);
+    const pass = (days: number) => { for (let h = 0; h < days * 24; h++) { s.state.hour = (s.state.hour + 1) % 24; if (s.state.hour === 0) s.state.day++; registration.hour(s); } };
+    pass(10); expect(of(s).pound.length).toBe(1);
+    // With the other car gone the three days run again.
+    me(s).ride = null; pass(REG.days - 1); expect(of(s).pound.length).toBe(1); pass(2); expect(of(s).pound).toEqual([]);
+  });
+  it('asks for the driver as well before it moves the other car', () => {
+    const s = rich(), q = (me(s).ride = { kind: 'sedan', color: 0, damage: 0, x: 0, z: 0, yaw: 0, reg: { none: true } }, impoundRide(s, []));
+    const garage = s.state.biz.find(b => s.kind(b) === 'garage' && b.lot < 1000)!; garage.faction = 0; garage.status = 'owned';
+    me(s).ride = { kind: 'hatch', color: 0, damage: 0, x: 0, z: 0, yaw: 0 };
+    s.state.dirty = releaseCost(q) + STORE.drive - 10; expect(release(s, q.id, AT).ok).toBe(false); expect(s.state.dirty).toBeGreaterThan(0);
+    s.state.dirty += 10; expect(release(s, q.id, AT).ok).toBe(true); expect(s.state.dirty).toBe(0);
   });
   it('is brought out at the station, and sold off after three days', () => {
     const { g, s, at } = parked(); impoundRide(s, []); g.traffic.cars = g.traffic.cars.filter(c => !c.bought); at(0);

@@ -576,7 +576,7 @@ The junk lot's gate is open in opening hours and opens for anybody within 14 m, 
 
 ### Registration and new papers
 
-`src/sim/registration.ts` (numbers in `REG`), `src/game/registration.ts` and `src/ui/registration.ts`. A car's `reg` says it has no registration, or that it is on new papers, and goes with it through storage and the player's lot. No `reg` means registered, so older saves need nothing. The street half counts how long an unregistered car has stood where `offStreet` is false, tows it into the pound, and rolls for a weak fake being scanned. Who can make papers is dealt out once per city (`ready`). A car on new papers never sells for more than `REG.margin` over what the papers cost, whatever is repaired, which `test/registration.test.ts` holds under the average beater flip. The Exporter's identity change in the player's own garage is separate and unchanged.
+`src/sim/registration.ts` (numbers in `REG`), `src/game/registration.ts` and `src/ui/registration.ts`. A car's `reg` says it has no registration, or that it is on new papers, and goes with it through storage and the player's lot. No `reg` means registered, so older saves need nothing. The street half counts how long an unregistered car has stood where `offStreet` is false, tows it into the pound (whose days stand still while there is nowhere to keep the current car, `onHold`), and rolls for a weak fake being scanned. Who can make papers is dealt out once per city (`ready`). A car on new papers never sells for more than `REG.margin` over what the papers cost, whatever is repaired, which `test/registration.test.ts` holds under the average beater flip. The Exporter's identity change in the player's own garage is separate and unchanged.
 
 ### Cars put away
 
