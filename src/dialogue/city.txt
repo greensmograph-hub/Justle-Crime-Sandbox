@@ -5,261 +5,694 @@
 [heat.high]
 Cops on every corner today. Watch what you’re holding.
 They’re pulling people over for nothing out there.
+Sirens haven’t stopped all afternoon.
+Blue lights on every intersection. Keep your head down.
+Precinct must’ve emptied the whole roll call onto this block.
+Bad day to have anything funny in your trunk.
+They’ve got cruisers parked two deep by the avenue.
+Even the jaywalkers are looking nervous today.
+Place is crawling with badges. Walk straight.
+If you’re carrying anything loud, leave it at home today.
 
 # The district has some police heat.
 [heat.warm]
 Same patrol car’s been around three times.
 Police are sniffing around.
+More badges out than usual this week.
+Cruisers are rolling slow down the side streets.
+Somebody must’ve complained to the precinct again.
+Seen a couple uniforms checking alleyways.
+Not a full crackdown, just enough to make folks twitchy.
+Patrol’s taking its sweet time on this stretch.
+Keep your voice down. Squad car just turned the corner.
+Cops are paying a little too much attention lately.
 
 # This morning's news. {headline} is the headline without its full stop.
 # Blanks: {headline}
 [headline]
 You catch the news? {headline}.
 Channel 9 says: {headline}.
+Paper’s got it on the front page: {headline}.
+Radio won’t shut up about it: {headline}.
+Everybody at the diner was talking about it: {headline}.
+Heard it on the morning broadcast: {headline}.
+Did you read the paper? {headline}.
+Half the bus was arguing about it: {headline}.
+Newsstand’s selling out over that one: {headline}.
+Wild headline today: {headline}.
 
 # A raid on you is coming. Said by your people and your shops.
 [pressure.raid]
 Somebody’s coming for us. I can feel it.
 Heard there’s a car full of guys headed our way.
+Too quiet out front. Somebody’s lining up a hit.
+Word on the street is we’re due for a visit, boss.
+Keep the back door unbolted. Feels like trouble’s coming.
+Cars have been slowing down out front all morning.
+Somebody’s been casing the place. I don’t like it.
+If we’re going to get hit, it’ll be soon.
+My gut says lock the shutters early tonight.
+Heard whispers we’re next on somebody’s list.
 
 # Federal agents are watching. Said by your people.
 [pressure.feds]
 Two suits in a gray sedan. Third day running.
+Federal plates don’t blend in as well as they think.
+Same guy’s been reading the same newspaper on that bench for two hours.
+Unmarked van with dark glass down the block, boss.
+Those aren’t local cops watching the door. Too neat.
+Somebody’s taking pictures from across the street.
+Suit with an earpiece just bought a coffee and stood there staring.
+We’ve got company from out of town, boss. Federal kind.
+They’re not hiding it anymore. Sedan’s right by the hydrant.
+Tell everybody to keep their mouths shut. Feds are parked outside.
 
 # A gang is very hostile to you.
 [pressure.gangs]
 Stay off the gang corners. People are talking about you.
 There’s guys asking where you sleep.
+You made some loud enemies. Watch your turns.
+Word is certain crews have your name on their lips.
+Don’t walk down the side streets alone tonight.
+Somebody offered cash just to know where you eat lunch.
+You’re not popular on the next block over.
+Keep your head on a swivel. Folks are looking for you.
+Heard your name come up in a real unfriendly tone.
+If a car slows down beside you, don’t wait to see who’s inside.
 
 # Standing on a gang's corner. {gang} is the gang.
 # Blanks: {gang}
 [block.held]
 This corner belongs to the {gang}. Mind yourself.
 The {gang} have eyes all over this corner.
+You’re standing on {gang} turf right now.
+The {gang} run this stretch. Everybody knows it.
+Don’t start anything here. The {gang} don’t like noise.
+Every stoop on this block answers to the {gang}.
+Keep it polite. That’s {gang} colors down the way.
+The {gang} keep tight watch over this intersection.
+You buy or sell here, the {gang} hear about it.
+Walk through, don’t linger. This is {gang} ground.
 
 # On a gang's corner while that gang is very hostile to you. {gang} is the gang.
 # Blanks: {gang}
 [block.held.asking]
 The {gang} are asking about you. You shouldn’t stand here.
 Some of the {gang} were just here, describing you.
+You’ve got nerve standing on {gang} turf right now.
+If the {gang} spot you here, it won’t be a chat.
+The {gang} told everybody to call if you walked by.
+Move along before the {gang} turn the corner.
+You’re the last face the {gang} want to see on this block.
+One of the {gang} was just asking if you still come around here.
+Bad place to stop. The {gang} are looking for you.
+Keep walking. The {gang} have your name out on this street.
 
 # On your corner, said by your people.
 [block.yours.crew]
 Our corner’s holding, boss.
+Everything’s locked down on this block, boss.
+Nobody’s testing us on this stretch.
+Our turf’s clean and quiet, boss.
+Folks know whose corner this is now.
+Traffic’s moving right how we want it, boss.
+This block belongs to us and everybody acts like it.
+No trouble from the neighbors. Corner’s solid.
+We’ve got eyes on both ends of the street, boss.
+Holding the corner steady, just like you said.
 
 # On your corner, said by a gang member.
 [block.yours.goon]
 Heard you’re calling this corner yours.
+Big claim, saying this block’s yours.
+We’ll see how long you hold this street.
+Nice corner you’ve got. Hope you can keep it.
+Word travels fast when somebody plants a flag here.
+You’re running this stretch now? Interesting.
+Corners change hands quick in this city.
+Didn’t expect to see your name on this block.
+So this is your territory now. Good to know.
+Enjoy the view while this corner’s still yours.
 
 # On your corner, said by anybody else.
 [block.yours]
 Word is this corner’s yours now.
 So you run this corner. Keep it quiet and we’re fine.
+New management on this block, huh?
+Folks say you’re the one calling shots on this street.
+Long as the sidewalk stays safe, I don’t care who runs it.
+Heard this corner changed hands. Good luck with it.
+Everybody’s talking about you taking over this stretch.
+You’ve got this block now. Try not to draw sirens.
+Didn’t take you long to claim this corner.
+At least it’s quieter since you took over the block.
 
 # The corner has turned over to chips.
 [block.chips]
 Half the shutters on this street stay down now. That Brick.
 I don’t walk past the barriers after dark.
+Brick’s got folks staring at nothing on the stoops.
+This street used to have foot traffic. Now it’s just Brick.
+People line up for Brick before the bakery even opens.
+Rough stuff on this corner since Brick moved in.
+Empty wrappers in the gutter, locked doors everywhere.
+You can tell a Brick block just by how quiet it gets.
+Shopkeepers on this stretch are all putting bars on the glass.
+Brick’s turned half the neighborhood into ghosts.
 
 # The corner has turned over to vapes.
 [block.vapes]
 Hear that? It’s a party on every stoop tonight.
 Somebody brought a guitar. Somebody always does.
+Whole street smells like fake mango and blueberry.
+Clouds on every corner. Can barely see the crosswalk.
+Everybody’s buzzing on this block lately.
+Late-night chatter doesn’t stop till four around here now.
+Every pocket on this street’s got a glowing stick in it.
+Bodega’s selling twice as much soda since the vape crowd moved in.
+Block’s loud, sweet-smelling, and wide awake.
+Walk through a cloud of peach smoke just to get my mail.
 
 # The corner has turned over to weed.
 [block.weed]
 Whole block smells like a greenhouse.
 Food trucks can’t cook fast enough around here.
+Nobody’s in a hurry on this street anymore.
+Corner store’s sold out of chips by eight every night.
+Sweetest-smelling block in the whole district.
+Half the stoops are laughing at nothing at all.
+You get a contact buzz just waiting for the bus here.
+At least nobody’s picking fights on this corner anymore.
+Taco stand down the way’s making a fortune off this street.
+Slowest crosswalk in the city, right here.
 
 # The corner has turned over to something else.
 [block.other]
 This block’s been different lately.
+New crowd hanging around this corner.
+Can’t quite put my finger on it, but the street’s shifted.
+Foot traffic’s not what it used to be around here.
+Something’s moving on this block. Everybody feels it.
+Different faces on the stoop every week now.
+Whole rhythm of this street changed overnight.
+Place used to be sleepy. Not anymore.
+I’ve lived near here years and I barely recognize the corner.
+Whatever’s going on here, it’s bringing in new people.
 
 # Weed is legal, said by an officer.
 [law.weed.cop]
 It’s legal now. I still don’t like the smell.
+Less paperwork for me, I suppose. Still smells like a skunk.
+Council made it legal, so I just walk on by.
+Used to write twenty citations a week for that. Now I wave.
+Legal or not, I’m still writing tickets for driving high.
+Frees up the holding cells, I’ll give them that.
+Whole beat smells like oregano and pine now.
+Captain says leave it alone, so I leave it alone.
+Funny how fast something goes from a collar to a tax receipt.
+One less thing to chase down an alley, honestly.
 
 # Weed is legal, said by anybody else.
 [law.weed]
 Weed’s legal and the sky didn’t fall. Go figure.
+Nice not having to hide a baggie like it’s uranium.
+City’s finally taxing it instead of locking folks up for it.
+Took them long enough to make it legal.
+Half the street’s breathing easier since that vote passed.
+You can buy it with a receipt now. What a time to be alive.
+Legal weed, same potholes. Classic city council.
+My neighbor stopped pulling the curtains shut. Good for him.
+Never thought I’d see the day they legalized it here.
+Turns out the city likes tax money more than arrests.
 
 # Voting day.
 [election.day]
 You voting today?
 Polls are open. The line’s around the block.
+Got my sticker and a free pen. Democracy works.
+Voting booth jammed twice while I was in there.
+Everybody’s suddenly polite on election day.
+Go cast your ballot before the evening rush hits.
+Funny how all the campaign vans vanish the minute polls close.
+Voted early so I don’t have to listen to anybody argue.
+Let’s see who gets to break their promises this term.
+Big turnout at the community hall today.
 
 # An election is on, before voting day.
 [election.running]
 Election’s coming. Signs on every pole.
 Candidates keep knocking on my door at supper.
+My mailbox is half flyers and half bills this week.
+Can’t turn on the radio without hearing a campaign ad.
+Every street corner’s got somebody handing out pamphlets.
+Big promises every four years, same streetlights out.
+Election season’s the only time politicians remember this ward exists.
+Everybody’s got an opinion on who should run the council.
+Sound trucks driving around all afternoon. Gives me a headache.
+Can’t wait till voting day’s over and the posters come down.
 
 # Who is ahead in the polls. {candidate} is the leader.
 # Blanks: {candidate}
 [election.polls]
 I’m hearing {candidate} is out in front.
 I might go with {candidate}. Might.
+Latest poll’s got {candidate} ahead by a few points.
+Looks like {candidate}’s got the momentum this week.
+Everyone at the barbershop’s talking about {candidate}.
+{candidate}’s name is the only one sticking right now.
+Hard to beat {candidate} with numbers like that.
+Polls say {candidate}’s leading, for whatever polls are worth.
+If the vote were today, {candidate}’s walking away with it.
+Sounds like {candidate}’s pulling ahead in this ward.
 
 # You have posters up for somebody. {candidate} is who you back.
 # Blanks: {candidate}
 [election.backing]
 I keep seeing your posters for {candidate}.
 Why are you so keen on {candidate}?
+You’re putting real money behind {candidate}, huh?
+Every lamppost on this block’s got your {candidate} signs.
+Didn’t peg you as a {candidate} supporter.
+So {candidate}’s your pick for the ward? Interesting.
+You’re working hard to get {candidate} elected.
+Hard to miss who you’re backing. {candidate}’s everywhere.
+Must be something in it for you if {candidate} wins.
+Tell me what you see in {candidate}, because I’m curious.
 
 # Your candidate holds the ward. {candidate} is who won.
 # Blanks: {candidate}
 [election.won]
 {candidate} got the seat. Friend of yours, right?
 People say {candidate} owes you one.
+Looks like your pick won. {candidate}’s in.
+{candidate}’s at city hall now. Must be nice having a friend there.
+Heard you helped put {candidate} over the line.
+{candidate} took the ward. Let’s see what changes.
+Everybody knows who backed {candidate}. Smart play.
+Now that {candidate}’s got the seat, you’re sitting pretty.
+{candidate} won clean. Mostly clean, anyway.
+Congrats on {candidate}. Hope they remember who helped.
 
 # At their own party, talking to you.
 [party.inside.host]
 Glad you made it. Get yourself a plate.
 Don’t just stand there, meet some people.
+Good to see you here! Drinks are on the table.
+Make yourself at home. Plenty of food left.
+Appreciate you coming out. Enjoy the night.
+Grab a glass before the good stuff runs out.
+Knew you wouldn’t miss it. How’s the crowd?
+You’re here, now it’s a real party.
+Help yourself to whatever’s on the counter.
+Music’s good, room’s warm, glad you’re in it.
 
 # At somebody else's party. {host} is whose it is, {party} is what kind.
 # Blanks: {host} {party}
 [party.inside.guest]
 So how do you know {host}?
 {host} always puts on a good {party}.
+Didn’t expect to see you at {host}’s {party}.
+{host} really went all out for this {party}.
+Good crowd {host} pulled together tonight.
+You tried the food yet? {host} didn’t skimp.
+Nothing beats a {party} when {host}’s running it.
+{host} knows everybody in this district, I swear.
+Glad I came. {host}’s {party} is the place to be.
+Have you said hello to {host} yet? They’re making the rounds.
 
 # Their party is on and you are not there.
 [party.missing]
 You’re missing my party. Get over there.
+Everybody’s asking where you are. Come on over.
+Food’s getting cold and you’re still out here!
+My party’s already rolling. Stop stalling and show up.
+You’re late to my place. Door’s open, head over.
+Half the block’s at my party and you’re standing in the street.
+Don’t leave me hosting without you. Get over there.
+Drinks are pouring right now. Why aren’t you there?
+Saved you a spot at my place. Don’t waste it.
+You said you’d stop by! Party’s on right now.
 
 # You said you would come. {when} is when it is.
 # Blanks: {when}
 [party.coming]
 Still coming {when}? Don’t stand me up.
 I’m counting on you {when}.
+See you {when}. Bring an appetite.
+You’re on the list for {when}, so don’t flake on me.
+Don’t forget about {when}. Going to be a good crowd.
+Got plenty of drinks lined up for {when}.
+Hope you’re still free {when}. Wouldn’t be the same without you.
+Save your energy for {when}.
+Looking forward to seeing you {when}.
+Remember, {when}. Don’t make me send a cab for you.
 
 # You have their invitation. {party} is what kind, {when} is when.
 # Blanks: {party} {when}
 [party.invite]
 You got my invite? {party}, {when}.
+I’m throwing a {party} {when}. Hope you can make it.
+Don’t forget the {party} {when}. You’re invited.
+Saved you a spot for my {party}, {when}.
+Putting together a {party} {when}. Tell me you’re coming.
+My {party} is {when}. Come by if you’re free.
+You’re on the guest list for {when}. Nice little {party}.
+Let me know if you’re coming {when} for the {party}.
+Hosting a {party} {when}. Bring yourself.
+Sent you word about the {party} {when}. You in?
 
 # They are a guest and you are going. {host} is whose party.
 # Blanks: {host}
 [party.guest.going]
 I hear you’re going to {host}’s. See you there.
+Looks like we’re both headed to {host}’s.
+Glad you’re going to {host}’s. At least I’ll know somebody.
+Save me a seat at {host}’s if you beat me there.
+Heard you’re on {host}’s list too. Should be a good night.
+Catch you at {host}’s. Don’t eat all the good stuff first.
+{host} said you’re coming. Makes two of us.
+See you over at {host}’s place.
+Good to know you’ll be at {host}’s. Keeps things lively.
+We can grab a drink together at {host}’s.
 
 # They are a guest and ask if you are going. {host} is whose party, {party} is what kind.
 # Blanks: {host} {party}
 [party.guest]
 You going to {host}’s {party}?
+Heard {host} is throwing a {party}. You heading over?
+Think you’ll stop by {host}’s {party}?
+Everybody’s talking about {host}’s {party}. You invited?
+If you go to {host}’s {party}, I’ll see you there.
+{host}’s {party} is supposed to be packed. You going?
+Trying to decide if I’m dressing up for {host}’s {party}.
+You making an appearance at {host}’s {party}?
+Should be a decent crowd at {host}’s {party}. You in?
+I’m heading to {host}’s {party} later. Come along if you got an invite.
 
 # A street race is on and you have heard of it. {race} is where and when.
 # Blanks: {race}
 [race.heard]
 {race}. You going?
+Heard about the run? {race}.
+Word’s out: {race}. Should be fast.
+You putting money down? {race}.
+Big purse tonight, they say. {race}.
+Cars are already tuning up. {race}.
+See you at the line? {race}.
+Everybody with a loud exhaust knows: {race}.
+Don’t be late if you want a good spot. {race}.
+Think you can beat the field? {race}.
 
 # A street race is on and you have not heard.
 [race.rumor]
 There’s racing tonight, if you know who to ask.
 You’ll hear engines tonight. That’s all I’m saying.
+Somebody’s clearing a straightaway tonight. Keep your ears open.
+Heard tires chirping down by the lots earlier. Means a race is on.
+Mechanics have been busy all afternoon. You know what that means.
+Money’s moving on a midnight run, if you’re in the loop.
+Folks are tuning carburetors all over the ward today.
+There’s a strip picked out for tonight. Not on any map, though.
+If you hear twin pipes after dark, follow the noise.
+Quiet talk about a big race later. Only regulars know where.
 
 # You have a name as a racer.
 [race.known]
 I’ve seen you drive. Where’d you learn that?
 You’re the one with the fast car.
+Everybody down at the strip knows your tail lights.
+Heard you left half the field in the dust last week.
+People think twice before betting against your car.
+You’ve got a heavy right foot, haven’t you?
+Saw you take that corner flat out. Wild.
+Your car’s got a reputation around here.
+If you’re lining up tonight, I’m putting my twenty on you.
+You make the rest of those drivers look like commuters.
 
 # A new building went up in this district.
 [built]
 New building down the way. There goes the rent.
 You seen what they put up? Took them long enough.
+Fresh concrete on the block. Smells like higher taxes.
+All that hammering for months, and now it’s finally standing.
+New place looks shiny. Give it six months of city rain.
+Fancy new frontage down the street. Makes my stoop look old.
+Glad the scaffolding’s finally down. Sidewalk was a maze.
+Somebody spent real money building on that lot.
+Block’s changing fast with these new places going up.
+Wonder how long before the new building gets its first crack.
 
 # A business in this district went under. {place} is its name.
 # Blanks: {place}
 [shut]
 {place} went under. Shame.
 {place} has been boarded up. Who’s next?
+Walked past {place} this morning. Lights out, chairs stacked.
+Rough seeing {place} close its doors.
+{place} didn’t make it through the month. Tough street.
+Plywood over the glass at {place}. Hate to see it.
+Guess {place} couldn’t keep up with the bills.
+Used to stop by {place} all the time. Now it’s empty.
+Another dark storefront. {place} is done.
+{place} locked up for good. Sign’s already coming down.
 
 # Out in the county.
 [county.out]
 Long way from the city out here.
 City folks don’t usually stop.
+Dirt roads and quiet nights. That’s how we like it.
+You’re off the pavement now. Mind the ditches.
+Out here everybody knows every truck by its muffler.
+No streetlights to hide under out in the county.
+Funny seeing city shoes on gravel.
+Folks out here keep to themselves, mostly.
+Takes twice as long for sirens to reach this far.
+Watch the curves after dark. Deer don’t yield.
 
 # A county outfit has a grudge. {outfit} is which.
 # Blanks: {outfit}
 [county.sore]
 The {outfit} are sore at somebody from town. Is it you?
+Wouldn’t park near the {outfit} right now if I were you.
+The {outfit} have been grumbling about city folks all week.
+Heard the {outfit} got burned by somebody from town.
+Keep your headlights off the {outfit}’s lane. They’re touchy.
+The {outfit} don’t forget a slight. Even an accidental one.
+Folks with the {outfit} are looking for somebody to blame.
+If you’ve got business with the {outfit}, bring cash or backup.
+The {outfit} aren’t feeling neighborly toward town right now.
+Somebody rubbed the {outfit} the wrong way. Whole county knows.
 
 # You paid a county outfit. {outfit} is which.
 # Blanks: {outfit}
 [county.paid]
 Heard you paid the {outfit}. Smart.
+The {outfit} say you’re square with them. Good move.
+Paying the {outfit} saves a lot of flat tires out here.
+Word is you settled up with the {outfit}. Wise.
+You’re on the {outfit}’s good side now. Roads are smoother that way.
+The {outfit} don’t bother folks who pay their toll.
+Smart of you to square things with the {outfit} early.
+Heard the {outfit} got their envelope from you. Clean business.
+You handled the {outfit} right. Not everybody from town does.
+Now that the {outfit} are paid, you can drive out here in peace.
 
 # A gang war is on, said by an officer.
 [war.cop]
 Double shifts all week, thanks to this war.
+Every call on the radio’s shots fired. I’m sick of it.
+Precinct’s on full alert till these crews burn out.
+Vest’s staying on tight this week. Too much lead flying.
+Captain’s yelling, mayor’s yelling, and I’m walking the block.
+Haven’t had a quiet meal since this shooting started.
+We’re sweeping shell casings off the curb every morning.
+Stay indoors after dark if you’ve got any sense.
+Whole district’s a tinderbox right now.
+You hear popping, hit the pavement. Don’t stand around gawking.
 
 # A gang war is on, said by a gang member.
 [war.goon]
 Bad week to walk up on us.
 You looking to get shot at?
+Eyes open, hands visible. We’re at war.
+Don’t sneak up on a corner during a war.
+Wrong time to be strolling around asking questions.
+Everybody’s jumpy right now. Keep your distance.
+We’re not taking chances with anybody this week.
+Pick a side or stay off the street.
+One wrong move and somebody’s drawing. Walk slow.
+Streets are hot and tempers are short. Keep moving.
 
 # A gang war is on, said by your people.
 [war.crew]
 We’re in it now, boss. Say where.
 I’m sleeping with one eye open till this is over.
+Checking every corner twice, boss. Nobody’s catching us flat.
+Tell me who needs pushing back and I’m on it.
+Tough week, boss, but we’re holding our ground.
+Keeping my head down and my iron close.
+Everybody’s locked in, boss. Just give the word.
+No slack till this war’s settled.
+We’ve got the doors watched, boss. Let them try.
+Long nights ahead, boss, but we’re ready.
 
 # A gang war is on, said by a shop owner.
 [war.owner]
 I lock up at seven now, with all this shooting.
 Customers won’t come out. Not with a war on.
+Replaced a cracked window twice this month already.
+Nobody’s shopping when cars are tearing down the block.
+I keep the metal grate half down all afternoon now.
+Delivery trucks won’t even turn onto this street till it cools off.
+Bad for business, bad for my nerves.
+Every time a car backfires, I duck behind the counter.
+Who’s paying my rent while these crews shoot up the avenue?
+Hope this war ends before my register dries up completely.
 
 # A gang war is on, said by a street person.
 [war.street]
 It’s a war out here. I’m home before dark.
 I heard shots again last night.
+I take the long way around the avenues now.
+Whole block clears out the minute the sun drops.
+Siren, screech, pop, repeat. All week long.
+Can’t even grab milk without checking both corners first.
+My neighbor’s sleeping in the hallway away from the windows.
+Nobody hangs on the stoops with this going on.
+Just keeping my head down till they finish fighting it out.
+Too much noise, too many fast cars, too little sleep.
 
 # You won the war in the last few days.
 [war.won]
 Heard you came out on top.
 So it’s your city now?
+Didn’t think you’d pull it off, honestly. Respect.
+Streets are quiet, and everybody’s saying your name.
+Looks like you’re the last one standing.
+Whole ward knows who won that fight.
+Glad it’s over, and glad you’re the one left holding the keys.
+You settled that war good and proper.
+People walk a little straighter when you come down the block now.
+Winning’s one thing. Keeping it’s the next job.
 
 # The war ended some other way in the last few days.
 [war.over]
 They say it’s over. I’ll believe it in a week.
 Quiet again. For now.
+Nice sleeping through the night without sirens.
+Shutters are finally coming back up on the avenue.
+Hope the peace holds longer than the last one did.
+People are creeping back onto the stoops again.
+Weird how fast a street goes back to normal once the shooting stops.
+Glad that mess is done. My nerves couldn’t take another week.
+Everyone’s sweeping glass and pretending nothing happened.
+Peace on paper, anyway. Let’s see how the weekend goes.
 
 # A law changed, said by an officer. {change} is passed or scrapped, {law} is its name.
 # Blanks: {change} {law}
 [council.cop]
 Council {change} the {law}. Nobody asked us.
+Great, they {change} the {law}. More memos for the bulletin board.
+They {change} the {law} downtown and leave us to explain it on the curb.
+Heard council {change} the {law}. Changes my whole week.
+Politicians {change} the {law}, and my radio won’t stop ringing.
+Every time they {change} the {law}, half the beat acts confused.
+So they {change} the {law}. Fine. I just work here.
+Morning briefing was twenty minutes on how they {change} the {law}.
+Council {change} the {law}, like we didn’t have enough to juggle.
+Not my job to argue why they {change} the {law}. Just enforce it.
 
 # A law changed. {change} is passed or scrapped, {law} is its name, {now} is law now or gone.
 # Blanks: {change} {law} {now}
 [council]
 They {change} the {law}. You follow that?
 So the {law} is {now}. Huh.
+City hall actually did something: {change} the {law}.
+Word is the {law} is {now}. We’ll see who benefits.
+I can’t keep up. They {change} the {law}, so it’s {now}.
+Everybody at the counter’s arguing since they {change} the {law}.
+Guess the {law} is {now}. Took them enough meetings.
+They {change} the {law} overnight. Classic council.
+Heard the {law} is {now}. Wonder what they’ll touch next.
+Big vote downtown: they {change} the {law}. Now it’s {now}.
 
 # There is a federal warrant for you, said by your people.
 [federal.warrant.crew]
 There’s a warrant out, boss. You shouldn’t be walking around.
+Feds have your name on paper, boss. Stay off the main streets.
+You’re hot right now, boss. Keep a low profile.
+Saw your face on the wire, boss. Don’t linger out in the open.
+With a federal warrant out, every suit’s looking for you, boss.
+Let me run the errands today, boss. You stay scarce.
+Bad time to be seen in daylight, boss. Warrant’s live.
+Half the precinct’s got your photo pinned up, boss.
+Keep moving, boss. Federal warrant isn’t a parking ticket.
+You need a quiet room for a few days, boss. Not the sidewalk.
 
 # There is a federal warrant for you, said by anybody else.
 [federal.warrant]
 You’re on the news. They say there’s a warrant.
 I never saw you. You understand?
+Brave of you walking down the avenue with feds looking for you.
+Saw your picture on Channel 9. Don’t stand next to me.
+A federal warrant? Keep walking, pal.
+You’ve got federal agents on your tail and you’re out shopping?
+I don’t want my name in anybody’s file. Move along.
+Keep your collar up. Half the block saw the broadcast.
+Federal warrant means they don’t stop at the county line.
+Look, we never spoke. Just keep going.
 
 # Agents are asking about your books.
 [federal.books]
 Somebody with a badge was asking about the books.
 There’s a man with a camera across the street, boss.
+Auditors don’t usually show up with federal IDs, boss.
+Guy in a cheap suit asked who does our accounting.
+Somebody’s digging through the ledgers, boss. Thought you should know.
+They’re asking shopkeepers who signs the invoices around here.
+Feds are sniffing around the paper trail, boss.
+A suit asked to see last month’s receipts. I played dumb.
+Numbers are drawing attention, boss. Careful what goes on paper.
+Two agents were asking questions about our bank deposits.
 
 # A shop nearby was trashed. {place} is its name.
 # Blanks: {place}
 [neighbors.hit]
 You see {place}? Glass all over the sidewalk.
 Somebody did a number on {place}.
+Poor {place}. Door’s hanging off the hinges.
+Walked by {place} and they were still sweeping up shelves.
+Whoever hit {place} wasn’t subtle about it.
+{place} got torn up good. Rough neighborhood lately.
+Saw boards going up over the front of {place} this morning.
+Bad scene over at {place}. Looked like a storm went through inside.
+{place} took a real beating. Hope they’ve got insurance.
+Somebody sent a loud message to {place}.
 
 # A shop nearby is struggling. {place} is its name.
 # Blanks: {place}
 [neighbors.slow]
 {place} looks slow lately. I hope they make it.
 Not a soul in {place} when I walked by.
+{place} has been quiet all week. Hate seeing an empty counter.
+Owner at {place} was just staring out the window today.
+Hard times over at {place}. Barely any foot traffic.
+{place} used to have a line out the door. Not anymore.
+Every time I pass {place}, the register’s silent.
+Hope {place} pulls through. Good folks in there.
+Lights are on at {place}, just nobody walking in.
+Business is looking thin at {place} this month.
 
 # A place is shut by police, said by a street person. {place} is its name.
 # Blanks: {place}
 [raided]
 Heard {place} got shut down. That yours?
+Police tape all over {place} this morning.
+Cops cleared out {place} before noon. Big scene.
+Saw cruisers lined up outside {place}. Guess they’re closed.
+{place} got raided. Whole block was watching from the curb.
+Padlock on {place} now. Somebody tipped the precinct.
+They carried boxes out of {place} for an hour straight.
+{place} is dark and taped off. Bad break.
+Walked past {place} and saw the notice on the door. Shut down.
+Sirens woke half the street when they hit {place}.
