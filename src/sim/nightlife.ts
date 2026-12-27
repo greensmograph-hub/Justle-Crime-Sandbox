@@ -1,7 +1,7 @@
 import { lotOf, lotPoint, type Lot } from '../world/city';
 import { addressOf } from '../world/address';
 import { cellarClub, planOf, unitOf } from '../world/interior';
-import { NIGHTSPOT } from '../world/nightspots';
+import { NIGHTSPOT, clubSize } from '../world/nightspots';
 import type { Feature } from './features';
 import type { Person, Result, Sim } from './sim';
 
@@ -18,7 +18,7 @@ export function clubSpots(sim: Sim): Lot[] {
   let list = spots.get(sim); if (!list) spots.set(sim, (list = sim.city.lots.filter(l => unitOf(sim.city, cellarClub(l.id))?.kind === 'club')));
   return list;
 }
-export const kindName = (l: Lot) => (l.nightspot ? NIGHTSPOT[l.nightspot] : 'Cellar club');
+export const kindName = (l: Lot) => (l.nightspot ? (clubSize(l) === 'large' ? `Large ${NIGHTSPOT[l.nightspot].toLowerCase()}` : NIGHTSPOT[l.nightspot]) : 'Cellar club');
 export const spotName = (sim: Sim, l: Lot) => (l.nightspot ? l.name : `the cellar club at ${l.name || addressOf(sim.city, l.id).text}`);
 export const knows = (sim: Sim, l: Lot) => of(sim).known.includes(l.id) || sim.bizAt(cellarClub(l.id))?.faction === 0;
 export const knownSpots = (sim: Sim) => clubSpots(sim).filter(l => knows(sim, l));

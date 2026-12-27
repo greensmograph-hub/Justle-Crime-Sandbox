@@ -27,7 +27,7 @@ export const suiteId = (l: Lot, level: number, i: number) => 400000 + level * 10
 /** The place id of the club under a building. It has a number of its own, so the flats upstairs keep theirs. */
 export const cellarClub = (lot: number) => 99000 + lot;
 export interface Rect { u0: number; v0: number; u1: number; v1: number }
-export interface Room extends Rect { kind: RoomKind; /** Height of the balcony, in a club that has one. */ deck?: number; /** Place id of the unit or shop it belongs to, or -1 for shared space. */ place: number; /** Height of the ceiling, where it is not that of the floor. */ high?: number; /** The one open floor of a barn: no ceiling, only the roof. */ barn?: true }
+export interface Room extends Rect { kind: RoomKind; /** Height of the balcony, in a club that has one. */ deck?: number; /** Place id of the unit or shop it belongs to, or -1 for shared space. */ place: number; /** Height of the ceiling, where it is not that of the floor. */ high?: number; /** The one open floor of a barn: no ceiling, only the roof. */ barn?: true; /** The part of a large club behind the stairs, and the front part that opens into it. */ annex?: boolean; open?: boolean }
 export type DoorType = 'street' | 'back' | 'shop' | 'inner' | 'staff' | 'unit' | 'roof' | /** The door of a storage unit, which rolls up. */ 'rollup' | /** From the stairs onto a floor that needs a fob. */ 'stair';
 /** An opening in a wall. `along` is the way the wall runs. Without a type it is an open archway. */
 export interface Opening { u: number; v: number; along: 'u' | 'v'; w: number; h: number; type: DoorType | null; place: number; key: number }
@@ -76,7 +76,7 @@ const low = new WeakSet<Lot>(), unwashed = new WeakSet<Lot>();
 export const keepClub = (l: Lot, wash: boolean) => { low.add(l); if (!wash) unwashed.add(l); };
 /** The washroom and the balcony stairs built into a club, in the lot's u and v. */
 export function clubFixed(l: Lot, r: Room): { wash: Rect | null; stairs: Rect | null } {
-  return { wash: unwashed.has(l) ? null : washAt(r), stairs: r.deck ? { u0: r.u1 - STAIR.w, u1: r.u1, v0: r.v0 + BALCONY, v1: r.v0 + BALCONY + STAIR.run } : null };
+  return { wash: unwashed.has(l) || r.annex ? null : washAt(r), stairs: r.deck ? { u0: r.u1 - STAIR.w, u1: r.u1, v0: r.v0 + BALCONY, v1: r.v0 + BALCONY + STAIR.run } : null };
 }
 export const washAt = (r: Rect): Rect => ({ u0: r.u0, u1: r.u0 + WASH.w, v0: r.v1 - WASH.d, v1: r.v1 });
 /** How high the floor of a hayloft is, and how big one stall is: along the side wall, and out from it. */
@@ -142,6 +142,13 @@ function plan(city: City, l: Lot): Plan {
     else { const lo = Math.max(a.v0, b.v0), hi = Math.min(a.v1, b.v1); door(null, a.u1, (lo + hi) / 2, 'v', hi - lo); }
   };
   const front = k.c0 - 0.12, bx = staffRoom(l);
+  /** A large club goes on round behind the stairs: the corridor stops short, and what was behind it opens off the hall. */
+  const annex = (hall: Room, id: number) => {
+    for (const r of level.rooms) if (r.kind === 'corridor') r.u1 = bx - 0.12;
+    const back = room('club', bx, k.c0, R, k.back, id); back.annex = true; hall.open = true;
+    door(null, (Math.max(bx, hall.u0) + R) / 2, front + 0.06, 'u', R - Math.max(bx, hall.u0) - 0.6, level.ceil - 0.25);
+    door('inner', bx - 0.06, (k.c0 + k.c1) / 2, 'v', 0.95);
+  };
   /** The doors to the yard, on the ground floor. */
   const backWay = (to: Level) => { for (const q of backDoorsOf(city, l.id)) to.openings.push({ u: q.u, v: lotFrame(l).d - WALL / 2, along: 'u', w: BACK_W, h: DOOR_H, type: 'back', place: q.place, key: q.key }); };
 
@@ -279,9 +286,10 @@ function plan(city: City, l: Lot): Plan {
     const r = room('passage', WALL, WALL, PASSAGE - 0.15, k.c0); merge(r, level.rooms[1]); door('street', entryU(l), WALL / 2, 'u', 1.2);
     if (l.nightspot === 'street' || l.nightspot === 'warehouse') {
       // A club has the ground floor, off the way in. A warehouse hall keeps its height.
-      const hall = room('club', PASSAGE, WALL, R, front, unit('club', cellarClub(l.id)));
+      const id = unit('club', cellarClub(l.id)), hall = room('club', PASSAGE, WALL, R, front, id);
       if (shed === 'hall') hall.high = levelY(1) + 2.9 - level.y;
-      intoHall(hall, 'inner', -1, hall.u0 + (hall.u1 - hall.u0) * 0.62);
+      if (l.bigClub) { annex(hall, id); door('inner', PASSAGE - 0.06, front - 1.2, 'v', 1.2); }
+      else intoHall(hall, 'inner', -1, hall.u0 + (hall.u1 - hall.u0) * 0.62);
     } else if (up) lease(PASSAGE, R);
     else if (shed) {
       const units = shedUnits(l), office = shedOffice(l);
@@ -296,7 +304,7 @@ function plan(city: City, l: Lot): Plan {
       else home(R - PASSAGE < 5 ? 'studio' : 'flat', PASSAGE, R, l.id);
     }
   }
-  if (!isDockHall(l)) { intoHall(room('staff', bx, k.s0, R, k.back), 'staff'); backWay(level); }
+  if (!isDockHall(l)) { if (!(l.bigClub && (l.nightspot === 'street' || l.nightspot === 'warehouse'))) intoHall(room('staff', bx, k.s0, R, k.back), 'staff'); backWay(level); }
 
   /**
    * A floor of offices. It is divided into suites where there is room for more than one. The suites there were before keep
@@ -347,8 +355,9 @@ function plan(city: City, l: Lot): Plan {
     }
     if (l.nightspot === 'supper' && n === supperFloor(l)) {
       // A supper club takes the whole floor, with its staff room behind the stairs.
-      const hall = room('club', WALL, WALL, R, front, unit('club', cellarClub(l.id)));
-      intoHall(hall, 'inner', -1, w * 0.62); intoHall(room('staff', bx, k.s0, R, k.back), 'staff');
+      const id = unit('club', cellarClub(l.id)), hall = room('club', WALL, WALL, R, front, id);
+      if (l.bigClub) { annex(hall, id); intoHall(hall, 'inner', -1, 2.2); }
+      else { intoHall(hall, 'inner', -1, w * 0.62); intoHall(room('staff', bx, k.s0, R, k.back), 'staff'); }
       continue;
     }
     const top = n === l.floors - 1 && n > 1, lofty = !!tall && n === l.floors - 2;

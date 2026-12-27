@@ -42,6 +42,7 @@ export interface Lot {
   /** On houses with a front garden: how far they stand back from the pavement. */ yard?: number;
   /** A barn: a shed under a high roof, out on a farm. */ barn?: true;
   /** A club that is not in a cellar, see nightspots.ts. */ nightspot?: 'street' | 'warehouse' | 'supper';
+  /** A club that has its whole floor. */ bigClub?: boolean;
   /** On skyscrapers: which top they have. */ crown?: number;
   /** On banks and check cashers: 0 a poor neighbourhood, 1 ordinary, 2 money. */ wealth?: Wealth;
 }

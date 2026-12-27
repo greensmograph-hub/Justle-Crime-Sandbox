@@ -1,5 +1,6 @@
 import { Rng } from '../core/rng';
-import { PASSAGE, WALL, hasLobby, lotFrame, shedOf, type City, type Lot } from './city';
+import { PASSAGE, WALL, hasLobby, lotFrame, shedOf, skeleton, type City, type Lot } from './city';
+import { staffRoom } from './backdoors';
 import { styleOf } from './facade';
 import { hotelsOf } from './hotels';
 import { replan } from './interior';
@@ -10,7 +11,16 @@ import { replan } from './interior';
  * the list is part of the save, so a city from before them stays exactly as it was.
  */
 export type Nightspot = 'street' | 'warehouse' | 'supper';
-export type Spot = [lot: number, kind: Nightspot, name: string];
+export type Spot = [lot: number, kind: Nightspot, name: string, large?: boolean];
+/** A cellar club is small. A medium one has the front of its floor, and a large one has the whole floor, round behind the stairs. */
+export const clubSize = (l: Lot): 'small' | 'medium' | 'large' => (!l.nightspot ? 'small' : l.bigClub ? 'large' : 'medium');
+/** A large club has at least this much floor, in square metres. */
+const LARGE = 200;
+/** The floor a club of each size would have, in square metres. */
+function floorArea(l: Lot, kind: Nightspot, large: boolean) {
+  const w = lotFrame(l).w, k = skeleton(l), front = (w - WALL - (kind === 'supper' ? WALL : PASSAGE)) * (k.c0 - 0.12 - WALL);
+  return large ? front + (w - WALL - staffRoom(l)) * (k.back - k.c0) : front;
+}
 export const NIGHTSPOT = { street: 'Night club', warehouse: 'Warehouse club', supper: 'Supper club' } as const;
 
 const NAMES: Record<Nightspot, string[]> = {
@@ -24,13 +34,14 @@ export const supperFloor = (l: Lot) => l.floors - 3;
 /** Whether a kind of club could go into this building. */
 function fits(city: City, l: Lot, kind: Nightspot) {
   if (!l.id || l.id === city.home || l.storage || l.biz || l.slant || l.mark || l.civic || l.former || l.yard || l.grown || l.barn) return false;
-  const w = lotFrame(l).w, style = styleOf(city, l);
-  if (kind === 'warehouse') return !!shedOf(l) && w - WALL - PASSAGE >= 9;
+  const style = styleOf(city, l);
+  // Nothing poky: there is room for a crowd in all of them.
+  if (floorArea(l, kind, false) < (kind === 'warehouse' ? 80 : 90)) return false;
+  if (kind === 'warehouse') return !!shedOf(l);
   if (shedOf(l)) return false;
-  if (kind === 'street') return style !== 'suburb' && style !== 'industrial' && !hasLobby(l) && l.floors >= 2 && w - WALL - PASSAGE >= 7;
-  return l.floors >= 6 && w - 2 * WALL >= 11 && (style === 'downtown' || style === 'oldtown');
+  if (kind === 'street') return style !== 'suburb' && style !== 'industrial' && !hasLobby(l) && l.floors >= 2;
+  return l.floors >= 6 && (style === 'downtown' || style === 'oldtown');
 }
-
 /** Which buildings get one. A bigger city has more, spread apart from each other. */
 export function pickNightspots(city: City): Spot[] {
   const rng = new Rng((city.seed ^ 0x6b1d5c3) >>> 0), hotels = new Set(hotelsOf(city).map(h => h.lot)), out: Spot[] = [];
@@ -41,17 +52,20 @@ export function pickNightspots(city: City): Spot[] {
     // Warehouses are wanted for other things too: clubs take one in three at most, and never the widest.
     const most = kind === 'warehouse' ? Math.min(each, Math.floor(left.length / 3)) : each;
     if (kind === 'warehouse' && left.length) left.splice(left.indexOf(left.reduce((a, b) => (lotFrame(b).w * lotFrame(b).d > lotFrame(a).w * lotFrame(a).d ? b : a))), 1);
-    // Supper clubs want height, and the crown of a skyscraper most of all.
-    if (kind === 'supper') left.sort((a, b) => Number(!!b.crown) - Number(!!a.crown) || b.floors - a.floors);
-    for (const far of [140, 60, 0]) for (const l of left) {
-      if (out.filter(s => s[1] === kind).length >= most) break;
-      if (out.some(s => s[0] === l.id || apart(city.lots[s[0]], l) < far)) continue;
-      out.push([l.id, kind, names[out.filter(s => s[1] === kind).length]]);
+    for (let i = 0; i < most; i++) {
+      // Warehouses are all large. Of the others every second one is, supper clubs first. The large ones take the widest floors going.
+      const wanted = kind === 'warehouse' || (kind === 'supper' ? i % 2 === 0 : i % 2 === 1);
+      const wide = wanted ? left.filter(l => floorArea(l, kind, true) >= LARGE).sort((a, b) => floorArea(b, kind, true) - floorArea(a, kind, true)) : [];
+      // A city with no floor wide enough left gets a medium one instead.
+      const large = wide.length > 0, order = large ? wide : left;
+      let found: Lot | undefined;
+      for (const far of [140, 60, 0]) if ((found ??= order.find(l => !out.some(s => s[0] === l.id || apart(city.lots[s[0]], l) < far)))) break;
+      if (found) out.push([found.id, kind, names[i], large]);
     }
   }
   return out;
 }
 /** Marks the buildings, before anything asks where their rooms are. */
 export function placeNightspots(city: City, spots: readonly Spot[]) {
-  for (const [id, kind, name] of spots) { const l = city.lots[id]; if (!l) continue; l.nightspot = kind; l.name = name; replan(city, id); }
+  for (const [id, kind, name, large] of spots) { const l = city.lots[id]; if (!l) continue; l.nightspot = kind; l.bigClub = !!large; l.name = name; replan(city, id); }
 }
