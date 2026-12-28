@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../src/sim/sim';
-import { BROKER_CONF, brokerName, brokerOf, brokerPlace, brokerReady, brokers, buyBossSecret, buyCityHeat, buyDistrictHeat, buyFedLeak, buyForeclosure, buyRivalRacks, foreclosureOf, killBroker, knowsFeds, knowsPolls, payBuyIn, vouchTier2, vouchTier3 } from '../src/sim/brokers';
+import { BROKER_CONF, HACKER_CONF, brokerName, brokerOf, brokerPlace, brokerReady, brokers, buyAtmBypass, buyBossSecret, buyCityHeat, buyCyberShield, buyDigitalScrub, buyDistrictHeat, buyFedLeak, buyForeclosure, buyRivalRacks, foreclosureOf, hackerOf, hackerReady, killBroker, knowsFeds, knowsPolls, payBuyIn, payHackerBuyIn, vouchTier2, vouchTier3 } from '../src/sim/brokers';
+import { tripAlarm } from '../src/sim/atm';
+import { hackRisk } from '../src/sim/hacking';
 import { GANGS } from '../src/sim/data';
 import { gangFedFile } from '../src/sim/feds';
 import { secretOf } from '../src/sim/leverage';
@@ -124,5 +126,36 @@ describe('3-tier information brokers', () => {
     expect(brokerName(t3)).not.toBe(oldT3Name);
     expect(t3.known).toBe(false);
     expect(t3.paid).toBe(false);
+  });
+
+  it('supports the 4th computer-only black-hat hacker broker paid in crypto coins', () => {
+    const sim = new Sim(21);
+    const h = hackerOf(sim);
+    expect(h.handle.length).toBeGreaterThan(0);
+    expect(h.paid).toBe(false);
+
+    sim.state.online.coins = 5;
+    expect(payHackerBuyIn(sim).ok).toBe(false);
+    sim.state.online.coins = 40;
+    expect(payHackerBuyIn(sim).ok).toBe(true);
+    expect(sim.state.online.coins).toBe(40 - HACKER_CONF.buyIn);
+
+    // ATM bypass jams alarm without needing a signal jammer and sets 3-day cooldown
+    expect(buyAtmBypass(sim).ok).toBe(true);
+    expect(hackerReady(sim)).toContain('3 days');
+    const atmLot = sim.city.atms?.[0]?.lot ?? sim.owned()[0].lot;
+    expect(tripAlarm(sim, atmLot)).toBe('jammed');
+
+    // Zero-day cyber shield drops hack risk to 0% for 5 days
+    sim.state.day += HACKER_CONF.cooldown;
+    expect(buyCyberShield(sim).ok).toBe(true);
+    const pc = sim.state.furn.find(f => f.kind === 'computer');
+    if (pc) expect(hackRisk(sim, pc)).toBe(0);
+
+    // Digital scrub lowers federal file
+    sim.state.day += HACKER_CONF.cooldown;
+    sim.state.x.feds.file = 40;
+    expect(buyDigitalScrub(sim).ok).toBe(true);
+    expect(sim.state.x.feds.file).toBe(32);
   });
 });

@@ -9,6 +9,8 @@ import { buryNews, buyCoins, clickQuote, cooling, hasKiosk, hypeShop, renderPowe
 import { money, type Furn, type Sim } from '../sim/sim';
 import { duplicated } from '../sim/risks';
 import { boardRows } from './hangouts';
+import { hackerRows } from './brokers';
+import { hackerVisible } from '../sim/brokers';
 import { shopPage, type Shopping } from './catalog';
 import type { Panel, Row, View } from './panel';
 
@@ -117,6 +119,7 @@ const APPS = {
   machines: { name: 'Machines', title: 'My Machines', art: art('<path fill="#000" d="M1 1h14v11H1zM5 13h6v1h2v2H3v-2h2z"/><path fill="#c0c0c0" d="M2 2h12v9H2zM4 14h8v1H4z"/><path fill="#000080" d="M3 3h10v7H3z"/><path fill="#3cff5a" d="M4 4h4v1H4zM4 6h6v1H4zM4 8h3v1H4z"/>') },
   board: { name: 'Board', title: 'LocalBoard', art: art('<path fill="#000" d="M1 2h14v12H1z"/><path fill="#b88850" d="M2 3h12v10H2z"/><path fill="#fff" d="M3 4h4v4H3zM9 5h4v3H9zM5 9h5v3H5z"/><path fill="#c83828" d="M4 4h1v1H4zM10 5h1v1h-1zM7 9h1v1H7z"/>') },
   virus: { name: 'Anti-virus', title: 'ShieldGuard 2000', art: art('<path fill="#000" d="M1 1h14v7h-1v2h-1v2h-2v2H9v2H7v-2H5v-2H3v-2H2V8H1z"/><path fill="#1c8cff" d="M2 2h12v6h-1v2h-1v1h-2v2H9v1H7v-1H6v-2H4v-1H3V8H2z"/><path fill="#fff" d="M11 4h2v2h-2v2H9v2H7V8H5V6h2v2h2V6h2z"/>') },
+  wire: { name: 'WireChat', title: 'WireChat 98 (IRC)', art: art('<path fill="#000" d="M1 2h14v12H1z"/><path fill="#0b2410" d="M2 3h12v10H2z"/><path fill="#3cff5a" d="M3 5h2v1H3zM5 6h1v1H5zM3 7h2v1H3zM7 7h4v1H7zM3 10h6v1H3z"/>') },
 };
 export type App = keyof typeof APPS;
 
@@ -125,9 +128,9 @@ export function computerView(g: Game, id: number, state: { app: App } & Partial<
   const { sim } = g, s = sim.state, pc = computers(sim).find(f => f.id === id);
   if (!pc) return { title: 'No signal', skin: 'pc', close: 'Step away', rows: [{ p: 'This computer is gone.' }] };
   const h = Math.floor(s.hour), clock = `${h % 12 || 12}:${String(Math.floor((s.hour % 1) * 60)).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-  const apps = (Object.keys(APPS) as App[]).filter(k => (k !== 'coin' && k !== 'clicks' && k !== 'gigs' && k !== 'virus') || installed(sim, k));
+  const apps = (Object.keys(APPS) as App[]).filter(k => k === 'wire' ? hackerVisible(sim) : (k !== 'coin' && k !== 'clicks' && k !== 'gigs' && k !== 'virus') || installed(sim, k));
   if (!apps.includes(state.app)) state.app = 'shop';
-  const rows = state.app === 'shop' ? [{ el: shopPage(g, Object.assign(state, { lot: state.lot ?? pc.lot, shelf: state.shelf ?? 'Machines' }), panel) }] : state.app === 'coin' ? [...coinRows(sim), ...chart(s.x.hacking.prices)] : state.app === 'clicks' ? clickRows(g) : state.app === 'gigs' ? [...gigRows(sim), ...warningRows(sim)] : state.app === 'machines' ? machineRows(sim, pc) : state.app === 'board' ? boardRows(sim) : virusRows(sim, pc);
+  const rows = state.app === 'shop' ? [{ el: shopPage(g, Object.assign(state, { lot: state.lot ?? pc.lot, shelf: state.shelf ?? 'Machines' }), panel) }] : state.app === 'coin' ? [...coinRows(sim), ...chart(s.x.hacking.prices)] : state.app === 'clicks' ? clickRows(g) : state.app === 'gigs' ? [...gigRows(sim), ...warningRows(sim)] : state.app === 'machines' ? machineRows(sim, pc) : state.app === 'board' ? boardRows(sim) : state.app === 'wire' ? hackerRows(g) : virusRows(sim, pc);
   return { title: APPS[state.app].title, skin: 'pc', close: 'Shut down', sub: `${clock} · Day ${s.day} · ${money(s.bank)} banked · ${money(s.dirty)} cash`, msg: avLevel(pc) || !installed(sim, 'virus') ? '' : 'Warning: this computer has no anti-virus.',
     tabs: apps.map(k => ({ name: APPS[k].name, art: APPS[k].art, on: k === state.app, go: () => { state.app = k; if (k === 'gigs' && sim.state.online.gigs.some(j => !j.taken)) g.sfx('mail'); } })), rows };
 }

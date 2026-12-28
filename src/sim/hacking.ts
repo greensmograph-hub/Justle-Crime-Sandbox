@@ -75,6 +75,7 @@ export const cyberCrew = (sim: Sim, lot: number) => sim.state.people.filter(p =>
 const cover = (sim: Sim, lot: number) => sim.state.people.reduce((n, p) => n + (p.crew === 'hacker' && p.post === lot && !away(sim, p) ? share(sim, p) : 0), 0);
 /** The chance a day that this computer is broken into. */
 export function hackRisk(sim: Sim, pc: Furn, host = wiring(sim).host): number {
+  if ((sim.state.x.brokers?.cyberShield ?? -1) >= sim.state.day) return 0;
   const bare = Math.min(HACK.most, HACK.base + pcMakes(sim, pc, host) / HACK.per / 100);
   return Math.max(HACK.floor, bare * HACK.av.cut ** avLevel(pc) * HACK.hacker.cut ** Math.min(HACK.hacker.most, cover(sim, pc.lot)));
 }

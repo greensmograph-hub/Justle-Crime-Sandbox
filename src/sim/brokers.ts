@@ -32,6 +32,18 @@ import type { Person, Result, Sim } from './sim';
 
 export type BrokerTier = 1 | 2 | 3;
 
+/** 4th broker: a computer-only black-hat hacker paid exclusively in crypto coins. */
+export const HACKER_CONF = {
+  label: 'Black-hat broker',
+  handles: ['nullbyte', 'zero_cool', 'kestrel98', 'ghostwire', 'hexline'] as const,
+  buyIn: 15, cooldown: 3,
+  prices: { atm: 4, shield: 5, scan: 6, scrub: 8, scanner: 5 },
+} as const;
+
+export interface HackerBroker {
+  handle: string; known: boolean; paid: boolean; deals: number; nextDay: number;
+}
+
 export const BROKER_CONF = {
   1: {
     label: 'Street broker',
@@ -73,9 +85,13 @@ export interface Broker {
   /** If killed, the day a replacement broker finally takes over this tier (15 / 30 / 60 days). */
   deadUntil?: number;
 }
-export interface BrokerNote { day: number; tier: BrokerTier; text: string; lot?: number }
+export interface BrokerNote { day: number; tier: BrokerTier | 'cyber'; text: string; lot?: number }
 export interface Brokers {
   list: Broker[];
+  /** 4th broker: computer-only black-hat hacker paid in crypto coins. */
+  hacker: HackerBroker;
+  /** Next ATM robbery bypasses silent alarm and dye packs. */ atmBypass: boolean;
+  /** Last day all player computers have 0% hack risk. */ cyberShield: number;
   /** Last day ward polling is visible citywide. */ pollTip: number;
   /** Last day Federal case file + rival gang federal files are visible. */ fedTip: number;
   /** Distressed property buyout discounts: lot -> { until: day, off: 0.25 | 0.30 }. */
@@ -368,6 +384,79 @@ export function buyCartelBrief(sim: Sim): Result {
   record(sim, b, text); return ok(text);
 }
 
+// ---------- 4th Broker: Black-Hat Hacker (computer-only, crypto coins) ----------
+export const hackerOf = (sim: Sim): HackerBroker => of(sim).hacker;
+export const hackerVisible = (sim: Sim) => hackerOf(sim).known || sim.state.online.coins >= 1 || sim.state.furn.some(f => f.kind === 'rig');
+
+export function hackerReady(sim: Sim): string | null {
+  const h = hackerOf(sim);
+  if (!h.paid) return `Send ${HACKER_CONF.buyIn} coins to open a private channel.`;
+  if (sim.state.day < h.nextDay) { const d = h.nextDay - sim.state.day; return `Channel quiet. Back in ${d} ${d === 1 ? 'day' : 'days'}.`; }
+  return null;
+}
+
+export function payHackerBuyIn(sim: Sim): Result {
+  const h = hackerOf(sim); h.known = true;
+  if (h.paid) return no('Channel is already open.');
+  if (sim.state.online.coins < HACKER_CONF.buyIn) return no(`Needs ${HACKER_CONF.buyIn} coins (you hold ${sim.state.online.coins.toFixed(2)}).`);
+  sim.state.online.coins -= HACKER_CONF.buyIn; h.paid = true;
+  return ok(`<${h.handle}> payment confirmed. one job every ${HACKER_CONF.cooldown} days. coin only.`);
+}
+
+function chargeCoin(sim: Sim, coins: number): string | null {
+  const why = hackerReady(sim); if (why) return why;
+  if (sim.state.online.coins < coins) return `Costs ${coins} coins (you hold ${sim.state.online.coins.toFixed(2)}).`;
+  sim.state.online.coins -= coins; return null;
+}
+function recordCyber(sim: Sim, text: string, lot?: number) {
+  const h = hackerOf(sim); h.deals++; h.known = true; h.nextDay = sim.state.day + HACKER_CONF.cooldown;
+  const notes = of(sim).notes; notes.unshift({ day: sim.state.day, tier: 'cyber', text, lot }); if (notes.length > 14) notes.length = 14;
+}
+
+export function buyAtmBypass(sim: Sim): Result {
+  if (of(sim).atmBypass) return no('An ATM network bypass is already active.');
+  const why = chargeCoin(sim, HACKER_CONF.prices.atm); if (why) return no(why);
+  of(sim).atmBypass = true;
+  const text = 'ATM network window open: your next cash machine hit skips silent alarms and dye packs (no jammer needed).';
+  recordCyber(sim, text); return ok(text);
+}
+
+export function buyCyberShield(sim: Sim): Result {
+  const why = chargeCoin(sim, HACKER_CONF.prices.shield); if (why) return no(why);
+  of(sim).cyberShield = sim.state.day + 5;
+  const text = 'Zero-day shield deployed: 0% hack risk across all your computers for 5 days.';
+  recordCyber(sim, text); return ok(text);
+}
+
+export function buyBankScan(sim: Sim): Result {
+  const x = of(sim);
+  const pool = sim.state.biz.filter(q => q.lot < 1000 && q.faction !== 0 && q.status !== 'owned' && !foreclosureOf(sim, q.lot) && BIZ[sim.kind(q)].value > 0);
+  if (!pool.length) return no('No defaulting commercial accounts found right now.');
+  const why = chargeCoin(sim, HACKER_CONF.prices.scan); if (why) return no(why);
+  pool.sort((a, c) => BIZ[sim.kind(c)].value - BIZ[sim.kind(a)].value);
+  const pick = pool[0]; x.deals[pick.lot] = { until: sim.state.day + 3, off: 0.25 };
+  const text = `Bank ledger leak: ${sim.lotName(pick.lot)} is quietly defaulting. Buy it for 25% off (${money(sim.buyValue(pick))}) over the next 3 days.`;
+  recordCyber(sim, text, pick.lot); return ok(text);
+}
+
+export function buyDigitalScrub(sim: Sim): Result {
+  const why = chargeCoin(sim, HACKER_CONF.prices.scrub); if (why) return no(why);
+  const pcDistricts = new Set(sim.state.furn.filter(f => f.kind === 'computer').map(f => sim.district(f.lot)));
+  for (const d of pcDistricts) sim.state.heat[d] = Math.max(0, sim.state.heat[d] - 15);
+  const f = sim.state.x.feds; f.file = Math.max(0, f.file - 8);
+  const text = `Digital trails scrubbed: -15 heat in ${pcDistricts.size || 1} district(s) with your computers, and -8 off your federal file.`;
+  recordCyber(sim, text); return ok(text);
+}
+
+export function buyScannerFeed(sim: Sim): Result {
+  const why = chargeCoin(sim, HACKER_CONF.prices.scanner); if (why) return no(why);
+  const tip = (sim.state.x.unlocks.heatTip ??= {});
+  for (const d of sim.city.districts) tip[d.id] = Math.max(tip[d.id] ?? 0, sim.state.day + 4);
+  const hottest = [...sim.city.districts].sort((a, c) => sim.state.heat[c.id] - sim.state.heat[a.id])[0];
+  const text = `Police dispatch feed tapped for 4 days across all districts. Hottest: ${hottest.name} (${Math.round(sim.state.heat[hottest.id])} of 100).`;
+  recordCyber(sim, text); return ok(text);
+}
+
 // ---------- setup & feature registration ----------
 function pickVenue(sim: Sim, tier: BrokerTier, rng: Rng): { lot: number; nightLot: number } {
   const diners = sim.state.biz.filter(b => b.lot < 1000 && sim.kind(b) === 'diner');
@@ -385,7 +474,12 @@ function pickVenue(sim: Sim, tier: BrokerTier, rng: Rng): { lot: number; nightLo
 }
 
 function placeBrokers(sim: Sim) {
-  const x = of(sim); if (x.list.length === 3) return;
+  const x = of(sim);
+  if (!x.hacker?.handle) {
+    const rngH = new Rng(sim.state.seed ^ 0x7a1c9e3);
+    x.hacker = { handle: rngH.pick(HACKER_CONF.handles), known: false, paid: false, deals: 0, nextDay: 0 };
+  }
+  if (x.list.length === 3) return;
   const rng = new Rng(sim.state.seed ^ 0x5b4c2d9), names = makeNamer(rng);
   const mk = (tier: BrokerTier): Broker => {
     const v = pickVenue(sim, tier, rng);
@@ -412,7 +506,7 @@ export function brokerWhere(sim: Sim, b: Broker) {
 }
 
 export const brokers = {
-  fresh: (): Brokers => ({ list: [], pollTip: -1, fedTip: -1, deals: {}, customsTip: false, askedRef: {}, notes: [] }),
+  fresh: (): Brokers => ({ list: [], hacker: { handle: '', known: false, paid: false, deals: 0, nextDay: 0 }, atmBypass: false, cyberShield: -1, pollTip: -1, fedTip: -1, deals: {}, customsTip: false, askedRef: {}, notes: [] }),
   ready: placeBrokers,
   day: replaceDue,
   bend(sim, what, _p, lot) {

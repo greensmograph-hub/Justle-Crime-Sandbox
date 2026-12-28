@@ -1,7 +1,7 @@
 /** Talking to the three information brokers, asking contacts for a referral, and the Brokers section on the City phone page. */
 import { brokerTierOf } from '../game/brokers';
 import type { Game } from '../game/game';
-import { BROKER_CONF, askBrokerReferral, brokerName, brokerOf, brokerPlace, brokerReady, brokerWhere, buyBossSecret, buyCartelBrief, buyCityHeat, buyCrewStash, buyDetectiveDossier, buyDistrictHeat, buyFedLeak, buyForeclosure, buyGangWord, buyPoliticalDirt, buyPrecinctFile, buyRivalRacks, buyStoragePeek, of as brokersOf, payBuyIn, vouchTier2, vouchTier3, type Broker } from '../sim/brokers';
+import { BROKER_CONF, HACKER_CONF, askBrokerReferral, brokerName, brokerOf, brokerPlace, brokerReady, brokerWhere, buyAtmBypass, buyBankScan, buyBossSecret, buyCartelBrief, buyCityHeat, buyCrewStash, buyCyberShield, buyDetectiveDossier, buyDigitalScrub, buyDistrictHeat, buyFedLeak, buyForeclosure, buyGangWord, buyPoliticalDirt, buyPrecinctFile, buyRivalRacks, buyScannerFeed, buyStoragePeek, hackerOf, hackerReady, of as brokersOf, payBuyIn, payHackerBuyIn, vouchTier2, vouchTier3, type Broker } from '../sim/brokers';
 import { flash } from '../sim/flash';
 import { money, type Person, type Result } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
@@ -117,8 +117,42 @@ export function brokerRows(g: Game): Row[] {
     },
   ];
   if (x.notes.length) {
-    rows.push({ h: 'Recent intel', tone: 'you' }, ...x.notes.slice(0, 4).map(n => ({ p: `Day ${n.day} (T${n.tier}): ${n.text}` })));
+    rows.push({ h: 'Recent intel', tone: 'you' }, ...x.notes.slice(0, 4).map(n => ({ p: `Day ${n.day} (${n.tier === 'cyber' ? 'WireChat' : `T${n.tier}`}): ${n.text}` })));
   }
+  return rows;
+}
+
+/** Computer-only WireChat 98 IRC view for the 4th broker (Black-Hat Hacker, paid in crypto coins). */
+export function hackerRows(g: Game): Row[] {
+  const { sim } = g, h = hackerOf(sim), x = brokersOf(sim), coins = sim.state.online.coins, P = HACKER_CONF.prices;
+  const rows: Row[] = [
+    { h: `#wirechat — <${h.handle}>`, tone: 'net', n: `${coins.toFixed(2)} coins` },
+    { p: `Black-hat broker. Computer only, paid strictly in crypto coin. One job every ${HACKER_CONF.cooldown} days.` },
+  ];
+  if (!h.paid) {
+    rows.push(
+      { p: `<${h.handle}> send ${HACKER_CONF.buyIn} coins to open a private channel. no cash, no names.` },
+      { label: `Transfer ${HACKER_CONF.buyIn} coins (buy-in)`, main: true, off: coins < HACKER_CONF.buyIn, run: () => payHackerBuyIn(sim) },
+    );
+    return rows;
+  }
+  const why = hackerReady(sim), off = !!why;
+  if (why) rows.push({ p: `<${h.handle}> ${why}` });
+  if (x.atmBypass) rows.push({ p: 'Active: ATM network bypass armed for your next cash machine hit.' });
+  if (x.cyberShield >= sim.state.day) rows.push({ p: `Active: Zero-day shield holding 0% hack risk until day ${x.cyberShield}.` });
+  const job = (label: string, cost: number, note: string, fn: () => Result): Row => ({
+    label: `${label} · ${cost} coins`, note, off: off || coins < cost, run: () => runIntel(g, fn),
+  });
+  rows.push(
+    { h: 'Digital jobs', tone: 'cash' },
+    job('ATM network bypass', P.atm, 'Next ATM robbery skips silent alarms & dye packs (no jammer)', () => buyAtmBypass(sim)),
+    job('Zero-day cyber shield', P.shield, '0% hack risk on all your computers for 5 days', () => buyCyberShield(sim)),
+    job('Police dispatch scanner', P.scanner, 'Citywide heat feed on your map for 4 days', () => buyScannerFeed(sim)),
+    job('Bank ledger foreclosure scan', P.scan, '25% buyout discount on a defaulting business for 3 days', () => buyBankScan(sim)),
+    job('Digital footprint scrub', P.scrub, '-15 heat where you run computers & -8 off federal file', () => buyDigitalScrub(sim)),
+  );
+  const cyberNotes = x.notes.filter(n => n.tier === 'cyber').slice(0, 3);
+  if (cyberNotes.length) rows.push({ h: 'Channel log', tone: 'plain' }, ...cyberNotes.map(n => ({ p: `Day ${n.day}: ${n.text}` })));
   return rows;
 }
 
