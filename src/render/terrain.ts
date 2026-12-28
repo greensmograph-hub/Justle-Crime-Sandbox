@@ -3,6 +3,7 @@ import { Rng } from '../core/rng';
 import { CURB, ROAD_HALF, SEA, isWater, shoreRect, walkways, type Block, type City, type Footway, type Strip } from '../world/city';
 import { mouth, round } from './country';
 import type { CityBuilder } from './cityKit';
+import { CALM } from './water';
 import type { Colliders } from '../game/physics';
 import type { Paint } from './mesh';
 import type { Spot } from '../world/ads';
@@ -43,6 +44,7 @@ function without(s: Strip, holes: Strip[]): Strip[] {
 /** A bank or sea wall, kept below the deck wherever a bridge's footway crosses it. */
 function bank(m: CityBuilder, city: City, walls: Colliders, s: Strip, y: number, paint: Paint) {
   const open = without(s, walkways(city));
+  m.water?.solid(s.x0, s.z0, s.x1, s.z1);
   for (const r of open) { m.box(r.x0, SEA, r.z0, r.x1, y, r.z1, paint); walls.add(r.x0, r.z0, r.x1, r.z1, 0, 2); }
   for (const r of without(s, open)) m.box(r.x0, SEA, r.z0, r.x1, -0.3, r.z1, paint);
 }
@@ -81,7 +83,7 @@ function cage(m: CityBuilder, city: City, walls: Colliders, s: Footway) {
   for (let n = 0; n <= bays; n++) {
     const q = from + n * bay + (n === 0 ? 0.06 : n === bays ? -0.06 : 0);
     for (let i = 1; i < shape.length; i++) bar(m, at(q, ...shape[i - 1]), at(q, ...shape[i]), 0.055, PIPE);
-    if (n % 6 === 3) { const [x, y, z] = at(q, 0, SPRING + RISE - 0.2); m.box(x - 0.12, y, z - 0.12, x + 0.12, y + 0.12, z + 0.12, { tex: 'white', color: 0xffc070, glow: 1 }); }
+    if (n % 6 === 3) { const [x, y, z] = at(q, 0, SPRING + RISE - 0.2); m.box(x - 0.12, y, z - 0.12, x + 0.12, y + 0.12, z + 0.12, { tex: 'white', color: 0xffc070, glow: 1 }); m.water?.light(x, y, z, 0xffc070); }
   }
   for (let n = 0; n < bays; n++) {
     const q = from + n * bay, r = q + bay;
@@ -117,7 +119,7 @@ function footway(m: CityBuilder, city: City, walls: Colliders) {
     const long = s.x1 - s.x0 > s.z1 - s.z0;
     for (let q = (long ? s.x0 : s.z0) + 1.5; q < (long ? s.x1 : s.z1) - 0.5; q += 8) {
       const x = long ? q : (s.x0 + s.x1) / 2, z = long ? (s.z0 + s.z1) / 2 : q;
-      m.box(x - 0.3, SEA, z - 0.3, x + 0.3, -0.3, z + 0.3, CONCRETE);
+      m.box(x - 0.3, SEA, z - 0.3, x + 0.3, -0.3, z + 0.3, CONCRETE); m.water?.solid(x - 0.3, z - 0.3, x + 0.3, z + 0.3);
     }
     if (s.span) return cage(m, city, walls, s);
     // Each edge of a corner piece in half metre steps, joined into runs of fence.
@@ -147,7 +149,7 @@ export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint
   const wall = (s: Strip, y: number) => bank(m, city, walls, s, y, QUAY);
   grid.forEach((row, j) => row.forEach((t, i) => {
     if (t.kind === 'water') {
-      sheet(m, t, SEA, 40, 8, { tex: 'water' });
+      m.water?.add(t, CALM);
       // A bank wall on each side that meets something else.
       if (row[i - 1] && row[i - 1].kind !== 'water') wall({ ...t, x1: t.x0 + BANK }, 0.9);
       if (row[i + 1] && row[i + 1].kind !== 'water') wall({ ...t, x0: t.x1 - BANK }, 0.9);
@@ -203,7 +205,10 @@ export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint
   const steel: Paint = { tex: 'steel', color: 0x9a5a3c, scale: 3 };
   for (const [a, b] of city.bridges) {
     const A = city.corners[a], B = city.corners[b], along = A.i !== B.i, H = ROAD_HALF;
-    const box = (p0: number, y0: number, q0: number, p1: number, y1: number, q1: number, paint: Paint) => (along ? m.box(q0, y0, A.z + p0, q1, y1, A.z + p1, paint) : m.box(A.x + p0, y0, q0, A.x + p1, y1, q1, paint));
+    const box = (p0: number, y0: number, q0: number, p1: number, y1: number, q1: number, paint: Paint) => {
+      const [x0, z0, x1, z1] = along ? [q0, A.z + p0, q1, A.z + p1] : [A.x + p0, q0, A.x + p1, q1];
+      m.box(x0, y0, z0, x1, y1, z1, paint); if (y0 === SEA) m.water?.solid(x0, z0, x1, z1);
+    };
     const from = (along ? A.x : A.z) + H, to = (along ? B.x : B.z) - H, len = to - from;
     for (const s of [-1, 1]) {
       const p = s < 0 ? -H - 0.35 : H;
@@ -238,7 +243,7 @@ function range(m: CityBuilder, city: City, grid: (Strip & { kind: string })[][],
     const gaps: [number, number][] = [];
     for (let k = 0; k <= last; k++) {
       const t = side < 2 ? grid[side ? last : 0][k] : grid[k][side === 2 ? 0 : last], [a, b] = onX ? [t.x0, t.x1] : [t.z0, t.z1];
-      if (t.kind === 'water') { sheet(m, at(a, 0, b, DEEP), SEA, 40, 8, { tex: 'water' }); gaps.push([a, b]); } else for (const [p, q] of round(a, b, mouth(city, side))) sheet(m, at(p, 0, q, DEEP), 0, 40, 6, TOP);
+      if (t.kind === 'water') { m.water?.add(at(a, 0, b, DEEP), CALM); gaps.push([a, b]); } else for (const [p, q] of round(a, b, mouth(city, side))) sheet(m, at(p, 0, q, DEEP), 0, 40, 6, TOP);
     }
     // The corner beyond the end of this side, shared with its neighbour unless that is the sea.
     if (onX) for (const [a, b, next] of [[X0 - DEEP, X0, 2], [X1, X1 + DEEP, 3]] as const) if (dock.side !== next) sheet(m, at(a, 0, b, DEEP), 0, 40, 6, TOP);

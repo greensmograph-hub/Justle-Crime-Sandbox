@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The water moves. The river, the harbor and the county's river and lake drift and swell, shade from shallow to deep, wash foam against banks and piles, take the color of the sky and throw back lamps at night. The harbor runs rougher than the river.
 - New graffiti, sprayed by code: quick tags, bubble-letter throw-ups, full pieces, stencils and roller names, with drips, flares, older work showing underneath and patches painted over it. Every small wall has its own. Half of the big painted end walls in the projects carry a piece and a rolled name; the others keep their painted hills.
 - Banks and check cashers are now the biggest scores. The Heist page and board are gone: plan the job, hire a lookout or packer and mark it on the map from Scores on your phone. Jobs already under way in old saves carry on.
 - Scores: people who trust you now tip you about money somebody is sitting on: a gang's cash, what a shopkeeper has put by, a card game, a bag a gang leaves out, or a container of goods by the docks. Ask in conversation, or wait for a friend to send word. Watch the place or pay to have it watched, then take it yourself, or send your own people or a corner crew. Choose quiet or loud, now or after dark, and what to lend them. They ring you from the spot and you say what they do. Whoever tipped you wants a cut, and whoever you robbed may work out who it was. Scores are under Jobs on the phone.
