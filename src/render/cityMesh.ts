@@ -26,6 +26,7 @@ import { lotGround, lotWorks } from './carlots';
 import { MeshBuilder, shadeOf, type Paint } from './mesh';
 import { Decals, heap } from './decals';
 import { lampMap } from './light';
+import { signalPosts } from './signals';
 import { glowMaterial, worldMaterial } from './psx';
 import { sky } from './sky';
 import { signs } from './signs';
@@ -149,6 +150,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     for (let t = 11; t < len - 11; t += 7) markings.quad([A.x + dx * t - dz * 0.08, 0.02, A.z + dz * t + dx * 0.08], [dx * 3, 0, dz * 3], [dz * 0.16, 0, -dx * 0.16], 1, 1, { tex: 'line' });
   }
   railEnds(ground, city.rail, axisEnds(city));
+  signalPosts(city, ground, markings, walls);
   for (const [a, b] of city.edges) {
     const A = city.corners[a], B = city.corners[b], v = A.i === B.i, len = v ? B.z - A.z : B.x - A.x;
     if (!v && A.j !== B.j) continue;

@@ -29,6 +29,7 @@ import { comeIn, goHome } from './schedule';
 import { isLocked } from './locks';
 import { shopDoor } from '../world/fixtures';
 import { onPlatform, stationOf } from '../world/landings';
+import { waitsToCross } from '../world/signals';
 import type { PersonSpot } from '../interiors/kit';
 import { levelAt, levelY, liftOf, planOf, wayThrough, type Opening, type RoomKind } from '../world/interior';
 import { SHOP_KEY, STREET_KEY } from '../render/doors';
@@ -391,6 +392,7 @@ export class Crowd {
         else if (a.greet > 0) this.face(a, dt);
         else if (a.halt && a.halt > 0) a.halt -= dt;
         else if (a.visit) { if (!this.blocked(a, d2)) moved = this.browse(a, dt); }
+        else if (!a.errand && (a.kind === 'civ' || a.kind === 'cop') && waitsToCross(g.city, a.x, a.z, a.tx, a.tz, g.traffic.clock)) moved = false; // waiting for the lights
         else { if (!this.detour(a, a.tx, a.tz, dt)) this.stroll(a, d2, dt); if (dist2(a.x, a.z, a.tx, a.tz) < 0.16) this.wander(a); moved = true; }
       } else if (a.mode === 'flee') {
         const d = Math.sqrt(d2) || 1; this.step(a, a.x + ((a.x - p.x) / d) * 4, a.z + ((a.z - p.z) / d) * 4, 4.6, dt); moved = true;

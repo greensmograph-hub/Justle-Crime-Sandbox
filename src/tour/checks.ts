@@ -116,6 +116,7 @@ import { gather, standOf } from '../game/corners';
 import { dressBlocks } from '../game/blockScene';
 import { layoutOf } from '../world/blockScene';
 import { bringCab, getIn, setOff } from '../game/taxi';
+import { junctionsOf } from '../world/signals';
 import type { Critter, Doing } from '../world/variety';
 import type { Sim } from '../sim/sim';
 import { ALARM, cashboxes, mainRoom, placeY, planOf, strongroom, tellerDrawers } from '../world/interior';
@@ -1018,6 +1019,10 @@ export const CHECKS: Check[] = [
     { id: 'bicycle-shop', title: 'Your own bicycle shop', todo: 'This store is yours. The jig has pipes and paint, and the assembly stand has frames and parts. Start both, carry finished bicycles to the rack, press E at the rack to see the books, then wait an hour or two inside. Work on your own bicycle here too.', expect: 'Frames come out of the jig, bicycles off the stand, and they show on the rack. Buyers come in the daytime, each sale goes to the bank and the buyer rides off. The shop screen shows what sells, for how much and how fast. Work on your own costs half here.',
       go: (() => { let lot = -1; return { sim: (s: Sim) => { const b = own(s, shop(s, 'cycles')); lot = b.lot; s.state.x.pests.clear[lot] = s.state.day + 4; for (const k of ['bikerack', 'bikestand', 'bikejig', 'shelf'] as const) furnish(s, lot, k); Object.assign(b.store, { bicycles: 3, bikeframes: 3, bikeparts: 6, pipes: 8, paint: 3 }); for (const f of s.furnIn(lot)) { if (f.kind === 'bikejig') f.load = { pipes: 4, paint: 1 }; if (f.kind === 'bikestand') f.load = { bikeframes: 3, bikeparts: 3 }; } s.state.hour = 11; cash(s, 3000, 500); },
         place: (g: Game) => { add(g.sim, { grade: 1, ...beside(g, lot), fit: { frame: 2 } }); const l = g.city.lots[lot]; stand(g, front(l, -2.2)); const r = g.sim.furnIn(lot).find(f => f.kind === 'bikerack'); if (r) face(g, g.furnPoint(r)); } }; })() },
+  ]),
+  ...group('New 22: traffic lights', [
+    { id: 'traffic-lights', title: 'Lights at the crossroads', todo: 'You are on the pavement just short of a crossroads. Watch for a minute: the lights, the cars and the people crossing. Come back after dark.', expect: 'Lights go green, amber, red, one direction at a time. Cars stop behind the line and queue without overlapping, then pull away. People wait at the kerb and cross with the green. The lamps glow at night.',
+      go: { place: (g: Game) => { const c = g.city.corners.find(q => junctionsOf(g.city).has(q.id))!; stand(g, { x: c.x - 6.6, y: CURB, z: c.z - 18 }); face(g, { x: c.x, z: c.z }); } } },
   ]),
   ...group('New 21: taxis', [
     { id: 'taxi-wave', title: 'Waving down a taxi', todo: 'A free taxi is coming down your street, with its roof sign lit. Look at it and press E. When it stops, press E to get in the back, click a building on the map, look at the fare and press Go. Look around, and press E to stop early.', expect: 'It pulls in at the curb near you. The fare shows before you agree. The meter ticks, the driver talks, and it keeps to its side of the road, waits behind other cars and never gets stuck. Stopping early costs only what the meter shows. Taxis that are taken have a dark sign and drive past.',
