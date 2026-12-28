@@ -207,13 +207,12 @@ export function shopSpot(l: Lot, kind: ShopSpot): { u: number; v: number; y: num
     case 'coinbox': return { u: 0.86, v: 1.3, y: 0.9, behind: false };
   }
 }
-/** Draws what there is to be seen of them: a drawer front and a small safe under the counter, and a glass case out front. */
+/** Draws what there is to be seen of them: a drawer front, and a glass case out front. */
 function spotFittings(l: Lot, o: Fixtures, glow: number) {
   const F = (color: number): Paint => ({ tex: 'white', color, glow }), spots = spotsFor(l.biz!), c1 = room(l).D - COUNTER + 0.6;
   for (const kind of spots) {
     const q = shopSpot(l, kind);
     if (kind === 'counter') { o.face(q.u + 0.3, c1 + 0.02, q.u - 0.3, c1 + 0.02, 0.62, 0.9, F(0x8a6a4a)); o.face(q.u + 0.09, c1 + 0.035, q.u - 0.09, c1 + 0.035, 0.74, 0.78, F(0xe0c078)); }
-    if (kind === 'safe') { o.box(q.u - 0.26, c1, q.u + 0.26, c1 + 0.36, 0, 0.55, F(0x3a4048), F(0x505862)); o.face(q.u + 0.1, c1 + 0.37, q.u - 0.1, c1 + 0.37, 0.2, 0.4, F(0xb8bcc0)); }
     if (kind === 'case') { o.face(q.u - 0.45, q.v + 0.02, q.u + 0.45, q.v + 0.02, 0.55, 1, F(0xb8d8e8)); o.face(q.u - 0.45, q.v + 0.01, q.u + 0.45, q.v + 0.01, 0.53, 0.55, F(0xc8a050)); }
     if (kind === 'coinbox') { o.box(0.8, q.v - 0.14, 0.86, q.v + 0.14, 0.75, 1.1, F(0xc83c30), F(0x8a2a24)); }
   }

@@ -61,11 +61,6 @@ function checkout(k: Kit, a: Shape, w: number, z: number) {
     if (kind === 'counter') {
       frame(a.at(q.u - 0.31, 0.61, q.v - 0.049), 0.62, 0.3, charcoal, 0.02, 0.024);
       a.box(q.u - 0.09, 0.74, q.v - 0.03, q.u + 0.09, 0.78, q.v - 0.006, a.flat(brass));
-    } else if (kind === 'safe') {
-      const door = a.at(q.u - 0.24, 0.03, q.v + 0.36);
-      frame(door, 0.48, 0.49, charcoal, 0.022, 0.016);
-      door.tube(0.17, 0.26, 0, 0.17, 0.26, 0.047, 0.068, edge, 0.052, 8, true);
-      for (const y of [0.06, 0.35]) door.box(0, y, 0, 0.048, y + 0.08, 0.034, edge);
     } else if (kind === 'case') {
       const display = front.at(w - q.u - 0.45, 0.53, 0.027);
       frame(display, 0.9, 0.47, brass, 0.027, 0.033);

@@ -5,6 +5,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 ## Unreleased
 
 - Walking into a firm's office with no business there now gets noticed: somebody asks what you are doing, and everybody there trusts you a little less (once a day each). Nobody calls the police. Friends, pest jobs, viewings and somebody you are doing a job for are unaffected.
+- Fixed the floating frame on small shop safes. The solid door now swings open when cracked, revealing a shelf and the remaining valuables.
 
 ## 0.82.0
 

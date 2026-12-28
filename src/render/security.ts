@@ -10,6 +10,7 @@ import { FINDS } from '../sim/street';
 import { lotFrame, lotOf, lotPoint } from '../world/city';
 import { trouble } from '../sim/crooks';
 import { MeshBuilder, type Paint } from './mesh';
+import { ShopSafes } from './shopSafe';
 
 const flat = (color: number, glow = 0.8): Paint => ({ tex: 'white', color, glow });
 /** Draws the cameras, beams and keypads of the businesses nearby, and the loose things that belong to somebody. */
@@ -57,7 +58,9 @@ export class SecurityView {
     u.uDarkN.value = n;
     if (n > 0) { u.uDarkBox.value.set(minX, minZ, maxX, maxZ); u.uDarkMaxY.value = maxY; } else { u.uDarkBox.value.set(0, 0, -1, -1); u.uDarkMaxY.value = -1e9; }
   }
-  update(g: Game) {
+  private safes = new ShopSafes();
+  update(g: Game, dt: number) {
+    this.safes.update(g, dt);
     this.mark(g); this.dark(g);
     const p = g.player, near: { s: System; on: boolean }[] = [];
     for (const b of g.sim.state.biz) {
