@@ -296,7 +296,7 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
   // Soil, water and heat all sound as a short rush, repeated for as long as it goes on.
   pour: { level: 0.09, variants: 4, bend: 0.12, wave: () => { const f = band(1900, 0.8), g = low(3800); return close(normal(make(0.24, t => g(f(rnd())) * Math.sin(Math.PI * Math.min(1, t / 0.24)) ** 2))); } },
   // Turning a metal tap handle, followed by a pressurized splash and bottle-fill gurgle.
-  faucet: { level: 0.16, variants: 3, bend: 0.08, wave: () => {
+  faucet: { level: 0.16, variants: 3, bend: 0.08, gap: 0.42, wave: () => {
     const valve = band(2200, 3.5), rush = band(1600, 0.7), hiss = low(4200);
     return close(normal(make(0.62, t => {
       const turn = valve(rnd()) * decay(t, 0.014) * 1.4;

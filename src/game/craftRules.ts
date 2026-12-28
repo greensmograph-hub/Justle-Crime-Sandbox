@@ -38,7 +38,7 @@ export class Pour extends Job {
   protected run(dt: number) {
     if (this.stage === 'press') return;
     if (this.held && this.left > 0) {
-      this.left = Math.max(0, this.left - dt / 9); this.sounds.push('pour');
+      this.left = Math.max(0, this.left - dt / 9); this.sounds.push(this.what === 'water' ? 'faucet' : 'pour');
       this.level.forEach((v, i) => { const d = (this.x - (i + 0.5) / COLS) * 9; this.level[i] = Math.min(1.1, v + dt * 0.95 * Math.exp(-d * d)); });
     }
     // Heaps slump, and water spreads faster than soil.
