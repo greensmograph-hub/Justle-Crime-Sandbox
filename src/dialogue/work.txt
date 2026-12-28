@@ -4,123 +4,353 @@
 # An officer you have paid off in this district.
 [heat.cop.paid]
 We’re square. I don’t see a thing.
+My glasses must be fogged up on this block.
+Nice and quiet on your side of the street.
+I’m walking the far curb today. Enjoy the sunshine.
+Your end came through. My eyes are on the next avenue.
+Nothing to report on this stretch. Not a peep.
+Funny how blind I get after lunch.
+You keep the noise down, I keep my notebook shut.
+All clear here. Dispatch doesn’t need to hear a word.
+We’ve got an understanding. Don’t make it hard to keep.
 
 # An officer when this district is hot.
 [heat.cop.hot]
 This block’s hot and the captain wants a collar.
+Brass is breathing down my neck about this stretch.
+Too many complaints on this street. I’m writing everybody.
+Precinct’s got pins all over this map today.
+Don’t give me an excuse right now. I’m under orders.
+Sergeants are riding by every twenty minutes checking on us.
+Whole ward’s lit up on the board. Watch your step.
+Captain wants names in the log before shift change.
+I’m not looking the other way today. Can’t afford to.
+Keep your hands clean. This corner’s under a microscope.
 
 # An officer otherwise.
 [heat.cop.quiet]
 Quiet shift. Keep it that way.
+Slow day on the beat. Just how I like it.
+Nothing on the radio but parking gripes.
+Easy walk today. Don’t go spoiling it.
+Coffee’s warm, streets are calm. Good shift.
+Haven’t had to pull my pen out once since noon.
+Peaceful stretch so far. Let’s leave it alone.
+Just putting in my miles before dinner.
+No sirens, no shouting. Best kind of afternoon.
+Everything’s behaving itself on this block today.
 
 # Your own front business, talking to its boss.
 [shop.yours.front]
 Envelope’s behind the register whenever you want it.
 We’re doing fine, boss. Looks real from the street.
+Customers come in, buy a soda, never look at the back door.
+Books look cleaner than a dentist’s waiting room, boss.
+Front counter’s steady. Back room’s busier.
+Nobody’s asking funny questions. Smooth sailing, boss.
+Kept the window display fresh so it looks lived-in.
+Tax man could walk in right now and smile, boss.
+Everything’s sorted by the drawer, boss. Ready when you are.
+Quiet front, healthy back. Just how you drew it up.
 
 # Your own business, talking to its boss.
 [shop.yours]
 Your place is running fine, boss.
+Till’s healthy and the shelves are stocked, boss.
+Steady stream of regulars all week.
+No headaches at the counter today, boss.
+We’re holding our own. Good numbers so far.
+Suppliers showed up on time for once, boss.
+Lights are bright, floor’s swept, cash is counted.
+Customers seem happy. Keeps the drawer ringing, boss.
+Everything’s humming along nicely here, boss.
+Nothing broken, nothing missing. Good day at the shop.
 
 # An owner whose business a gang has taken over. {gang} is the gang.
 # Blanks: {gang}
 [shop.taken]
 I answer to the {gang} now. Watch what you say in here.
+The {gang} run this counter now. I just unlock the door.
+Keep your voice down. The {gang} check in every afternoon.
+I don’t make calls here anymore. Talk to the {gang}.
+The {gang} took over the back room last week.
+Buy what you need and go. The {gang} don’t like chatter.
+My name’s still on the awning, but the {gang} hold the keys.
+Don’t start trouble in here. The {gang} take it out on me.
+Everything in this till gets counted by the {gang} now.
+I work for the {gang} whether I like it or not.
 
 # An owner whose shop is closed after trouble.
 [shop.smashed]
 Look at this place. I’m still sweeping up glass.
 Don’t ask. We’re barely open.
+Half my shelves are still on the floor.
+Boarded up the front window with scrap wood just to stay open.
+They even cracked the display case. Took me years to pay for that.
+Watch your shoes, there’s still splinters by the door.
+Glazier says it’ll be Thursday before he can replace the pane.
+Everything’s dusty and sideways, but the register still works.
+I’ve swept this aisle four times and still find glass.
+Not much left standing in here, as you can see.
 
 # An owner with an almost empty register.
 [shop.broke]
 Register’s empty and rent’s due.
 One more slow week and I’m done.
+I’ve got more cobwebs in the till than twenties.
+Power company’s already sent the pink envelope.
+Selling off the back stock just to keep the lights on.
+Counted the drawer twice hoping I missed a bill. I didn’t.
+Suppliers want cash on delivery now. That’s how bad it is.
+Two customers all morning, and one only wanted change.
+If Friday doesn’t pick up, I’m hanging a closed sign.
+My margins are thinner than wet tissue paper right now.
 
 # An owner who pays you protection.
 [shop.protected]
 I’ve got your envelope. Same as always.
 Paid up, aren’t we?
+Set your share aside this morning. Clean and counted.
+Nobody’s bothered the glass since we started this. Worth it.
+We’re current on the schedule. Just like we agreed.
+Your envelope’s under the counter whenever you’re ready.
+Everything’s quiet on my doorstep. Appreciate the coverage.
+All squared up for the week. Hope it stays peaceful.
+I keep my end ready on time. Never late.
+Fair trade, long as the front window stays in one piece.
 
 # An owner running short of supplies.
 [shop.short]
 I’m running low back there. Know anybody who delivers?
+Shelves are looking pretty bare. Need a truck soon.
+Back room’s down to empty cardboard and dust.
+Customers keep asking for stuff I ran out of Tuesday.
+If a crate doesn’t show up soon, I’m selling air.
+Distributor left me hanging again. Got any leads?
+Spread the last few boxes out to make the shelf look full.
+Half my regulars walked out empty-handed today.
+Need a restock bad. My storage rack’s echoing.
+I’ve got cash ready if somebody’s got crates to drop.
 
 # Rats where they work.
 [vermin.rats]
 Something with a tail just ran over my shoe.
 We’ve got rats. Big ones.
+Heard scratching behind the dry goods all morning.
+One of them stared me down by the broom closet. Didn’t even blink.
+Chewed right through a cardboard crate overnight.
+Set four traps yesterday and they walked around every single one.
+Saw a fat gray one strolling past the mop bucket like he owns the place.
+Customers don’t love hearing footsteps in the ceiling.
+They’re bold, too. Broad daylight, right across the back hall.
+We need poison or a very mean cat, and soon.
 
 # Roaches and bugs where they work.
 [vermin.bugs]
 The roaches pay more rent than I do.
 Bugs everywhere. I’m itching just talking about it.
+Flipped the light switch and the counter practically moved.
+Found three of them swimming in the sink this morning.
+Sprayed the baseboards twice and they just got faster.
+Ants have a whole highway running under the register.
+I shake my coat out before I put it on now.
+Health inspector walks in here, we’re toast.
+Every time I lift a crate, ten more scatter.
+Can’t leave a crumb on the counter for thirty seconds.
 
 # The floor where they work is filthy.
 [vermin.dirt]
 This floor’s sticking to my shoes.
 Somebody has got to clean this place.
+Dust on the shelves is thick enough to write my name in.
+You can hear your boots peel off the linoleum when you walk.
+Grease on the glass makes noon look like dusk.
+Mop bucket’s been sitting dry in the corner for a week.
+I’m embarrassed when regulars look at the baseboards.
+Smells like spilled mop water and old fryer oil in here.
+A broom and a bucket of bleach would work wonders.
+Half the dirt in the alley’s ended up on this tile.
 
 # One of your people who is in jail.
 [crew.jail]
 Get me out of here, boss. The food’s a crime.
 I didn’t say a word. Not one.
+Bench in here’s harder than a curb, boss.
+Guard keeps whistling the same tune. I’m losing my mind.
+Told them I want a lawyer and nothing else, boss.
+Please tell me bail’s on the way.
+Blanket’s got more holes than wool, boss.
+My cellmate snores like a chainsaw. Get me out.
+Kept my mouth shut tight, boss. Now pull me out of here.
+I’m counting concrete blocks in here, boss. Any news?
 
 # One of your people who is hurt and has a doctor.
 [crew.hurt.seen]
 Doc says rest. I say I’m bored.
 Still sore, but the doc’s got me.
+Stitches itch like crazy, boss, so they must be healing.
+Doc taped me up tight. Can barely reach my coffee.
+Feels better than yesterday. Still hurts when I laugh.
+Doctor told me to take it easy for a couple days.
+Bandages are holding. Give me a few shifts and I’m solid.
+Good thing you sent the doc, boss. Would’ve been ugly.
+Moving slow, but everything’s still attached.
+Doc left me a bottle of pills and a lecture. I’m on the mend.
 
 # One of your people who is hurt and has no doctor.
 [crew.hurt]
 I’m hurt, boss. It’s not nothing.
 I need a doctor, not a pep talk.
+Ribs are singing every time I take a breath, boss.
+Wrapped it in a dish towel, boss, but that’s not going to cut it.
+I can barely lift my arm right now.
+Going to need stitches before this gets worse, boss.
+Standing upright’s taking everything I’ve got today.
+Don’t want to complain, boss, but I’m leaking pretty bad.
+Ice isn’t fixing this one, boss. Send somebody who knows medicine.
+I’m tough, boss, not bulletproof. Need a doc.
 
 # One of your people with a skill point to spend.
 [crew.learned]
 I’ve been learning some things. Got a minute to talk about it?
+Picked up a few tricks on the job, boss. Ready to sharpen up.
+Been putting in the practice, boss. Where do you want me stronger?
+Feel like I’m getting the hang of this. Point me at what’s next.
+Got a handle on the basics, boss. Time to step it up.
+I’ve been watching how the veterans do it. Ready to level up.
+Got room to grow, boss. Tell me what skill you need most.
+Been studying the ropes, boss. Want to put it to use.
+I’m sharper than I was last week, boss. Let’s talk training.
+Ready to pick up something new whenever you’ve got a second.
 
 # One of your people who is busy. {task} is what they are doing.
 # Blanks: {task}
 [doing]
 Right now? {task}. Same as you told me.
 {task}. It’s going.
+Busy with one thing: {task}.
+Still on it, boss: {task}.
+Keeping my head down: {task}.
+Same assignment as earlier: {task}.
+Got my hands full right now — {task}.
+Halfway through it: {task}.
+Nothing fancy, boss. Just {task}.
+Staying on top of it: {task}.
 
 # You do not have enough cash for payroll.
 [wages]
 Payday’s coming, boss. Are we good for it?
 Tell me I’m getting paid this week.
+Word is the till’s a little light for payroll, boss.
+I don’t work for pats on the back, boss. We square Friday?
+Grocery store doesn’t take IOUs, boss.
+Everybody’s eyeing the calendar. Cash ready for payday?
+Hate to ask, boss, but are checks clearing this week?
+Long hours feel twice as long when payroll’s shaky.
+Just checking if we’re solid on wages, boss.
+I show up on time. I like getting paid on time too.
 
 # One of your places is shut by police, said by your people. {place} is its name.
 # Blanks: {place}
 [raided.crew]
 {place} is still dark, boss. That hurts.
+Police tape’s still across {place}, boss. Bad look.
+Walking past {place} all shut up makes my stomach turn.
+Every day {place} stays padlocked, we’re bleeding money, boss.
+{place} is sitting empty while the cops hold the keys.
+Regulars keep rattling the door at {place}, boss.
+We’re losing momentum with {place} boarded up like that.
+Still no word on reopening {place}, boss?
+Hard seeing {place} locked down after all the work we put in.
+Cops really did a number on {place}. Quiet as a tomb over there.
 
 # Your person working around the clock.
 [gripes.shift]
 Around the clock, boss. When do I sleep?
+I’ve seen two sunrises without leaving this post, boss.
+Even machines get turned off once in a while, boss.
+My eyelids are held open by coffee and spite right now.
+Nonstop shifts are going to wear me right into the floor.
+You’ve got me working days, nights, and everything between.
+I don’t even remember what my pillow feels like, boss.
+Give me a breather before I start talking to the walls.
+Twenty-four-hour duty’s a bit steep, boss.
+I’m loyal, boss, not a lighthouse. I need off the clock sometimes.
 
 # The same, with no cot to sleep on.
 [gripes.cot]
 A cot in the back would go a long way.
+Sleeping on stacked crates isn’t great for the spine, boss.
+If I’m living here, at least spring for a folding bed.
+My coat makes a terrible pillow on concrete, boss.
+One cheap cot in the storage room. That’s all I’m asking.
+Hard to catch forty winks sitting upright on a milk crate.
+Even a camp bed beats the floor, boss.
+Back room’s got space for a cot. My knees would thank you.
+Napping in a folding chair’s turning my neck to stone.
+Throw a cot back there and I’ll stop complaining about the hours.
 
 # Your person who does not like how they are treated.
 [gripes.treatment]
 You and me need to talk about how I get treated.
+Respect goes both ways, boss. Lately it’s only going one.
+I pull my weight around here. Would be nice to feel it.
+Hard to stay loyal when you’re treated like spare parts.
+I’m not asking for flowers, boss, just basic decency.
+People notice when you run your own crew into the ground.
+I’ve stuck with you, boss. Don’t make me regret it.
+Bit of fairness wouldn’t cost you a dime.
+You’re burning through my goodwill pretty fast, boss.
+Treat me right and I’ll walk through walls. Lately, not so sure.
 
 # Your building still has faults.
 [gripes.building]
 That building of yours is still falling apart, boss.
+Bucket’s back under the ceiling drip, boss. Still not fixed.
+Door hinge squeals like a siren and the lock sticks twice a day.
+Plaster’s flaking off the hallway wall again, boss.
+Flickering tube light in the back’s giving everybody a headache.
+Steps by the back door wobble every time you carry a crate.
+Pipes rattle like a freight train whenever you run the tap.
+Patchwork only holds so long, boss. Place needs real repairs.
+Draft coming under that door could freeze soup.
+Tenants and crew both keep tripping on that loose tile, boss.
 
 # The union buyer before anybody has vouched for you.
 [docks.stranger]
 The union don’t deal with strangers.
+Don’t know your face, don’t open the gate.
+Get somebody we trust to vouch for you first.
+Walk-ins don’t get dock time here.
+You’re not on my clipboard. Move along.
+Union rules: no introduction, no business.
+Come back when somebody on the piers knows your name.
+I don’t load or unload for folks off the street.
+Save your breath. Nobody here’s heard of you yet.
+We keep a tight manifest. Strangers stay outside the fence.
 
 # The union buyer with room for barrels.
 [docks.buying]
 Bring me the good stuff, by the barrel.
 I’ve got room for more barrels today.
+Forklift’s warmed up and the bay’s open. Roll them in.
+Space on the manifest if you’ve got barrels ready.
+We’re taking full barrels right up till tide change.
+Got a freighter waiting on cargo. Bring what you’ve got.
+Loading dock’s clear. Cash on the barrelhead.
+Always got buyers down the coast for good barrels.
+Roll a few more in before the shift whistles blow.
+Bay three’s empty and waiting. Let’s see the barrels.
 
 # The union buyer who is full today.
 [docks.full]
 We’re full up on barrels today. Come tomorrow.
+Manifest’s capped. Not another drop fits on this pier.
+Warehouse is stacked to the rafters already. Try tomorrow.
+No room left in the hold today. Save your gas.
+We hit our quota before lunch. Catch me next shift.
+Forklift’s parked and the bay’s full. Tomorrow’s another day.
+Can’t squeeze one more barrel past the crane today.
+Ship’s loaded to the waterline. Come back tomorrow morning.
+Dock’s maxed out. Bring them around next run.
+All spoken for today. First thing tomorrow, we’re open again.

@@ -5,153 +5,443 @@
 [refused.already]
 We did this already today. Come back tomorrow.
 Twice in one day? Pace yourself.
+Once a day’s plenty. Try me tomorrow.
+We just settled that earlier. Wait till morning.
+Already checked that box today.
+Give it a rest till tomorrow, all right?
+Same thing twice in one afternoon? No thanks.
+You’re ahead of schedule. Tomorrow’s soon enough.
+One round per day’s my limit.
+We’re done with that for today. Catch me tomorrow.
 
 # Turned down, when the reason on screen is about: had enough.
 [refused.had-enough]
 I’m set for today. Try me tomorrow.
 I’ve got all I need till morning.
+Full up for now. Ask me again tomorrow.
+That’s my limit for one day.
+Good for today, thanks. Maybe tomorrow.
+More than enough already. Catch me next time.
+I’m tapped out for today. Tomorrow’s another story.
+Appreciate it, but I’m all set till tomorrow.
+Reached my fill for the day.
+Can’t take any more today. Try me fresh in the morning.
 
 # Turned down, when the reason on screen is about: no cash.
 [refused.no-cash]
 Come back when you’ve got the money.
 Your pockets are talking louder than you are, and they say no.
+Short on funds, short on luck. Try again later.
+I don’t take promises at the counter. Bring cash.
+Count your wallet first, then come see me.
+You’re a little light for that right now.
+No bills, no deal. Simple math.
+Find an ATM and we’ll talk.
+Good idea, wrong budget. Come back loaded.
+I’m not a charity. Bring the full amount.
 
 # Turned down, when the reason on screen is about: no trust.
 [refused.no-trust]
 I don’t know you like that yet.
 Buy me a coffee first. Several coffees.
+We’re not on those terms yet.
+Earn a little goodwill first, then ask me again.
+Too soon for that kind of ask.
+I barely know your name, pal. Slow down.
+Trust takes time on this block. You’re not there yet.
+Maybe after we’ve done some honest business first.
+You’re moving a little fast for a stranger.
+Show me I can count on you, then we’ll talk.
 
 # Turned down, when the reason on screen is about: no favor.
 [refused.no-favor]
 I don’t owe you anything. Yet.
 Favors go both ways. You’re behind.
+Last I checked, my slate with you is clean.
+Do something for me first, then we can trade.
+You haven’t banked any credit with me yet.
+Nothing on the ledger says I owe you one.
+Scratch my back first, then come asking.
+I keep track of favors, and you’re at zero.
+That’s a big ask for somebody I don’t owe.
+Come back when I’m actually in your debt.
 
 # Turned down, when the reason on screen is about: not talking.
 [refused.not-talking]
 We’re done talking.
+Save your breath. Conversation’s over.
+Nothing left to say to you.
+Take a hint and walk away.
+I’m closed for conversation right now.
+Not another word. Move along.
+You’re wasting both our time.
+My ears are off. Try somebody else.
+No more chatter. We’re finished here.
+I said everything I’m going to say.
 
 # Turned down, when the reason on screen is about: closed.
 [refused.closed]
 We’re closed for that. Come back when the lights are on.
+Sign says closed. Try me during hours.
+Register’s locked up for now. Catch me when we open.
+Not doing that after hours.
+Wait till the shutters are back up.
+Counter’s shut down for that right now.
+You missed the window. Come back when we’re open.
+Too late for that one. Next shift.
+Lights are out on that service right now.
+Come around during regular hours and I’ll help you.
 
 # Turned down, when the reason on screen is about: no room.
 [refused.no-room]
 Where would I put it? There’s no room.
+Shelves are packed wall to wall already.
+Not an inch of space left back there.
+Clear some floor first, then we’ll talk.
+I’m stacked to the ceiling as it is.
+Zero room left. Try again when I’ve moved some stock.
+Can’t fit a shoebox in here right now.
+Storage is maxed out. Nowhere for it to go.
+Every corner’s full already.
+You’d have to hang it from the rafters. No space.
 
 # Turned down, when the reason on screen is about: heat.
 [refused.heat]
 Not with the cops breathing on us.
 Lose your friends in blue first.
+Too many sirens on this street right now.
+Wait till the patrol cars clear off this block.
+Are you crazy? Precinct’s watching this corner.
+Cool the heat down first, then come talk to me.
+Not while there’s badges cruising past every five minutes.
+Too hot out here for that. Try again when it’s quiet.
+I’m not drawing a squad car to my doorstep today.
+Let the block simmer down first.
 
 # Turned down, when the reason on screen is about: sold out.
 [refused.sold-out]
 Shelf’s bare. Try me after the truck comes.
 Fresh out.
+Sold the last one ten minutes ago.
+Nothing left in the back. Waiting on a delivery.
+Cleaned right out today. Check back later.
+Empty boxes only, sorry.
+All gone. Popular item this week.
+Zero left on hand. Try me after restock.
+Just ran dry. Catch me next shipment.
+Not a single one left in the building.
 
 # Turned down, when the reason on screen is about: hands full.
 [refused.hands-full]
 Sort your hands out first.
+You’re already carrying enough as it is.
+Set something down before you ask for more.
+Your arms are full. Drop a load first.
+Can’t hand you anything when you’ve got no free hands.
+Unload what you’re holding, then come back.
+You’ve only got two hands, pal. Free one up.
+Put that down somewhere first.
+Come back when you’re not juggling boxes.
+Hard to take this with your arms full already.
 
 # Turned down, when the reason on screen is about: busy.
 [refused.busy]
 I’ve got enough on my plate.
+Can’t take on another thing right now.
+Swamped already. Ask me when I’m free.
+Hands are tied with what I’ve got.
+Too many irons in the fire right now.
+Give me a break, I’m already stretched thin.
+Not right now. I’ve got a full schedule.
+Wait till I finish what’s in front of me.
+I’m buried in work as it is.
+Catch me later when things slow down.
 
 # Paying a gang their end. They agree.
 [answer.pay-end.yes]
 Square. For today.
 You count like somebody who wants to keep their teeth. Good.
+All there. Keeps the street peaceful.
+Right on time. That’s how you stay healthy.
+Counted and clean. We’re good till next round.
+See how smooth things go when you pay on schedule?
+That’ll do. Carry on.
+Every bill’s accounted for. Pleasure.
+Smart move keeping your end current.
+Not a dollar short. We’re square.
 
 # Paying a gang their end. They refuse.
 [answer.pay-end.no]
 Come back with all of it.
+You’re short, and I’m not in a forgiving mood.
+Try counting again before you hand me that.
+Partial payments don’t buy peace on this corner.
+Don’t insult me with half an envelope.
+Bring the full stack or don’t bother showing up.
+That’s light. Fix it fast.
+We agreed on a number, and that ain’t it.
+Shortchange somebody else. Bring the rest.
+Not enough. You know what the end is.
 
 # Asking to work a gang’s corners. They agree.
 [answer.work-corners.yes]
 Fine. Work it. Don’t get greedy.
 You’re covered for now. Don’t make me come looking.
+Go ahead. Just keep the noise down on our block.
+All right, you can stand there. Mind our rules.
+Work the stretch, pay your share, stay neat.
+We’ll let you run it. Don’t draw sirens.
+You’ve got permission for now. Don’t push it.
+Fair enough. Keep it clean and keep us paid.
+You’re clear to work the corner. Stay respectful.
+Deal. One mess and that permission’s gone.
 
 # Asking to work a gang’s corners. They refuse.
 [answer.work-corners.no]
 Not on our streets. Not you.
+Find your own block. This one’s spoken for.
+No chance. Our guys work this stretch.
+You’re not selling a stick of gum on our corner.
+Keep moving. We don’t share turf.
+Take your business three avenues over.
+Denied. Try setting up here and see what happens.
+Not happening. This corner’s closed to outsiders.
+Save your breath. We don’t rent out our sidewalks.
+You’re barking up the wrong lamp post. No.
 
 # Offering a gang a cut of what you make. They agree.
 [answer.corner-cut.yes]
 Our end comes off the top. Don’t get creative with the count.
 Noted. We’ll be counting.
+Fair split. Keep the numbers honest.
+All right, we’ll take a slice. Don’t skim.
+That percentage works. Stay sharp on delivery day.
+Deal. Our bookkeeper’s got a very good memory.
+You move product, we take our cut. Simple.
+Sounds reasonable. Keep the envelopes on time.
+We can work with that split. Don’t test us.
+Agreed. Just remember who gets paid first.
 
 # Offering a gang a cut of what you make. They refuse.
 [answer.corner-cut.no]
 We don’t want your pennies.
+That’s an insult, not an offer.
+Keep your loose change. Come back with a real split.
+Not worth the shoe leather to collect that little.
+You’re joking with that cut, right?
+We don’t bend over for pocket lint.
+Try again when you’re ready to talk real numbers.
+Too small. Not interested.
+That won’t even pay the guys watching the street.
+Pass. Bring a serious offer next time.
 
 # Paying to find out who talked. They agree.
 [answer.who-talked.yes]
 Money first, names after. All right, listen.
+Cash is good. Here’s who’s been running their mouth.
+Paid in full. Keep your voice down and I’ll tell you who squealed.
+Fair price for a name. Listen close.
+All right, here’s your leak. Don’t say I gave it to you.
+Good money. Now lean in, I’m only saying this name once.
+You paid for the truth, so here’s who talked.
+Counted. Here’s the loudmouth you’re looking for.
+Deal’s a deal. Here’s who couldn’t keep quiet.
+That covers it. Listen up, here’s the name.
 
 # Paying to find out who talked. They refuse.
 [answer.who-talked.no]
 Names cost. You’re short.
+Information like that isn’t cheap. Bring more.
+Not sticking my neck out for that little.
+You want a name, bring real money.
+Too cheap for the risk. Try again.
+My memory doesn’t wake up for pocket change.
+Come back when you can afford the answer.
+That’s not enough to make me talk.
+Keep your cash. Too risky at that price.
+No pay, no names. Simple.
 
 # Asking who looks after a shop. They agree.
 [answer.who-protects.yes]
 You didn’t hear it from me. Look at who walks past my window.
 Since you asked. Somebody comes by every week.
+Keep it quiet, all right? Here’s who collects from me.
+Fine, I’ll tell you who’s on my doorstep every Friday.
+Don’t drag my name into it, but here’s who runs this block.
+Yeah, I pay somebody. Listen close.
+If they ask, I kept my mouth shut. Here’s who it is.
+All right, since it’s you. Here’s who’s guarding my glass.
+I’ll tell you once, then we’re talking about the weather.
+Here’s who takes my envelope. Do what you want with it.
 
 # Asking who looks after a shop. They refuse.
 [answer.who-protects.no]
 Talk isn’t free around here.
+I like my windows unbroken, so I’m not saying.
+Ask somebody who doesn’t work on this street.
+Not my place to drop names.
+I don’t know anybody, and I pay nobody. Goodbye.
+You’re not getting that out of me today.
+Loose talk gets shops smashed. No thanks.
+Find out on your own time.
+I’m keeping my mouth shut and my shutters intact.
+No comment. Buy something or move along.
 
 # Paying a witness to keep quiet. They agree.
 [answer.keep-quiet.yes]
 I didn’t see a thing. Funny how that works.
 My memory just got very bad.
+Must’ve been looking at my shoes that whole afternoon.
+Total blank. Couldn’t pick you out of a lineup of one.
+Suddenly I’m terrible with faces. Imagine that.
+I was home making soup. Never even walked past that corner.
+Cash works wonders for forgetting. We’re good.
+Who? What? Never heard of it.
+Consider my lips sealed and my mind empty.
+I don’t remember yesterday, let alone what you’re talking about.
 
 # Paying a witness to keep quiet. They refuse.
 [answer.keep-quiet.no]
 That won’t buy much forgetting.
+My memory’s sharper than that stack. Try higher.
+Not enough to make me lie to a badge.
+I’m not risking perjury for pocket money.
+You’ll need more than that to wipe my slate.
+Still remembering every detail at that price.
+Keep your bills. That’s not going to do it.
+Too cheap for silence. Come back serious.
+I saw what I saw, and that doesn’t change it.
+No deal. My conscience costs more than that.
 
 # Leaning on a witness. They agree.
 [answer.lean-witness.yes]
 All right! I never saw you. I never saw anybody.
+Okay, okay! My mouth’s shut! Don’t come near me!
+I’m not talking to the cops, I swear! Just back off!
+Message received! I was never even on that street!
+Fine! I forgot the whole thing! Leave me alone!
+I don’t know your face, I don’t know your name! Happy?
+Easy! I’m not saying a word to anybody!
+You win! I didn’t see a single thing!
+Just let me go home. I won’t breathe a word!
+I’m blind and deaf, okay? Now let me walk away!
 
 # Leaning on a witness. They refuse.
 [answer.lean-witness.no]
 You can’t scare me off what I saw.
+Save the tough act. I’m still talking.
+Try leaning harder. I’m not budging.
+You’re only giving me more to tell the precinct.
+Big mistake trying to bully me.
+I’m not folding just because you glare at me.
+Bark all you want. I know what I saw.
+Step back. Threats don’t work on me.
+Keep talking and I’ll add this to my statement.
+You picked the wrong witness to push around.
 
 # A back room supplier: buying on credit. They agree.
 [answer.credit.yes]
 On the book. I don’t lose books, and I don’t forget dates.
 Credit. Be on time. I mean that kindly, once.
+Fine, I’ll front it. Don’t make me chase you.
+Writing it down in ink. Square up when it’s due.
+You’ve got a line with me. Respect the calendar.
+All right, take it on tab. My memory’s sharper than my pencil.
+I’ll carry you till settlement day. Don’t be late.
+On the ledger it goes. Keep your word and we stay friends.
+Credit approved. Miss the date and the terms change fast.
+Take the goods. Bring the cash back before I have to ask.
 
 # A back room supplier: buying on credit. They refuse.
 [answer.credit.no]
 Not on paper. Not today.
+Cash on the barrel only. No tabs.
+My ledger’s closed for new credit right now.
+Pay up front or walk out empty.
+I don’t front stock to folks I’m not sure about.
+No IOUs in this back room.
+Bring bills, not promises.
+Too much unpaid paper floating around already. Cash only.
+Not carrying anybody on the book today.
+If you can’t pay today, you can’t buy today.
 
 # A back room supplier: paying for an order. They agree.
 [answer.bulk-order.yes]
 Counted. You’ll hear where to pick it up.
 Good. It moves tonight.
 Paid in full. My favorite kind of order.
+All accounted for. Watch for the drop.
+Clean stack. I’ll have the crates staged for you.
+Order’s locked in. Don’t miss the pickup window.
+Money’s right. Stock’s rolling out shortly.
+Pleasure doing wholesale with somebody who pays up front.
+Got it on the manifest. You’ll get the address soon.
+Everything matches. We’ll have your shipment ready.
 
 # A back room supplier: paying for an order. They refuse.
 [answer.bulk-order.no]
 Come back when the money matches.
+That’s short of the invoice. Fix it.
+Bulk orders don’t move on half payment.
+Count it again. You’re missing a chunk.
+No shipment till the full stack hits the table.
+Can’t release the crates for that amount.
+Your math’s off. Bring the rest.
+Wholesale means full cash up front.
+Not enough to cover the order. Try again.
+Close, but close doesn’t load the truck.
 
 # Agreeing to do a favor (Do it). They agree.
 [answer.do-it.yes]
 Good. I remember who helps.
+Appreciate it. I won’t forget this favor.
+You’re solid. Get it done and come see me.
+Glad I asked the right person.
+Knew I could count on you. Thanks.
+Means a lot. Don’t drag your feet on it.
+Good to have somebody reliable on this street.
+Deal. Take care of it and I’ll owe you one.
+You just saved me a huge headache.
+Thanks. Let me know once it’s sorted.
 
 # Paying what you owe. They agree.
 [answer.pay-debt.yes]
 Debt cleared. We’re friends again.
 All there. I knew I liked you.
+Slate’s wiped clean. Good doing business.
+Every dime accounted for. Appreciate you keeping your word.
+Paid in full. No hard feelings left.
+That closes the book. Glad we’re square.
+Honest payer. Rare sight on this avenue.
+Counted and settled. You’re off my list.
+Clean settlement. Always welcome back.
+Zero balance. That’s how it’s supposed to work.
 
 # Paying what you owe. They refuse.
 [answer.pay-debt.no]
 That’s not the number.
+You’re still short on what you owe me.
+Bring the whole balance, not a sample.
+Check your math. That doesn’t clear the tab.
+We’re not square until every dollar’s on the table.
+Nice try, but that’s light.
+Come back when you’ve got the full payout.
+Still missing a piece of what you owe.
+Not taking scraps on a real debt.
+Count again. You know what the tab is.
 
 # Taking a duffel bag. They agree.
 [answer.duffel.yes]
 Your bag, sir. I never look inside.
+Heavy one today. Handle’s all yours.
+Kept it dry and out of sight. Here you go.
+Zipper’s untouched, just how you left it.
+All yours. I don’t ask what’s in luggage.
+Right where you wanted it. Safe travels.
+Picked it up without a glance. Here’s your bag.
+Nobody touched a strap on it. Take it.
+Your duffel, untouched and unasked about.
+Here you go. Carry it like it’s laundry.
 
 # The pillow stuffer taking your dry weed. They agree.
 [answer.dry-weed.yes]
@@ -159,418 +449,1218 @@ Oh, listen to that crackle. That’s eight hours of sleep right there.
 Beautiful. Brittle, brown and boring. Exactly how I like it.
 My customers thank you. The ones who are awake.
 Into the sack it goes. Gently. Gently.
+Dry as autumn leaves in a library. Marvelous.
+Not a drop of moisture left. Pure pillow gold.
+Smells like a quiet Tuesday afternoon. Perfect.
+You’ve got a real gift for ruining perfectly good buds. Bless you.
+Fluffs up like old hay. Wait till you feel the loft on this.
+Crisp, crumbly, and completely harmless. I’ll take every ounce.
 
 # Offering a federal agent money. They agree.
 [answer.agents-money.yes]
 Did you get that on tape? I did.
+Bribery of a federal officer. Adding that to the folder.
+Smile for the lapel mic, pal.
+Bold move handing cash to a federal badge.
+You just made the prosecutor’s whole week.
+That’s exhibit A right there. Keep talking.
+Appreciate the evidence. Very generous.
+We’ll log every serial number on those bills.
+Not the smartest thing you’ve done today, is it?
+Let’s just note the time and amount for the record.
 
 # Offering a federal agent money. They refuse.
 [answer.agents-money.no]
 Did you get that on tape? I did.
+Put that wallet away before I add another charge.
+Wrong badge to wave cash at.
+You really just tried that in broad daylight?
+Keep your bills. The courthouse doesn’t take tips.
+Nice try. Now keep your hands out of your pockets.
+We’re not local beat cops. Save your money.
+Trying to buy off a federal agent? Bold.
+That little stunt’s going straight in my report.
+Don’t push your luck with that envelope.
 
 # Offering to sell somebody product in the street. They agree.
 [answer.offer-product.yes]
 Yeah, I’ll take some. Keep your voice down.
 That’s the good stuff? Here.
 You didn’t get this money from me.
+Slide it over quick. Nobody’s looking.
+Sure, I’ve got cash on me. Make it fast.
+Just what I needed after this week.
+Hand it over before that bus pulls up.
+Same quality as last time? Sold.
+Tuck it in my coat pocket. Here’s your bills.
+Yeah, I’m buying. Keep walking right after.
 
 # Offering to sell somebody product in the street. They refuse.
 [answer.offer-product.no]
 Not my thing. Try the next block.
 I’m broke till Friday.
 Put that away. Not here.
+No thanks. Trying to keep a clear head this week.
+Wrong customer, pal. Keep walking.
+I’m good. Save it for somebody else.
+Not buying off the curb today.
+Pass. My wallet’s already thin enough.
+Don’t wave that around in daylight. No.
+Not interested. Try down by the avenue.
 
 # Slipping somebody money. They agree.
 [answer.gift.yes]
 Now that’s how you say hello.
 I didn’t see where that came from.
 You’re all right, you know that?
+Well, look at you. Much obliged.
+Won’t say no to walking-around money.
+You’ve got good manners. I appreciate that.
+That’ll cover my dinner and then some. Thanks.
+Always a pleasure running into generous folks.
+Folded neat and everything. Good looking out.
+Consider my afternoon officially improved.
 
 # Slipping somebody money. They refuse.
 [answer.gift.no]
 Don’t wave money you haven’t got.
+Hard to tip somebody with empty pockets.
+Check your wallet before you play big spender.
+Nice thought, zero cash behind it.
+You’re a little short for generosity right now.
+Keep your air. I only fold paper.
+Come back when there’s actually bills in your hand.
+Appreciate the gesture, shame about the balance.
+No cash, no handshake.
+Maybe next time when your pockets aren’t echoing.
 
 # Buying a coffee, a drink or a game. They agree.
 [answer.drink.yes]
 Now you’re speaking my language.
 First nice thing anybody’s done all day.
 Don’t mind if I do.
+Free cup? I never turn down a free cup.
+You read my mind. Just what I needed.
+Lead the way. I’m parched.
+Cheers to you. Made my whole shift better.
+Best offer I’ve had all week.
+Pull up a stool, I’m right behind you.
+Always got time for a round on somebody else.
 
 # Buying a coffee, a drink or a game. They refuse.
 [answer.drink.no]
 I’ve had three. Any more and I’ll see through walls.
+Pass. My stomach’s already doing backflips.
+I’m cut off for today, doctor’s orders.
+Appreciate it, but I’ve hit my limit.
+Not right now, my hands are already shaking from the last one.
+Rain check? I’m full up.
+One more and I won’t sleep till Thursday.
+No thanks, I’m sticking to water for a bit.
+Too full already. Catch me tomorrow.
+Had plenty earlier. Appreciate the offer though.
 
 # Offering a job. They agree.
 [answer.hire.yes]
 You’ve got yourself a new hire. When do I start?
 Beats what I was doing. I’m in.
+Count me in, boss. Show me where to stand.
+Steady pay? I’m your person.
+Glad to be on the roster. Point me at the work.
+You won’t regret putting me on payroll.
+Deal. I’ll grab my coat and get to it.
+Been looking for real work. Let’s go, boss.
+I’m in. Just tell me the hours and the job.
+Shake on it. Ready when you are, boss.
 
 # Offering a job. They refuse.
 [answer.hire.no]
 Work for you? I don’t even know you.
 Ask me again when you look like you can make payroll.
+Not looking for a new boss right now.
+Pass. I like my current headaches better.
+You’re going to have to build a better rep before I sign on.
+No thanks. I value my evenings.
+Find somebody else to carry your boxes.
+Not interested in joining your crew today.
+I’ll keep my independence, thanks.
+Doesn’t look like my kind of gig. Pass.
 
 # Letting one of your people go. They agree.
 [answer.let-go.yes]
 After everything? All right. Good luck with it.
 Your loss. I’ll mail you my last check’s address.
+Fine by me. My feet needed a break anyway.
+Shame. Thought we had a good run going.
+All right, boss. Or ex-boss, I guess.
+Handing back the keys. Don’t call me when it breaks.
+Cold way to end a week, but I’ve had worse.
+Fair enough. Plenty of other counters in this city.
+That’s business, I suppose. Take care of yourself.
+Packing my thermos and heading out. Good luck.
 
 # Asking your own person if they talk to the agents. They agree.
 [answer.accuse.yes]
 After everything I did for you? No. And it hurts that you asked.
+Me? Talking to feds? You’ve lost your mind, boss.
+I don’t even talk to meter maids, let alone agents.
+Check anybody else on your roster. Not me.
+Never spoke a word to a suit in my life.
+You really think I’d burn my own crew? Come on.
+Clean as a whistle, boss. Look somewhere else for your leak.
+If a federal agent knocked on my door, I wouldn’t even answer.
+Insulting question, boss, but the answer’s no.
+Not a chance. My loyalty’s not for sale.
 
 # Asking your own person if they talk to the agents. They refuse.
 [answer.accuse.no]
 ...Who told you that?
+Look, they cornered me outside my building...
+I didn’t have a choice, boss. They had photos.
+Keep your voice down. Let me explain.
+Wait — I only gave them old stuff! Nothing current!
+Okay, they talked to me. I panicked, all right?
+How did you find out? Nobody was supposed to know.
+They threatened to lock me up for ten years, boss!
+Don’t look at me like that. You would’ve folded too.
+Fine. Yeah, I met with them. Once. Just once!
 
 # Buying crates and supplies. They agree.
 [answer.supplies.yes]
 There you go. Lift with your knees.
 Fresh off the truck. It’s all yours.
 Good doing business. Watch the corners on the way out.
+Stacked and sealed. Ready to haul.
+All counted. Don’t drop the bottom crate.
+Loaded up and ready for you.
+Best batch I’ve had all month. Enjoy.
+Taped tight so nothing rattles on the walk back.
+Sold. Come back when your shelves get thin.
+Everything you asked for, right down to the last box.
 
 # Buying crates and supplies. They refuse.
 [answer.supplies.no]
 Can’t fill that one right now.
+Short on crates till the next delivery rolls in.
+Back room’s too thin to spare that right now.
+Not enough stock to fill your order today.
+Try me after the morning truck unloads.
+Warehouse left me dry on that item.
+Can’t part with those crates right now.
+Sorry, no stock to spare today.
+Out of supply on that one. Check back later.
+Wish I could, but the pallet’s empty.
 
 # Selling goods to them. They agree.
 [answer.sell.yes]
 I’ll take it. Count the money, I already did.
 That’ll move. Pleasure.
 Good. I was running low.
+Fair price, clean goods. Here’s your cash.
+Just what my regulars have been asking for.
+Deal. Set it behind the counter.
+I can flip this by Friday. Here you go.
+Nice quality. Always glad to buy from you.
+Sold. Bring more when you’ve got it.
+Cash on the counter. Pleasure doing trade.
 
 # Selling goods to them. They refuse.
 [answer.sell.no]
 I can’t use that right now.
 Not at that price, not today.
+Shelves are already heavy with that stuff.
+Pass. My customers aren’t buying that this week.
+No room in the budget for that today.
+Try down the avenue. I’m stocked up.
+Can’t take it off your hands right now.
+Wrong goods for my counter. Sorry.
+Not buying today. Come back next week.
+Margins are too tight on that. Pass.
 
 # Buying a business. They agree.
 [answer.buy-business.yes]
 Sold. Don’t ask me about the roof.
 It’s yours. Treat it better than I did.
+Here’s the keys and the spare padlock. Good luck.
+Paperwork’s signed. I’m finally taking a vacation.
+All yours. The back door sticks when it rains.
+Glad to hand off the headaches. Enjoy the shop.
+Keys are yours. Watch the circuit breaker by the sink.
+Deal closed. Hope it treats you kindly.
+You’re the new owner. Regulars like their coffee hot.
+Signed, sealed, and off my shoulders. Good luck with it.
 
 # Buying a business. They refuse.
 [answer.buy-business.no]
 It’s not for sale at what you’ve got.
+Come back when your wallet matches the deed.
+Too low. I built this place from scratch.
+Not selling my livelihood for a bargain price.
+Keep your offer. I’m staying behind this counter.
+You’re going to need a lot more cash to take my keys.
+Not for sale today, especially not at that figure.
+Nice try, but the deed stays in my safe.
+Find another shop to buy. This one’s mine.
+That number doesn’t even cover the fixtures. No.
 
 # Making a shop your front. They agree.
 [answer.front.yes]
 A silent partner. Just stay silent.
 All right. I keep my name on the window.
+Fine. Run your numbers through here, just keep it neat.
+Deal. Don’t make my accountant cry.
+I’ll keep the front looking respectable. You handle the rest.
+Quiet arrangement, steady cut. I can live with that.
+Okay, we’re partners on paper. Don’t draw badges in here.
+Fine by me, long as my regulars never notice a thing.
+You’ve got your front. Just keep the back room tidy.
+Agreed. Nobody asks questions, everybody eats.
 
 # Making a shop your front. They refuse.
 [answer.front.no]
 My name’s on that window, and it stays clean.
+No chance. I’m not washing anybody’s cash through my till.
+Find another counter for your side business.
+I like sleeping without listening for sirens. No.
+Not turning my shop into a cover story.
+Take that pitch somewhere else. I run a straight register.
+Zero interest in cooking my books for you.
+Too much risk for too little upside. Pass.
+My ledger stays boring and legal. Goodbye.
+No deal. Keep your back-room business out of my store.
 
 # Threatening to take a shop or empty its register. They agree.
 [answer.take-over.yes]
 Okay! Okay. Take it. Just leave the windows.
 You’ll get what’s coming. Not today. But you will.
+Fine, empty the drawer! Don’t wreck the counter!
+Hands off the shelves — take the cash and go!
+All right, you win! Just don’t smash the place up!
+Take whatever’s in the till. I’m not fighting over paper.
+Okay, it’s yours! Please don’t break the glass!
+Here, take it all. Hope it chokes you.
+Fine! Don’t touch me, just grab it and leave!
+You’ve got the register. Now get out of my sight.
 
 # Threatening to take a shop or empty its register. They refuse.
 [answer.take-over.no]
 Try it. Go on.
+You’re not taking a nickel out of this drawer.
+Step behind this counter and see what I keep under it.
+Big talk. Let’s see you back it up.
+Not today, not ever. Get out.
+I’ve dealt with tougher bullies than you before lunch.
+Touch that register and you’ll regret it.
+Wrong shop to try strong-arming, pal.
+Keep walking before I make a scene.
+You want this till, you’re going to have to fight for it.
 
 # Asking for protection money. They agree.
 [answer.protection.yes]
 Every week, like the gas bill. Fine.
 I’ll have an envelope ready.
+Fine. Just keep the troublemakers off my doorstep.
+All right, you’ve got a deal. Don’t raise the rate next month.
+Consider it another utility bill. I’ll pay.
+Okay, I’m in. Better one collector than three.
+I’ll set your share aside every week. Keep my glass safe.
+Fair enough. Peace and quiet has a price on this street.
+You’ll get your envelope on time. Hold up your end.
+Fine. Just make sure nobody else comes knocking for the same thing.
 
 # Asking for protection money. They refuse.
 [answer.protection.no]
 I already pay somebody, or I’d rather close the doors.
 You’re not scary enough for that. No offense.
+Save the pitch. I lock my own doors just fine.
+Not paying a dime for protection I didn’t ask for.
+Try the next block. My till stays mine.
+I’ve survived twenty winters on this street without your help.
+No thanks. I don’t need another bill.
+Get out of here with that racket.
+You’re wasting your breath. I’m not paying.
+Find an easier mark. This counter doesn’t fold.
 
 # Letting a shop off protection or handing a front back. They agree.
 [answer.forgive-protection.yes]
 Really? I’ll light a candle for you.
+Wait, you mean it? That’s a huge weight off my back.
+Never thought I’d hear that on this street. Thank you.
+You’re letting me off the hook? I won’t forget this.
+Best news I’ve had all year. Seriously, thanks.
+Appreciate the breather. You’re decent after all.
+That’s going to save my whole month. Much obliged.
+You’ve got my gratitude, and free coffee whenever you pass by.
+Didn’t see that coming. Thank you, truly.
+My shoulders just dropped three inches. Thanks for that.
 
 # Lending money. They agree.
 [answer.lend.yes]
 You’ve saved my neck. I won’t forget it.
 I’ll pay you back. Swear on my register.
+Life saver. Every dime comes back to you soon as I’m up.
+You just kept my lights on. Thank you.
+I’m good for it. Appreciate you stepping up like this.
+Didn’t know who else to ask. You came through.
+Writing the exact amount on my calendar. Thanks.
+Solid move. I’ll square up the minute business turns.
+You’ve got a friend for life after this.
+Thank you. I’ll make sure you don’t regret trusting me.
 
 # Asking for work. They agree.
 [answer.work.yes]
 Matter of fact, there is something.
 Funny you should ask.
+Yeah, I’ve got a job if your legs are up for it.
+Good timing. I need somebody reliable for a quick run.
+Sure, I’ve got an errand that pays cash. Listen up.
+As it happens, I could use an extra pair of hands.
+You looking to earn? I’ve got just the thing.
+Glad you stopped by. Here’s what needs doing.
+Yep, got a task sitting right here with your name on it.
+If you’ve got an hour free, I’ve got work for you.
 
 # Asking for work. They refuse.
 [answer.work.no]
 Nothing today. Check back.
+All caught up for now. Try me tomorrow.
+Quiet week. No odd jobs to hand out.
+Wish I had something for you, but I’m covered.
+Nothing on the board right now. Stop by later.
+Already handled everything myself this morning.
+Dry spell for errands. Ask again in a day or two.
+No work to spare today, sorry.
+Got nobody I need chased or delivered to right now.
+Check back next shift. Nothing open today.
 
 # Delivering or collecting for a job. They agree.
 [answer.deliver.yes]
 That’s the one. Here’s what I owe you.
 Right on time. Love that about you.
+Clean handoff. Here’s your pay.
+Still warm and in one piece. Good work.
+Just what I was waiting on. Count your bills.
+Fast feet. Always a pleasure working with you.
+Everything’s accounted for. Here’s your cut.
+Spot on. You make this look easy.
+Saved me a trip across town. Here’s your cash.
+Reliable as sunrise. Pleasure doing business.
 
 # Delivering or collecting for a job. They refuse.
 [answer.deliver.no]
 That’s not what we said.
+Check your pockets, because that’s not the job I gave you.
+Wrong item, wrong count. Try again.
+Come back when you’ve actually finished the run.
+That’s not what I asked for.
+Missing something here. Double-check the details.
+Not paying until it’s what we agreed on.
+Close, maybe, but not the right drop.
+You brought the wrong thing. Sort it out first.
+No pay for half a job. Finish it up.
 
 # Collecting an envelope. They agree.
 [answer.envelope.yes]
 It’s all there. Count it if you want.
+Right on schedule. Every bill crisp and accounted for.
+Been sitting ready behind the drawer for you.
+Full count, no excuses. Here you go.
+Tucked it aside first thing this morning. All yours.
+Counted twice already. Same as last week.
+Clean stack. Always ready when you walk in.
+There’s your envelope. Keep things smooth out front.
+Not a dollar missing. Pleasure.
+Here it is, neat and folded. See you next round.
 
 # Paying the police. They agree.
 [answer.police-money.yes]
 The widows and orphans thank you. I didn’t see a thing today.
 Generous. This block just got very quiet.
+Funny how my eyesight gets worse right around lunch.
+Appreciate your support for local law enforcement.
+I’ll be patrolling the far side of the park this afternoon.
+All clear on this street. Carry on, citizen.
+Very civic-minded of you. Have a peaceful day.
+My notebook just ran out of ink. What a shame.
+Consider this corner officially boring today.
+Smooth transaction. Keep the sirens off my beat.
 
 # Paying the police. They refuse.
 [answer.police-money.no]
 That won’t even cover the donuts.
+You’re going to have to do better than lunch money.
+Insulting. Keep walking before I write you a ticket.
+My blindfold costs more than that.
+Not risking my pension for pocket change.
+Count again, citizen. That’s way too light.
+Save your pennies. I’m still looking right at you.
+Nice try, wrong number.
+Doesn’t even buy a cup of precinct coffee. No.
+Keep your wallet shut if that’s all you’re offering.
 
 # Paying bail for one of yours. They agree.
 [answer.bail.yes]
 I owe you one. I didn’t tell them a thing.
+Fresh air never smelled so good, boss. Thanks.
+Knew you wouldn’t leave me rotting in there.
+Didn’t sign a thing, didn’t say a name. Good to be out.
+Thank you, boss. That holding cell was freezing.
+You came through quick. I’m back on the clock whenever you need.
+First stop’s a hot shower, second stop’s back to work. Thanks, boss.
+Appreciate the bailout, boss. Literally.
+Kept my mouth glued shut the whole time. Glad you got me out.
+Never want to see that steel bench again. Owe you big, boss.
 
 # Paying bail for one of yours. They refuse.
 [answer.bail.no]
 Please tell me you’re joking. It smells in here.
+You’re really leaving me in this cell? Come on, boss!
+Find the cash quick, boss. Dinner here looks like wet cardboard.
+Don’t forget about me in here!
+I kept quiet for you and I’m still behind bars? Rough.
+Hurry back with the bail money, boss. Seriously.
+Guess I’m sleeping on concrete another night. Great.
+Tell me you’re just hitting the bank and coming right back.
+Not funny, boss. Get me out of this cage.
+I’m counting the minutes till you come back with that bail.
 
 # Sending one of yours a doctor. They agree.
 [answer.doctor.yes]
 Thanks, boss. I’ll be back on my feet quick.
+Appreciate it, boss. Stitches beat duct tape every time.
+Good looking out. I’ll patch up and get right back to work.
+Finally somebody who knows what they’re doing with a bandage.
+Means a lot, boss. Didn’t want to walk this one off.
+Thanks. Doc’ll have me swinging again in no time.
+Glad you look after your crew, boss.
+Best news I’ve heard all afternoon. Ow. Thanks, boss.
+I’ll follow the doc’s orders and get back in shape fast.
+You’re a solid boss. Appreciate the medical help.
 
 # Giving a night off. They agree.
 [answer.night-off.yes]
 A whole night? I forgot what those are for.
+Music to my ears, boss. I’m heading straight for my couch.
+Appreciate it, boss. I’ll come back fresh tomorrow.
+Don’t have to tell me twice. Good night, boss.
+A hot meal and eight hours of sleep. Blessing.
+Thanks, boss. My boots needed a break anyway.
+You just made my whole week. See you next shift.
+Off the clock and out the door. Appreciate you, boss.
+Going to watch a movie and not answer my phone once.
+Needed that, boss. Back at full speed tomorrow.
 
 # Giving a raise. They agree.
 [answer.raise.yes]
 Now that’s what I wanted to hear.
+Appreciate the bump, boss. I’ll earn every penny of it.
+Look at that, hard work actually pays off. Thanks, boss.
+That’s going to make payday feel a lot sweeter.
+You know how to keep your crew loyal, boss.
+Much obliged, boss. Won’t let you down.
+Finally upgrading from instant noodles. Thanks, boss.
+Always glad when the effort shows up in the envelope.
+Solid move, boss. You’ve got my best work.
+Thanks for the raise, boss. Means a lot.
 
 # Sending somebody to wash or get a haircut. They agree.
 [answer.wash.yes]
 About time. I’ll come back looking like money.
+Fresh trim and clean shirt? Don’t mind if I do.
+Good call, boss. Even I was getting tired of this collar.
+Heading to the barber right now. Watch this glow-up.
+Appreciate it. A hot shower’s going to feel like heaven.
+Going to scrub up sharp. Give me an hour.
+You’re right, I was starting to blend into the alley.
+Clean clothes and a decent cut. Coming right up, boss.
+About due for a tune-up. Back looking fresh soon.
+Say no more. I’ll come back looking respectable.
 
 # Sending somebody to wash or get a haircut. They refuse.
 [answer.wash.no]
 I’m clean enough. Ask anybody upwind.
+What’s wrong with how I look? This is street camouflage.
+Pass. My hair’s fine the way it is.
+I showered this week, relax.
+Not wasting an afternoon in a barber’s chair today.
+This jacket’s got character, not dirt.
+Nobody’s complained yet. Mostly because they stand far back.
+I’m good, boss. Save the soap money.
+Look, I’m working, not posing for a portrait.
+No thanks. I like looking a little rough around the edges.
 
 # You say no to them. They agree.
 [answer.decline.yes]
 Suit yourself.
 Your call. Don’t say I didn’t ask.
+Fair enough. No hard feelings.
+All right, maybe another time.
+Up to you. Offer’s off the table then.
+Fine by me. Saves us both some trouble.
+Worth asking, anyway. Take care.
+No worries. You know where to find me if you change your mind.
+Okay, forget I mentioned it.
+Your choice. Plenty of other folks around.
 
 # Made a guard. They agree.
 [answer.job-guard.yes]
 Nobody gets past me.
+I’ll watch the door like a hawk, boss.
+Got my boots planted right here. Nothing slips through.
+Security’s on me now. You can relax, boss.
+Anybody tries the lock, they answer to me.
+Consider the entrance covered, boss.
+Eyes on the street, hand ready. I’m on guard.
+No unwanted guests on my shift, boss.
+Standing watch. Tell me who’s on the list and who isn’t.
+Door duty’s mine. Nobody walks in uninvited.
 
 # Made a runner. They agree.
 [answer.job-runner.yes]
 I’ll keep it moving.
+Lacing up my good shoes, boss. I’m on the run.
+Point me at the pickup and the drop. Fast as lightning.
+Nobody covers these blocks quicker than me, boss.
+I know every shortcut and back alley in this ward.
+Keep the orders coming, I’ll keep the crates moving.
+On the move, boss. Nothing sits still on my watch.
+Running goods is what I do best. Consider it rolling.
+I’ll beat the traffic every time, boss.
+Ready to hoof it. Just tell me where it’s going.
 
 # Made an operator. They agree.
 [answer.job-operator.yes]
 I’ll keep the machines fed.
+Hands on the switches, boss. Nothing stalls on my shift.
+I’ll keep the line humming smooth and steady.
+Give me a wrench and some oil, I’ll run it all day.
+Equipment’s in good hands, boss.
+I’ll watch the gauges and keep the output rolling.
+Machines like a steady touch. I’ve got it covered.
+Count on steady batches, boss. No wasted product.
+On the floor and running it tight, boss.
+I’ll keep everything tuned and turning.
 
 # Made a manager. They agree.
 [answer.job-manager.yes]
 I’ll run it like it’s mine.
+Books, staff, shelves — I’ll keep the whole shop tight, boss.
+Leave the daily headaches to me. You focus on the big picture.
+I’ll keep the till full and the floor sharp, boss.
+Got my clipboard ready. This place is going to shine.
+Customers’ll smile and the numbers’ll add up, boss.
+Consider the operation managed. I won’t miss a detail.
+I’ll keep everybody on schedule and the lights paid.
+Stepping into the manager’s shoes. You’ll see the difference.
+I’ll keep this place running like a Swiss watch, boss.
 
 # Put on cyber. They agree.
 [answer.job-cyber.yes]
 Nobody’s getting into your boxes.
+Keys are clacking, boss. I’m on the screens.
+I’ll keep the wires clean and the traffic quiet.
+Firewalls up, logs scrubbed. Leave the tech to me, boss.
+Give me a strong coffee and a dark monitor. I’m set.
+Anybody pokes our network, I’ll know before they blink.
+Digital side’s locked down tight, boss.
+I’ll handle the servers and keep our tracks buried.
+Eyes on the terminals. Nothing leaks on my watch.
+Plugged in and ready, boss. Let’s get to work.
 
 # Given the day off. They agree.
 [answer.job-off.yes]
 Day off. Don’t call me.
+Finally! Catching up on sleep and laundry.
+Appreciate the day off, boss. Back sharp tomorrow.
+Turning my alarm off and enjoying the quiet.
+Much needed. Going to walk the park and buy a good sandwich.
+See you after my day off, boss. Stay out of trouble.
+Best words a boss can say. Enjoying every hour of it.
+Taking a breather, boss. Thanks.
+Couch, radio, and zero errands. Perfect day off.
+Off the board today. I’ll be fresh next shift, boss.
 
 # Given their hours. They agree.
 [answer.shift.yes]
 Those hours work.
 I’ll set my alarm.
+Schedule’s locked in, boss. I’ll be there on the dot.
+Works for me. I’ll plan my sleep around it.
+Fair shift. You’ll see me right on time.
+Got the new hours down. No problem, boss.
+Good by me. I’ll adjust my routine.
+Sounds reasonable. I’ll be clocked in sharp.
+Noted, boss. Those hours fit me fine.
+All set on the timetable. Count on me being there.
 
 # Handed gear or a weapon. They agree.
 [answer.gear-give.yes]
 This’ll come in handy.
 I’ll take good care of it. Mostly.
+Nice piece of kit, boss. Appreciate it.
+Feels solid in the hand. Glad to have it.
+Good upgrade. I’ll put it to work.
+Always better to have it and not need it, boss.
+Tucking this right where I can reach it fast.
+Solid gear. Makes my shift a whole lot safer.
+Thanks, boss. I’ll keep it clean and ready.
+Now I’m properly outfitted. Much obliged.
 
 # Asked for gear back. They agree.
 [answer.gear-back.yes]
 Aw. I was getting attached.
+Here you go, boss. Not a scratch on it.
+Fair enough, it’s your kit. Handing it back.
+Just when I got used to the weight of it. Here.
+All yours again, boss. Kept it in good shape.
+Returning it clean and working, boss.
+Hope I don’t miss it later today. Here you go.
+Back to traveling light, I guess. Take it.
+No problem, boss. Gear’s back in your hands.
+Kept it oiled and ready for you. Here it is.
 
 # Put in charge. They agree.
 [answer.promote.yes]
 You won’t regret this. I might.
+Stepping up, boss. I’ll keep the whole crew in line.
+Big responsibility. I’m ready for it.
+Appreciate the trust, boss. Won’t drop the ball.
+Moving up in the world. Let’s get to work.
+I’ll carry the extra weight, boss. Count on it.
+Glad you noticed the hours I put in. I’ve got this.
+In charge now? First order of business: better coffee.
+Thanks for the vote of confidence, boss.
+I’ll hold it together and keep everyone sharp.
 
 # Asked to look after a building. They agree.
 [answer.upkeep.yes]
 I’ll handle it. Don’t look at the drain.
 Consider it handled.
+Grabbing my toolbox now, boss. I’ll patch it up.
+I’ll get the leaks stopped and the hinges quiet.
+Give me a wrench and some caulk, I’ll sort the place out.
+On maintenance duty, boss. Building’ll be solid.
+I’ll tighten every loose board in the hallway.
+Leave the repairs to me. Tenants’ll stop grumbling.
+I’ll keep the lights working and the roof dry, boss.
+Fixing it up right now. Won’t be an eyesore for long.
 
 # Getting the police to lose a report or case. They agree.
 [answer.lose-report.yes]
 What report? Never heard of it.
+Must’ve fallen behind the filing cabinet. Shame.
+Paperwork disappears all the time down at the precinct.
+Funny, that folder’s completely blank now.
+Case file? Looks like somebody spilled coffee all over it.
+Consider it misfiled in the shredder.
+Don’t know what you’re talking about, and neither does the desk sergeant.
+Poof. Nothing on the docket.
+My pen slipped and the whole page vanished. Magic.
+Clean record again. Try not to make me do this twice.
 
 # Getting the police to lose a report or case. They refuse.
 [answer.lose-report.no]
 Too many eyes on that one.
+Can’t touch that file. Captain’s already signed off on it.
+Way above my pay grade to make that disappear.
+Not touching that folder. Internal affairs loves those.
+Too much ink on that report already. No can do.
+Copies went downtown an hour ago. Too late.
+Sorry, that one’s logged in three places.
+Not risking my badge over a file that hot.
+Can’t bury it. Too many people saw the desk copy.
+That report’s staying right where it is. Move on.
 
 # Asking for information or an introduction. They agree.
 [answer.introduce.yes]
 All right. You didn’t hear it from me.
 Since it’s you, here’s what I know.
+Tell them I sent you, and don’t embarrass me.
+I’ll put a good word in. Listen close.
+Sure, I can point you to the right door.
+Here’s the name you’re looking for. Use it wisely.
+Since we’re square, I’ll make the introduction.
+Drop my name once and they’ll hear you out.
+Okay, lean in. Here’s who you need to talk to.
+I’ll vouch for you on this one. Don’t waste it.
 
 # Asking for information or an introduction. They refuse.
 [answer.introduce.no]
 That’s not mine to tell. Not for free.
+I don’t hand out names to just anybody.
+Ask around somewhere else. My lips are shut.
+Not putting my name on an introduction I’m not sure about.
+Can’t help you with that one.
+Some doors you’ve got to knock on yourself.
+Not sharing my contacts today.
+I like keeping my friends’ names out of street talk.
+You’re not getting that tip from me.
+Wrong person to ask. Try somebody who likes gossip.
 
 # Asking about the bank. They agree.
 [answer.bank-tip.yes]
 Lean in. I’m only saying this once.
+Keep your voice down. Here’s how the vault schedule works.
+You didn’t get this from me, understand? Listen.
+Watch the armored truck on Thursdays. Now hear the rest.
+Don’t write this down. Just remember the layout.
+Here’s the weak spot in their routine. Pay attention.
+I noticed something about their guards. Listen close.
+If you’re serious about that bank, you need to know this.
+One time only, then we forget we ever talked about the bank.
+Eyes on the side entrance. Here’s what I’ve seen.
 
 # Bank teller: deposit. They agree.
 [answer.deposit.yes]
 That’s in your account. Anything else?
+Counted, stamped, and posted. Here’s your receipt.
+All deposited. Balance is updated.
+Taken care of. Safe in the vault now.
+Processed cleanly. Need anything else at the window?
+Logged into your account. Have a good day.
+Every bill verified and deposited.
+Done and dusted. Receipt’s in the tray.
+Your deposit’s cleared. Pleasure serving you.
+All set. Funds are sitting safely in your account.
 
 # Bank teller: deposit. They refuse.
 [answer.deposit.no]
 I can’t take that much over the counter.
+Policy says no on that deposit today.
+Going to need more paperwork before I can accept that.
+Sorry, that’s over the counter limit.
+Branch manager won’t let me clear that amount right now.
+Can’t process that deposit at this window.
+Rules are rules — I have to turn that down.
+Too large for a walk-in deposit without forms.
+System’s flagging that amount. Can’t take it.
+Sorry, we can’t accept that deposit today.
 
 # Bank teller: withdrawal. They agree.
 [answer.withdraw.yes]
 Count it here, please, not on the sidewalk.
+Here’s your cash. Small bills mixed in, just in case.
+All counted twice. Watch your pockets going out.
+Your withdrawal, crisp and ready.
+Tucked in an envelope for you. Have a safe walk.
+There you go. Sign the slip on the bottom line.
+All set. Take a second to verify the stack.
+Cash is in the tray. Anything else today?
+Processed. Keep it zipped up before you hit the door.
+Here’s your withdrawal. Pleasure doing business.
 
 # Bank teller: withdrawal. They refuse.
 [answer.withdraw.no]
 Your balance says otherwise.
+Not enough in the account to cover that.
+Can’t hand out cash that isn’t on the ledger.
+Sorry, your account’s short for that withdrawal.
+Screen says insufficient funds. Try a smaller figure.
+You’re overdrawing by a mile. Can’t do it.
+No can do — balance won’t clear that amount.
+Check your statement, you’re a bit light for that.
+System declined it. Not enough funds available.
+I’d love to help, but the numbers aren’t there.
 
 # Held up. They agree.
 [answer.robbery.yes]
 Okay. Okay! Nobody needs to get hurt.
+Take the wallet! Just let me walk away!
+Here’s everything I’ve got on me. Easy now!
+Don’t swing! It’s all yours!
+Keep your voice down and take it. Please!
+Empty pockets, see? That’s every bill I have!
+All right, all right! Just keep that thing pointed away!
+Take it and go! I won’t call anybody!
+Fine! Here’s my cash! Just leave me in one piece!
+Hands are up, take what you want!
 
 # A mugger or thief being paid to walk, or told to hand it over. They agree.
 [answer.hand-over.yes]
 Smart. Now keep walking.
+Good choice. Don’t look back.
+See? Nobody had to get bruised. Beat it.
+That’s how you stay healthy. Now move.
+Appreciate the cooperation. Go on, clear out.
+Glad you’ve got some sense. Keep moving down the block.
+Nice and easy. Now get out of my sight.
+You made the right call. Walk fast.
+Thank you kindly. Don’t linger here.
+Wise move. Now disappear before I change my mind.
 
 # Surprised when you fight back. They agree.
 [answer.fight-back.yes]
 Whoa, whoa! Wrong car! Wrong car!
+Hey! Take it easy! I’m backing off!
+Alright, alright! Bad idea! I’m out!
+Didn’t know you packed a punch like that! Forget it!
+Okay, you win! Keep your stuff!
+Whoa! Not worth it! I’m leaving!
+Picked the wrong mark today! Stepping back!
+Easy! I’m walking away! Don’t follow me!
+Okay, bad call on my part! I’m gone!
+Forget I ever said a word! I’m outta here!
 
 # Asking for a meeting with a boss. They agree.
 [answer.sit-down.yes]
 I’ll pass it up. Don’t be late.
+Word’s going upstairs. Show up sharp and respectful.
+I’ll let the boss know you want a table.
+Sit-down’s in the works. Keep your phone on.
+Fair enough. I’ll send word up the chain.
+Expect a time and a place soon. Dress decent.
+I’ll put your name in front of the boss.
+Message delivered. Don’t waste the boss’s afternoon.
+You’ll get your meeting. Mind your manners when you do.
+Passing it along now. Be ready when the call comes.
 
 # Asking for a meeting with a boss. They refuse.
 [answer.sit-down.no]
 The boss doesn’t see just anybody.
+Not getting a sit-down with that kind of standing.
+Save your breath. Upstairs isn’t taking your call.
+You haven’t earned a chair at that table yet.
+Boss’s calendar is full of people who matter.
+Not passing that request up. I like my job.
+Come back when your name carries some weight.
+No sit-down today. Handle your business on the street.
+Door upstairs stays shut for you right now.
+Forget it. The boss has no reason to meet you.
 
 # Buying peace or a cooling off. They agree.
 [answer.buy-peace.yes]
 Money talks. It says we’ll sit still a while.
+Smart payment. Things’ll cool off on your side of town.
+Counted. I’ll tell the guys to holster it for now.
+Fair price for quiet nights. We’re paused.
+Good faith goes a long way. We’ll back off.
+Consider the heat dialed down. Keep your end neat.
+That buys a breather. Don’t waste it starting something new.
+All there. Our crews will stay off your doorstep.
+Truce bought and paid for. Enjoy the quiet.
+Sensible move. Word goes out today: leave you alone.
 
 # Buying peace or a cooling off. They refuse.
 [answer.buy-peace.no]
 That’s not enough to make anybody forget.
+Too little, too late. We’re not cooling off for that.
+Keep your cash. Too much blood in the water already.
+You can’t buy peace at a discount.
+Try adding another zero if you want quiet streets.
+Not taking pocket change to call off my guys.
+We’re past talking with envelopes right now.
+Save your money. You’re going to need it for bandages.
+No truce at that figure. Walk away.
+That doesn’t even scratch what you owe us. No deal.
 
 # Putting a deal to a boss. They agree.
 [answer.proposal.yes]
 Now we’re talking business.
+Clean terms. I can sign off on that.
+You brought a real offer. Let’s shake on it.
+Smart proposal. Everybody walks away heavier.
+Works for my side. Let’s put it in motion.
+Finally, somebody who knows how to structure a deal.
+Fair split, clear lines. You’ve got a deal.
+I like how you think. We’re in business.
+Done. Make sure your side holds up just as neat.
+That’s a pitch I can work with. Agreed.
 
 # Putting a deal to a boss. They refuse.
 [answer.proposal.no]
 No deal. Try again with something I want.
+Pass. That’s lopsided and we both know it.
+You call that a proposal? Come back serious.
+Nothing in that for my side. Rejected.
+Waste of a good meeting. Try another angle.
+I didn’t get this far taking bad deals. No.
+Not interested. Bring real value next time.
+Numbers don’t work for me. Off the table.
+You’re asking for the moon and offering gravel. No.
+Hard pass. Rework your offer and maybe we talk again.
 
 # Asking to sell on their corner. They agree.
 [answer.corner-sales.yes]
 Fine. My corner, my rules.
+You can work this stoop, just don’t undercut me.
+All right, sell here. Keep the street tidy.
+Deal. Stay on your side of the lamp post.
+Go ahead. One brawl and you’re off my block.
+Fair enough. Split the foot traffic and keep it civil.
+You’re clear to sell on my stretch. Mind the regulars.
+Okay, you’re in. Don’t draw cruisers to my curb.
+Work the corner, stay polite, and we’ll get along fine.
+Fine by me. Just remember whose block you’re standing on.
 
 # Asking to sell on their corner. They refuse.
 [answer.corner-sales.no]
 My corner. My customers. No.
+Find your own sidewalk. This spot’s taken.
+Not sharing foot traffic with you. Beat it.
+Set up here and we’re going to have a problem.
+No chance. I worked too hard for this corner.
+Take your bag two blocks down. Not here.
+One seller per corner, and I got here first.
+Keep walking. Nobody else sells on this curb.
+Denied. Don’t make me repeat myself.
+You’re crowding my turf. Move along.
 
 # Asking somebody to calm things down. They agree.
 [answer.calm-down.yes]
 I’ll see what I can do.
+Give me a few hours. I’ll make some phone calls.
+I’ll have a quiet word with the right people.
+Can’t promise miracles, but I’ll try to cool tempers.
+Leave it with me. I’ll smooth a few feathers.
+I’ll talk to them before this gets any uglier.
+All right, I’ll step in and try to lower the temperature.
+Consider it started. I know who needs to hear it.
+I’ll put out a few fires where I can.
+Give me a minute to work the phones. Should help.
 
 # Election help. They agree.
 [answer.campaign.yes]
 The people thank you. Tell your friends to vote.
+Appreciate the support. Every poster and dollar counts.
+Good to have you in our corner this election.
+We’ll put that to work right away. See you at the polls.
+Thank you. This ward remembers who showed up.
+Solid backing. Together we’re taking this seat.
+Much obliged. Word’s spreading fast across the district.
+That’s going to make a real difference on voting day.
+Glad you’re on board. Let’s bring this campaign home.
+Every bit of help moves the needle. Thank you.
 
 # Renting a place or giving up a lease. They agree.
 [answer.rent-place.yes]
 Sign here, here and here. Rent’s due on the day.
+Keys are yours. Don’t lose the mailbox copy.
+Paperwork’s all settled. Good luck with the place.
+Initial at the bottom and we’re all wrapped up.
+Lease is squared away. Keep the hallway clear.
+Done deal. Utility switchover’s on you.
+Everything’s signed and dated. Welcome to the building.
+There’s your copy of the lease. Hold onto it.
+All sorted on my end. Take care of the locks.
+Clean handshake and a signed page. You’re all set.
 
 # Selling somebody a bicycle. They agree.
 [answer.bicycle.yes]
 Nice ride. I’ll take it.
+Tires hold air and the chain’s tight. Sold.
+Beats waiting forty minutes for a late bus. Here’s your cash.
+Good frame on this one. Deal.
+Always wanted a decent two-wheeler for errands. I’ll buy it.
+Brakes work, bell rings — what more do you need? Sold.
+Fair price for a clean bike. Pleasure.
+Going to save my shoes a lot of miles. I’ll take it.
+Solid handlebars, smooth pedals. Here’s the money.
+Deal. Let me test the seat height on the way home.
 
 # Selling somebody a bicycle. They refuse.
 [answer.bicycle.no]
 I’ve got legs. They’re free.
+Pass. Last bike I owned vanished in ten minutes flat.
+No thanks, I’m terrible with city traffic on two wheels.
+Nowhere to park a bike in my hallway.
+Save it for somebody who likes pedaling uphill.
+Not buying a bicycle today. My bus pass works fine.
+Too many potholes on this avenue for two wheels.
+No need for a bike right now, thanks.
+Looks nice, just not my style. Pass.
+Walking keeps my knees loose. Keep the bike.
 
 # Collecting a debt or throwing somebody out. They agree.
 [answer.collect-debt.yes]
 All right, all right. You’ll get what I’ve got.
 Easy. I’m good for it. Mostly.
+Here, take it. Just stop standing on my doorstep.
+Fine, I’m paying! Don’t make a scene in the hall.
+Count it yourself. That’s every bill in my drawer.
+Okay, okay, I’m squaring up. Relax.
+There. Now cross my name off your little book.
+I was going to bring it tomorrow anyway. Here.
+Take your money and let me breathe.
+All right, we’re done. Take it and go.
 
 # Collecting a debt or throwing somebody out. They refuse.
 [answer.collect-debt.no]
 Can’t get blood out of a stone.
+Turn my pockets inside out if you want — nothing’s in them.
+I’m broke today. Yelling doesn’t print twenties.
+Not a dime to give you right now. Come back Friday.
+Wish I had it, pal. Cupboard’s bare.
+Empty wallet, empty jar. You’re out of luck today.
+Try again after payday. Zero cash on hand.
+You can stare all afternoon, I still haven’t got it.
+Nothing left in the checking account. Sorry.
+Not happening today. I’m tapped clean out.
 
 # Asking them to mark your map. They agree.
 [answer.mark-map.yes]
 Here, I’ll show you where.
+Hand me your map. Right past the second corner.
+Let me circle it for you so you don’t miss the turn.
+Right there — look for the green awning.
+Marking it now. Hard to miss once you hit the avenue.
+Got a pen? Here’s the exact block.
+There you go. Take the side street, it’s faster.
+Putting a little X right on the spot for you.
+Right around that bend. You’ll see the sign from the curb.
+Marked it clear. Should take you five minutes on foot.
 
 # Work on a car. They agree.
 [answer.car-work.yes]
 Leave it with me. It’ll purr.
 I’ve seen worse. Not much worse.
+Pop the hood and toss me the keys. I’ll sort it out.
+Give me a wrench and an hour. Good as new.
+You came to the right bay. I’ll have her humming.
+No sweat. That rattle’s an easy fix.
+Park it over the pit. I’ll tune it up right.
+Solid ride underneath all that grime. I’ll get it running sweet.
+Consider it fixed. You’ll feel the difference on the first turn.
+Leave the keys on the bench. She’ll drive like a dream.
 
 # Work on a car. They refuse.
 [answer.car-work.no]
 Not that job, not right now.
+Lifts are full and I’m short on parts for that.
+Can’t touch that one today. Try another garage.
+Too big a job for the hours I’ve got left.
+No parts in stock for that fix right now.
+Pass. That’s a three-day headache I don’t have room for.
+Bay’s booked solid. Come back another day.
+Not taking that kind of work today, sorry.
+My wrench isn’t touching that mess right now.
+Can’t fit that repair in. Try me next week.
 
 # Ordering or sending something. They agree.
 [answer.send.yes]
 It’s on the way.
 We have an arrangement.
+Dispatching it right now. Watch for delivery.
+Consider it sent. Should arrive right on time.
+All queued up and heading out the door.
+Got your order moving. Sit tight.
+Sent it down the line. You’ll see it shortly.
+Paperwork’s logged and the wheels are turning.
+On its way to you now. Smooth and quiet.
+Taken care of. Expect it soon.
 
 # Ordering or sending something. They refuse.
 [answer.send.no]
 Can’t make that happen today.
+No runners free to send that out right now.
+Line’s jammed up. Try again later.
+Not able to move that order today, sorry.
+Timing’s off. Can’t send it right now.
+No trucks rolling on that route today.
+Blocked on my end. Ask again tomorrow.
+Can’t get that out the door right now.
+Sorry, dispatch is shut for that today.
+Not possible today. Check back next shift.
 
 # Buying anything else. They agree.
 [answer.buy.yes]
 It’s yours. No refunds.
 Good choice. I’ve got one at home.
 Pleasure doing business.
+Wrapped up and ready. Enjoy it.
+All yours. You’ve got a good eye.
+Sold. Come back anytime.
+Cash is good. Take care of it.
+Bagged and rung up. Have a good one.
+Solid pick. Worth every dollar.
+Thanks for the business. See you around.
 
 # Buying anything else. They refuse.
 [answer.buy.no]
 Can’t do that one for you.
+Not selling that right now, sorry.
+Off the counter for today. Try later.
+Can’t ring that up at the moment.
+Sorry, that one’s not available right now.
+No sale on that today.
+Wish I could, just can’t let that go right now.
+Not on the menu today, pal.
+Can’t help you with that item right now.
+Unable to sell that one. Check back another time.
 
 # Your own person turning something down, with no better line.
 [fallback.no.crew]
 Can’t do that one, boss.
+No dice on that right now, boss.
+Wish I could, boss, just not happening.
+Hands are tied on that one, boss.
+Not able to pull that off right now, boss.
+Sorry, boss, that’s a no-go.
+Can’t swing it today, boss.
+Won’t work right now, boss.
+Going to have to pass on that one, boss.
+Not in the cards today, boss.
 
 # Anybody else turning something down, with no better line.
 [fallback.no]
 No can do. You can see why.
 Not happening, and I’ll tell you why.
+Going to have to say no on that.
+Sorry, can’t make that work.
+That’s a pass from me.
+Not today, not like that.
+Can’t help you there.
+No luck on that front.
+Won’t be able to do that for you.
+Out of the question right now.
 
 # Your own person agreeing, with no better line.
 [fallback.yes.crew]
 You got it, boss.
 On it.
 Consider it done.
+Right away, boss.
+Easy enough, boss. I’m on it.
+Say no more, boss.
+Got you covered, boss.
+Already moving on it, boss.
+No problem at all, boss.
+Leave it to me, boss.
 
 # Somebody who dislikes you agreeing, with no better line.
 [fallback.yes.dislikes]
 Fine. Now what else?
 Whatever gets you out of here.
+Done. Happy now?
+Yeah, yeah. Don’t make a habit of it.
+All right. Just make it quick.
+Fine by me, long as we’re finished after.
+Sure. Anything to wrap this up.
+There. Now leave me alone.
+Okay, okay. Don’t push your luck.
+Done. Keep moving once we’re through.
 
 # Anybody else agreeing, with no better line.
 [fallback.yes]
 You’ve got it.
 Sure, we can do that.
 Consider it handled.
+Works for me.
+No problem.
+All set.
+Sounds good to me.
+Happy to help.
+Easy enough.
+Done deal.
 
 # Put in front of an answer they have given you before.
 [again]
 Like I said.
 Same as last time.
 You know this one.
+Still the same answer.
+Just like I told you.
+Nothing’s changed since earlier.
+Once more for the cheap seats.
+Same story as before.
+You’ve heard this already.
+Same deal as last time.
