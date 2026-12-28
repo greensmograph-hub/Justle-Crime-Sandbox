@@ -2,7 +2,7 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.83.0
 
 - People have even more to say: about 1,680 new lines across replies, work talk, what they think of you, and overheard street chatter.
 - Cash machines: every bank and a handful of shop fronts have one. Press E and the machine fills the view, a late nineties screen with keys down its sides and a keypad. Pay in and take out on the spot, with the same daily limit as the counter. A crowbar breaks one open and a core drill opens it cleanly. A silent alarm may go off unless you carry a signal jammer, smashing one can set off dye, and a robbed machine is out of order for four days.
