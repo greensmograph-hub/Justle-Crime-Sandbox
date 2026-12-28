@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Walking into a firm's office with no business there now gets noticed: somebody asks what you are doing, and everybody there trusts you a little less (once a day each). Nobody calls the police. Friends, pest jobs, viewings and somebody you are doing a job for are unaffected.
+
 ## 0.82.0
 
 - There is a city detective now, in plain clothes, with one of four motives: on the take, a crusader, a climber after headlines, or one who runs their own crew. They come to meet you, and come round after a break-in.
