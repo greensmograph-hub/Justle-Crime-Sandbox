@@ -4,7 +4,12 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
-- Emergent breaking & backroom stock crates: any non-cash crate in the world (yours, deliveries, or stolen shop stock) can now be smashed with fists, weapons, or gunfire (with material puff + sfx and disappearing on break; smashing your own crate doesn't call the police). Shop breakables now have material durability (glass mirrors/cases shatter fast, heavy metal machines take more work). Business backroom stock racks let you pull real physical stock crates off the rack to steal or destroy. Security cameras can be knocked out (stopping them from spotting you), and smashing a basic alarm disables it while smashing an advanced alarm triggers a tamper alert.
+## 0.84.2
+
+- Emergent breaking, backroom stock & bust-up overhaul: any non-cash crate, shop fixture (with material durability), security camera/alarm, NPC club DJ rig/bar, and placed gambling or club furniture can now be physically smashed. Business backroom stock racks let you pull real stock crates to steal or wreck. Bust-up jobs now track a dollar damage target across fixtures, backroom stock, security devices, and club gear, include NPC clubs and rival-protected shops as targets, and hothead NPCs offer them much sooner and more often.
+- Realistic street contraband rules: patrol cops who spot unattended contraband outdoors confiscate it and bump district heat without auto-blaming you (while repeated finds near your property raise Fed attention); ditching contraband right in front of a cop who just saw you carrying it still flags you; loose crates left outdoors risk street theft after 2 hours and are cleared overnight at dawn.
+- Early-game Grow House alternatives & fix: fill empty bottles with tap water at apartment bathroom sinks (drains >2× faster, -5% yield and +10% dry weed per pour; pouring bottled water returns empty bottles), clip buds during trimming to trade bonus weed for seed packets (2 clipped buds = 1 seed packet), scoop free yard dirt from parks/fields/woods (-20% yield, higher mold risk), or replant into depleted soil in harvested planters (-25% yield, +18h). Also cleared the old ground-floor "Your place" storefront sign & interior when starting in a studio apartment unit.
+- Building entry security & crowbar prying: residential street-side lobby doors are now key-fobbed in nicer neighborhoods (requiring a building fob or fob scanner) or key-locked in other districts, and most back doors are locked from the outside (always open from inside). A crowbar can now force open non-fobbed locked doors instantly at high noise risk (nearby officers hear it immediately and witnesses call police).
 
 ## 0.84.1
 
