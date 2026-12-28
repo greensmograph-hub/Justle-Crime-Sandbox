@@ -1,5 +1,7 @@
 import type { Sim } from '../sim/sim';
 import { detectiveRows } from './detective';
+import { brokerRows } from './brokers';
+import { knowsPolls } from '../sim/brokers';
 import { regRows } from './registration';
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
@@ -12,7 +14,7 @@ import { money, type Person } from '../sim/sim';
 import { officeOf } from '../sim/council';
 import { lotOf, lotPoint } from '../world/city';
 import { unitOf } from '../world/interior';
-import { knownCop } from '../sim/unlocks';
+import { askHeat, askedHeatToday, canAskHeat, knownCop } from '../sim/unlocks';
 import type { Screen } from './features';
 import type { Action, Row, View } from './panel';
 
@@ -58,7 +60,8 @@ function wardRows(g: Game, d: number): Row[] {
     return rows;
   }
   rows.push({ h: `${name} ward`, tone: 'you' }, ...officeRow(g, d));
-  for (const { q, i, n } of poll(w)) rows.push({ label: `${nameOf(q)}: ${n}%`, on: w.back === i ? true : undefined, note: `${STYLES[q.style].label}${i ? '' : ', holds the seat'} · worth ${worth(sim, d, q)} influence`, run: () => (!i && officeOf(sim, d) >= 0 ? toOffice(g, d) : go(g, standOf(sim, d, i).id, nameOf(q))) });
+  const see = knowsPolls(sim, d);
+  for (const { q, i, n } of poll(w)) rows.push({ label: see ? `${nameOf(q)}: ${n}%` : nameOf(q), on: w.back === i ? true : undefined, note: `${STYLES[q.style].label}${i ? '' : ', holds the seat'} · worth ${worth(sim, d, q)} influence${see ? '' : ' · polls unknown'}`, run: () => (!i && officeOf(sim, d) >= 0 ? toOffice(g, d) : go(g, standOf(sim, d, i).id, nameOf(q))) });
   if (w.back < 0) rows.push({ p: 'Find a candidate and donate to back them. The seat holder is in their office and the others are out in the street. You can only back one in each ward.' });
   else { rows.push(...events(g, d)); w.field.forEach((q, i) => { if (i === w.back || w.dirt === i) return; const at = homeOf(sim, d, q); if (at >= 0) rows.push({ label: `Find where ${nameOf(q)} lives`, tone: 'bad', note: 'Their papers could sink them, if you get inside', run: () => go(g, at, `${q.first}'s home, ${unitOf(g.city, at)!.name}`) }); }); }
   if (w.log.length) rows.push({ h: 'On the trail' }, ...w.log.map(t => ({ p: t })));
@@ -127,14 +130,21 @@ export const politicsScreen: Screen = {
     rows(g) {
       const { sim } = g, p = sim.state.x.politics, hall = cityHall(sim), d = shown.get(g) ?? g.corner().district, rows: Row[] = [{ h: 'City Hall', tone: 'you', n: `${p.influence} influence` }, { p: season(g).split('. ').slice(-1)[0] }, { tip: season(g) }];
       if (hall) rows.push({ label: 'Mark City Hall', note: `The clerk is ${hall.mark === 'cityhall' ? 'in the entrance hall' : `on the ground floor of ${hallName(sim)}`}, 6 AM to 10 PM`, run: () => go(g, hall.id, 'City Hall') });
-      rows.push({ h: 'Wards', tone: 'goal' }, ...g.city.districts.map((q): Row => { const w = wards(sim)[q.id], top = poll(w)[0]; return { label: q.name, on: q.id === d, note: running(sim) ? `${nameOf(top.q)} leads with ${top.n}%${w.back >= 0 ? ` · you back ${nameOf(w.field[w.back])}, ${Math.round(w.polls[w.back])}%` : ''}` : `${nameOf(w.seat)}${w.loyal ? ', owes you' : ''}`, run: () => { shown.set(g, q.id); } }; }));
-      rows.push(...wardRows(g, d)); if (p.results.length && !running(sim)) rows.push({ h: 'Last election' }, ...p.results.map(t => ({ p: t }))); rows.push(...detectiveRows(g), ...precinctRows(g), ...lawRows(g, false)); return rows;
+      rows.push({ h: 'Wards', tone: 'goal' }, ...g.city.districts.map((q): Row => { const w = wards(sim)[q.id], top = poll(w)[0], see = knowsPolls(sim, q.id); return { label: q.name, on: q.id === d, note: running(sim) ? (see ? `${nameOf(top.q)} leads with ${top.n}%${w.back >= 0 ? ` · you back ${nameOf(w.field[w.back])}, ${Math.round(w.polls[w.back])}%` : ''}` : 'Election on · polls unknown') : `${nameOf(w.seat)}${w.loyal ? ', owes you' : ''}`, run: () => { shown.set(g, q.id); } }; }));
+      rows.push(...wardRows(g, d)); if (p.results.length && !running(sim)) rows.push({ h: 'Last election' }, ...p.results.map(t => ({ p: t }))); rows.push(...detectiveRows(g), ...precinctRows(g), ...brokerRows(g), ...lawRows(g, false)); return rows;
     },
   },
   meet(g, a: Actor) { const p = postOf(a); return !p ? null : p.kind === 'sergeant' ? sergeant(g, p.district) : p.kind === 'candidate' ? candidate(g, p.district, p.i) : p.kind === 'clerk' ? clerk(g) : null; },
+  talk(g, p) {
+    const { sim } = g, here = g.corner().district;
+    if (!canAskHeat(sim, p, here)) return [];
+    const asked = askedHeatToday(sim, p);
+    return [{ label: 'Heard how the police are looking at me?', note: asked ? 'Asked today' : 'Chance of word on heat in another district', off: asked, run: () => askHeat(sim, p, here) }];
+  },
   shop(g, b, p) {
-    const { sim } = g, d = sim.district(b.lot), o = officerOf(sim, d), w = wards(sim)[d], rows: Row[] = [];
+    const { sim } = g, d = sim.district(b.lot), o = officerOf(sim, d), w = wards(sim)[d], rows: Row[] = [], here = g.corner().district;
     if (b.faction <= 0 && o.knows.includes(p.id) && o.rel < TEMPERS[o.temper].trust) rows.push({ label: `Introduce me to ${rankName(o)}`, note: `They know each other. Trust +${PRECINCT.vouch} · 1 favor`, off: p.favors < 1, run: () => introduceTo(sim, p, d) });
+    if (b.faction <= 0 && canAskHeat(sim, p, here)) { const asked = askedHeatToday(sim, p); rows.push({ label: 'Heard how the police are looking at me?', note: asked ? 'Asked today' : 'Chance of word on heat in another district', off: asked, run: () => askHeat(sim, p, here) }); }
     if (canAct(sim) && w.back >= 0 && !w.spoke.includes(p.lot)) rows.push({ label: `Speak up for ${nameOf(w.field[w.back])}`, note: 'Up to 2 points in the polls · 1 favor', off: p.favors < 1, run: () => speakUp(sim, p, d) });
     return rows.length ? [{ h: 'City Hall', tone: 'you' }, ...rows] : [];
   },

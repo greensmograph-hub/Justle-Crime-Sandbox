@@ -121,10 +121,12 @@ const fare = (o: { to?: number } | Source) => (('from' in o) || ('to' in o && (o
 export const coming = (sim: Sim, via: Via) => sim.state.x.smuggling.ships.find(h => h.via === via);
 /** The chance that somebody in uniform takes an interest in a shipment. */
 export function risk(sim: Sim, via: Via) {
-  const R = SMUGGLING.risk; return clamp((R.base + sim.state.heat[districtOf(sim, via)] * R.heat + stageOf(sim) * R.feds) * (paidOff(sim, via) ? R.bribed : 1) * law(sim).patrols, 0, R.most);
+  const R = SMUGGLING.risk, cut = sim.state.x.brokers?.customsTip ? 0.5 : 1;
+  return clamp((R.base + sim.state.heat[districtOf(sim, via)] * R.heat + stageOf(sim) * R.feds) * (paidOff(sim, via) ? R.bribed : 1) * law(sim).patrols * cut, 0, R.most);
 }
 function send(sim: Sim, via: Via, item: Item, n: number, to: number) {
   const x = sim.state.x.smuggling; x.ships.push({ id: x.next++, via, item, n, due: sim.now() + SMUGGLING.hours[via], to, crates: [], until: 0, watched: false }); sim.bump(`ships:${via}`);
+  if (sim.state.x.brokers?.customsTip) sim.state.x.brokers.customsTip = false;
   return `${n} ${lower(item)} will be ${to >= 0 ? `on the road to ${sim.lotName(to)}` : VIA[via].at} in ${SMUGGLING.hours[via]} hours.`;
 }
 const busy = (sim: Sim, via: Via) => (coming(sim, via) ? 'One shipment at a time. The last one has not been dealt with.' : '');

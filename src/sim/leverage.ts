@@ -61,6 +61,11 @@ function learn(sim: Sim, g: Gang) {
   h.secret = { boss: boss.who, what: new Rng(person(sim, boss).look).int(0, SECRETS.length - 1), held: false }; sim.bump('secrets');
   return ok(`${secretText(sim, g)}. Nobody else knows yet.`);
 }
+/** Uncovers a gang boss's secret directly (e.g. via a Tier 3 information broker). */
+export function revealSecret(sim: Sim, g: Gang): Result {
+  const why = nothing(sim, g); if (why) return no(why);
+  return learn(sim, g);
+}
 const nothing = (sim: Sim, g: Gang) => (!standing(sim, g) || !bossOf(outfitOf(sim, g)) ? 'There is nothing to find.' : secretOf(sim, g) ? 'You know it already.' : null);
 export function pullFile(sim: Sim, g: Gang): Result {
   const why = nothing(sim, g); if (why) return no(why); const c = contact(sim); if (!c) return no('You need a sergeant on your payroll who owes you a favor.');

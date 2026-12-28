@@ -6,7 +6,7 @@ import { crowded } from './posts';
 import { working } from './schedule';
 import { arrest } from './crew';
 import { hiddenGoods, quiet } from './upgrades';
-import { FEDS, FURN, ITEMS, ITEM_KEYS, type FurnKind, type Item } from './data';
+import { FEDS, FURN, GANGS, ITEMS, ITEM_KEYS, type FurnKind, type Gang, type Item } from './data';
 import type { Feature } from './features';
 import { sentence, serve } from './prison';
 import { loseBank, tablesIn } from './gambling';
@@ -26,11 +26,16 @@ export interface Feds {
   /** The place they are watching. */ watch: number; /** The person talking to them, and whether the player has heard. */ rat: number; hint: boolean;
   /** A warrant, and the hours until it is used. */ search: { lot: number; eta: number } | null; /** How the last search went, and how many there were. */ searched: { lot: number; found: boolean; n: number };
   /** There is a warrant for the player. */ indicted: boolean; /** Set by a war, see war.ts. No warrant can be signed until it lets go, and after the war the daily review adds nothing. */ hold?: 'war' | 'window'; /** Days the lawyer and the file room can next be used. */ lawyer: number; stolen: number;
+  /** Federal attention on rival gangs (0..100). Hidden behind fog of war until leaked. */ gangFiles?: Partial<Record<Gang, number>>;
 }
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 export const STAGES = ['Not interested', 'Watching you', 'Building a case', 'Serving warrants', 'Coming for you'];
 /** How far along they are, 0 to 4. */
 export function stageOf(sim: Sim) { const f = sim.state.x.feds; return f.indicted ? 4 : FEDS.stages.slice(0, 3).filter(n => f.file >= n).length; }
+/** Federal file on a rival gang (0..100). */
+export const gangFedFile = (sim: Sim, g: Gang) => Math.round(sim.state.x.feds.gangFiles?.[g] ?? 0);
+/** Whether federal agents are actively pressuring a rival gang. */
+export const fedPressured = (sim: Sim, g: Gang) => gangFedFile(sim, g) >= 50;
 
 /** Their office in this city: a unit you can break into, never for sale. */
 const offices = new WeakMap<object, number>();
@@ -125,6 +130,20 @@ function review(sim: Sim) {
   if (stage >= 3 && !f.search && places.length && rng.chance(0.4)) {
     const b = [...places].sort((x, y) => running(sim, y.lot) - running(sim, x.lot))[rng.chance(0.75) ? 0 : rng.int(0, places.length - 1)];
     f.search = { lot: b.lot, eta: FEDS.notice }; sim.say(`Word from the courthouse: agents have a warrant for ${sim.lotName(b.lot)}. You have about ${FEDS.notice} hours to clear it out`, 'bad');
+  }
+  // Federal agents also track rival gangs by their footprint, cash and district heat.
+  const gf = (f.gangFiles ??= {});
+  for (const g of GANGS) {
+    const shops = s.biz.filter(b => b.faction === g && b.status !== 'shut');
+    if (!shops.length) { gf[g] = 0; continue; }
+    const gHeat = shops.reduce((a, b) => a + s.heat[sim.district(b.lot)], 0) / shops.length;
+    const gain = shops.length * 0.45 + Math.min(3, (s.gangCash[g] ?? 0) / 4000) + gHeat * 0.015 - 0.8 + rng.range(-0.4, 0.8);
+    gf[g] = clamp((gf[g] ?? rng.int(12, 32)) + gain, 0, 100);
+    if (gf[g]! >= 88 && rng.chance(0.25)) {
+      const hit = rng.pick(shops); hit.closedUntil = Math.max(hit.closedUntil, sim.now() + 48);
+      s.gangCash[g] = Math.round((s.gangCash[g] ?? 0) * 0.85); gf[g] = 55;
+      sim.report(`Federal agents raided ${sim.lotName(hit.lot)}, a ${sim.factionName(g)} storefront`);
+    }
   }
 }
 /** Narrows it down without naming them. */

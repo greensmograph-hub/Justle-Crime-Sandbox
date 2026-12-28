@@ -6,19 +6,24 @@
  * Gangs, corner crews and precinct sergeants are found the same way: the phone and the map only know the ones the player
  * has run into.
  */
+import { Rng, hashSeed } from '../core/rng';
 import { lotOf } from '../world/city';
 import { GANGS, type Gang } from './data';
 import { officers, rankName } from './precinct';
 import { banksOf } from './heist';
 import type { Feature } from './features';
 import { denLots } from './gambling';
-import type { Sim } from './sim';
+import type { Person, Sim } from './sim';
 
 export interface Unlocks {
   open: string[]; /** Everything is open, as in a test tour. */ all: boolean;
   /** Gangs run into, districts whose sergeant has been come across, and corners whose crew is known. */ gangs: Gang[]; cops: number[]; crews: number[];
+  /** Districts whose police heat a trusted contact has shared (district -> last day it stays visible). */ heatTip?: Record<number, number>;
+  /** Last day each person was asked about police heat. */ heatAsked?: Record<number, number>;
   /** A game already under way has had what it knows worked out. */ surveyed: boolean;
 }
+/** How many days a contact's word on police heat stays visible on the map and City page. */
+export const HEAT_TIP_DAYS = 3;
 export interface Unlock { page: string; /** What the player has to do, shown while it is closed. */ need: string; /** Said when it opens, if it is not a page of its own. */ news?: string; met(sim: Sim): boolean }
 
 const places = (sim: Sim) => sim.owned().filter(b => sim.kind(b) !== 'home');
@@ -38,6 +43,29 @@ export const isOpen = (sim: Sim, page: string) => sim.state.x.unlocks.all || !UN
 export const knownGang = (sim: Sim, g: Gang) => sim.state.x.unlocks.all || sim.state.x.unlocks.gangs.includes(g);
 export const knownCop = (sim: Sim, district: number) => sim.state.x.unlocks.all || sim.state.x.unlocks.cops.includes(district);
 export const knownCrew = (sim: Sim, corner: number) => sim.state.x.unlocks.all || sim.state.x.unlocks.crews.includes(corner);
+/** Whether the player knows police heat in `district`: standing there, owns a place, knows the precinct officer, or has recent word from a trusted contact. */
+export function knowsHeat(sim: Sim, district: number, here?: number) {
+  const tip = sim.state.x.unlocks.heatTip?.[district];
+  return here === district || sim.owned().some(b => sim.district(b.lot) === district) || knownCop(sim, district) || (tip !== undefined && tip >= sim.state.day);
+}
+export const askedHeatToday = (sim: Sim, p: Person) => sim.state.x.unlocks.heatAsked?.[p.id] === sim.state.day;
+export const canAskHeat = (sim: Sim, p: Person, here: number) => !p.crew && p.job !== 'gang' && p.job !== 'gone' && p.rel >= sim.trustFor('deal', p) && sim.city.districts.some(d => !knowsHeat(sim, d.id, here));
+/** Ask a trusted contact for word on police heat in a district the player doesn't have eyes on. */
+export function askHeat(sim: Sim, p: Person, here: number): string {
+  const x = sim.state.x.unlocks; (x.heatAsked ??= {})[p.id] = sim.state.day;
+  const unknown = sim.city.districts.filter(d => !knowsHeat(sim, d.id, here));
+  if (!unknown.length) return 'You already know how things stand across town.';
+  const rng = new Rng(hashSeed(`heat ${sim.state.seed} ${sim.state.day} ${p.id}`));
+  const copLink = unknown.find(d => officers(sim)[d.id]?.knows.includes(p.id));
+  const chance = copLink ? 1 : 0.55 + (p.rel >= 35 ? 0.2 : 0) + (p.job === 'owner' ? 0.1 : 0);
+  if (!rng.chance(chance)) return '"Haven\'t heard much from the precincts lately. Ask me another day."';
+  const warm = unknown.filter(d => sim.state.heat[d.id] >= 10);
+  const pick = copLink ?? rng.pick(warm.length ? warm : unknown);
+  (x.heatTip ??= {})[pick.id] = sim.state.day + HEAT_TIP_DAYS;
+  const n = Math.round(sim.state.heat[pick.id]);
+  const mood = n >= 60 ? 'They are watching closely.' : n >= 30 ? 'Officers are asking around.' : 'Pretty quiet for now.';
+  return `"Word out of ${pick.name} is heat is ${n} out of 100. ${mood}" (On your map for ${HEAT_TIP_DAYS} days.)`;
+}
 /** Who holds a corner, as far as the player knows. */
 export function seenHolder(sim: Sim, corner: number) { const f = sim.control(corner); return f > 0 && !knownGang(sim, f as Gang) ? -1 : f; }
 

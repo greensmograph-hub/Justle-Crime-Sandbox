@@ -2,6 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Three-tier Information Brokers: work your way up from a street broker (diner by day, bar by night) to a city broker (upstairs office, $1,500 cash retainer) to a high-roller broker (supper club at night, Flash 45+, $10,000 clean bank buy-in). Each broker takes one job per visit with multi-day cooldowns (2, 4 and 5 days) and sells actionable intel: district and citywide heat, corner crew stashes, storage auction peeks, rival gang supply and hideout racks, distressed business foreclosure discounts (25–30% off), detective dossiers, precinct sergeant files, gang boss secrets, ward polling and election dirt, cartel/customs schedules, and Federal leaks (including which rival gangs the Feds are targeting).
+- Fog of war now covers what brokers sell: the Map matches World → City by hiding remote district heat until you visit, own a place, know the precinct officer, or get word from a trusted contact or broker; ward polling and detailed Federal case files (exact file score, watched property, informant status, and rival gang cases) stay hidden until uncovered.
+- Trusted contacts now have a chance to share word on police heat in an unknown district once a day when asked in conversation, keeping it visible on your map for 3 days.
+
 ## 0.83.0
 
 - People have even more to say: about 1,680 new lines across replies, work talk, what they think of you, and overheard street chatter.
