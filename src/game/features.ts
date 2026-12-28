@@ -80,6 +80,7 @@ import { airportPlay } from './airport';
 import { leavingPlay } from './leaving';
 import { storagePlay } from './storage';
 import { nightlifePlay } from './nightlife';
+import { registrationPlay } from './registration';
 
 /** What a feature does at street level. Hooks run in the order of PLAYS. All are optional. */
 export interface Play {
@@ -115,7 +116,7 @@ export const PLAYS: Play[] = [needsPlay, flashPlay, heistPlay, scoresPlay, fedsP
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, blockScenePlay, risePlay, warPlay, krollPlay, racesPlay, carstorePlay, carlotsPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, landlordPlay, damageFxPlay, talentPlay, lifePlay, animalPlay, dirtPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, tunnelPlay, countyPlay, airportPlay, leavingPlay, taxiPlay, breakingPlay, exporterPlay, trackerPlay, carworkPlay, cartroublePlay, storagePlay, collectPlay];
+  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, blockScenePlay, risePlay, warPlay, krollPlay, racesPlay, carstorePlay, carlotsPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, landlordPlay, damageFxPlay, talentPlay, lifePlay, animalPlay, dirtPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, tunnelPlay, countyPlay, airportPlay, leavingPlay, taxiPlay, breakingPlay, exporterPlay, trackerPlay, carworkPlay, cartroublePlay, storagePlay, collectPlay, registrationPlay];
 
 /** Everything to mark in the world: what each feature lists, the general tasks, and the player's own mark. */
 export function markers(g: Game): Marker[] {

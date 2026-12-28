@@ -36,7 +36,7 @@ export const meetNoise = (g: Game) => Math.min(1, g.crowd.list.reduce((n, a) => 
 
 // ---------- setting it up ----------
 /** Whose cars belong to nobody in particular, and can make room. */
-const loose = (c: Car) => c.mode === 'parked' && !SPECS[c.kind].pedal && !c.stolen && !c.bought && c.crew === undefined && !c.open && !c.sale;
+const loose = (c: Car) => c.mode === 'parked' && !SPECS[c.kind].pedal && !c.stolen && !c.bought && c.crew === undefined && !c.open && !c.sale && c.unit === undefined;
 function setUp(g: Game, s: Live, m: Meet) {
   const spot = spotOf(g.sim, m); clearOut(g, s, true); s.spot = m.spot; s.from = m.from; s.run = 0; g.traffic.cars = g.traffic.cars.filter(c => !loose(c) || spot.slots.every(q => dist2(c.x, c.z, q.x, q.z) > 16));
   // One place stays free for the player.

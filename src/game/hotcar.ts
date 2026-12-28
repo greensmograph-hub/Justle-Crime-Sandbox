@@ -54,7 +54,7 @@ export function tow(g: Game, c: Car) {
   else if (mine) g.hooks.toast(`Police found the stolen ${name} and towed it${load}`, 'bad');
 }
 /** Somebody who can tell is looking at it: officers on foot and patrol cars, with nothing in the way. */
-function watcher(g: Game, c: Car): number | null {
+export function watcher(g: Game, c: Car): number | null {
   const eyes = [...g.crowd.list.filter(a => a.kind === 'cop' && a.mode !== 'down' && Math.abs(a.y - c.y) < 2), ...g.traffic.cars.filter(o => o !== c && o.mode === 'traffic' && (o.kind === 'police' || o.kind === 'riot'))];
   let best: number | null = null;
   for (const a of eyes) { const d = Math.hypot(a.x - c.x, a.z - c.z); if (d < SIGHT && (best === null || d < best) && g.walls.clear(a.x, a.z, c.x, c.z, c.y)) best = d; }

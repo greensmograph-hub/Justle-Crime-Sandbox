@@ -7,6 +7,19 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Banks and check cashers are now the biggest scores. The Heist page and board are gone: plan the job, hire a lookout or packer and mark it on the map from Scores on your phone. Jobs already under way in old saves carry on.
 - Scores: people who trust you now tip you about money somebody is sitting on: a gang's cash, what a shopkeeper has put by, a card game, a bag a gang leaves out, or a container of goods by the docks. Ask in conversation, or wait for a friend to send word. Watch the place or pay to have it watched, then take it yourself, or send your own people or a corner crew. Choose quiet or loud, now or after dark, and what to lend them. They ring you from the spot and you say what they do. Whoever tipped you wants a cut, and whoever you robbed may work out who it was. Scores are under Jobs on the phone.
 - Sabotage: when a gang or crew sells what you sell near one of your corners, you can cut their batch, yourself or through a crew. Their buyers stop trusting them and come to you, faster if you charge more and send them over to try it. A sore rival may do the same to you: put a lookout on the corner or test your product. It is under Scores on the phone.
+
+## 0.81.0
+
+- Each gang has a new street look in its own colors, built from the new outfits, with its signature piece on every member.
+- Women around town can wear 16 new street outfits, and every new outfit, men's and women's, comes in four color sets.
+- Fixing up a beater is now four jobs: dents, paint, glass and wheels, and the engine. The hammer only does the dents. A car sells for more with each job done, its windshield says what it sells for now, and the lots take one of your cars a day.
+- Your car lot pays its way: repairs count when a sale is capped, the mechanic fixes more at a bigger lot, and a car can be held back from the salesman until it is fixed.
+- Fixed: paint and parts were lost on a car put up on your lot, and a salesman let go before morning went unpaid.
+- Cars need registration. Beaters from the junk lot, cars from a body shop's forecourt and cars won in races come without it; the used lot, the dealership and crew vehicles are registered, and so is every car you already had unless it is stolen. City Hall registers one for $100 ($60 for a motorcycle), never a stolen one.
+- An unregistered car left in the street is warned about after three hours and can be towed after six. Keep it in a parking garage, on a car lot or at your own garage, chop shop or warehouse door. Get a towed one back at the police station within three days. The days stop while you have nowhere to keep the car you are driving.
+- A few body shop and chop shop owners can give a stolen car new papers, if they trust you. Ask around. A lesser hand can be caught out by a police scan. Selling one counts against the same daily limit as selling a fixed-up beater, and never pays better.
+- Cars can be sold. A lot takes one when you talk to its staff, and a private buyer from the Empire page. Fix a beater first and there is a little money in it; sell it straight back and you lose.
+- You can buy the junk lot and build it up into a used car lot, then a dealership. Stock it, set prices, hire a salesman, a mechanic and a night guard, fit protection against night thieves, wash some cash through the books, or put false papers on a stolen car at your own risk.
 - Men around town can wear 16 more street outfits, including oversized tees, layered jerseys, loose denim and two-tone shells.
 - Grassy banks now join hilltop homes to the wooded slopes outside town. Signed guardrails mark road ends.
 - People have far more to say: about 900 new lines for hellos, their temper and friends, the time of day, and what is going on around town.

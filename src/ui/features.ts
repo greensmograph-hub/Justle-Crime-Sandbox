@@ -27,6 +27,7 @@ import { riseScreen } from './rise';
 import { racesScreen } from './races';
 import { carstoreScreen } from './carstore';
 import { carlotsScreen } from './carlots';
+import { dealingScreen } from './dealing';
 import { roughScreen } from './rough';
 import { scoresScreen } from './scores';
 import { cornersScreen } from './corners';
@@ -69,6 +70,7 @@ import { breakingScreen } from './breaking';
 import { carjackScreen } from './cartrouble';
 import { storageScreen } from './storage';
 import { nightlifeScreen } from './nightlife';
+import { registrationScreen } from './registration';
 
 export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'News' | 'Help';
 /** A short section a feature puts beside the big map. */
@@ -101,7 +103,7 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   rivalsScreen, poachScreen,
   riseScreen, warScreen, endingsScreen, handoverScreen, prisonScreen,
   clubsScreen, nightlifeScreen,
-  cornersScreen, shineScreen, racesScreen, carstoreScreen, carlotsScreen,
+  cornersScreen, shineScreen, racesScreen, carstoreScreen, carlotsScreen, dealingScreen,
   routesScreen,
   smugglingScreen, hallScreen, wholesaleScreen, cartelScreen, sparkleScreen, dryBuyerScreen,
   schemesScreen,
@@ -109,4 +111,4 @@ export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistSc
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen, dirtScreen, pestsScreen, artScreen, decorScreen, landlordScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen, countyScreen, airportScreen, breakingScreen, carjackScreen, storageScreen, scoresScreen];
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, dirtScreen, pestsScreen, artScreen, decorScreen, landlordScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen, countyScreen, airportScreen, breakingScreen, carjackScreen, storageScreen, registrationScreen, scoresScreen];
