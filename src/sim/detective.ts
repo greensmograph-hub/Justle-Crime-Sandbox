@@ -6,7 +6,7 @@ import { arrest, wound } from './crew';
 import { ITEMS, ITEM_KEYS, type Gang } from './data';
 import { evidence, stageOf } from './feds';
 import type { Feature } from './features';
-import { paidOff, raidRival, targetsIn } from './precinct';
+import { officers, paidOff, raidRival, targetsIn } from './precinct';
 import { handsFor, crewsFor, wont } from './scores';
 import type { Person, Result, Sim } from './sim';
 import { knownGang } from './unlocks';
@@ -34,8 +34,9 @@ export const CASE = {
   /** A job from one who runs their own crew: what it pays, and the chance it is a setup. */ job: 600, setup: 0.45,
   /** Share of loose cash and the items a search takes, hours the place stays shut, and hours a theft can still be traced. */ seized: 0.5, haul: 10, shut: 48, trail: 72,
   /** Gang temper at which a complaint is taken up and a warning comes, and days between. */ sore: 25, rest: 7,
-  /** What word about a gang is worth, days between, and how much the gang minds. */ info: 200, again: 3, anger: 6,
-  /** Pieces of proof that end a crooked one's career. */ proof: 3,
+  /** What word about a gang is worth, days between, and how much the gang minds. */ info: 200, again: 6, anger: 12,
+  /** Trust a local shopkeeper needs before discussing a detective, and max street rumors that count toward proof. */ askTrust: 20, maxRumors: 2,
+  /** Pieces of proof that end a crooked one's career (must include at least 1 hard proof). */ proof: 3,
   /** Sending people after one: a corner crew's price and odds, your own people's odds, more for a second, and hours it takes. */ hit: 1500, odds: 0.35, own: 0.3, second: 0.15, hours: 6,
   /** Heat from a detective going down by violence. */ outcry: 45,
 };
@@ -56,6 +57,7 @@ export interface Cases {
   thefts: Theft[]; /** When the player last did something a detective would hear of, in `sim.now()` hours. */ last: number;
   complained: number; told: Record<number, number>; warned: number; /** Partners the player has turned against each other, as "a-b". */ split: string[];
   /** Somebody has a warrant to take the player in. The street acts on it, see game/detective.ts. */ collar: number;
+  /** Last day each shopkeeper was asked about a detective. */ asked?: Record<number, number>;
 }
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 const of = (sim: Sim): Cases => sim.state.x.detective;
@@ -138,7 +140,7 @@ export function complain(sim: Sim, id: number): Result {
 export function sellWord(sim: Sim, id: number, g: Gang): Result {
   const d = sleuth(sim, id), x = of(sim), s = sim.state; if (!d) return no('Gone.'); if (!knownGang(sim, g)) return no('You know nothing about them.');
   if (s.day - (x.told[g] ?? -99) < CASE.again) return no('"Tell me something I did not hear this week."'); x.told[g] = s.day;
-  const pay = Math.round((CASE.info * PAYS[d.motive]) / 10) * 10; s.dirty += pay; d.rel = clamp(d.rel + 3, -50, 50); d.lean = Math.max(0, d.lean - 30); s.hostility[g] = clamp(s.hostility[g] + CASE.anger, 0, 100);
+  const pay = Math.round((CASE.info * PAYS[d.motive]) / 10) * 10; s.dirty += pay; d.rel = clamp(d.rel + 3, -50, 50); d.lean = Math.max(0, d.lean - 20); s.hostility[g] = clamp(s.hostility[g] + CASE.anger, 0, 100);
   if (d.move?.kind === 'name') { d.move = null; d.lean = 0; d.stage = 0; return ok(`${money(pay)}, and a bigger name than yours. ${nameOfSleuth(d)} has what they wanted.`); }
   return ok(`${money(pay)} for what you know about the ${sim.factionName(g)}.`);
 }
@@ -161,12 +163,27 @@ export function takeJob(sim: Sim, id: number): Result {
   if (new Rng(hashSeed(`setup ${sim.state.seed} ${sim.state.day} ${d.id}`)).chance(CASE.setup)) { of(sim).collar = d.id + 1; evidence(sim, 'bribe', `Caught carrying for ${nameOfSleuth(d)}`, 0.5); return ok('The bag is full of newspaper, and there are badges at both ends of the alley.'); }
   sim.state.dirty += CASE.job; d.rel = clamp(d.rel + 6, -50, 50); if (!d.proof.includes('paid')) d.proof.push('paid'); return ok(`You bring the bag over. ${money(CASE.job)} for your trouble, and no questions.`);
 }
-/** A shopkeeper says what everybody knows: the motive, who gets along with whom, and something that can be held against a crooked one. */
+/** A trusted local shopkeeper in the detective's district may share what they hear: motive, alliances, and up to 2 street rumors toward exposing a crooked one. */
 export function askAbout(sim: Sim, id: number, p: Person): Result {
-  const d = sleuth(sim, id); if (!d) return no('"Gone, I heard."'); d.known = true;
-  if (MOTIVES[d.motive].crooked && !d.proof.includes(`word ${p.id}`)) d.proof.push(`word ${p.id}`);
+  const d = sleuth(sim, id); if (!d) return no('"Gone, I heard."');
+  if (p.rel < CASE.askTrust) return no(`Needs ${CASE.askTrust} trust before they will talk about a city detective.`);
+  if (sim.district(p.lot) !== d.district) return no(`"Ask somebody over in ${sim.city.districts[d.district].name}. That's ${d.last}'s beat."`);
+  const x = of(sim);
+  if ((x.asked?.[p.id] ?? -1) === sim.state.day) return no('"I told you everything I know today."');
+  (x.asked ??= {})[p.id] = sim.state.day;
+  const rng = new Rng(hashSeed(`sleuth-ask ${sim.state.seed} ${sim.state.day} ${p.id} ${d.id}`));
+  const knowsCop = officers(sim)[d.district]?.knows.includes(p.id);
+  const chance = knowsCop ? 1 : 0.55 + (p.rel >= 35 ? 0.3 : 0);
+  if (!rng.chance(chance)) return ok('"I keep my head down when detectives walk by. Try me another day."');
+  d.known = true;
+  let extra = '';
+  if (MOTIVES[d.motive].crooked && !d.proof.includes(`word ${p.id}`)) {
+    const rumors = d.proof.filter(q => q.startsWith('word ')).length;
+    if (rumors < CASE.maxRumors) d.proof.push(`word ${p.id}`);
+    else extra = ' You already have enough street rumors—you will need hard proof (a payoff, a rival detective, or a broker dossier) to expose them.';
+  }
   const others = sleuths(sim).filter(o => o !== d).map(o => ` ${together(sim, d, o) ? 'Thick with' : 'Can\'t stand'} ${nameOfSleuth(o)}.`).join('');
-  return ok(`${MOTIVES[d.motive].rumor} ${nameOfSleuth(d)}: ${MOTIVES[d.motive].label.toLowerCase()}.${others}`);
+  return ok(`${MOTIVES[d.motive].rumor} ${nameOfSleuth(d)}: ${MOTIVES[d.motive].label.toLowerCase()}.${others}${extra}`);
 }
 
 // ---------- taking one out ----------
@@ -180,8 +197,14 @@ export function remove(sim: Sim, id: number, how: 'violence' | 'exposed'): Resul
   for (const o of sleuths(sim)) { o.lean = clamp(o.lean + (together(sim, o, d) ? 50 : 20), 0, 100); }
   sim.say(`${nameOfSleuth(d)} is out of it. Every precinct is turning the city over`, 'bad'); return ok('It is done.');
 }
-export const canExpose = (d: Sleuth) => MOTIVES[d.motive].crooked && d.proof.length >= CASE.proof;
-export const expose = (sim: Sim, id: number): Result => { const d = sleuth(sim, id); return d && canExpose(d) ? remove(sim, id, 'exposed') : no(`You need ${CASE.proof} things against them.`); };
+export const hasHardProof = (d: Sleuth) => d.proof.some(q => !q.startsWith('word '));
+export const canExpose = (d: Sleuth) => MOTIVES[d.motive].crooked && d.proof.length >= CASE.proof && hasHardProof(d);
+export const expose = (sim: Sim, id: number): Result => {
+  const d = sleuth(sim, id);
+  if (d && canExpose(d)) return remove(sim, id, 'exposed');
+  if (d && MOTIVES[d.motive].crooked && d.proof.length >= CASE.proof && !hasHardProof(d)) return no('Street rumors alone will not hold up. You need hard proof: a payoff, a rival detective, or a broker dossier.');
+  return no(`You need ${CASE.proof} things against them (including at least 1 hard proof).`);
+};
 export const hitOdds = (who: number) => (who ? CASE.own + (who > 1 ? CASE.second : 0) : CASE.odds);
 /** Sends a corner crew, or up to two of the player's own people, after one. */
 export function sendAfter(sim: Sim, id: number, corner: number, who: number[] = []): Result {

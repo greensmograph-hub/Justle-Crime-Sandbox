@@ -4,6 +4,12 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+## 0.84.3
+
+- Tightened detective intel & leverage: asking shopkeepers about a city detective now requires 20+ trust in that detective's own district (once per day, with odds rather than 100% guarantee unless they know the precinct officer), street rumors cap at 2 of the 3 proof pieces so exposing a crooked detective requires at least 1 piece of hard proof (a payoff, rival detective tip, or Tier 2 Information Broker dossier), and selling rival gang word to a detective now has a 6-day cooldown, smaller pressure drop (-20), and steeper gang hostility (+12).
+- Strict district heat fog of war: standing in or owning/renting a place in a district no longer reveals exact police heat—you must meet the precinct officer, get word from a trusted contact, or pay an information broker.
+- Grow House & utility polish: basement utility/boiler/laundry/staff sinks and apartment kitchen sinks can now fill empty bottles with tap water (with synthesized faucet/gurgle SFX and water splash/drip particles, also used in the watering mini-game), and yard dirt digging now requires holding a Shovel ($35 at Corner Stores & Garden Supply) with an 8-energy cost.
+
 ## 0.84.2
 
 - Emergent breaking, backroom stock & bust-up overhaul: any non-cash crate, shop fixture (with material durability), security camera/alarm, NPC club DJ rig/bar, and placed gambling or club furniture can now be physically smashed. Business backroom stock racks let you pull real stock crates to steal or wreck. Bust-up jobs now track a dollar damage target across fixtures, backroom stock, security devices, and club gear, include NPC clubs and rival-protected shops as targets, and hothead NPCs offer them much sooner and more often.

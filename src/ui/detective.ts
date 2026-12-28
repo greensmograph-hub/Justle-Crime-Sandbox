@@ -55,8 +55,11 @@ export function detectiveRows(g: Game): Row[] {
 export const detectiveScreen: Screen = {
   meet(g, a) { const id = sleuthIdOf(a), d = id === undefined ? undefined : sleuth(g.sim, id); return d ? view(g, d) : null; },
   shop(g, b, p) {
-    const { sim } = g; if (b.faction > 0 || p.rel < 5) return [];
-    const rows: Row[] = sleuths(sim).filter(d => d.met && (!d.known || (MOTIVES[d.motive].crooked && !d.proof.includes(`word ${p.id}`)))).map(d => ({ label: `What do you hear about ${nameOfSleuth(d)}?`, note: 'What drives them, and who they get along with', run: () => askAbout(sim, d.id, p) }));
+    const { sim } = g; if (b.faction > 0 || p.rel < CASE.askTrust) return [];
+    const dist = sim.district(b.lot), askedToday = (sim.state.x.detective.asked?.[p.id] ?? -1) === sim.state.day;
+    const rows: Row[] = sleuths(sim)
+      .filter(d => d.met && d.district === dist && (!d.known || (MOTIVES[d.motive].crooked && !d.proof.includes(`word ${p.id}`) && d.proof.filter(q => q.startsWith('word ')).length < CASE.maxRumors)))
+      .map(d => ({ label: `What do you hear about ${nameOfSleuth(d)}?`, note: askedToday ? 'Already asked today' : 'Local word on what drives them', off: askedToday, run: () => askAbout(sim, d.id, p) }));
     return rows.length ? [{ h: 'The detective', tone: 'bad' }, ...rows] : [];
   },
 };
