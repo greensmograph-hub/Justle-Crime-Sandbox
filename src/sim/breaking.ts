@@ -1,4 +1,6 @@
 import { atmSite } from './atm';
+import { FURN, ITEMS } from './data';
+import { hush, securityOf } from './burglary';
 import type { Feature } from './features';
 import { shopSite } from './shopfit';
 import type { Sim } from './sim';
@@ -11,7 +13,7 @@ import type { Sim } from './sim';
  * To make something else breakable, see "Breaking things" in README.md.
  */
 export type Fixture = 'cooler' | 'case' | 'screen' | 'jukebox' | 'machine' | 'chair' | 'mirror';
-export interface Piece { kind: Fixture; name: string; /** What it takes to replace. */ cost: number }
+export interface Piece { kind: Fixture; name: string; /** What it takes to replace. */ cost: number; /** Optional material toughness multiplier (e.g. 0.45 glass, 1.6 heavy metal). */ hard?: number }
 /** Who or what did it. Only `player` is held against the player by the owner, unless a site says otherwise. */
 export type Cause = 'player' | 'crew' | 'gang' | 'police' | 'fire' | 'crash';
 export interface Blow {
@@ -28,9 +30,54 @@ export interface Site {
   /** After a destroyed piece has been replaced, or everything when `all` is set. */
   mended?(sim: Sim, id: number, piece: Piece, all: boolean): void;
 }
+/** Global breakable crates: any non-cash crate in the world can be smashed by fists, weapons, or gunfire. */
+export const crateSite: Site = {
+  hard: 0.35,
+  pieces(sim, id) {
+    const c = sim.state.crates.find(q => q.id === id && q.item !== 'cash');
+    if (!c) return null;
+    const name = c.furn ? `${FURN[c.furn].name.toLowerCase()} crate` : c.item ? `${ITEMS[c.item].name.toLowerCase()} crate` : 'crate';
+    return [{ kind: 'case', name, cost: 0, hard: 0.35 }];
+  },
+  pay: () => false,
+  struck(sim, id, blow, by) {
+    if (!blow.destroyed) return;
+    const i = sim.state.crates.findIndex(q => q.id === id);
+    if (i < 0) return;
+    const [c] = sim.state.crates.splice(i, 1);
+    delete of(sim)?.sites[`crate:${id}`];
+    if (c.fromShop !== undefined) {
+      const b = sim.bizAt(c.fromShop);
+      if (b && b.faction !== 0) {
+        b.till = Math.max(0, b.till - 45);
+        if (by === 'player' && b.owner >= 0) sim.feel(sim.state.people[b.owner], -12, 'You smashed their stock crate');
+      }
+    }
+  },
+};
+
+/** Security cameras (piece 0) and alarm keypads (piece 1) in businesses. */
+export const secSite: Site = {
+  pieces(sim, lot) {
+    const b = sim.bizAt(lot);
+    if (!b || b.faction === 0 || b.status === 'shut') return null;
+    return [
+      { kind: 'screen', name: 'security camera', cost: 280, hard: 0.35 },
+      { kind: 'machine', name: 'alarm keypad', cost: 340, hard: 0.75 },
+    ];
+  },
+  pay(sim, lot, cost) { const b = sim.bizAt(lot); if (!b || b.till < cost + 60) return false; b.till -= cost; return true; },
+  struck(sim, lot, blow) {
+    if (!blow.destroyed) return;
+    const b = sim.bizAt(lot); if (!b) return;
+    // Basic Tier 1 alarms stop when smashed; Tier 2+ monitored alarms trigger a tamper alert (handled in game/security.ts).
+    if (blow.i === 1 && securityOf(sim.city, lot) <= 1) hush(sim, lot, sim.kind(b));
+  },
+};
+
 /** Every kind of thing with something to break. A new one is one more line here. */
 // A getter, because a site may use this file too, and whichever of the two loads first must not find the other empty.
-export const SITES = { get shop(): Site { return shopSite; }, get atm(): Site { return atmSite; } } satisfies Record<string, Site>;
+export const SITES = { get shop(): Site { return shopSite; }, get atm(): Site { return atmSite; }, get crate(): Site { return crateSite; }, get sec(): Site { return secSite; } } satisfies Record<string, Site>;
 export type SiteKind = keyof typeof SITES;
 
 export const BREAKING = {
@@ -53,7 +100,7 @@ export const marked = (sim: Sim, site: SiteKind, id: number) => !!of(sim)?.sites
 export function damage(sim: Sim, site: SiteKind, id: number, i: number, amount: number, by: Cause): Blow | null {
   const pieces = SITES[site].pieces(sim, id), piece = pieces?.[i]; if (!pieces || !piece || damageOf(sim, site, id, i) >= 1) return null;
   const x = of(sim)!, key = keyOf(site, id), day = sim.state.day, was = x.sites[key], first = !was || was.day < day, rec = (x.sites[key] ??= { hurt: pieces.map(() => 0), day });
-  const d = rec.hurt[i] + amount / (BREAKING.tough * (SITES[site].hard ?? 1)); rec.hurt[i] = d > 0.999 ? 1 : d; rec.day = day; rec.paid = false;
+  const d = rec.hurt[i] + amount / (BREAKING.tough * (piece.hard ?? SITES[site].hard ?? 1)); rec.hurt[i] = d > 0.999 ? 1 : d; rec.day = day; rec.paid = false;
   const blow: Blow = { i, piece, first, destroyed: rec.hurt[i] >= 1, all: rec.hurt.every(q => q >= 1) };
   SITES[site].struck?.(sim, id, blow, by); return blow;
 }

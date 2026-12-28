@@ -97,8 +97,8 @@ export interface Person {
   crew: Role | null; post: number;
 }
 /** A box you can carry, throw, stack or load: either goods or packed furniture. */
-export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer with a licence for anti-virus, and the levels it subscribes to. */ av?: boolean; subs?: number; /** The machine inside has been improved. */ better?: boolean; /** Where it was dropped off for the player. It has a marker until it is moved. */ drop?: { x: number; z: number }; /** The hand truck it stands on, see dolly.ts. */ on?: number; /** Ordered and still waiting outside, see porch.ts. */ porch?: { lot: number; since: number; warned?: boolean } }
-export type Held = Pick<Crate, 'item' | 'furn' | 'n' | 'av' | 'subs' | 'better'>;
+export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer with a licence for anti-virus, and the levels it subscribes to. */ av?: boolean; subs?: number; /** The machine inside has been improved. */ better?: boolean; /** Where it was dropped off for the player. It has a marker until it is moved. */ drop?: { x: number; z: number }; /** The hand truck it stands on, see dolly.ts. */ on?: number; /** Ordered and still waiting outside, see porch.ts. */ porch?: { lot: number; since: number; warned?: boolean }; /** Shop lot this crate was pulled from, if stolen/taken from a business stockroom. */ fromShop?: number }
+export type Held = Pick<Crate, 'item' | 'furn' | 'n' | 'av' | 'subs' | 'better' | 'fromShop'>;
 /** Placed furniture. u and v are metres inside the lot's room; quarter turns only. */
 export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: number; rot: number; load: Partial<Record<Item, number>>; left: number; done: number;
   /** Anti-virus on a computer, see hacking.ts: a licence bought outright, and daily levels on top. */ av?: boolean; subs?: number;

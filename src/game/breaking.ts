@@ -62,18 +62,22 @@ export function swingAt(g: Game, reach: number, amount: number, x: number, y: nu
 
 /** Damage done by the player, and everything that follows at street level. False if there was nothing left to hurt. */
 export function strike(g: Game, q: Hittable, amount: number): boolean {
+  const ownCrate = q.site === 'crate' && g.sim.state.crates.find(c => c.id === q.id)?.fromShop === undefined;
   const blow = damage(g.sim, q.site as SiteKind, q.id, q.i, amount, 'player'); if (!blow) return false;
   const at = { x: (q.x0 + q.x1) / 2, y: q.y0 + (q.y1 - q.y0) * 0.7, z: (q.z0 + q.z1) / 2 };
-  puff(g, at, 'spark');
-  if (blow.destroyed) { g.sfx('crash', 0.8, at); g.sfx('glass', 0.8, at); } else g.sfx('hit', 0.9, at);
-  // Police hear of the first blow somewhere and of each thing finished off, if anybody saw it.
-  if (blow.first) {
-    g.commit(BREAKING.crime, undefined, () => ring(g, at));
-    for (const a of g.crowd.list) if (a.kind === 'civ' && a.mode === 'walk' && dist2(a.x, a.z, at.x, at.z) < 100) { a.mode = 'flee'; a.hold = 6; }
-  } else if (blow.destroyed) g.commit(BREAKING.more, undefined, () => ring(g, at));
+  const fx = q.site === 'crate' ? 'paper' : 'spark';
+  puff(g, at, fx);
+  if (blow.destroyed) { g.sfx('crash', 0.8, at); if (q.site !== 'crate') g.sfx('glass', 0.8, at); } else g.sfx('hit', 0.9, at);
+  // Police hear of the first blow somewhere and of each thing finished off, if anybody saw it (never for smashing your own crate).
+  if (!ownCrate) {
+    if (blow.first) {
+      g.commit(BREAKING.crime, undefined, () => ring(g, at));
+      for (const a of g.crowd.list) if (a.kind === 'civ' && a.mode === 'walk' && dist2(a.x, a.z, at.x, at.z) < 100) { a.mode = 'flee'; a.hold = 6; }
+    } else if (blow.destroyed) g.commit(BREAKING.more, undefined, () => ring(g, at));
+  }
   if (blow.destroyed) {
-    g.body.kick(0.03); puff(g, { x: at.x, y: q.y0 + 0.2, z: at.z }, 'spark');
-    g.hooks.toast(`You wrecked the ${blow.piece.name}`, blow.all ? 'good' : 'info');
+    g.body.kick(0.03); puff(g, { x: at.x, y: q.y0 + 0.2, z: at.z }, fx);
+    g.hooks.toast(q.site === 'crate' ? `Smashed the ${blow.piece.name}` : `You wrecked the ${blow.piece.name}`, blow.all ? 'good' : 'info');
     for (const j of checkBusts(g.sim)) g.hooks.toast(bustText(g.sim, j), 'good');
   }
   return true;
@@ -99,4 +103,13 @@ function bustMarkers(g: Game): Marker[] {
   }
   return out;
 }
-export const breakingPlay: Play = { step: onTheLine, home: g => { calls.delete(g); }, markers: bustMarkers };
+function crateBoxes(g: Game): Hittable[] {
+  const p = g.player, out: Hittable[] = [];
+  for (const c of g.sim.state.crates) {
+    if (c.item === 'cash' || c.on !== undefined) continue;
+    if (Math.abs(c.y - p.y) > 3 || dist2(c.x, c.z, p.x, p.z) > 25 ** 2) continue;
+    out.push({ site: 'crate', id: c.id, i: 0, x0: c.x - 0.34, y0: c.y - 0.15, z0: c.z - 0.34, x1: c.x + 0.34, y1: c.y + 0.45, z1: c.z + 0.34 });
+  }
+  return out;
+}
+export const breakingPlay: Play = { step: onTheLine, home: g => { calls.delete(g); }, markers: bustMarkers, breakables: crateBoxes };
