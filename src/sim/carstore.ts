@@ -18,8 +18,8 @@ import type { Tune } from './tune';
  * the floor itself. A car is brought round, or driven there, by one of the crew, or by somebody who wants paying.
  */
 export const STORE = { /** The most in one place. */ most: 4, /** The floor a car takes, which longer ones are drawn smaller to fit. */ wide: 2, len: 4, gap: 0.35, /** What a driver costs with no crew to do it. */ drive: 40 };
-export interface Stored { id: number; kind: CarKind; color: number; damage: number; harm?: Harm; tune?: Tune; paid?: number; rough?: Rough; bad?: number; reg?: Reg; /** The place, and the middle of its patch of floor there, in the lot's own u and v. */ place: number; u: number; v: number }
-export interface Store { cars: Stored[]; next: number }
+export interface Stored { id: number; kind: CarKind; color: number; damage: number; harm?: Harm; tune?: Tune; paid?: number; rough?: Rough; bad?: number; reg?: Reg; /** The place, and the middle of its patch of floor there, in the lot's own u and v. */ place: number; u: number; v: number; /** Asking price multiplier when listed for public sale (1, 1.15, 1.3), or undefined if not for sale. */ ask?: number }
+export interface Store { cars: Stored[]; next: number; /** Last day a private warehouse auction was held per place. */ auctionDay?: Record<number, number> }
 type Car = Pick<Ride, 'kind' | 'color' | 'damage' | 'harm' | 'tune' | 'paid' | 'rough' | 'bad' | 'reg'>;
 
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
@@ -95,6 +95,62 @@ export function sellStored(sim: Sim, id: number): Result {
   const got = resale(c); x.cars.splice(i, 1); sim.state.dirty += got; sim.bump('earned', got);
   return ok(`Somebody comes for the ${carName(c)} and pays ${money(got)}.`);
 }
+/** Asking price for a stored car listed for public sale. */
+export const askPrice = (c: Stored) => Math.round((resale(c) * (c.ask ?? 1)) / 10) * 10;
+/** Put a stored car up for public sale at your garage/chop/warehouse, or take it off sale (mult = 0). */
+export function listCar(sim: Sim, id: number, mult: 0 | 1 | 1.15 | 1.3): Result {
+  const c = of(sim).cars.find(q => q.id === id); if (!c) return no('It is not there any more.');
+  if (!mult) { delete c.ask; return ok(`Took the ${carName(c)} off sale.`); }
+  c.ask = mult;
+  return ok(`Listed the ${carName(c)} at ${sim.lotName(c.place)} for ${money(askPrice(c))}.`);
+}
+export const isWarehouse = (sim: Sim, place: number) => unitOf(sim.city, place)?.kind === 'warehouse';
+export const auctionWait = (sim: Sim, place: number) => Math.max(0, ((of(sim).auctionDay?.[place] ?? -9) + 2) - sim.state.day);
+
+/** Host a private auction inside an owned warehouse for all stored cars there. */
+export function holdAuction(sim: Sim, place: number): Result {
+  if (!takesCar(sim, place) || !isWarehouse(sim, place)) return no('Private auctions are held in warehouses you own.');
+  const wait = auctionWait(sim, place); if (wait > 0) return no(`Buyers need ${wait} more ${wait === 1 ? 'day' : 'days'} before another auction here.`);
+  const cars = storedAt(sim, place); if (!cars.length) return no('Put at least one car in this warehouse first.');
+  const x = of(sim); (x.auctionDay ??= {})[place] = sim.state.day;
+  const staff = sim.crew().filter(p => p.post === place && (p.crew === 'runner' || p.crew === 'manager')).length;
+  const sellCount = Math.min(cars.length, staff ? 2 : 1);
+  const sold: string[] = []; let total = 0; let hotCount = 0;
+  for (let i = 0; i < sellCount; i++) {
+    const c = cars[i];
+    const boost = 1.1 + sim.rng.range(0, 0.2) + (c.damage < 0.1 ? 0.05 : 0) + Math.min(0.08, staff * 0.04);
+    const got = Math.round((resale(c) * boost) / 10) * 10;
+    const clean = !c.reg?.none && !c.reg?.fake;
+    if (clean) sim.state.bank += got; else { sim.state.dirty += got; if (!c.reg?.fake) hotCount++; }
+    sim.bump('earned', got);
+    x.cars = x.cars.filter(q => q.id !== c.id);
+    sold.push(`${carName(c)} (${money(got)})`); total += got;
+  }
+  if (hotCount) sim.crime(sim.district(place), 4 * hotCount);
+  return ok(`Private auction at ${sim.lotName(place)} sold ${sold.join(' and ')} for ${money(total)} total.`);
+}
+/** Daily crew work & walk-in car sales on player-owned garages, chop shops, and warehouses. */
+function day(sim: Sim) {
+  const x = of(sim);
+  for (const c of [...x.cars]) {
+    if (!takesCar(sim, c.place)) continue;
+    const crewHere = sim.crew().filter(p => p.post === c.place);
+    // Operators at garages/chop shops gradually repair stored cars.
+    const ops = crewHere.filter(p => p.crew === 'operator').length;
+    if (ops && c.damage > 0 && !isWarehouse(sim, c.place)) c.damage = Math.max(0, Math.round((c.damage - 0.15 * ops) * 100) / 100);
+    // Walk-in buyers check cars listed for public sale; runners & managers boost odds.
+    if (!c.ask) continue;
+    const sellers = crewHere.filter(p => p.crew === 'runner' || p.crew === 'manager').length;
+    const odds = Math.min(0.85, (c.ask <= 1 ? 0.42 : c.ask <= 1.15 ? 0.28 : 0.16) + sellers * 0.18 - c.damage * 0.2);
+    if (sim.rng.chance(Math.max(0.05, odds))) {
+      const got = askPrice(c);
+      x.cars = x.cars.filter(q => q.id !== c.id);
+      if (!c.reg?.none && !c.reg?.fake) sim.state.bank += got; else sim.state.dirty += got;
+      sim.bump('earned', got);
+      sim.say(`Sold your ${carName(c)} at ${sim.lotName(c.place)} for ${money(got)}`, 'good');
+    }
+  }
+}
 /** A place that stops being the player's can't keep their cars: they move to another, or are sold. */
 function hour(sim: Sim) {
   const x = of(sim);
@@ -104,4 +160,4 @@ function hour(sim: Sim) {
     else { const r = sellStored(sim, c.id); sim.say(`You had nowhere left to keep your ${carName(c)}. ${r.text}`, 'bad'); }
   }
 }
-export const carstore = { fresh: (): Store => ({ cars: [], next: 1 }), hour };
+export const carstore = { fresh: (): Store => ({ cars: [], next: 1, auctionDay: {} }), hour, day };

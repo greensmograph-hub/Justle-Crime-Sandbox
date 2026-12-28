@@ -8,8 +8,8 @@ import { condition, faultsOf } from '../sim/carworth';
 import { carStyle, me, style, tradeValue } from '../sim/needs';
 import { noSpace } from '../sim/routes';
 import { TIERS, carLotsOf, type Tier } from '../world/carlots';
-import { owns, site } from '../sim/dealing';
-import { runView, sellRows, stepRow, unitView } from './dealing';
+import { owns } from '../sim/dealing';
+import { runView, sellRows } from './dealing';
 import type { Screen } from './features';
 import type { Row, View } from './panel';
 
@@ -18,7 +18,6 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export function carView(g: Game, key: string): View {
   if (key === 'run') return runView(g);
-  if (key.startsWith('own:')) return unitView(g, Number(key.slice(4)));
   const c = carFor(g, key), o = c && offerOf(g, c), { sim } = g;
   if (!c || !o) return { title: 'Off the lot', rows: [{ p: 'It is not for sale here any more.' }] };
   const spec = SPECS[c.kind], tier = tierAt(sim, o.place), ride = me(sim).ride, faults = faultsOf(o.damage, o.harm), price = asking(sim, o);
@@ -56,7 +55,7 @@ export const carlotsScreen: Screen = {
     const i = staffLot(a); if (i < 0) return null; const l = carLotsOf(g.city)[i], t = TIERS[l.tier], trust = of(g.sim).trust[l.tier];
     if (owns(g.sim, i)) return runView(g);
     // A lot buys cars too, and pays the way it charges. The junk lot is the one that can be bought.
-    const sell = sellRows(g, 'lot', l.tier !== 0), mine = i === site(g.sim) ? stepRow(g) : [], frozen = lotFrozenDays(g.sim, l.tier), x = of(g.sim);
+    const sell = sellRows(g, 'lot', l.tier !== 0), frozen = lotFrozenDays(g.sim, l.tier), x = of(g.sim);
     const chatted = (x.chatDay?.[l.tier] ?? -1) === g.sim.state.day, tipped = (x.tipDay?.[l.tier] ?? -1) === g.sim.state.day, tipCost = LOTS.tipCost[l.tier];
     const activeJob = x.jobs?.[l.tier] ?? null, offered = activeJob ?? offerLotJob(g.sim, l.tier), have = offered ? (g.sim.state.bag[offered.item] ?? 0) : 0;
     const jobRow: Row[] = offered
@@ -73,7 +72,6 @@ export const carlotsScreen: Screen = {
       { label: `Slip them ${money(tipCost)} for lunch`, note: tipped ? 'Looked after today' : 'Trust +1.5 · cash', off: tipped || frozen > 0 || g.sim.state.dirty < tipCost, run: () => tipLot(g.sim, l.tier) },
       ...jobRow,
       ...(sell.length ? [{ h: 'Sell them a car', tone: 'cash' } as Row, ...sell] : []),
-      ...(mine.length ? [{ h: 'Own it', tone: 'goal' } as Row, ...mine] : []),
     ] };
   },
 };
