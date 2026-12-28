@@ -17,6 +17,7 @@ import { spotOf, type FaultKind } from '../world/damage';
 import { surfaceAt } from './ground';
 import { steamSounds } from './steam';
 import { grade } from '../sim/tune';
+import { weatherNow } from '../sim/weather';
 
 /**
  * What there is to hear in the city at any moment. Everything that sounds is a point with a loudness. The loudest few
@@ -110,7 +111,8 @@ export class Ambience {
     // Gusts wander between nothing and a good blow, and it always blows harder up on a roof.
     this.gust = 0.45 + 0.3 * Math.sin(this.clock / 7.3) + 0.2 * Math.sin(this.clock / 3.1 + 1) + 0.12 * Math.sin(this.clock / 1.3);
     const green = b?.kind === 'park' ? 1 : outOfTown(city, ears.x) ? 1.5 : kind === 'suburb' ? 0.9 : kind === 'rowhouse' ? 0.7 : kind === 'downtown' || kind === 'industrial' ? 0.15 : 0.35;
-    return { city: 0.1 * (outOfTown(city, ears.x) ? 0.1 : ROAR[kind]) * bustle(hour) * (1 + Math.min(0.4, high * 0.02)), wind: (0.012 + Math.min(0.09, high * 0.004)) * (0.4 + this.gust), crickets: night > 0.35 ? 0.02 * green * Math.min(1, (night - 0.35) * 3) : 0 };
+    const wet = weatherNow(g.sim).rain;
+    return { rain: wet && 0.03 + 0.11 * wet, city: 0.1 * (outOfTown(city, ears.x) ? 0.1 : ROAR[kind]) * bustle(hour) * (1 + Math.min(0.4, high * 0.02)), wind: (0.012 + Math.min(0.09, high * 0.004) + 0.03 * wet) * (0.4 + this.gust), crickets: night > 0.35 && !wet ? 0.02 * green * Math.min(1, (night - 0.35) * 3) : 0 };
   }
 
   /** What stands in the street: lamps, neon, vents, trees, the water and the works. */

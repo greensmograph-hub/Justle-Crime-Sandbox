@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Weather: most days are clear or overcast, some bring rain or a downpour with thunder, and some mornings are foggy. In rain, fewer people walk about, corners sell a little less and wet roads are slicker. In rain and fog, police and passers-by can't make you out as far. The clock shows the sky, and each morning a message says what the day will bring.
 - Sergeants who share a station house are spread through it: front desk, squad room, captain's office and interrogation room. The menu says where to look.
 - The water moves. The river, the harbor and the county's river and lake drift and swell, shade from shallow to deep, wash foam against banks and piles, take the color of the sky and throw back lamps at night. The harbor runs rougher than the river.
 - Walking into a firm's office with no business there now gets noticed: somebody asks what you are doing, and everybody there trusts you a little less (once a day each). Nobody calls the police. Friends, pest jobs, viewings and somebody you are doing a job for are unaffected.

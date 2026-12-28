@@ -1,3 +1,5 @@
+import { WeatherLook } from './render/weather';
+import { CLEAR, forecast, weatherNow } from './sim/weather';
 import { openCall } from './ui/scores';
 import { CarLotView } from './render/carlots';
 import { offerAt, open } from './sim/carlots';
@@ -162,7 +164,7 @@ class Session {
   readonly game: Game; readonly ambience: Ambience; readonly map: CityMap; readonly screens: Screens; readonly panel: Panel;
   private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private tossed: Body = { ...this.self }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
   private chatter = new ChatterView($('chatter'));
-  private trades = new TradesView(material); private crates = new CrateView(material); private dollies = new DollyView(material); private storage = new StorageView(material); private bicycles = new BicycleView(material); private corners = new CornerView(material); private exporter = new ExporterView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private art = new ArtView(material); private stash = new StashView(material); private markers = new MarkerView(); private sitdown = new SitdownView(material); private meeting = new MeetingView(material); private board = new BoardView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private creatures = new CreatureView(material); private cab = new CabView(material); private dust = new DustView(); private dirt = new DirtView(); private wipes = new CleanView(); private banks = new BankView(material); private juice = new JuiceView(); private damage = new DamageView(); private reno = new RenoView(material); private carLots = new CarLotView(material, carModels); private tracers = new TracerView(() => [this.city, this.interiors.group]); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
+  private trades = new TradesView(material); private crates = new CrateView(material); private dollies = new DollyView(material); private storage = new StorageView(material); private bicycles = new BicycleView(material); private corners = new CornerView(material); private exporter = new ExporterView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private art = new ArtView(material); private stash = new StashView(material); private markers = new MarkerView(); private sitdown = new SitdownView(material); private meeting = new MeetingView(material); private board = new BoardView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private creatures = new CreatureView(material); private cab = new CabView(material); private weather = new WeatherLook(); private dust = new DustView(); private dirt = new DirtView(); private wipes = new CleanView(); private banks = new BankView(material); private juice = new JuiceView(); private damage = new DamageView(); private reno = new RenoView(material); private carLots = new CarLotView(material, carModels); private tracers = new TracerView(() => [this.city, this.interiors.group]); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
   private blocks!: BlockSceneView; private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private doors: Doors; private bodies: Body[] = []; private hud: Hud; private hudAt = 0; private faded = 0; private saveAt = 30; private city: THREE.Group; private adverts: AdvertView; readonly shadows: SunShadows; private fumes: FumesView; private wilds: WildView;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => { leaveBay(this.game); grab(); }, ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
@@ -195,7 +197,7 @@ class Session {
     this.ghostRoom = new RoomView(this.ghostMat);
     this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows; waterUniforms.uSimple.value = options.simpleWater ? 1 : 0;
     camera.clear(); camera.add(this.hands.group);
-    this.scene.add(this.city, this.adverts.mesh, this.interiors.group, doors.group, this.people.group, this.trades.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.dollies.group, this.storage.group, this.bicycles.group, this.campaign.mesh, this.corners.mesh, this.blocks.group, this.exporter.mesh, this.envelopes.group, this.art.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.meeting.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.juice.group, this.damage.mesh, this.reno.mesh, this.dirt.mesh, this.wipes.group, this.tracers.group, this.fumes.mesh, this.carLots.group, this.wilds.mesh, this.cab.mesh, this.dust.points, camera);
+    this.scene.add(this.city, this.adverts.mesh, this.interiors.group, doors.group, this.people.group, this.trades.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.dollies.group, this.storage.group, this.bicycles.group, this.campaign.mesh, this.corners.mesh, this.blocks.group, this.exporter.mesh, this.envelopes.group, this.art.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.meeting.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.juice.group, this.damage.mesh, this.reno.mesh, this.dirt.mesh, this.wipes.group, this.tracers.group, this.fumes.mesh, this.carLots.group, this.wilds.mesh, this.cab.mesh, this.dust.points, this.weather.mesh, camera);
   }
   /** A race in its own window, drawn before the city in the same frame. Made the first time there is one. */
   private strip: StripView | null = null;
@@ -249,10 +251,13 @@ class Session {
   private look = new THREE.Vector3();
   /** A beep from the pager when hackers get in, and a chirp when a render is paid. */
   private heard: { hack: number; renders: number } | null = null;
+  /** The last day whose weather was told. */ private toldSky = 0;
   private notify() {
     const s = this.game.sim.state, now = { hack: s.x.hacking.log[0]?.at ?? 0, renders: s.stats.renders ?? 0 };
     if (this.heard && now.hack > this.heard.hack) audio.play('alert'); else if (this.heard && now.renders > this.heard.renders) audio.play('mail');
     this.heard = now;
+    // The radio's word on the day, as it starts.
+    if (s.day !== this.toldSky && s.hour >= 6) { if (this.toldSky) toast(`Weather today: ${forecast(s.seed, s.day)}`, undefined, this.game.sim); this.toldSky = s.day; }
   }
   draw(dt: number, menu: number | null) {
     const g = this.game, p = g.player, s = g.sim.state, d = g.drone; this.drawRace(dt); this.drawBreaker(dt); this.drawSlip(dt);
@@ -266,6 +271,7 @@ class Session {
     else if (g.riding) rideCamera(g, camera, dt);
     else walkCamera(g, camera);
     camera.updateMatrixWorld();
+    if (this.weather.update(menu === null ? weatherNow(g.sim) : CLEAR, uniforms.uFogFar.value, camera.position, dt)) audio.play('thunder');
     // Blocks past the fog are skipped before three.js looks at them.
     const far = uniforms.uFogFar.value * 1.05, eye = camera.position;
     const away = outOfTown(g.city, eye.x); if (away) this.shadows.grow(visitCounty(this.city));

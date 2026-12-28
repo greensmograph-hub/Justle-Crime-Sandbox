@@ -22,6 +22,7 @@ export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop'
   /** What lives in the city besides people, and a ball on asphalt. */
   /** Racing: rubber letting go, a gear going in, the boost, and people watching. */
   | 'screech' | 'shift' | 'whoosh' | 'cheer'
+  /** A storm overhead. */ | 'thunder'
   | 'coo' | 'caw' | 'gull' | 'chirp' | 'flap' | 'bark' | 'meow' | 'squeak' | 'bounce';
 export type Surface = 'concrete' | 'asphalt' | 'grass' | 'dirt' | 'wood' | 'tile' | 'carpet' | 'metal';
 export interface AudioState {
@@ -42,7 +43,7 @@ export interface AudioState {
   /** Everything near enough to hear that keeps sounding, each with its place. */
   sources?: Source[];
   /** How loud each sound that is all round is, out in the open. */
-  air?: Partial<Record<'city' | 'wind' | 'crickets', number>>;
+  air?: Partial<Record<'city' | 'wind' | 'crickets' | 'rain', number>>;
   /** How much of the open air reaches the player. */
   outside?: Outside;
   /** How the place they stand in rings. */
@@ -256,6 +257,8 @@ const FX: Record<Exclude<Sfx, 'step'>, Recipe> = {
   } },
   // One pawl dropping into the next tooth.
   freewheel: { level: 0.05, variants: 4, bend: 0.06, wave: () => { const f = band(4600, 4); return close(normal(make(0.035, t => f(rnd()) * decay(t, 0.0035) + 0.25 * bell(t, 3900, 0.006)))); } },
+  // A crack a long way up, and the rumble that rolls after it.
+  thunder: { level: 0.55, variants: 2, bend: 0.1, gap: 3, wave: () => { const a = low(170), b = low(90), c = low(1400); return close(normal(make(4, t => { const n = rnd(); return (b(a(n)) * 6 * (1 + 0.6 * Math.sin(TAU * 2.3 * t) * Math.sin(TAU * 0.7 * t)) * Math.min(1, t * 12) + c(n) * 0.5 * decay(t, 0.12)) * decay(t, 1.3) * Math.min(1, (4 - t) * 2); }))); } },
   // A thumb lever bell, struck twice.
   bikebell: { level: 0.22, variants: 2, bend: 0.01, gap: 0.2, wave: () => close(normal(make(1.1, t => (bell(t, 2350, 0.28) + 0.8 * bell(t - 0.11, 2350, 0.34)) * Math.min(1, (1.1 - t) * 4)))) },
   cards: { level: 0.08, variants: 4, bend: 0.12, wave: () => { const f = band(1300, 1.4); return close(normal(make(0.045, t => f(rnd()) * decay(t, 0.009)))); } },
@@ -481,6 +484,8 @@ const BEDS = {
   // ---- The street ----
   /** Wind between buildings. Its strength comes from the game, gust by gust. */
   wind: () => { const f = low(t => 260 + 130 * Math.sin(TAU * t / 5) + 60 * Math.sin(TAU * t / 2 + 2)), g = band(520, 2.2), h = low(60); return half(loop(10, t => { const n = rnd(), x = f(n, t); return (x - h(x)) * 2 + g(n) * 0.16 * (1 + Math.sin(TAU * t / 3.33)); }, 0.8)); },
+  /** Rain on the street: a steady wash, with single drops picked out of it. */
+  rain: () => { const h = low(900), f = low(6200), d = band(2600, 3); return half(loop(8, () => { const n = rnd(), x = f(n); return (x - h(x)) * 1.2 + d(Math.abs(rnd()) > 0.995 ? rnd() * 9 : 0) * 0.6; }, 0.75)); },
   /** Leaves: thousands of small dry taps. */
   leaves: () => { const h = low(1500), f = low(5200), s = low(2); return loop(6, () => { const n = rnd(), x = f(n); return (x - h(x)) * (0.35 + 9 * Math.abs(s(rnd()))) * (Math.abs(rnd()) > 0.7 ? 1.5 : 0.6); }, 0.7); },
   /** Steam forced out through a grate. */
@@ -801,7 +806,7 @@ const KEEP_MB = 10, KEEP_FOR = 30;
 const CARRY: Partial<Record<Sfx, number>> = { shot: 12, whistle: 9, siren: 20, horn: 9, crash: 9, ram: 6, bell: 16, glass: 5, crackle: 3, hammer: 3.2, saw: 2.4, drop: 2.5, hurt: 3, step: 1.6, drip: 1.5, rattle: 1.8, bikebell: 5, bark: 5, caw: 6, gull: 7, coo: 2, chirp: 2.6 }, REACH = 14;
 export const carry = (n: Sfx) => { const ref = CARRY[n] ?? 2.2; return { ref, reach: Math.min(260, ref * REACH) }; };
 /** Signals from the game itself. They come from nowhere, so no room rings with them. */
-const PLAIN = new Set<Sfx>(['deny', 'done', 'alert', 'mail', 'boot', 'click']);
+const PLAIN = new Set<Sfx>(['thunder', 'deny', 'done', 'alert', 'mail', 'boot', 'click']);
 /** Rings are kept for these lengths, in seconds, and a place gets the nearest. */
 const RINGS = [0.25, 0.4, 0.65, 1, 1.5, 2.3, 3.6];
 export const ringFor = (s: Space) => RINGS.reduce((a, b) => (Math.abs(Math.log(b / s.rt)) < Math.abs(Math.log(a / s.rt)) ? b : a));
@@ -1056,9 +1061,9 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
       // The open air, as much of it as gets in here. The city comes from both sides at once, so it sounds wide.
       const near = outside.gain;
       aim(street.frequency, Math.min(outside.hz, 9000), 0.12); aim(streetPan.pan, outside.pan, 0.12);
-      for (const k of ['city', 'wind', 'crickets'] as const) {
+      for (const k of ['city', 'wind', 'crickets', 'rain'] as const) {
         const level = air[k] ?? 0, n = level * near > 0.0004 ? level * near : 0;
-        if (k === 'city' || k === 'wind') { hold(k, n * 0.75, street, 1, 0.4, k + 'l', -0.75); hold(k, n * 0.75, street, 0.97, 0.4, k + 'r', 0.75); } else hold(k, n, street, 1, 0.8);
+        if (k !== 'crickets') { hold(k, n * 0.75, street, 1, 0.4, k + 'l', -0.75); hold(k, n * 0.75, street, 0.97, 0.4, k + 'r', 0.75); } else hold(k, n, street, 1, 0.8);
       }
 
       // Night lifting means dawn, which lingers for about half a minute.

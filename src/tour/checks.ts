@@ -1,3 +1,4 @@
+import { dayPlan } from '../sim/weather';
 import { station } from '../game/registration';
 import { REG, contactAt, skillOf } from '../sim/registration';
 import { carLotsOf, frameOf } from '../world/carlots';
@@ -174,6 +175,10 @@ function outside(g: Game, l: Lot) { stand(g, front(l, 1.8)); face(g, front(l, -4
 function behindCounter(g: Game, l: Lot) {
   const q = tellerDrawers(l)[0], f = lotFrame(l), [x, z] = f.at(q.u, q.v + 0.8), [ax, az] = f.at(q.u, q.v);
   stand(g, { x, y: CURB, z }); face(g, { x: ax, z: az, y: CURB + 0.83 });
+}
+/** Outside the front door on the first day to come whose weather is wanted. */
+function skies(want: (d: ReturnType<typeof dayPlan>) => boolean, hour: (d: ReturnType<typeof dayPlan>) => number): Jump {
+  return { sim: s => { let day = Math.max(2, s.state.day); while (day < 2000 && !want(dayPlan(s.state.seed, day))) day++; s.state.day = day; s.state.hour = hour(dayPlan(s.state.seed, day)); cash(s, 500); }, place: g => outside(g, home(g.sim)) };
 }
 /** Moves the clock on to when a shop is open, so there is somebody behind the counter. */
 const openUp = (sim: Sim, b: Biz) => { if (!openAt(sim.kind(b), sim.state.hour)) sim.state.hour = HOURS[sim.kind(b)][0] + 1; };
@@ -1037,6 +1042,10 @@ export const CHECKS: Check[] = [
       go: { sim: s => { s.state.hour = 13; cash(s, 1500); s.state.bag.weed = 25; s.state.weapons = { bat: false, pistol: true, ammo: 24 }; }, place: g => { const a = g.city.country!.airport!, c = park(g, home(g.sim), 'sedan')!; c.x = a.freight.x0 + 10; c.z = a.freight.z0 + 10; c.stolen = c.open = true; g.lastCar = c; const q = { x: a.freight.x0 - 4, y: 0, z: a.freight.z0 + 10 }; stand(g, q); g.traffic.resettle(); face(g, { x: c.x, z: c.z }); } } },
     { id: 'county-taxi', title: 'A taxi out of town and back', todo: 'You are in the back of a taxi in town. Pick a place out in the county on the map, check the fare and press Go. At the other end, pay, open the phone (Tab), Map, call a taxi and ride back to town. Try it once with Skip ahead (X). If you have a motorcycle, ride it across too.', expect: 'The fare includes the bridge toll or tunnel charge. The taxi drives out of town, the screen fades, and it comes out in the county and drives on to the door. The clock moves on. A taxi called from the county takes a little longer to come. The ride home works the same way. A motorcycle takes 20 minutes across, like a car.',
       go: { sim: s => { s.state.hour = 14; cash(s, 600); bare(s); }, place: g => { pavement(g, home(g.sim)); getIn(g, bringCab(g, true)); } } },
+  ]),
+  ...group('New: Weather', [
+    { id: 'rain', title: 'A downpour', todo: 'Walk out to the street, look and listen, step into a doorway, then drive a car round a corner.', expect: 'The sky is heavy, rain falls outside but never indoors, thunder rolls now and then, fewer people are out and the car slides more.', go: skies(d => (d.rain?.peak ?? 0) > 0.8, d => d.rain!.from + 1) },
+    { id: 'fog', title: 'Morning fog', todo: 'Walk out to the street and look as far down it as you can.', expect: 'Far buildings are lost in fog. The clock line says Fog.', go: skies(d => !!d.fog, d => d.fog!.from + 1.5) },
   ]),
   ...group('Getting around', [
     { id: 'crew-grown', title: 'A crew on its way up', todo: 'You back this crew, and they are one night from being a small gang. Look at them, talk to the leader and try everything under "Help them along". Open Rivals (Tab) and look at their card and what they buy. Then sleep one night and come back to this corner.', expect: 'Whoever joined them later dresses alike, and each other corner has a seller and customers. The card shows loyalty, how far they have come, and what they pay. After the night a message says they are a small gang, there are more of them, and the first time you walk up they whistle and wave you over.',
