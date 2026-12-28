@@ -10,7 +10,7 @@ const one = (motive: Motive) => { const d = sleuths(sim)[0]; d.motive = motive; 
 const at = (day: number) => { sim.state.day = day; detective.day(sim); };
 const later = () => { const d = sleuths(sim)[0]; d.move!.until = sim.now(); detective.hour(sim); };
 /** One who has been met, warned, and is now watching. */
-const watched = (motive: Motive) => { const d = one(motive); d.met = true; d.stage = 1; d.lean = 90; sim.state.heat.fill(60); at(5); expect(d.move?.kind).toBe('watch'); return d; };
+const watched = (motive: Motive) => { const d = one(motive); d.met = true; d.stage = 1; d.lean = 90; sim.state.heat.fill(60); at(CASE.from); expect(d.move?.kind).toBe('watch'); return d; };
 
 describe('the city detective', () => {
   it('is one by default, with up to three of different motives on request', () => {
@@ -32,7 +32,7 @@ describe('the city detective', () => {
   it('on the take names a price that rises with each refusal', () => {
     const d = watched('take'); later(); expect(d.move?.kind).toBe('price'); const first = d.move!.price;
     expect(refuse(sim, d.id).ok).toBe(true); expect(priceOf(sim, d)).toBeGreaterThan(first);
-    sim.state.heat.fill(60); d.lean = 90; at(6); later(); expect(payOff(sim, d.id).ok).toBe(true); expect(d.lean).toBe(0);
+    sim.state.heat.fill(60); d.lean = 90; at(CASE.from + 1); later(); expect(payOff(sim, d.id).ok).toBe(true); expect(d.lean).toBe(0);
   });
   it('on a crusade searches the place', () => {
     const d = watched('crusader'), lot = d.move!.lot, b = sim.bizAt(lot)!; b.store.weed = 30; later();
@@ -53,7 +53,11 @@ describe('the city detective', () => {
   });
   it('can be brought down without a shot when crooked and there is proof', () => {
     const d = one('take'); d.met = true; expect(expose(sim, d.id).ok).toBe(false);
-    for (const p of sim.state.people.filter(q => q.job === 'owner').slice(0, CASE.proof)) askAbout(sim, d.id, p);
+    const locals = sim.state.people.filter(q => q.job === 'owner' && sim.district(q.lot) === d.district).slice(0, 2);
+    for (const p of locals) { p.rel = 40; officerOf(sim, d.district).knows.push(p.id); askAbout(sim, d.id, p); }
+    // Rumors alone are not enough; needs at least 1 piece of hard proof (e.g. payoff or broker dossier).
+    expect(expose(sim, d.id).ok).toBe(false);
+    d.proof.push('broker');
     expect(expose(sim, d.id).ok).toBe(true); expect(sleuths(sim)).toHaveLength(0); expect(Math.max(...sim.state.heat)).toBe(0);
   });
   it('brings the city down on the player when cut down, and is replaced after two weeks', () => {

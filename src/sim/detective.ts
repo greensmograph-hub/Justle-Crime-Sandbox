@@ -25,11 +25,11 @@ export const MOTIVES: Record<Motive, { label: string; note: string; rumor: strin
 };
 export const MOTIVE_KEYS = Object.keys(MOTIVES) as Motive[];
 export const CASE = {
-  /** The most there can be at once. Days before a replacement, and the day the first one calls. */ most: 3, replace: 14, hello: 2,
+  /** The most there can be at once. Days before a replacement, and the day the first one calls. */ most: 3, replace: 14, hello: 7,
   /** Heat and quiet hours it takes to count as clean. */ heat: 20, quiet: 72,
   /** How much a crime adds to their interest, what high heat adds each day, and what a quiet day takes off. */ crime: 0.5, hot: 40, daily: 6, cool: 6,
   /** Interest at which they warn, press, and drop it again. */ warn: 35, press: 60, ease: 20,
-  /** The first day they press, hours they watch, hours a price or an offer stands, and hours a visit lasts. */ from: 3, watch: 48, answer: 24, visit: 48,
+  /** The first day they press, hours they watch, hours a price or an offer stands, and hours a visit lasts. */ from: 9, watch: 48, answer: 24, visit: 48,
   /** A price: a base, more for each place, and more for each refusal. */ price: 400, place: 80, rise: 0.5,
   /** A job from one who runs their own crew: what it pays, and the chance it is a setup. */ job: 600, setup: 0.45,
   /** Share of loose cash and the items a search takes, hours the place stays shut, and hours a theft can still be traced. */ seized: 0.5, haul: 10, shut: 48, trail: 72,
@@ -280,8 +280,8 @@ export const detective = {
     const hot = s.heat.some(h => h >= CASE.hot), quiet = clean(sim);
     sleuths(sim).forEach((d, i) => {
       d.lean = clamp(d.lean + (hot ? CASE.daily * EYE[d.motive] : quiet ? -CASE.cool * 2 : -CASE.cool), 0, 100);
-      // The first call, spread over a few days so they do not all turn up together.
-      if (!d.met && !d.visit && !d.move && s.day >= CASE.hello + i * 2) call(sim, d, 'hello', doorstep(sim, d));
+      // The first call, spread over several days so they do not turn up on day one or all together.
+      if (!d.met && !d.visit && !d.move && s.day >= CASE.hello + i * 4) call(sim, d, 'hello', doorstep(sim, d));
       if (d.move) return;
       if (d.stage && d.lean < CASE.ease) { d.stage = 0; if (d.met) sim.say(`${nameOfSleuth(d)} seems to have lost interest`, 'good'); }
       else if (!d.stage && d.lean >= CASE.warn) { d.stage = 1; call(sim, d, 'warn', doorstep(sim, d)); }
