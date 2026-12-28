@@ -70,6 +70,7 @@ import { trackerPlay } from './tracker';
 import { carworkPlay } from './carwork';
 import { cartroublePlay } from './cartrouble';
 import { breakingPlay, type Hittable } from './breaking';
+import { atmPlay } from './atm';
 import { taxiPlay } from './taxi';
 import { flashPlay } from './flash';
 import { tunnelPlay } from './tunnel';
@@ -116,7 +117,7 @@ export const PLAYS: Play[] = [needsPlay, flashPlay, heistPlay, scoresPlay, fedsP
   upgradesPlay,
   storyPlay,
   politicsPlay,
-  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, blockScenePlay, risePlay, warPlay, krollPlay, racesPlay, carstorePlay, carlotsPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, landlordPlay, damageFxPlay, talentPlay, lifePlay, animalPlay, dirtPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, tunnelPlay, countyPlay, airportPlay, leavingPlay, taxiPlay, breakingPlay, exporterPlay, trackerPlay, carworkPlay, cartroublePlay, storagePlay, collectPlay, registrationPlay];
+  securityPlay, cashPlay, schedulePlay, postsPlay, cornersPlay, blockScenePlay, risePlay, warPlay, krollPlay, racesPlay, carstorePlay, carlotsPlay, guardsPlay, muggerPlay, rescuePlay, discoverPlay, chatterPlay, hangoutsPlay, leasePlay, landlordPlay, damageFxPlay, talentPlay, lifePlay, animalPlay, dirtPlay, pestsPlay, artPlay, fobPlay, renoPlay, dollyPlay, bicyclesPlay, gearPlay, visitsPlay, hotcarPlay, tunnelPlay, countyPlay, airportPlay, leavingPlay, taxiPlay, breakingPlay, atmPlay, exporterPlay, trackerPlay, carworkPlay, cartroublePlay, storagePlay, collectPlay, registrationPlay];
 
 /** Everything to mark in the world: what each feature lists, the general tasks, and the player's own mark. */
 export function markers(g: Game): Marker[] {

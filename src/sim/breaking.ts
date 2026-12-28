@@ -1,3 +1,4 @@
+import { atmSite } from './atm';
 import type { Feature } from './features';
 import { shopSite } from './shopfit';
 import type { Sim } from './sim';
@@ -17,6 +18,7 @@ export interface Blow {
   i: number; piece: Piece; /** The first blow at this site today. */ first: boolean; /** This one finished the piece off. */ destroyed: boolean; /** Nothing left standing. */ all: boolean;
 }
 export interface Site {
+  /** How many times BREAKING.tough a piece here takes. 1 when left out. */ hard?: number;
   /** What is there to break, or null when there is nothing: gone, shut down, or out of bounds. Damage is forgotten then. */
   pieces(sim: Sim, id: number): readonly Piece[] | null;
   /** The owner buys a new one out of their own money. False if they can't yet. */
@@ -28,7 +30,7 @@ export interface Site {
 }
 /** Every kind of thing with something to break. A new one is one more line here. */
 // A getter, because a site may use this file too, and whichever of the two loads first must not find the other empty.
-export const SITES = { get shop(): Site { return shopSite; } } satisfies Record<string, Site>;
+export const SITES = { get shop(): Site { return shopSite; }, get atm(): Site { return atmSite; } } satisfies Record<string, Site>;
 export type SiteKind = keyof typeof SITES;
 
 export const BREAKING = {
@@ -51,7 +53,7 @@ export const marked = (sim: Sim, site: SiteKind, id: number) => !!of(sim)?.sites
 export function damage(sim: Sim, site: SiteKind, id: number, i: number, amount: number, by: Cause): Blow | null {
   const pieces = SITES[site].pieces(sim, id), piece = pieces?.[i]; if (!pieces || !piece || damageOf(sim, site, id, i) >= 1) return null;
   const x = of(sim)!, key = keyOf(site, id), day = sim.state.day, was = x.sites[key], first = !was || was.day < day, rec = (x.sites[key] ??= { hurt: pieces.map(() => 0), day });
-  const d = rec.hurt[i] + amount / BREAKING.tough; rec.hurt[i] = d > 0.999 ? 1 : d; rec.day = day; rec.paid = false;
+  const d = rec.hurt[i] + amount / (BREAKING.tough * (SITES[site].hard ?? 1)); rec.hurt[i] = d > 0.999 ? 1 : d; rec.day = day; rec.paid = false;
   const blow: Blow = { i, piece, first, destroyed: rec.hurt[i] >= 1, all: rec.hurt.every(q => q >= 1) };
   SITES[site].struck?.(sim, id, blow, by); return blow;
 }

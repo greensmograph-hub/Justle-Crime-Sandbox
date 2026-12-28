@@ -32,6 +32,7 @@ import { moveShops, pickMoves } from './bodyshops';
 import { regrow } from './growth';
 import { placeTerminal } from '../world/airport';
 import { placeCarLots } from '../world/carlots';
+import { placeAtms } from '../world/atms';
 import { POLICING, placePrecinct, placeStations, policed } from '../world/precinct';
 import { floorFree, roomsOf, mainRoom, placeY, unitOf } from '../world/interior';
 import { makeNamer } from '../world/names';
@@ -195,7 +196,7 @@ export class Sim {
       this.options.ring = this.options.banks = this.options.variety = this.options.fenced = this.options.branded = true; this.options.country = chosen.country ?? true; this.options.airport = chosen.airport ?? true; this.options.storage = true;
       this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true, true, this.options.country, this.options.airport); nameShops(this.city); placePrecinct(this.city); placeStations(this.city); placeCarLots(this.city); placeTerminal(this.city);
       const moved = pickMoves(this.city); moveShops(this.city, moved); placeStorage(this.city);
-      const spots = pickNightspots(this.city); placeNightspots(this.city, spots);
+      const spots = pickNightspots(this.city); placeNightspots(this.city, spots); placeAtms(this.city);
       this.rng = new Rng(seedOrState ^ 0x9e3779b9);
       this.state = this.populate(seedOrState); this.state.station = { after: 0, small: 0, terminal: 0 }; this.state.lotsCleared = true; this.state.x.story = { ...story.fresh(), ...start }; this.state.x.layout = { ...layout.fresh(), moved, spots };
     } else {
@@ -204,7 +205,7 @@ export class Sim {
       const moved = seedOrState.x?.layout?.moved ?? pickMoves(this.city, seedOrState); moveShops(this.city, moved);
       if (this.options.storage) placeStorage(this.city);
       placeNightspots(this.city, seedOrState.x?.layout?.spots ?? []);
-      settleOld(this.city, seedOrState); seedOrState.x.layout!.moved = moved; regrow(this.city, seedOrState);
+      settleOld(this.city, seedOrState); seedOrState.x.layout!.moved = moved; regrow(this.city, seedOrState); placeAtms(this.city);
       this.rng = new Rng(seedOrState.rng);
       this.rng.state = seedOrState.rng;
     }

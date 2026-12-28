@@ -75,6 +75,19 @@ export function streetProp(m: MeshBuilder, p: Prop, walls: Colliders, smart: boo
     case 'crate': { const h = 0.6 * s, w = a.tex('crate'), q = rnd() * 0.3; a.at(0, 0, 0, 0).block(-h, 0.08, -h, h, h * 2, h, w, w, 0.03); for (const u of [-h + 0.08, h - 0.2]) a.box(u, 0, -h, u + 0.12, 0.08, h, a.tex('wood', 0xb09070, 1)); if (rnd() < 0.5) M.carton(a.at(-0.2, h * 2, -0.2, q), 0, 0, 0, 0.45, 0.32, 0.4); wall(h, h, 1.2 * s); break; }
     case 'bench': M.bench(corner(1.8, 0.62), 1.8, a.tex('grain', 0xa87848, 1.2), true); break;
     case 'hydrant': { const c = a.flat(0xb8402c), t = a.flat(0xd8d4c8); a.lathe(0, 0, [[0.17, 0], [0.17, 0.05], [0.11, 0.07], [0.105, 0.5], [0.15, 0.52], [0.15, 0.56], [0.12, 0.6], [0.08, 0.7], [0.035, 0.72], [0.035, 0.76], [0, 0.76]], [c, c, c, c, c, t, t, c, c, c], 9); for (const [u, v, r] of [[-1, 0, 0.05], [1, 0, 0.05], [0, 1, 0.07]]) { a.tube(u * 0.08, 0.4, v * 0.08, u * 0.17, 0.4, v * 0.17, r, c, r, 7); a.tube(u * 0.16, 0.4, v * 0.16, u * 0.2, 0.4, v * 0.2, r * 1.2, t, r, 7, true); } break; }
+    case 'atm': { // a steel cabinet let into a shop front, with a lit screen under a sign
+      const q = a.at(0, 0, -0.19), steel = q.tex('steel', 0x9aa2aa, 1), trim = q.tex('steel', 0x2f4c78, 1);
+      q.block(-0.34, 0, 0, 0.34, 1.72, 0.3, steel, undefined, 0.02); q.block(-0.38, 1.72, 0, 0.38, 2.02, 0.38, trim, undefined, 0.025);
+      q.face(-0.3, 1.78, 0.3, 1.96, 0.382, q.flat(0xf0ead0, 0.95));
+      // ATM, in strokes.
+      { const ink = q.flat(0x2f4c78, 0.8), bar = (u0: number, v0: number, u1: number, v1: number) => q.face(u0, v0, u1, v1, 0.384, ink), slope = (u0: number, v0: number, u1: number, v1: number) => q.quad([u0, v0, 0.384], [u0 + 0.028, v0, 0.384], [u1 + 0.028, v1, 0.384], [u1, v1, 0.384], ink);
+        bar(-0.23, 1.81, -0.202, 1.93); bar(-0.148, 1.81, -0.12, 1.93); bar(-0.202, 1.905, -0.148, 1.93); bar(-0.202, 1.855, -0.148, 1.878);
+        bar(-0.075, 1.905, 0.055, 1.93); bar(-0.024, 1.81, 0.004, 1.905);
+        bar(0.1, 1.81, 0.128, 1.93); bar(0.202, 1.81, 0.23, 1.93); slope(0.151, 1.858, 0.118, 1.93); slope(0.151, 1.858, 0.184, 1.93); }
+      q.face(-0.24, 1.14, 0.24, 1.54, 0.304, dark); q.face(-0.19, 1.19, 0.19, 1.49, 0.308, q.flat(0x6ee0a8, 1)); for (let i = 0; i < 3; i++) q.face(-0.14, 1.24 + i * 0.08, 0.06 + i * 0.03, 1.27 + i * 0.08, 0.312, q.flat(0x123828, 1));
+      q.block(-0.26, 0.92, 0.3, 0.26, 1.02, 0.42, steel, undefined, 0.015); q.face(-0.14, 1.025, 0.04, 1.1, 0.33, q.tex('keys', 0xd8d8d8)); q.face(0.1, 1.04, 0.22, 1.07, 0.304, dark); q.face(-0.18, 0.74, 0.18, 0.79, 0.304, dark); q.face(-0.24, 0.2, 0.24, 0.6, 0.304, chrome);
+      wall(0.34, 0.2, 2.02); break;
+    }
     case 'payphone': {
       const c = pickBy([0x2f4c78, 0x3a3d42, 0x7a2c2c], p.tint), shell = a.tex('steel', c, 1), q = a.at(-0.42, 0, -0.32); a.block(-0.28, 0, -0.25, 0.28, 0.03, 0.2, dark); a.tube(0, 0, -0.18, 0, 0.78, -0.18, 0.06, a.flat(0x55585c), 0.06, 8);
       q.block(0, 0.75, 0, 0.84, 1.95, 0.1, shell, undefined, 0.02); for (const u of [0, 0.79]) q.quad([u + 0.05, 0.75, 0.1], [u + 0.05, 0.9, 0.55], [u + 0.05, 1.95, 0.55], [u + 0.05, 1.95, 0.1], shell); for (const u of [0, 0.79]) { q.quad([u, 0.9, 0.55], [u, 0.75, 0.1], [u, 1.95, 0.1], [u, 1.95, 0.55], shell); q.quad([u, 0.9, 0.55], [u + 0.05, 0.9, 0.55], [u + 0.05, 1.95, 0.55], [u, 1.95, 0.55], chrome); }
