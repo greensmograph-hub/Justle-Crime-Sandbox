@@ -1,7 +1,7 @@
 import { Rng } from '../core/rng';
 import { BAY_H, CURB, FLOOR, GROUND_FLOOR, PASSAGE, SHOP_SIDE, SIDE, TIP_SHOP, WALL, baysIn, besideId, besideShop, depthAt, entryU, fromCore, hasLobby, lotFrame, reachOf, shopSpan, within, highBay, isWorks, BAY_CEIL, houseOf, frontDoors, tallOf, isSnug, type Tall, lotHeight, lotOf, isWhole, isDockHall, own, openBarn, shopCentre, shedOf, shedOffice, shedUnits, shopDepth, shopFrom, shopLevel, skeleton, streetShop, tipRoom, type City, type Lot } from './city';
 import { TERMINAL } from './airport';
-import { fitReaders } from './fobs';
+import { backSecurity, entrySecurity, fitReaders } from './fobs';
 import { supperFloor } from './nightspots';
 import { BACK_KEY, BACK_W, backDoorsOf, staffRoom, stationBackDoor } from './backdoors';
 import { styleOf } from './facade';
@@ -580,13 +580,21 @@ function slanted(city: City, l: Lot): Plan {
 
 // ---------- locks and ways through ----------
 /** What a locked door keeps you out of. `id` is unique to the place, and `lotOf(id)` still gives the building. */
-export interface Lock { id: number; kind: 'unit' | 'stock' | 'vault' | 'shop' | 'fob'; place: number }
+export interface Lock { id: number; kind: 'unit' | 'stock' | 'vault' | 'shop' | 'fob' | 'entry' | 'entryFob'; place: number }
 /** The lock on a door, or null if it never has one. Shop doors have one, though it is only used when the business is gone. */
 export function lockOn(city: City, lot: number, o: Opening): Lock | null {
   // Opened by the building's fob and nothing else, see src/game/fob.ts.
   if (o.type === 'stair') return { id: 600000 + Math.floor(o.key / 100) % 100 * 1000 + lot, kind: 'fob', place: -1 };
   // The doors of a house go straight into a home, and lock like the door of any other.
   if (o.type === 'unit' || o.type === 'rollup' || ((o.type === 'street' || o.type === 'back') && o.place >= 0)) return { id: o.place, kind: 'unit', place: o.place };
+  if (o.type === 'street') {
+    const sec = entrySecurity(city, city.lots[lot]);
+    return sec ? { id: 700000 + lot, kind: sec === 'fob' ? 'entryFob' : 'entry', place: lot } : null;
+  }
+  if (o.type === 'back') {
+    const sec = backSecurity(city, city.lots[lot]);
+    return sec ? { id: 750000 + lot, kind: sec === 'fob' ? 'entryFob' : 'entry', place: lot } : null;
+  }
   if (o.type === 'shop') return { id: 200000 + lot, kind: 'shop', place: lot };
   if (o.type !== 'staff') return null;
   const level = planOf(city, lot).levels.find(l => l.openings.includes(o)), back = level && level.rooms.find(r => (r.kind === 'stock' || r.kind === 'vault') && hits(clearance(o, 0.3), r));

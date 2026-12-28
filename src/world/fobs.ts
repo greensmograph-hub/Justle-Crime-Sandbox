@@ -1,4 +1,4 @@
-import { WALL, own, shopLevel, type Lot } from './city';
+import { WALL, own, shopLevel, type City, type Lot } from './city';
 import { DOOR_H, type Level, type Plan } from './interior';
 
 /**
@@ -6,6 +6,27 @@ import { DOOR_H, type Level, type Plan } from './interior';
  * only opens from the floor side. The ground floor and the basement are open to anybody.
  */
 export const FOBS = { /** Floors it takes before a building that is not a skyscraper may have readers. */ tall: 9, /** How many of those do. */ share: 0.5, /** How many lock every floor. The others lock the top half. */ whole: 0.5 };
+
+const NICE_DISTRICTS = new Set(['downtown', 'suburb', 'oldtown']);
+
+/** Security on a residential/mixed building's street-side lobby door: key-fobbed in nicer districts, key-locked in some others. */
+export function entrySecurity(city: City, l: Lot): 'fob' | 'key' | null {
+  if (l.mark || l.civic || l.storage || l.nightspot || l.biz === 'bank' || l.biz === 'home' || shopLevel(l) > 0) return null;
+  const dk = city.districts[city.corners[l.corner].district]?.kind;
+  const nice = NICE_DISTRICTS.has(dk) || fobFrom(l) !== null;
+  if (nice) {
+    if (fobFrom(l) !== null || own(l, 73) < 0.65) return 'fob';
+    return own(l, 74) < 0.5 ? 'key' : null;
+  }
+  return own(l, 73) < 0.45 ? 'key' : null;
+}
+
+/** Security on a building's back door from the outside (always opens from inside). Most back doors are locked. */
+export function backSecurity(city: City, l: Lot): 'fob' | 'key' | null {
+  if (l.mark || l.civic || l.storage) return null;
+  if (entrySecurity(city, l) === 'fob' || fobFrom(l) !== null) return 'fob';
+  return own(l, 75) < 0.8 ? 'key' : null;
+}
 
 /** The lowest floor that needs a fob, or null for a building that has no readers. Level 1 is the second floor. */
 export function fobFrom(l: Lot): number | null {
