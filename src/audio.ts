@@ -874,6 +874,12 @@ function cut(s: Station) {
 
 /** For a display. Station n in AudioState.radio is entry n - 1. */
 export const RADIO_STATIONS: readonly string[] = STATIONS.map(s => s.name);
+/** Picks a random radio station loop deterministically per source (building/boombox/jukebox), rotating every 2 in-game hours. */
+export function pickRadio(seed: number, id: number, day: number, hour: number): Loop {
+  const x = Math.sin(seed * 0.001 + id * 127.1 + day * 31.7 + Math.floor(hour / 2) * 17.3) * 43758.5453;
+  const n = Math.floor((x - Math.floor(x)) * STATIONS.length);
+  return `radio${n}` as Loop;
+}
 
 // ---- Playback ----
 

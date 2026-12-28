@@ -13,6 +13,7 @@ import { standsOf } from './corners';
 import type { Play } from './features';
 import type { Game } from './game';
 import type { Box } from './physics';
+import { pickRadio } from '../audio';
 import type { Emitter } from './hums';
 import { moreSpots } from './life';
 import type { Car } from './traffic';
@@ -159,11 +160,11 @@ moreBeasts(g => new Map<number, Critters>([...(games.get(g)?.pieces.values() ?? 
 
 /** The music and fires of the looks near a point. */
 export function sceneSounds(g: Game, ear: { x: number; z: number }, into: Emitter[]) {
-  const hour = g.sim.state.hour;
+  const { hour, day, seed } = g.sim.state;
   for (const p of games.get(g)?.pieces.values() ?? []) {
     if (p.what !== 'item') continue; const { it } = p; if (Math.abs(it.x - ear.x) > 45 || Math.abs(it.z - ear.z) > 45) continue; const at = { id: `b${p.id}`, x: it.x, y: 1, z: it.z };
-    if (it.kind === 'boombox' && hour >= 10 && p.good !== 'chip') into.push({ ...at, loop: p.good === 'vapes' ? 'jam' : 'radio1', level: p.good === 'vapes' ? 0.34 : 0.26, ref: 2.8, reach: 45 });
-    else if (it.kind === 'show' && it.tint < 0.35 && (hour >= 18 || hour < 4)) into.push({ ...at, loop: 'radio2', level: 0.2, ref: 3, reach: 36 });
+    if (it.kind === 'boombox' && hour >= 10 && p.good !== 'chip') into.push({ ...at, loop: pickRadio(seed, p.id * 19 + 3, day, hour), level: p.good === 'vapes' ? 0.34 : 0.26, ref: 2.8, reach: 45 });
+    else if (it.kind === 'show' && it.tint < 0.35 && (hour >= 18 || hour < 4)) into.push({ ...at, loop: pickRadio(seed, p.id * 23 + 7, day, hour), level: 0.2, ref: 3, reach: 36 });
     else if (it.kind === 'barrel') into.push({ ...at, loop: 'boiler', level: 0.035, rate: 1.5, ref: 1.5, reach: 12 });
   }
 }

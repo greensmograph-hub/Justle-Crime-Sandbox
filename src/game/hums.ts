@@ -1,4 +1,4 @@
-import type { Loop } from '../audio';
+import { pickRadio, type Loop } from '../audio';
 import type { FurnKind } from '../sim/data';
 import type { Furn } from '../sim/sim';
 import { dark } from '../sim/lease';
@@ -28,9 +28,11 @@ export const guests = (g: Game, lot: number) => { const x = g.sim.state.x; retur
 
 /** The machines near a point, on this floor or the ones above and below. */
 export function machineHums(g: Game, ear: Point, out: Emitter[]) {
+  const { seed, day, hour } = g.sim.state;
   for (const f of g.sim.state.furn) {
     const v = VOICES[f.kind]; if (!v || (v.when === 'working' && !working(f)) || (v.when === 'guests' && !guests(g, f.lot)) || (v.when === 'power' && dark(g.sim, f.lot))) continue;
     const q = g.furnPoint(f), reach = v.reach ?? 16; if (Math.hypot(q.x - ear.x, q.z - ear.z) > reach || Math.abs(q.y + 1.4 - ear.y) > 4.5) continue;
-    out.push({ id: `f${f.id}`, loop: v.loop, x: q.x, y: q.y + 0.9, z: q.z, level: v.level, rate: v.rate, ref: 1.7, reach });
+    const loop = v.loop.startsWith('radio') ? pickRadio(seed, f.id * 17 + 5, day, hour) : v.loop;
+    out.push({ id: `f${f.id}`, loop, x: q.x, y: q.y + 0.9, z: q.z, level: v.level, rate: v.rate, ref: 1.7, reach });
   }
 }

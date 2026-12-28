@@ -1,5 +1,5 @@
 import { outOfTown } from '../world/country';
-import type { AudioState, Loop, Sfx, Source, Surface } from '../audio';
+import { pickRadio, type AudioState, type Loop, type Sfx, type Source, type Surface } from '../audio';
 import { CURB, ROAD_HALF, blockAt, lotFrame, shopCentre, shopDepth, streetShop, type BizKind, type DistrictKind, type Lot, type Strip } from '../world/city';
 import { openAt } from '../sim/burglary';
 import { DECK } from '../world/landings';
@@ -149,10 +149,15 @@ export class Ambience {
     this.cellars.set(l.id, p); return p;
   }
   private tones(id: string, list: Tone[], p: Point, hour: number, l: Lot) {
-    const b = l.biz ? this.g.sim.bizAt(l.id) : null, dead = !!b && this.g.sim.offline(b);
+    const b = l.biz ? this.g.sim.bizAt(l.id) : null, dead = !!b && this.g.sim.offline(b), s = this.g.sim.state;
     // The player's own places are stripped bare, and sound of what is put in them.
     if (b?.status === 'owned') return;
-    list.forEach((t, i) => { if (on(t.when, hour, l.biz ?? undefined) && !(dead && t.when === 'open')) this.still.push({ id: `${id}:${i}`, loop: t.loop, ...p, level: t.level, rate: t.rate, ref: 2.2, reach: t.reach ?? 16 }); });
+    list.forEach((t, i) => {
+      if (on(t.when, hour, l.biz ?? undefined) && !(dead && t.when === 'open')) {
+        const loop = t.loop.startsWith('radio') ? pickRadio(s.seed, l.id * 13 + i, s.day, hour) : t.loop;
+        this.still.push({ id: `${id}:${i}`, loop, ...p, level: t.level, rate: t.rate, ref: 2.2, reach: t.reach ?? 16 });
+      }
+    });
   }
   /** The rooms of buildings that are loaded, apart from shops and clubs, which are heard from the street as well. */
   private rooms() {
