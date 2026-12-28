@@ -11,7 +11,8 @@ import { scanFob } from './scan';
 import { planOf, unitOf } from '../world/interior';
 import { accountOf, chained, hoursLeft, inPlace } from '../sim/lease';
 import { ChainCut } from '../ui/chaincut';
-import { cuttersOut } from '../sim/arms';
+import { crowbarOut, cuttersOut, hasWeapon } from '../sim/arms';
+import { ring } from './breaking';
 import { customName } from '../sim/names';
 import { tenantOf } from '../world/tenants';
 import { dist2 } from '../core/rng';
@@ -124,6 +125,29 @@ export function cutChain(g: Game, door: Door) {
     a.cut = true; g.doors.set(door, true, g.player); g.sfx('latch'); g.hooks.toast(`The chain is off. You have ${hoursLeft(g.sim, a)} hours to get your things out`, 'good'); g.hooks.save();
   });
 }
+/** Whether a locked door can be forced open with a crowbar (never key-fobbed, vault, bank, chained, shuttered, or steel rollup doors). */
+export function canPry(g: Game, d: Door): boolean {
+  const k = d.lock;
+  if (!k || !isLocked(g, d)) return false;
+  if (k.kind === 'fob' || k.kind === 'entryFob' || k.kind === 'vault') return false;
+  if (d.o.type === 'rollup' || bankDoorOf(g, k.place)) return false;
+  if (k.kind === 'unit' && chained(g.sim, k.place)) return false;
+  if (k.kind === 'shop') { const b = g.sim.bizAt(k.place); if (b && shuttered(g.sim, b)) return false; }
+  return true;
+}
+/** Forces a locked door open with a crowbar: instant entry, but loud with a high risk of alerting nearby police and witnesses. */
+export function pryDoor(g: Game, d: Door) {
+  if (!canPry(g, d) || !hasWeapon(g.sim, 'crowbar') || g.mini) return;
+  const at = { x: d.x, z: d.z };
+  g.sfx('crash', 0.95, { ...at, y: d.y + 1 });
+  g.body.kick(0.05);
+  breakIn(g, d, false);
+  // Loud bang: any nearby officer hears it immediately, nearby civilians flee, and witnesses ring the police.
+  const heardCop = g.crowd.list.some(a => a.kind === 'cop' && a.mode !== 'down' && Math.abs(a.y - d.y) < 3.5 && dist2(a.x, a.z, d.x, d.z) < 24 ** 2);
+  if (heardCop) { g.hooks.toast('An officer heard you forcing the door!', 'bad'); g.setWanted(1); }
+  else g.commit(15, undefined, () => ring(g, at));
+  for (const a of g.crowd.list) if (a.kind === 'civ' && a.mode === 'walk' && Math.abs(a.y - d.y) < 2.5 && dist2(a.x, a.z, d.x, d.z) < 12 ** 2) { a.mode = 'flee'; a.hold = 6; }
+}
 /** `quiet` for somebody who has the key: nobody in the hall thinks twice. */
 function breakIn(g: Game, door: Door, quiet = false) {
   const k = door.lock!; if (bankDoor(g, door, true) || k.kind === 'vault' || k.kind === 'fob' || k.kind === 'entryFob') return;
@@ -181,6 +205,6 @@ export function doorTargets(g: Game, near: Near, out: Target[]) {
     // A home is knocked on first. Whatever else can be done with its door is the second thing.
     const call = locked ? knockLabel(g, d) : null;
     if (call) { out.push({ ...g.doors.point(d), door: true, label: call, act: () => knock(g, d), alt: hasKey(g.sim, k!.place) ? { label: 'Use the stolen key', act: () => breakIn(g, d, true) } : { label: flatAt(g.sim, k!.place) ? 'Try the lock' : 'Try the lock, rent or buy', act: () => { g.sfx('tick'); g.hooks.door(d); } } }); continue; }
-    out.push({ ...g.doors.point(d), door: true, label: locked && type === 'rollup' ? `Try ${unitName(g.sim, k!.place)} · ${picksLeft(g.sim)}` : locked && k!.kind === 'entry' ? `Try ${type === 'back' ? 'the back door' : 'the lobby door'} · ${picksLeft(g.sim)}` : locked && k!.kind === 'unit' && chained(g.sim, k!.place) ? `Chained. ${unitOf(g.city, k!.place)!.name}` : locked ? `${`Try ${k!.kind === 'unit' ? unitOf(g.city, k!.place)!.name : k!.kind === 'shop' ? (type === 'staff' ? 'the back door' : 'the front door') : k!.kind === 'vault' ? 'the vault door' : 'the stockroom door'}`} · ${picksLeft(g.sim)}` : d.open ? 'Close the door' : mine ? 'Open your door' : room ? ROOMS[room] : seat ? 'Council office' : { street: shopLevel(g.city.lots[d.lot]) ? `Go in. ${g.sim.lotName(d.lot)} is on the 2nd floor` : 'Go in', back: inside(d) ? 'Go out the back' : 'Go in the back way', roof: 'Go out on the roof', staff: 'Open the staff door' }[type as string] ?? 'Open the door', act: () => { if (locked) { g.sfx('tick'); g.hooks.door(d); } else { d.closer = false; g.doors.set(d, !d.open, p); if (d.open) g.sfx('latch'); } }, alt: locked && k!.kind === 'unit' && hasKey(g.sim, k!.place) ? { label: 'Use the stolen key', act: () => breakIn(g, d, true) } : undefined });
+    out.push({ ...g.doors.point(d), door: true, label: locked && type === 'rollup' ? `Try ${unitName(g.sim, k!.place)} · ${picksLeft(g.sim)}` : locked && k!.kind === 'entry' ? `Try ${type === 'back' ? 'the back door' : 'the lobby door'} · ${picksLeft(g.sim)}` : locked && k!.kind === 'unit' && chained(g.sim, k!.place) ? `Chained. ${unitOf(g.city, k!.place)!.name}` : locked ? `${`Try ${k!.kind === 'unit' ? unitOf(g.city, k!.place)!.name : k!.kind === 'shop' ? (type === 'staff' ? 'the back door' : 'the front door') : k!.kind === 'vault' ? 'the vault door' : 'the stockroom door'}`} · ${picksLeft(g.sim)}` : d.open ? 'Close the door' : mine ? 'Open your door' : room ? ROOMS[room] : seat ? 'Council office' : { street: shopLevel(g.city.lots[d.lot]) ? `Go in. ${g.sim.lotName(d.lot)} is on the 2nd floor` : 'Go in', back: inside(d) ? 'Go out the back' : 'Go in the back way', roof: 'Go out on the roof', staff: 'Open the staff door' }[type as string] ?? 'Open the door', act: () => { if (locked) { g.sfx('tick'); g.hooks.door(d); } else { d.closer = false; g.doors.set(d, !d.open, p); if (d.open) g.sfx('latch'); } }, alt: locked && k!.kind === 'unit' && hasKey(g.sim, k!.place) ? { label: 'Use the stolen key', act: () => breakIn(g, d, true) } : locked && canPry(g, d) && crowbarOut(g.sim, g.weapon) ? { label: 'Force open with crowbar (loud)', act: () => pryDoor(g, d) } : undefined });
   }
 }

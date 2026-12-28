@@ -23,7 +23,7 @@ import { checkOver } from './damage';
 import { hoursText, securityOf, securityText } from '../sim/burglary';
 import type { Door } from '../render/doors';
 import { lockGrade } from '../game/heist';
-import { lockName, otherWay, pickLock } from '../game/locks';
+import { canPry, lockName, otherWay, pickLock, pryDoor } from '../game/locks';
 import { noPicks } from '../game/pick';
 import { picksLeft, picksOf } from '../sim/picks';
 import { unitOf } from '../world/interior';
@@ -235,20 +235,21 @@ export class Screens {
   }
   door(d: Door) {
     const { sim } = this.g, k = d.lock!, pick = { label: 'Pick the lock', tone: 'bad' as const, note: picksOf(sim) ? `${lockGrade(this.g, d).name} · ${picksLeft(sim)}` : noPicks(otherWay(this.g, d)), off: !picksOf(sim), run: () => { this.panel.close(); pickLock(this.g, d); } }, warn = { p: 'Watch for witnesses. Police who see you at a lock will come over.' };
+    const pry: Row[] = canPry(this.g, d) && hasWeapon(sim, 'crowbar') ? [{ label: 'Force open with crowbar', tone: 'bad' as const, note: 'Loud — high risk of alerting nearby police and witnesses', run: () => { this.panel.close(); pryDoor(this.g, d); } }] : [];
     if (k.kind === 'unit' && isStorage(sim, k.place)) { this.panel.open(() => storageDoor(this.g, d, () => this.panel.close())); return; }
     if (k.kind !== 'unit' || k.place === fieldOffice(sim)) {
       const know = sim.state.x.heist.cased, b = k.kind === 'shop' ? sim.bizAt(k.place)! : null, shut = b && sim.kind(b) === 'bank' ? 'Closed. The bank opens at 7 AM' : b && b.status !== 'shut' ? `Closed. Open ${hoursText(sim.kind(b))}` : vacant(this.g.city.lots[k.place % 1000], k.place) ? 'Nobody has moved in yet' : 'Out of business';
       const guard = b && b.status !== 'shut' && sim.kind(b) !== 'bank' ? [{ p: `Through the glass: ${securityText(securityOf(this.g.city, k.place))}.` }] : [];
-      this.panel.open(() => ({ title: lockName(this.g, d), sub: k.kind === 'shop' ? shut : k.kind === 'unit' ? 'Locked' : `Locked · ${sim.lotName(k.place)}`, rows: [...(k.kind === 'shop' && sim.kind(sim.bizAt(k.place)!) === 'bank' && sim.bizAt(k.place)!.closedUntil <= sim.now() ? [{ h: 'Cash machine', tone: 'bank' as const }, ...this.account(), { h: 'The door' }] : []), ...guard, pick, ...(k.kind === 'vault' && !know.includes('vault') ? [{ label: 'Take a good look at it', note: 'Learn how the door and the boxes are built', run: () => learn(sim, 'vault') }] : []), warn] })); return;
+      this.panel.open(() => ({ title: lockName(this.g, d), sub: k.kind === 'shop' ? shut : k.kind === 'unit' ? 'Locked' : `Locked · ${sim.lotName(k.place)}`, rows: [...(k.kind === 'shop' && sim.kind(sim.bizAt(k.place)!) === 'bank' && sim.bizAt(k.place)!.closedUntil <= sim.now() ? [{ h: 'Cash machine', tone: 'bank' as const }, ...this.account(), { h: 'The door' }] : []), ...guard, pick, ...pry, ...(k.kind === 'vault' && !know.includes('vault') ? [{ label: 'Take a good look at it', note: 'Learn how the door and the boxes are built', run: () => learn(sim, 'vault') }] : []), warn] })); return;
     }
     const u = unitOf(this.g.city, k.place)!, spec = specOf(u), firm = tenantOf(this.g.city, k.place);
     if (chained(sim, k.place)) { this.panel.open(() => ({ title: customName(sim, k.place) ?? `${spec.label} ${u.name}`, sub: `Chained. ${troubleOf(sim, k.place)}`, rows: [{ p: `In ${hoursLeft(sim, accountOf(sim, k.place)!)} hours it is emptied, and whatever is still inside is gone.` }, { label: 'Cut the chain', tone: 'bad', main: true, note: cuttersOut(sim, this.g.weapon) ? 'Police who see you will come over' : hasWeapon(sim, 'cutters') ? 'Close this and press 2 until your bolt cutters are in your hand' : 'You need bolt cutters. Garden supply stores sell them', off: !cuttersOut(sim, this.g.weapon), run: () => { this.panel.close(); cutChain(this.g, d); } }] })); return; }
-    if (firm) { this.panel.open(() => ({ title: firm.name, sub: `${spec.label} ${u.name} · Locked. Open 9 AM to 5 PM`, rows: [pick, warn] })); return; }
+    if (firm) { this.panel.open(() => ({ title: firm.name, sub: `${spec.label} ${u.name} · Locked. Open 9 AM to 5 PM`, rows: [pick, ...pry, warn] })); return; }
     // Nothing in the player's own building is let or sold to them a second time.
-    if (inBuilding(sim, k.place)) { this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: flatAt(sim, k.place) ? 'Your tenant lives here · Locked' : 'Your building · Somebody else has this one', rows: [...(flatAt(sim, k.place) ? [] : [{ p: 'It is yours once they are gone.' }]), pick, warn] })); return; }
+    if (inBuilding(sim, k.place)) { this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: flatAt(sim, k.place) ? 'Your tenant lives here · Locked' : 'Your building · Somebody else has this one', rows: [...(flatAt(sim, k.place) ? [] : [{ p: 'It is yours once they are gone.' }]), pick, ...pry, warn] })); return; }
     const rent = () => rentOf(sim, k.place);
     this.panel.open(() => ({ title: `${spec.label} ${u.name}`, sub: `Locked · ${sim.space(k.place)} m²`, rows: [
-      pick,
+      pick, ...pry,
       { label: 'Rent it', main: true, note: `${money(rent().deposit)} deposit, then ${money(rent().rent)} a day from the bank, ${supplyOf(sim, k.place)} kW of power. ${LEASE.grace} days to pay late rent before you are evicted`, off: sim.state.bank < rent().deposit, run: () => this.g.rentUnit(d) },
       { label: 'Buy it', note: `${money(sim.unitCost(k.place))} in the bank, ${money(spec.upkeep)} a day, ${supplyOf(sim, k.place)} kW of power`, off: sim.state.bank < sim.unitCost(k.place), run: () => this.g.buyUnit(d) }, warn] }));
   }
