@@ -19,7 +19,7 @@ const swing = (name: string, price: number, damage: number, pause: number, reach
 const fire = (name: string, price: number, damage: number, head: number, pause: number, reach: number, kick: number, loud: number, note: string, more: Partial<WeaponSpec> = {}): WeaponSpec => ({ name, slot: 'gun', price, note, damage, head, pause, reach, rounds: 1, pellets: 1, stray: 0, kick, loud, ...more });
 export const WEAPONS: Record<WeaponId, WeaponSpec> = {
   bat: swing('Baseball bat', 80, 30, 0.6, 2, 'Slow and heavy'),
-  crowbar: swing('Crowbar', 110, 34, 0.66, 1.9, 'Hits hardest, swings slowest'),
+  crowbar: swing('Crowbar', 110, 34, 0.66, 1.9, 'Hits hardest, swings slowest. Forces locked doors (loud)'),
   cutters: swing('Bolt cutters', 75, 26, 0.7, 1.8, 'Cuts chains off doors. Clumsy in a fight'),
   blade: swing('Switchblade', 140, 25, 0.36, 1.7, 'Quick, but you have to get close'),
   baton: swing('Police baton', 0, 29, 0.46, 2, 'Fast for its weight. Only officers carry one'),
@@ -46,6 +46,7 @@ export function choose(sim: Sim, id: WeaponId) { if (hasWeapon(sim, id)) sim.sta
 /** The next weapon in a slot, for pressing its key again. */
 /** Bolt cutters are the thing in the player's hands: drawn, and not behind a crate. */
 export const cuttersOut = (sim: Sim, slot: number) => slot === 1 && !sim.state.hand && !pushed(sim) && inSlot(sim, 1) === 'cutters';
+export const crowbarOut = (sim: Sim, slot: number) => slot === 1 && !sim.state.hand && !pushed(sim) && inSlot(sim, 1) === 'crowbar';
 export function cycle(sim: Sim, slot: 1 | 2) { const all = weaponsOwned(sim, slot === 1 ? 'melee' : 'gun'), now = inSlot(sim, slot); if (now && all.length > 1) choose(sim, all[(all.indexOf(now) + 1) % all.length]); }
 /** Hands the player a weapon, with rounds if it needs them. Somebody who has one already keeps the rounds. */
 export function giveWeapon(sim: Sim, id: WeaponId, rounds = 0): Result {

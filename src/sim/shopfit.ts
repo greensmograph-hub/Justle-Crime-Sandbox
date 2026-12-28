@@ -1,5 +1,5 @@
 import { vacant, type BizKind } from '../world/city';
-import { brokenAt, type Fixture, type Piece, type Site } from './breaking';
+import { brokenAt, creditBust, type Fixture, type Piece, type Site } from './breaking';
 import { crossed } from './rivals';
 import type { Biz, Sim } from './sim';
 
@@ -8,7 +8,8 @@ import type { Biz, Sim } from './sim';
  * Broken ones lose it custom, and it replaces them out of its own till, so a poor shop stays broken for longer and may go
  * under. They are placed by src/interiors/build.ts and drawn by src/render/breakables.ts.
  */
-const p = (kind: Fixture, name: string, cost: number): Piece => ({ kind, name, cost });
+const HARD: Record<Fixture, number> = { mirror: 0.45, case: 0.5, screen: 0.75, chair: 0.8, jukebox: 1, cooler: 1.05, machine: 1.6 };
+const p = (kind: Fixture, name: string, cost: number): Piece => ({ kind, name, cost, hard: HARD[kind] });
 const OWN: Partial<Record<BizKind, [Piece, Piece]>> = {
   corner: [p('cooler', 'drinks cooler', 380), p('case', 'glass display', 240)],
   cycles: [p('machine', 'repair stand', 340), p('case', 'parts case', 280)],
@@ -60,6 +61,7 @@ export const shopSite: Site = {
       if (blow.first) { sim.feel(owner, SHOPFIT.first, 'You smashed up their place'); sim.bump('smashed'); if (b.faction > 0) crossed(sim, b.faction as 1, 8); }
       if (blow.destroyed) sim.feel(owner, SHOPFIT.piece, `You destroyed their ${blow.piece.name}`);
     }
+    if (blow.destroyed) creditBust(sim, lot, blow.piece.cost);
     if (blow.destroyed && blow.all && b.closedUntil < sim.now() + SHOPFIT.shut) b.closedUntil = sim.now() + SHOPFIT.shut;
   },
   mended(sim, lot, piece, all) { const b = smashable(sim, lot); if (b) sim.report(`${sim.lotName(lot)} replaced ${all ? 'what was broken' : `their ${piece.name}`}`, [sim.state.people[b.owner]]); },

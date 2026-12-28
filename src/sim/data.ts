@@ -4,7 +4,7 @@ import type { UnitKind, Unit } from '../world/interior';
 
 /** All tuning numbers live here. */
 export type Item =
-  | 'soil' | 'seeds' | 'water' | 'snacks' | 'sugar' | 'paper' | 'ink' | 'cards' | 'shells' | 'discs' | 'tees' | 'stones' | 'sims' | 'dtgink' | 'neon' | 'inhaler' | 'rawdenim' | 'thread' | 'leather' | 'fittings' // supplies
+  | 'soil' | 'seeds' | 'water' | 'tapwater' | 'yarddirt' | 'snacks' | 'sugar' | 'paper' | 'ink' | 'cards' | 'shells' | 'discs' | 'tees' | 'stones' | 'sims' | 'dtgink' | 'neon' | 'inhaler' | 'rawdenim' | 'thread' | 'leather' | 'fittings' // supplies
   | 'lumber' | 'bricks' | 'pipes' | 'sheet' // building materials, for upgrades: see upgrades.ts
   | 'weed' | 'jars' | 'edibles' | 'vapes' | 'hooch' | 'topshelf' | 'sheets' | 'ids' | 'bootlegs' | 'hot' | 'parts' | 'burners' | 'knockoffs' | 'gold' | 'chains' | 'carparts' | 'denim' | 'bags' // product: 'knockoffs' are the bootleg t-shirts, under the name saves know
   | 'j_fake' | 'j_silver' | 'j_gold' | 'j_diamond' | 'j_digital' | 'j_steel' | 'j_goldwatch' | 'j_iced' | 'j_ring' | 'j_necklace' | 'j_watch' // jewelry off your body
@@ -32,6 +32,7 @@ export interface ItemSpec { name: string; price: number; illegal: boolean; crate
 const it = (name: string, price: number, illegal: boolean, crate: number, pocket: boolean, color: number): ItemSpec => ({ name, price, illegal, crate, pocket, color });
 export const ITEMS: Record<Item, ItemSpec> = {
   soil: it('Potting soil', 16, false, 4, false, 0xb08058), seeds: it('Seed packets', 10, false, 10, true, 0xd8c060), water: it('Water bottles', 2, false, 12, true, 0x68b8f0),
+  tapwater: it('Tap water', 0, false, 12, true, 0x7cb8b0), yarddirt: it('Yard dirt', 0, false, 4, false, 0x7e6446),
   snacks: it('Snacks', 4, false, 20, true, 0xffc070), sugar: it('Sugar', 5, false, 12, false, 0xf4f0e8),
   paper: it('Bond paper', 25, false, 4, false, 0xf0ece0), ink: it('Green ink', 45, false, 4, false, 0x70b088), cards: it('Blank cards', 8, false, 16, false, 0xc8d0dc),
   shells: it('Plastic shells', 6, false, 15, false, 0xb0b4bc), discs: it('Blank discs', 2, false, 30, false, 0xd0c8f0),

@@ -59,11 +59,11 @@ export function jobPane(g: Game, panel: Panel, plans: Planning, e: Entry, doors:
     if (j.done) return show(strip, [card('cash', `${sim.lotName(j.lot)} is wrecked`, j.hurt ? `Somebody got hurt, so ${giver.first} pays ${Math.round(BUST.hurt * 100)}%.` : `${giver.first} is waiting to hear.`)], [{ label: `Collect ${money(Math.round(j.pay * (j.hurt ? BUST.hurt : 1)))}`, main: true, run: () => { const r = claimBust(sim, j); if (r.ok) g.sfx('cash'); return r; } }, ...mark(false, `📍 Mark ${giver.first}`).slice(0, 1)]);
     const out = crewOn(g, j);
     if (out) return show(strip, [card('you', `👥 ${cap(crewName(sim, out))} is on it`, 'They do it overnight and tell you how it went.')], mark());
-    if (plans.going.has(e.id)) return show(strip, [card('you', 'You are doing this one', `Smash the ${targetsAt(sim, j.lot)} before time runs out.`)], [...mark(true, '📍 Mark target'), { label: '← Change plan', run: () => { plans.going.delete(e.id); } }]);
+    if (plans.going.has(e.id)) return show(strip, [card('you', 'You are doing this one', `Do ${money(j.need ?? 500)} in damage (${money(j.damage ?? 0)} done) — smash ${targetsAt(sim, j.lot)}.`)], [...mark(true, '📍 Mark target'), { label: '← Change plan', run: () => { plans.going.delete(e.id); } }]);
     const crews = canSend(g, j) ? crewsHere(sim).filter(c => !c.hustle && knownCrew(sim, c.corner) && s.people[c.boss].met && worksOf(c).includes('bust')) : [];
     const pick = (plans.choice[e.id] ??= { crew: false, who: -1 }); if (!crews.length) pick.crew = false; if (pick.crew && !crews.some(c => c.corner === pick.who)) pick.who = (crews.find(c => !refuses(sim, c, 'bust')) ?? crews[0]).corner;
     const crew = crews.find(c => c.corner === pick.who), why = pick.crew && crew ? refuses(sim, crew, 'bust') : null;
-    const body: Node[] = [step(panel, 'How do you want to hit it?', `Smash the ${targetsAt(sim, j.lot)}`, [
+    const body: Node[] = [step(panel, 'How do you want to hit it?', `Inflict ${money(j.need ?? 500)} in damage (${targetsAt(sim, j.lot)})`, [
       { label: '🔨 Do it yourself', note: 'All the pay. Watch for police', on: !pick.crew, run: () => { pick.crew = false; } },
       { label: '👥 Send a corner crew', note: crews.length ? `${money(WORK.bust.cost)} up front, and they take a cut` : 'You know no crew that does this', on: pick.crew, off: !crews.length, run: () => { pick.crew = true; } }])];
     if (pick.crew && crew) body.push(step(panel, 'Which crew?', `You keep ${Math.round(ROUGH.share * 100)}%`, crews.map(c => { const no = refuses(sim, c, 'bust'); return { label: cap(crewName(sim, c)), note: no ?? `${oddsWord(odds(sim, c, 'bust', []))}`, on: c.corner === pick.who, run: () => { pick.who = c.corner; } }; })));

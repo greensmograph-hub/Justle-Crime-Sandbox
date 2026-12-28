@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Emergent breaking & backroom stock crates: any non-cash crate in the world (yours, deliveries, or stolen shop stock) can now be smashed with fists, weapons, or gunfire (with material puff + sfx and disappearing on break; smashing your own crate doesn't call the police). Shop breakables now have material durability (glass mirrors/cases shatter fast, heavy metal machines take more work). Business backroom stock racks let you pull real physical stock crates off the rack to steal or destroy. Security cameras can be knocked out (stopping them from spotting you), and smashing a basic alarm disables it while smashing an advanced alarm triggers a tamper alert.
+
 ## 0.84.1
 
 - Open-ended car sales & private warehouse auctions: generated car lots are no longer bought as a fixed minigame—instead, you can park and list cars for public sale (Fair, +15%, +30%) in any garage, chop shop, or warehouse you own, assign normal crew (runners/managers sell faster, operators repair parked cars, guards protect them), or hold private warehouse auctions (10–35% above market, every 2 days).

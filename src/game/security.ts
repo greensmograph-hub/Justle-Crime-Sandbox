@@ -8,6 +8,9 @@ import { streetShopMesh, Surfaces } from './surfaces';
 import { dexterity } from '../sim/needs';
 import { type Ware, hush, isQuiet, markTaken, ownedIn, ownerOf, pocketWare, securityOf, shelfStock, whose, type Owned, type Tier, type Unit, FURNISHING, RESTOCK, SEARCH_TIME, hasOwed, isLocked, isOf, markSearched, search, stashKey, stashStock, worthOf, type Stash } from '../sim/burglary';
 import { collecting, seize } from '../sim/seize';
+import { BIZ, ITEMS } from '../sim/data';
+import { stageOf } from '../sim/breaking';
+import type { Hittable } from './breaking';
 import { FINDS, keep, type Find } from '../sim/street';
 import { inRoom } from '../sim/schedule';
 import type { Biz } from '../sim/sim';
@@ -43,10 +46,11 @@ export function systemOf(g: Game, b: Biz): System | null {
   const eye = at(room.u1 - 0.3, room.v1 - 0.3), aim = at(room.u0 + (room.u1 - room.u0) * 0.35, room.v0 + 1);
   const beam = (v: number, high: boolean): Beam => { const a = at(room.u0, v), c = at(room.u1, v); return { x0: a.x, z0: a.z, x1: c.x, z1: c.z, y: floor + (high ? HIGH_BEAM : LOW_BEAM), v, high }; };
   const deep = room.v1 - room.v0;
+  const camOut = stageOf(g.sim, 'sec', b.lot, 0) >= 2, padOut = stageOf(g.sim, 'sec', b.lot, 1) >= 2;
   return {
     biz: b, tier, floor, room,
-    camera: { x: eye.x, y: floor + 2.35, z: eye.z, yaw: Math.atan2(-(aim.x - eye.x), -(aim.z - eye.z)) },
-    keypad: tier >= 2 ? { ...at(room.u0 + 0.5, room.v1 - 0.08), y: floor + 1.35 } : null,
+    camera: camOut ? null : { x: eye.x, y: floor + 2.35, z: eye.z, yaw: Math.atan2(-(aim.x - eye.x), -(aim.z - eye.z)) },
+    keypad: tier >= 2 && !padOut ? { ...at(room.u0 + 0.5, room.v1 - 0.08), y: floor + 1.35 } : null,
     beams: tier >= 3 ? [beam(room.v0 + 1.5, false), beam(room.v0 + Math.max(2.5, deep - 3.6), true)] : [],
   };
 }
@@ -107,6 +111,7 @@ function watch(g: Game, dt: number) {
   if (b && s.wasOpen && g.sim.afterHours(b) && b.faction !== 0) { s.wasOpen = false; s.grace = GRACE; g.hooks.toast('Closing time. The place is being locked up', 'info'); }
   if (!sys) { s.delay = null; s.seen = 0; return; }
   if (s.grace > 0) { s.grace -= dt; return; }
+  if (sys.tier >= 2 && stageOf(g.sim, 'sec', sys.biz.lot, 1) >= 2) { alarm(g, sys, 'Tamper signal — smashing an advanced alarm still alerts the police.'); return; }
   if (sys.keypad) {
     if (s.delay === null) { s.delay = ENTRY_DELAY; g.hooks.toast(`The alarm keypad is beeping. ${ENTRY_DELAY} seconds`, 'bad'); }
     if ((s.beep -= dt) <= 0) { s.beep = s.delay < 8 ? 0.5 : 1; g.sfx('tick'); }
@@ -382,9 +387,38 @@ export const securityPlay: Play = {
       if (s.rummaging?.q.id === q.id && s.rummaging.q.stash.key === q.stash.key) continue;
       const name = FURNISHING[q.kind], belongs = q.place >= 0 ? whose(g.sim, q.place) : "the building's";
       out.push({ x: q.x, y: q.y, z: q.z, reach: 2, label: q.kind === 'rack' ? `Take from ${name} (${belongs})` : isLocked(q.kind) && !isPicked(g, q) ? `Pick the lock on ${name} (${belongs}) · ${picksLeft(g.sim)}` : `Search ${name} (${belongs})`, act: () => (q.kind === 'rack' ? g.hooks.shelf({ x: q.x, y: q.y, z: q.z, place: q.place, index: -1, turn: false, rack: q.stash }) : startSearch(g, q)) });
+      if (q.kind === 'rack' && q.room === 'stock' && q.place >= 0 && q.place < 1000 && !g.sim.state.hand) {
+        const sb = g.sim.bizAt(q.place), sells = sb && sb.faction !== 0 ? BIZ[g.sim.kind(sb)].sells : [];
+        if (sells.length) {
+          out.push({ x: q.x, y: q.y + 0.4, z: q.z, reach: 2, label: `Pull stock crate (${belongs})`, act: () => {
+            const item = sells[q.id % sells.length], n = Math.min(4, ITEMS[item].crate);
+            markSearched(g.sim, q.stash);
+            g.sim.state.hand = { item, furn: null, n, fromShop: q.place };
+            g.sfx('pickup', 0.8, { x: q.x, y: q.y, z: q.z });
+            g.hooks.toast(`Pulled a crate of ${ITEMS[item].name.toLowerCase()} off the rack`, 'info');
+            const seen = witness(g, q.place), ow = ownerOf(g.sim, q.place);
+            if (seen && ow) g.sim.feel(ow, -12, 'You pulled stock off their backroom rack');
+            report(g, seen);
+          } });
+        }
+      }
     }
     const b = inside(g), sys = b && armed(g, b) ? systemOf(g, b) : null;
     if (sys?.keypad && near(sys.keypad.x, sys.keypad.z, 2)) out.push({ ...sys.keypad, label: 'Disarm the alarm', act: () => disarm(g, sys) });
+  },
+  breakables(g): Hittable[] {
+    const b = inside(g), sys = b ? systemOf(g, b) : null;
+    if (!sys) return [];
+    const out: Hittable[] = [];
+    if (sys.camera) {
+      const c = sys.camera;
+      out.push({ site: 'sec', id: b!.lot, i: 0, x0: c.x - 0.25, y0: c.y - 0.25, z0: c.z - 0.25, x1: c.x + 0.25, y1: c.y + 0.25, z1: c.z + 0.25 });
+    }
+    if (sys.keypad) {
+      const k = sys.keypad;
+      out.push({ site: 'sec', id: b!.lot, i: 1, x0: k.x - 0.2, y0: k.y - 0.25, z0: k.z - 0.2, x1: k.x + 0.2, y1: k.y + 0.25, z1: k.z + 0.2 });
+    }
+    return out;
   },
   home(g) { games.delete(g); },
 };

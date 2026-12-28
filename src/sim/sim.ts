@@ -19,7 +19,7 @@ import type { HotCar } from './hotcar';
 import { GROW_HOURS, SUPPLY } from './data';
 import { withYou } from './flash';
 import { WHOLESALE, soldTo, supplierOut } from './wholesale';
-import { sow } from './grow';
+import { GROW, sow, tapWaterPlant } from './grow';
 import { tenantOf } from '../world/tenants';
 import { money } from '../core/money';
 import { Rng, clamp, dist2, hashSeed } from '../core/rng';
@@ -97,8 +97,8 @@ export interface Person {
   crew: Role | null; post: number;
 }
 /** A box you can carry, throw, stack or load: either goods or packed furniture. */
-export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer with a licence for anti-virus, and the levels it subscribes to. */ av?: boolean; subs?: number; /** The machine inside has been improved. */ better?: boolean; /** Where it was dropped off for the player. It has a marker until it is moved. */ drop?: { x: number; z: number }; /** The hand truck it stands on, see dolly.ts. */ on?: number; /** Ordered and still waiting outside, see porch.ts. */ porch?: { lot: number; since: number; warned?: boolean } }
-export type Held = Pick<Crate, 'item' | 'furn' | 'n' | 'av' | 'subs' | 'better'>;
+export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer with a licence for anti-virus, and the levels it subscribes to. */ av?: boolean; subs?: number; /** The machine inside has been improved. */ better?: boolean; /** Where it was dropped off for the player. It has a marker until it is moved. */ drop?: { x: number; z: number }; /** The hand truck it stands on, see dolly.ts. */ on?: number; /** Ordered and still waiting outside, see porch.ts. */ porch?: { lot: number; since: number; warned?: boolean }; /** Shop lot this crate was pulled from, if stolen/taken from a business stockroom. */ fromShop?: number; /** Hour a loose crate was left outdoors on public pavement, see porch.ts. */ outSince?: number }
+export type Held = Pick<Crate, 'item' | 'furn' | 'n' | 'av' | 'subs' | 'better' | 'fromShop'>;
 /** Placed furniture. u and v are metres inside the lot's room; quarter turns only. */
 export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: number; rot: number; load: Partial<Record<Item, number>>; left: number; done: number;
   /** Anti-virus on a computer, see hacking.ts: a licence bought outright, and daily levels on top. */ av?: boolean; subs?: number;
@@ -106,7 +106,10 @@ export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: n
   /** Improved at a workbench, and the part of an extra unit left over from the last batch. See upgrades.ts. */ better?: boolean; part?: number;
   /** A plant in the ground, see grow.ts: hours it went dry, the share of it lost, and whether it has mold. */ crop?: boolean; parched?: number; hurt?: number; mold?: boolean;
   /** The day this crop was last sprayed with fertilizer, and the share of it a burn will leave dry. */ fed?: number; burnt?: number;
-  /** Units waiting that came out as dry weed. */ shake?: number; /** The batch running was made from dry weed. */ dry?: boolean; /** What a batch begun under older rules makes over or under today's. */ was?: number }
+  /** Units waiting that came out as dry weed. */ shake?: number; /** The batch running was made from dry weed. */ dry?: boolean; /** What a batch begun under older rules makes over or under today's. */ was?: number;
+  /** Depleted soil left in a harvested planter that can be reused at lower yield. */ spentSoil?: boolean;
+  /** Planted in rough/unsterilized yard dirt (-20% yield, higher mold risk). */ roughSoil?: boolean;
+  /** Planted with tap water (drains faster + toxic penalty on sow). */ tapStart?: boolean }
 export interface Biz {
   lot: number; owner: number; status: 'free' | 'front' | 'owned' | 'gang' | 'shut'; faction: Faction | -1; since: number;
   demand: Partial<Record<Item, number>>; tier: Tier; tierUntil: number; goodwillDay: number; goodwill: number; dealDay: number; chopDay: number;
@@ -751,7 +754,26 @@ export class Sim {
     let moved = 0;
     for (const k of Object.keys(r.needs) as Item[]) {
       const a = Math.min(this.carrying(k), this.loadCap(f, k) - (f.load[k] ?? 0));
-      if (a > 0) { this.spend(k, a); f.load[k] = (f.load[k] ?? 0) + a; moved += a; }
+      if (a > 0) {
+        this.spend(k, a); f.load[k] = (f.load[k] ?? 0) + a; moved += a;
+        if (f.kind === 'planter' && k === 'soil') { delete f.spentSoil; delete f.roughSoil; }
+        if (f.kind === 'planter' && k === 'water') { delete f.tapStart; const room = this.pocketRoom('empties'); if (room > 0) this.state.bag.empties += Math.min(a, room); }
+      }
+    }
+    // Planters also accept free yard dirt (in place of potting soil) and tap water (in place of bottled water).
+    if (f.kind === 'planter') {
+      const needSoil = this.loadCap(f, 'soil') - (f.load.soil ?? 0);
+      if (needSoil > 0 && this.carrying('yarddirt') > 0) {
+        const a = Math.min(this.carrying('yarddirt'), needSoil);
+        this.spend('yarddirt', a); f.load.soil = (f.load.soil ?? 0) + a; moved += a;
+        f.roughSoil = true; delete f.spentSoil;
+      }
+      const needWater = this.loadCap(f, 'water') - (f.load.water ?? 0);
+      if (needWater > 0 && this.carrying('tapwater') > 0) {
+        const a = Math.min(this.carrying('tapwater'), needWater);
+        this.spend('tapwater', a); f.load.water = (f.load.water ?? 0) + a; moved += a;
+        f.tapStart = true;
+      }
     }
     // What it takes instead goes in only when it is in hand, or there is none of the usual to put in.
     const alt = r.alt;
@@ -786,7 +808,7 @@ export class Sim {
       while (n > 0) { const c = Math.min(n, ITEMS[k].crate); this.give({ item: k, furn: null, n: c }, at); n -= c; }
     }
     if (cash) { this.state.dirty += cash; got.push(money(cash)); }
-    if (f.kind === 'planter') this.bump('picked');
+    if (f.kind === 'planter') { this.bump('picked'); f.spentSoil = true; delete f.roughSoil; }
     f.done = 0; f.extra = 0; delete f.shake; this.work(f, 0);
     return ok(`Collected ${got.join(' and ')}.`);
   }
@@ -849,7 +871,12 @@ export class Sim {
       else { delete f.dry; for (const k of Object.keys(r.needs) as Item[]) f.load[k]! -= r.needs[k]!; batchStarted(this, f); }
       const b = this.bizAt(f.lot);
       f.left = r.hours / (b && BIZ[this.kind(b)].works === f.kind ? TRADE_PACE : 1);
-      if (f.kind === 'planter') { sow(f); this.bump('sown'); }
+      if (f.kind === 'planter') {
+        sow(f);
+        if (f.roughSoil) f.hurt = Math.min(GROW.ruined, (f.hurt ?? 0) + GROW.yardDirtHurt);
+        if (f.tapStart) { f.wet = GROW.tapSoak; tapWaterPlant(f); delete f.tapStart; }
+        this.bump('sown');
+      }
     }
   }
   orderPrice(furn: FurnKind) { return FURN[furn].cost; }

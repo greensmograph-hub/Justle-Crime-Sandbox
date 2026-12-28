@@ -12,7 +12,7 @@ export const craftScreen: Screen = {};
 
 const W = 520, H = 230, INK = '#fff', DIM = 'rgba(255,255,255,.55)';
 const HINT: Record<Task, string> = {
-  sow: 'Pour an even bed, up to the band', water: 'Water the whole bed, up to the band', trim: 'Snip every leaf. Leave the buds alone', heat: 'Hold to heat. Stay inside the band', jar: 'The first jar runs cloudy. Swap jars once it runs clear',
+  sow: 'Pour an even bed, up to the band', water: 'Water the whole bed, up to the band', trim: 'Snip leaves for bonus weed · clipping 2 buds yields a seed packet', heat: 'Hold to heat. Stay inside the band', jar: 'The first jar runs cloudy. Swap jars once it runs clear',
   fill: 'Hold to pour. Let go at the line: it drips on a little', weigh: 'Hold to drop buds in. Let go at the line',
   cut: 'Start at the top of the dashed line and hold to draw the blade down it', harvest: 'Lift each crystal when its ring lights. Later and it clouds', load: 'Drop a dose as an empty chamber comes under the chute',
   mist: 'Hold and sweep a light mist over every leaf. Keep it moving, or they burn',
