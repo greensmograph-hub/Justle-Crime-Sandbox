@@ -72,7 +72,7 @@ const helps = (w: Work, has: Gear[]) => { const g = WORK[w].gear; return has.red
 /** The chance as the player hears it. The day adds or takes a little that nobody can see coming. */
 export const odds = (sim: Sim, c: CornerCrew, w: Work, has: Gear[] = []) => clamp(skill(sim, c, w) + helps(w, has), 0.08, ROUGH.most);
 export const oddsWord = (n: number) => (n < 0.3 ? 'They will probably mess this up' : n < 0.5 ? 'Could go either way, more likely wrong' : n < 0.7 ? 'Could work' : 'They like their chances');
-const carried = (j: Outing): Gear[] => [...(j.gun ? ['gun' as const] : []), ...(j.swing ? ['swing' as const] : []), ...(j.car ? ['car' as const] : []), ...(j.phones ? ['phones' as const] : []), ...(j.parts ? ['parts' as const] : []), ...(j.discs ? ['discs' as const] : [])];
+export const carried = (j: Outing): Gear[] => [...(j.gun ? ['gun' as const] : []), ...(j.swing ? ['swing' as const] : []), ...(j.car ? ['car' as const] : []), ...(j.phones ? ['phones' as const] : []), ...(j.parts ? ['parts' as const] : []), ...(j.discs ? ['discs' as const] : [])];
 
 // ---------- errands ----------
 export interface Errand { key: string; label: string; note: string }
@@ -111,9 +111,16 @@ export const targets = (sim: Sim, w: Work): Gang[] => sim.state.x.rivals.outfits
 export const corners = (sim: Sim, c: CornerCrew) => [c.corner, ...sim.city.corners[c.corner].adj].filter(q => sim.control(q) < 0 && !of(sim).holds.some(h => h.where === q) && !of(sim).jobs.some(j => j.where === q));
 /** Why they won't do it now, or null. */
 export function refuses(sim: Sim, c: CornerCrew, w: Work): string | null {
-  if (!worksOf(c).includes(w)) return 'They don\'t do that kind of work'; if (laidUp(sim, c)) return 'They are in no state to work'; if (jobOf(sim, c)) return 'They are already on a job';
+  if (!worksOf(c).includes(w)) return 'They don\'t do that kind of work'; if (laidUp(sim, c)) return 'They are in no state to work'; if (jobOf(sim, c) || sim.state.x.scores?.runs.some(r => r.corner === c.corner)) return 'They are already on a job';
   if (w === 'scrub' && sim.state.heat[hottest(sim)] < 1 && sim.state.x.feds.file < 1) return 'There is nothing on you to lose'; if ((w === 'find' || w === 'press') && c.lead > sim.state.day - 3) return 'Nothing right now. Give it a few days'; if (w === 'hold' && of(sim).holds.some(h => h.corner === c.corner)) return 'They are standing on a corner for you already';
   if ((w === 'bust' || w === 'collect') && !errands(sim, w).length) return w === 'bust' ? 'You have no bust up job to give them' : 'Nobody owes anything that you could send them after'; if (w === 'hold' && !corners(sim, c).length) return 'There is no free corner near them'; return sim.state.dirty < WORK[w].cost ? `They want ${money(WORK[w].cost)}` : null;
+}
+/** Takes what the player is lending off them and puts it on the job. */
+export function lend(sim: Sim, j: Outing, has: Gear[], spare = spareGear(sim)) {
+  const s = sim.state;
+  j.gun = has.includes('gun') ? spare.gun : null; j.swing = has.includes('swing') ? spare.swing : null; j.phones = has.includes('phones'); j.parts = has.includes('parts'); j.discs = has.includes('discs');
+  if (j.gun) { dropWeapon(sim, j.gun); s.weapons.ammo -= ROUGH.rounds; } if (j.swing) dropWeapon(sim, j.swing); if (j.phones) sim.spend('burners', ROUGH.phones); if (j.parts) sim.spend('parts', ROUGH.parts); if (j.discs) sim.spend('discs', ROUGH.discs);
+  if (has.includes('car')) { j.car = spare.car; const h = haul(sim); h.vans = h.vans.filter(v => v !== spare.car); }
 }
 /** Sends them out with whatever the player lends. They do it overnight. */
 export function send(sim: Sim, c: CornerCrew, w: Work, gang: Gang | 0, has: Gear[] = [], where = -1, errand?: string): Result {
@@ -121,26 +128,25 @@ export function send(sim: Sim, c: CornerCrew, w: Work, gang: Gang | 0, has: Gear
   const sent = w === 'bust' || w === 'collect'; if (sent && !errands(sim, w).some(q => q.key === errand)) return no('"Go where?"');
   for (const k of has) if (!spare[k]) return no(`You have no ${GEAR[k].toLowerCase().replace(/^an? /, '')} to lend them.`);
   s.dirty -= WORK[w].cost; if (w === 'find' || w === 'press') c.lead = s.day; const free = corners(sim, c);
-  const j: Outing = { corner: c.corner, work: w, gang: after ? gang : 0, where: w === 'hold' ? (free.includes(where) ? where : free[0]) : -1, gun: has.includes('gun') ? spare.gun : null, swing: has.includes('swing') ? spare.swing : null, car: null, phones: has.includes('phones'), parts: has.includes('parts'), discs: has.includes('discs'), errand: sent ? errand : undefined };
-  if (j.gun) { dropWeapon(sim, j.gun); s.weapons.ammo -= ROUGH.rounds; } if (j.swing) dropWeapon(sim, j.swing); if (j.phones) sim.spend('burners', ROUGH.phones); if (j.parts) sim.spend('parts', ROUGH.parts); if (j.discs) sim.spend('discs', ROUGH.discs);
-  if (has.includes('car')) { j.car = spare.car; const h = haul(sim); h.vans = h.vans.filter(v => v !== spare.car); }
+  const j: Outing = { corner: c.corner, work: w, gang: after ? gang : 0, where: w === 'hold' ? (free.includes(where) ? where : free[0]) : -1, gun: null, swing: null, car: null, phones: false, errand: sent ? errand : undefined };
+  lend(sim, j, has, spare);
   of(sim).jobs.push(j); return ok(`"By tomorrow morning. You never talked to us."${has.length ? ' You get your things back if it goes well.' : ''}`);
 }
 
 // ---------- how it went ----------
-const lent = (j: Outing) => [j.gun && `your ${WEAPONS[j.gun].name.toLowerCase()}`, j.swing && `your ${WEAPONS[j.swing].name.toLowerCase()}`, j.car && 'your car'].filter(Boolean) as string[];
+export const lent = (j: Outing) => [j.gun && `your ${WEAPONS[j.gun].name.toLowerCase()}`, j.swing && `your ${WEAPONS[j.swing].name.toLowerCase()}`, j.car && 'your car'].filter(Boolean) as string[];
 const list = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] ?? '');
-function giveBack(sim: Sim, j: Outing) {
+export function giveBack(sim: Sim, j: Outing) {
   if (j.gun) giveWeapon(sim, j.gun, sim.rng.int(0, ROUGH.rounds)); if (j.swing) giveWeapon(sim, j.swing);
   if (j.car) { j.car.wear = Math.min(1, j.car.wear + 0.08); if (j.car.driver >= 0 && vanOf(sim, j.car.driver)) j.car.driver = -1; haul(sim).vans.push(j.car); }
 }
 /** The gang works out who paid for it. */
-function traced(sim: Sim, g: Gang) {
+export function traced(sim: Sim, g: Gang) {
   const h = sim.state.hostility; if (outfitOf(sim, g).gone || !sim.rng.chance(ROUGH.traced)) return; h[g] = Math.min(100, h[g] + 30);
   sim.say(`${the(sim, g)} know who paid for it`, 'bad'); breakDeals(sim, g, 'you paid for a job on them', ['peace', 'pact']);
 }
 function settle(sim: Sim, c: CornerCrew, j: Outing) {
-  const s = sim.state, { rng } = sim, p = boss(sim, c), x = of(sim), district = sim.city.corners[c.corner].district, back = lent(j), returned = back.length ? `. You have ${list(back)} back` : '';
+  const s = sim.state, { rng } = sim, p = boss(sim, c), x = of(sim), back = lent(j), returned = back.length ? `. You have ${list(back)} back` : '';
   if (rng.chance(clamp(odds(sim, c, j.work, carried(j)) + rng.range(-ROUGH.luck, ROUGH.luck), 0.05, 0.95))) {
     // Somebody else may have got there first. They still want their things back where they were.
     if (j.errand) { const said = runErrand(sim, j.errand); giveBack(sim, j); if (said === null) { sim.say(`${p.first}'s people found the job already over${returned}`, 'info'); return; } x.done[c.corner] = (x.done[c.corner] ?? 0) + 1; sim.feel(p, 3, 'A job for you went well'); jobDone(sim, c, true); sim.say(`${p.first}: ${said}${returned}`, 'good'); return; }
@@ -166,6 +172,11 @@ function settle(sim: Sim, c: CornerCrew, j: Outing) {
     }
     if (j.gang) traced(sim, j.gang); return;
   }
+  wentWrong(sim, c, j);
+}
+/** It went wrong: they are hurt, picked up, scared off or lost, and what was lent is gone. */
+export function wentWrong(sim: Sim, c: CornerCrew, j: Outing) {
+  const { rng } = sim, p = boss(sim, c), x = of(sim), district = sim.city.corners[c.corner].district, back = lent(j);
   const lost = back.length ? ` ${cap(list(back))} ${back.length > 1 || /s$/.test(back[0]) ? 'are' : 'is'} gone` : '', roll = rng.next(); jobDone(sim, c, false);
   if (roll < 0.4) { x.out[c.corner] = sim.now() + ROUGH.hurt * 24; sim.say(c.hustle ? `${p.first}'s people got traced, and are lying low for ${ROUGH.hurt} days.${lost}` : `${p.first}'s people took a beating, and are off the street for ${ROUGH.hurt} days.${lost}`, 'bad'); }
   else if (roll < 0.65) { x.out[c.corner] = sim.now() + ROUGH.jailed * 24; sim.crime(district, 8); sim.say(`Police picked up ${p.first} on your job. They are out in ${ROUGH.jailed} days, and that district is watching you.${lost}`, 'bad'); }

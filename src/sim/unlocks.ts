@@ -19,14 +19,14 @@ export interface Unlocks {
   /** Gangs run into, districts whose sergeant has been come across, and corners whose crew is known. */ gangs: Gang[]; cops: number[]; crews: number[];
   /** A game already under way has had what it knows worked out. */ surveyed: boolean;
 }
-export interface Unlock { page: string; /** What the player has to do, shown while it is closed. */ need: string; met(sim: Sim): boolean }
+export interface Unlock { page: string; /** What the player has to do, shown while it is closed. */ need: string; /** Said when it opens, if it is not a page of its own. */ news?: string; met(sim: Sim): boolean }
 
 const places = (sim: Sim) => sim.owned().filter(b => sim.kind(b) !== 'home');
 export const UNLOCKS: Unlock[] = [
   { page: 'People', need: 'Get to know somebody', met: s => s.state.people.some(p => p.met && !p.crew && p.job !== 'gang') || s.crew().length > 0 },
   { page: 'News', need: 'Wait for the first story to break', met: s => s.state.news.length > 0 || !!s.state.notices?.length },
   { page: 'Online', need: 'Set up a mining rig, phone wall or render node in one of your places', met: s => s.state.furn.some(f => f.kind === 'rig' || f.kind === 'node' || f.kind === 'phonewall') || s.state.online.coins > 0 || s.state.online.clicks > 0 },
-  { page: 'Heist', need: 'Hire your first crew member, or buy a bank tool', met: s => { const h = s.state.x.heist; return banksOf(s.city).length > 0 && (s.crew().length > 0 || h.cased.length > 0 || h.haul > 0 || (['drill', 'jammer', 'loot'] as const).some(k => s.state.bag[k] > 0 || s.state.hand?.item === k || s.state.trunk.some(c => c.item === k))); } },
+  { page: 'Bank jobs', need: 'Hire your first crew member, or buy a bank tool', news: 'Bank jobs are on your phone, under Scores', met: s => { const h = s.state.x.heist; return banksOf(s.city).length > 0 && (s.state.x.unlocks.open.includes('Heist') || s.crew().length > 0 || h.cased.length > 0 || h.haul > 0 || (['drill', 'jammer', 'loot'] as const).some(k => s.state.bag[k] > 0 || s.state.hand?.item === k || s.state.trunk.some(c => c.item === k))); } },
   { page: 'Rivals', need: 'Run into a gang on its turf, or get a front or business', met: s => places(s).length > 0 || s.state.x.unlocks.gangs.length > 0 || s.state.x.unlocks.crews.length > 0 },
   { page: 'Smuggling', need: 'Meet the station master or the dockmaster, or run two businesses', met: s => places(s).length > 1 || (['rail', 'sea'] as const).some(v => { const id = s.state.x.smuggling.who[v]; return id >= 0 && (s.state.people[id].met || s.state.x.smuggling.open[v]); }) },
   { page: 'City', need: 'Buy a business outright', met: s => places(s).some(b => b.status === 'owned') || s.state.x.politics.influence > 0 },
@@ -76,7 +76,7 @@ function survey(sim: Sim) {
 export function unlock(sim: Sim, tell = true) {
   const x = sim.state.x.unlocks; if (x.all) return;
   dealings(sim, tell);
-  for (const u of UNLOCKS) if (!x.open.includes(u.page) && u.met(sim)) { x.open.push(u.page); if (tell) sim.say(`New on your phone (Tab): ${u.page}`, 'good'); }
+  for (const u of UNLOCKS) if (!x.open.includes(u.page) && u.met(sim)) { x.open.push(u.page); if (tell) sim.say(u.news ?? `New on your phone (Tab): ${u.page}`, 'good'); }
 }
 
 export const unlocks: Feature<Unlocks> = {

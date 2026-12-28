@@ -10,7 +10,7 @@ describe('phone pages', () => {
   it('start closed until earned, and the basics are always open', () => {
     const s = new Sim(4);
     for (const p of ['Map', 'Bag', 'Empire', 'Order', 'Help', 'You']) expect(isOpen(s, p)).toBe(true);
-    for (const p of ['Online', 'Heist', 'Rivals', 'Smuggling', 'City', 'Tables', 'Feds']) expect(isOpen(s, p)).toBe(false);
+    for (const p of ['Online', 'Bank jobs', 'Rivals', 'Smuggling', 'City', 'Tables', 'Feds']) expect(isOpen(s, p)).toBe(false);
   });
   it('open once, say so, and stay open', () => {
     const s = new Sim(4); unlock(s); expect(isOpen(s, 'Online')).toBe(false); furnish(s, s.city.home, 'rig'); s.feed.length = 0;
@@ -45,5 +45,13 @@ describe('phone pages', () => {
     expect(knownCop(loaded, loaded.city.corners[home].district)).toBe(true);
     const held = loaded.control(home); if (held > 0) expect(knownGang(loaded, held as 1)).toBe(true);
     expect(loaded.feed.filter(f => f.text.startsWith("You've run into"))).toHaveLength(0);
+  });
+});
+
+describe('bank jobs on the Scores page', () => {
+  it('stay open in a save that had the Heist page, and say where they are when earned', () => {
+    const s = new Sim(4); s.state.x.unlocks.open.push('Heist'); unlock(s, false); expect(isOpen(s, 'Bank jobs')).toBe(true);
+    const n = new Sim(4); n.feed.length = 0; n.state.bag.drill = 1; unlock(n);
+    expect(n.feed.filter(f => f.text.includes('under Scores'))).toHaveLength(1);
   });
 });
