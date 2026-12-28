@@ -68,6 +68,7 @@ function sync(g: Game, s: Live) {
     Object.assign(a, {
       y, yaw, rest: yaw, look: b.look, nest: `${lot}:${level}`, place, role: 'broker',
       title: brokerName(b), first: b.first, mode: 'stand', wears: st.wears, at: { ...a.at, dress: st.dress },
+      ...(b.tier === 2 ? { arms: 'pistol' as const, hp: 115, full: 115, aim: 0.28, pace: 1.05 } : {}),
       ...(b.tier === 3 ? { hp: 140, full: 140 } : {}),
     });
     tiers.set(a, b.tier); s.at.set(b.tier, { actor: a, place });
@@ -107,9 +108,20 @@ function watchTier3(g: Game, s: Live, dt: number) {
   for (const m of men) { const q = m.post!; if (m.mode === 'stand' && dist2(m.x, m.z, q.x, q.z) > 0.2) { m.rest = NaN; if (g.crowd.travel(m, q, 1.6, dt)) m.rest = q.yaw; } }
 }
 
+/** Tier 2 carries a pistol of their own and fights back if attacked in their office. */
+function watchTier2(g: Game, s: Live) {
+  const b2 = s.at.get(2)?.actor; if (!b2 || b2.mode === 'down' || b2.mode === 'fight') return;
+  if (b2.wronged || b2.hp < (b2.full ?? 115)) {
+    b2.mode = 'fight'; b2.via = null; b2.hold = 0.25;
+    angerBroker(g.sim, 2);
+    g.hooks.toast(`${b2.first} pulls a pistol`, 'bad');
+  }
+}
+
 export const brokersPlay: Play = {
   step(g, dt) {
     const s = liveOf(g);
+    watchTier2(g, s);
     watchTier3(g, s, dt);
     if ((s.t -= dt) > 0) return;
     s.t = 0.5; sync(g, s);
