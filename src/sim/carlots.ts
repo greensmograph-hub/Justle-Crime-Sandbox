@@ -17,12 +17,14 @@ const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): 
 export const LOTS = {
   /** Days the stock of a lot lasts, and of a body shop's forecourt. */ every: 3, shop: 7,
   /** Style a dealership expects. */ style: 12,
-  /** Most that can be talked off, what trust and style add to it, and how much tighter a dealership is. */ most: 0.15, base: 0.03, perStyle: 0.0007, perTrust: 0.012, firm: 0.6, trust: 6,
+  /** Most that can be talked off, what trust and style add to it, and how much tighter a dealership is. */ most: 0.15, base: 0.03, perStyle: 0.0005, perTrust: 0.02, firm: 0.8, trust: 6,
   asks: [0.05, 0.1, 0.15],
+  /** Days the dealership freezes the player out after wrecking a test-drive car. */ dealerFreeze: 7,
+  /** Cost to buy a lot salesman lunch / goodwill tip by tier. */ tipCost: [25, 45, 90] as const,
 };
-export interface CarLotsState { /** Cars that have left, by key. */ gone: string[]; /** How well each kind of lot knows the player, 0 to 6. */ trust: number[]; /** What has been talked off a car, and the day a salesman stopped listening. */ off: Record<string, number>; sore: Record<string, number> }
+export interface CarLotsState { /** Cars that have left, by key. */ gone: string[]; /** How well each kind of lot knows the player, 0 to 6. */ trust: number[]; /** What has been talked off a car, and the day a salesman stopped listening. */ off: Record<string, number>; sore: Record<string, number>; /** Last day chatted or tipped per tier. */ chatDay?: number[]; tipDay?: number[]; /** Day until which buying/test-driving is frozen per tier (e.g. after wrecking a dealership car). */ frozen?: number[] }
 export const carlots = {
-  fresh: (): CarLotsState => ({ gone: [], trust: [0, 0, 0], off: {}, sore: {} }),
+  fresh: (): CarLotsState => ({ gone: [], trust: [0, 0, 0], off: {}, sore: {}, chatDay: [-1, -1, -1], tipDay: [-1, -1, -1], frozen: [0, 0, 0] }),
   /** Old stock is forgotten. */
   day(sim: Sim) {
     const x = of(sim), live = (k: string) => Number(k.split(':')[1]) >= periodOf(sim, k[0] === 's') - 1;
@@ -30,6 +32,50 @@ export const carlots = {
   },
 };
 export const of = (sim: Sim): CarLotsState => sim.state.x.carlots;
+export const lotFrozenDays = (sim: Sim, tier: Tier) => Math.max(0, (of(sim).frozen?.[tier] ?? 0) - sim.state.day);
+export const lotTrustWord = (n: number) => (n >= 5 ? 'Regular' : n >= 3 ? 'Friendly' : n >= 1 ? 'Familiar' : 'Stranger');
+
+/** Build trust with a car lot salesman by chatting (once a day). */
+export function chatLot(sim: Sim, tier: Tier): Result {
+  const x = of(sim);
+  if (lotFrozenDays(sim, tier) > 0) return no(`They won't give you the time of day for ${lotFrozenDays(sim, tier)} more days.`);
+  const days = (x.chatDay ??= [-1, -1, -1]);
+  if (days[tier] === sim.state.day) return no('You already talked today.');
+  days[tier] = sim.state.day;
+  x.trust[tier] = Math.min(LOTS.trust, x.trust[tier] + 1);
+  return ok(`You shoot the breeze about cars. Trust is now ${x.trust[tier].toFixed(1).replace(/\.0$/, '')} of ${LOTS.trust}.`);
+}
+/** Build trust faster by buying the salesman lunch / slipping a goodwill tip (once a day). */
+export function tipLot(sim: Sim, tier: Tier): Result {
+  const x = of(sim), cost = LOTS.tipCost[tier];
+  if (lotFrozenDays(sim, tier) > 0) return no(`They won't take anything from you for ${lotFrozenDays(sim, tier)} more days.`);
+  const days = (x.tipDay ??= [-1, -1, -1]);
+  if (days[tier] === sim.state.day) return no('Already looked after them today.');
+  if (sim.state.dirty < cost) return no(`Needs ${money(cost)} cash.`);
+  sim.state.dirty -= cost; days[tier] = sim.state.day;
+  x.trust[tier] = Math.min(LOTS.trust, x.trust[tier] + 1.5);
+  return ok(`They pocket the ${money(cost)} with a grin. Trust is now ${x.trust[tier].toFixed(1).replace(/\.0$/, '')} of ${LOTS.trust}.`);
+}
+/** Bill the player for damaging a test-drive car, drop trust, and freeze dealership access if it was a dealership car. */
+export function billTestDamage(sim: Sim, tier: Tier, o: Offer, delta: number): string {
+  const x = of(sim), d = Math.max(0.05, delta);
+  if (tier === 0) {
+    x.trust[0] = Math.max(0, x.trust[0] - 1); x.sore[o.key] = sim.state.day;
+    return '"Watch the fenders! We\'re done haggling today."';
+  }
+  const bill = tier === 2 ? Math.max(250, Math.round((o.price * d * 0.85) / 10) * 10) : Math.max(80, Math.round((o.price * d * 0.6) / 10) * 10);
+  const fromBank = Math.min(sim.state.bank, bill), fromCash = Math.min(sim.state.dirty, bill - fromBank);
+  sim.state.bank -= fromBank; sim.state.dirty -= fromCash;
+  const paid = fromBank + fromCash;
+  x.sore[o.key] = sim.state.day;
+  if (tier === 2) {
+    x.trust[2] = 0;
+    (x.frozen ??= [0, 0, 0])[2] = sim.state.day + LOTS.dealerFreeze;
+    return `"You wrecked a showroom car! That's ${money(paid)} for repairs, and don't set foot back here for ${LOTS.dealerFreeze} days."`;
+  }
+  x.trust[1] = Math.max(0, x.trust[1] - 2);
+  return `"Look at that dent! You owe ${money(paid)} for the body work—and we're done for today."`;
+}
 
 /** Where a car is for sale: one of the lots, or a body shop by its lot number. */
 export type Place = { lot: number } | { shop: number };
@@ -112,7 +158,8 @@ export function noBuy(sim: Sim, o: Offer, trade: boolean): string {
   const t = tierAt(sim, o.place);
   if (!forSale(sim, o)) return 'That one has gone.';
   if (!open(sim, o.place)) return t < 0 ? 'The shop is shut.' : `Closed. It opens at ${TIERS[t as Tier].hours[0]}:00.`;
-  if (t === 2 && style(sim) < LOTS.style) return `They look you up and down. Come back dressed better: style ${LOTS.style}, and yours is ${style(sim)}.`;
+  if (t >= 0 && lotFrozenDays(sim, t as Tier) > 0) return `Barred from buying here for ${lotFrozenDays(sim, t as Tier)} more days after damaging a test car.`;
+  if (t === 2 && style(sim) < LOTS.style && of(sim).trust[2] < 4) return `They look you up and down. Come back with style ${LOTS.style} (yours is ${style(sim)}) or build trust with the salesman.`;
   const old = me(sim).ride;
   if (old && !trade && !withRoom(sim).length) return 'You have nowhere to keep the car you have now. Hand it in as part exchange.';
   return short(sim, t, due(sim, o, trade));

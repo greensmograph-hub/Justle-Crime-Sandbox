@@ -2,11 +2,11 @@ import { money } from '../core/money';
 import { carFor, offerOf, purchase, purchaseForCrew, staffLot, testDrive } from '../game/carlots';
 import { SPECS } from '../game/carPhysics';
 import type { Game } from '../game/game';
-import { LOTS, asking, due, haggle, noBuy, placeName, sore, tierAt, of } from '../sim/carlots';
+import { LOTS, asking, chatLot, due, haggle, lotFrozenDays, lotTrustWord, noBuy, placeName, sore, tierAt, tipLot, of } from '../sim/carlots';
 import { condition, faultsOf } from '../sim/carworth';
 import { carStyle, me, style, tradeValue } from '../sim/needs';
 import { noSpace } from '../sim/routes';
-import { TIERS, carLotsOf } from '../world/carlots';
+import { TIERS, carLotsOf, type Tier } from '../world/carlots';
 import { owns, site } from '../sim/dealing';
 import { runView, sellRows, stepRow, unitView } from './dealing';
 import type { Screen } from './features';
@@ -42,10 +42,10 @@ export function carView(g: Game, key: string): View {
     rows.push({ icon: 'car', label: `Buy it for your crew \u00b7 ${money(theirs)}`, note: full ?? (tier === 1 ? 'Cash or bank' : 'Cash'), off: !!full || (tier === 1 ? Math.max(sim.state.dirty, sim.state.bank) : sim.state.dirty) < theirs, run: () => purchaseForCrew(g, key) });
   }
   rows.push({ label: 'Take it for a test drive', note: tier < 0 ? 'Not from a body shop' : 'A minute, with the salesman beside you', off: tier < 0 || !!g.driving, run: () => { const r = testDrive(g, key); if (!r.ok) return r; return undefined; } });
-  const got = of(sim).off[o.key] ?? 0;
-  rows.push({ h: 'Haggle', tone: 'you', n: got ? `${Math.round(got * 100)}% off` : `Style ${style(sim)}` },
-    { row: LOTS.asks.map(a => ({ label: `Ask ${Math.round(a * 100)}% off`, off: sore(sim, o) || a <= got, run: () => haggle(sim, o, a) })) },
-    { tip: 'Somebody who has dealt with you, and likes the look of you, comes down further. Ask for more than they will give and that is the end of it for the day.' });
+  const got = of(sim).off[o.key] ?? 0, trust = tier >= 0 ? of(sim).trust[tier] : 0;
+  rows.push({ h: 'Haggle', tone: 'you', n: got ? `${Math.round(got * 100)}% off` : tier >= 0 ? `Trust ${trust.toFixed(1).replace(/\.0$/, '')}/${LOTS.trust} · Style ${style(sim)}` : `Style ${style(sim)}` },
+    { row: LOTS.asks.map(a => ({ label: `Ask ${Math.round(a * 100)}% off`, off: sore(sim, o) || a <= got || (tier >= 0 && lotFrozenDays(sim, tier as Tier) > 0), run: () => haggle(sim, o, a) })) },
+    { tip: 'Build trust with the salesman (chat, tip, or clean test drives) to unlock bigger discounts. Ask for more than they will give and haggling is over for the day.' });
   return { title: cap(spec.name), sub: placeName(sim, o.place), tone: 'goal', rows };
 }
 
@@ -55,11 +55,15 @@ export const carlotsScreen: Screen = {
     const i = staffLot(a); if (i < 0) return null; const l = carLotsOf(g.city)[i], t = TIERS[l.tier], trust = of(g.sim).trust[l.tier];
     if (owns(g.sim, i)) return runView(g);
     // A lot buys cars too, and pays the way it charges. The junk lot is the one that can be bought.
-    const sell = sellRows(g, 'lot', l.tier !== 0), mine = i === site(g.sim) ? stepRow(g) : [];
-    return { title: cap(a.title ?? 'a salesman'), sub: l.name, tone: 'goal', rows: [
-      { p: HELLO[l.tier] }, { p: `${t.sells}. Open ${t.hours[0]}:00 to ${t.hours[1]}:00.` },
-      { p: l.tier === 2 && style(g.sim) < LOTS.style ? `They are looking at your shoes. You need style ${LOTS.style} to buy here.` : 'Walk up to a car to see its price and faults, take it out, or make an offer.' },
-      ...(trust >= 2 ? [{ p: '"For a regular, I can do a little better."' } as Row] : []),
+    const sell = sellRows(g, 'lot', l.tier !== 0), mine = i === site(g.sim) ? stepRow(g) : [], frozen = lotFrozenDays(g.sim, l.tier), x = of(g.sim);
+    const chatted = (x.chatDay?.[l.tier] ?? -1) === g.sim.state.day, tipped = (x.tipDay?.[l.tier] ?? -1) === g.sim.state.day, tipCost = LOTS.tipCost[l.tier];
+    return { title: cap(a.title ?? 'a salesman'), sub: `${l.name} · ${lotTrustWord(trust)} (${trust.toFixed(1).replace(/\.0$/, '')}/${LOTS.trust})`, tone: 'goal', rows: [
+      { p: frozen ? `"You're still barred from this lot for ${frozen} more days after wrecking a car."` : HELLO[l.tier] },
+      { p: `${t.sells}. Open ${t.hours[0]}:00 to ${t.hours[1]}:00.` },
+      { p: l.tier === 2 && style(g.sim) < LOTS.style && trust < 4 ? `They are looking at your shoes. Reach style ${LOTS.style} or build trust (4+) to buy here.` : 'Walk up to a car to see its price and faults, take it out, or make an offer.' },
+      { h: 'Build trust', tone: 'you' },
+      { label: 'Pass the time', note: chatted ? 'Talked today' : 'Trust +1 · unlocks better haggling', off: chatted || frozen > 0, run: () => chatLot(g.sim, l.tier) },
+      { label: `Slip them ${money(tipCost)} for lunch`, note: tipped ? 'Looked after today' : 'Trust +1.5 · cash', off: tipped || frozen > 0 || g.sim.state.dirty < tipCost, run: () => tipLot(g.sim, l.tier) },
       ...(sell.length ? [{ h: 'Sell them a car', tone: 'cash' } as Row, ...sell] : []),
       ...(mine.length ? [{ h: 'Own it', tone: 'goal' } as Row, ...mine] : []),
     ] };

@@ -6,6 +6,7 @@ import { ask, dryBuyer } from '../sim/drybuyer';
 import { approach } from '../sim/cartel';
 import { riskPay } from '../sim/collect';
 import { groundOf } from '../sim/squeeze';
+import { smashable } from '../sim/shopfit';
 import { afterTheWar } from './afterwar';
 import { putAway } from '../sim/carstore';
 import { buyBuilding, forSale, landOf } from '../sim/landlord';
@@ -293,7 +294,12 @@ const collecting = (): Jump => { let lot = -1; return { sim: s => {
 /** A shop that pays the gang on its corner, with the player at its counter. */
 const protected_ = (): Jump => { let lot = -1; return { sim: s => {
   cash(s, 3000); s.state.hour = 13; s.state.day = Math.max(s.state.day, 6); seeGang(s, 1, false);
-  const at = s.state.biz.find(b => { if (b.faction !== -1 || b.owner < 0 || b.status !== 'free' || b.lot >= 1000) return false; const v = s.state.influence[s.lot(b).corner], was = [...v]; v.fill(0); v[1] = 8; const yes = !!groundOf(s, b)?.client; if (!yes) v.splice(0, v.length, ...was); return yes; })!;
+  const at = s.state.biz.find(b => {
+    if (b.faction !== -1 || b.owner < 0 || b.status !== 'free' || b.lot >= 1000) return false;
+    if (s.lot(b).slant || s.isClosed(b) || !smashable(s, b.lot) || ['bank', 'home', 'checks'].includes(s.kind(b))) return false;
+    const v = s.state.influence[s.lot(b).corner], was = [...v]; v.fill(0); v[1] = 8;
+    const yes = !!groundOf(s, b)?.client; if (!yes) v.splice(0, v.length, ...was); return yes;
+  })!;
   lot = at.lot; s.state.people[at.owner].rel = 0;
 }, place: g => counter(g, g.sim.bizAt(lot)!) }; };
 /** A boss waiting at a table, with the player a few steps from the way in. */
@@ -1273,7 +1279,7 @@ export const CHECKS: Check[] = [
     { id: 'lot-used', title: 'The used car lot', todo: 'Pick a car, take the test drive and bring it back. Then buy one with your old car in part exchange. Come back after 9 PM.', expect: 'Asphalt, pennants, light poles, the AUTO SALE sign and a salesman who won\u2019t stop talking. $900 to $3,500, cash or bank. The test drive ends when you stop back on the lot. At night it is shut and lit.', go: lotVisit(1, 13, 800, 6000) },
     { id: 'lot-dealer', title: 'The dealership', todo: 'Look over the cars in the showroom and outside, dressed as you are. Then dress up and try again.', expect: 'A glass showroom with two cars inside, one turning on a platform, the ARC sign and a neat row outside. Bank money only. They turn you away until you have some style, and say so.', go: lotVisit(2, 13, 0, 30000) },
     { id: 'lot-shopcars', title: 'Cars at the body shop', todo: 'Go to a few body shops on different weeks. Look for a car or two parked out front, and buy one with cash. Then break into a car on any lot and drive off.', expect: 'Some days a body shop has one or two tired cars for sale, some days none. Taking one without paying is car theft like any other.', go: lotVisit(0, 13, 2500, 0) },
-    { id: 'lot-flip', title: 'Flipping a beater', todo: 'Buy a beater on the junk lot, have it repaired by phone, then sell it from Empire (Tab) to a private buyer. Try selling another straight back without repairs.', expect: 'A repaired one makes a few hundred at most. Unrepaired, you always get less than you paid. One private sale a day.', go: lotVisit(0, 13, 5000, 5000) },
+    { id: 'lot-flip', title: 'Flipping a beater', todo: 'Buy a beater on the junk lot, register it at City Hall if needed, fix up dents/paint/glass/engine at a body shop (or have it repaired by phone), then sell it to a car lot salesman or via Phone → Empire → Cars to a private buyer. Try selling another straight back without repairs.', expect: 'Windshield price rises as each repair job is finished; a fixed beater turns a modest profit, while an unrepaired one sells at a loss. One car flip per day.', go: lotVisit(0, 13, 5000, 5000) },
     { id: 'lot-own', title: 'Running a lot of your own', todo: 'Talk to the man at the junk lot and buy it. At the trailer press E: buy what is brought round, put your own car up, set prices, hire a salesman, fit protection and wash some cash. Sleep a few days. Then build it up.', expect: 'Your cars stand in the bays with prices on the windshields. Sales pay into the bank, staff are paid each morning, and some nights a car is taken, stripped or vandalized. A used lot gets pennants and a sign, a dealership its tower sign.', go: (() => { const to = lotVisit(0, 13, 60000, 80000); return { ...to, sim: (q: Sim) => { to.sim?.(q); q.state.x.dealing.name = 40; } }; })() },
   ]),
   ...group('New 25: self storage', [

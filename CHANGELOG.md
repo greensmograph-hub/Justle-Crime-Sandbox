@@ -4,6 +4,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Car lot salesmen (junk lot, used lot, and dealership) now have trust-building interactions (chatting and tipping) that drive haggling discounts instead of relying mainly on style/flash. Damaging a car on a test drive now bills you for repairs at the used lot and dealership—and wrecking a dealership car also freezes you from buying or test-driving there for 7 days and resets dealership trust.
+- Test tour: fixed `[gang-protection]` so it always places you inside an open, smashable street-level shop with a register, and updated `[lot-flip]` for the current beater fixup and phone UI.
 - Grow House scenarios (The Debt, New Blood, and War For The City) now start you in a small studio apartment unit instead of a full ground-floor storefront, with your planter, bagging table, shelf, bed, TV, and starting soil crate inside, and your hand truck and bicycle outside the building.
 
 ## 0.84.0

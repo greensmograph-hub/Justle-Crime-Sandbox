@@ -3,7 +3,7 @@
  * the test drive, the sale and anybody who takes one without paying. The rules are in src/sim/carlots.ts.
  */
 import { money } from '../core/money';
-import { LOTS, asking, buy, buyForCrew, forSale, lotsSell, noBuy, offerAt, open, placeName, stock, stolenFrom, of, type Offer, type Place } from '../sim/carlots';
+import { LOTS, asking, billTestDamage, buy, buyForCrew, forSale, lotFrozenDays, lotsSell, noBuy, offerAt, open, placeName, stock, stolenFrom, of, type Offer, type Place } from '../sim/carlots';
 import { me } from '../sim/needs';
 import { of as dealt, owns, paper, putUp, sellCar, site, takeOut, lotName, type Buyer, type Unit } from '../sim/dealing';
 import type { Result } from '../sim/sim';
@@ -189,6 +189,8 @@ export function testDrive(g: Game, key: string): Result {
   if (!('lot' in o.place)) return { ok: false, text: 'No test drives from a body shop. Take it as you see it.' };
   if (s.test || g.driving) return { ok: false, text: 'One car at a time.' };
   if (!open(g.sim, o.place)) return { ok: false, text: 'They are closed.' };
+  const tier = carLotsOf(g.city)[o.place.lot].tier;
+  if (lotFrozenDays(g.sim, tier) > 0) return { ok: false, text: `No test drives for ${lotFrozenDays(g.sim, tier)} more days.` };
   if (g.wanted > 0) return { ok: false, text: 'Not with the police after you.' };
   if (of(g.sim).sore[o.key] === g.sim.state.day) return { ok: false, text: '"You? Not today."' };
   s.test = { key, car: c, t: 0, late: 0, damage: c.damage, told: 0 }; c.y = groundHeight(g.city, c.x, c.z); c.stolen = c.open = c.demo = true;
@@ -198,12 +200,16 @@ export function testDrive(g: Game, key: string): Result {
 }
 /** The car goes back in its bay, and the salesman says how it went. */
 function endTest(g: Game, s: Live, how: 'back' | 'left' | 'lost') {
-  const t = s.test!, c = t.car, sale = c.sale!, o = offerAt(g.sim, sale.place, sale.slot), x = of(g.sim), tier = carLotsOf(g.city)[(sale.place as { lot: number }).lot].tier, broke = c.damage > t.damage + 0.02;
+  const t = s.test!, c = t.car, sale = c.sale!, o = offerAt(g.sim, sale.place, sale.slot), x = of(g.sim), tier = carLotsOf(g.city)[(sale.place as { lot: number }).lot].tier, delta = c.damage - t.damage, broke = delta > 0.02;
   s.test = null; c.demo = c.stolen = c.open = false; c.damage = t.damage; g.traffic.look(c, o.harm ? structuredClone(o.harm) : fresh());
   Object.assign(c, spotFor(g, o), { speed: 0, vx: 0, vz: 0, spin: 0, steer: 0, knocked: false, mode: 'parked' });
-  if (broke || how !== 'back') { x.trust[tier] = Math.max(0, x.trust[tier] - (broke ? 2 : 1)); if (broke) x.sore[o.key] = g.sim.state.day; }
+  if (broke) {
+    g.hooks.toast(billTestDamage(g.sim, tier, o, delta), 'bad');
+    return;
+  }
+  if (how !== 'back') x.trust[tier] = Math.max(0, x.trust[tier] - 1);
   else x.trust[tier] = Math.min(LOTS.trust, x.trust[tier] + 0.5);
-  g.hooks.toast(broke ? '"Look at the state of it! We\u2019re done for today."' : how === 'back' ? `"Drives nice, doesn\u2019t she? ${money(asking(g.sim, o))} and she\u2019s yours."` : how === 'left' ? 'The salesman drives it back to the lot, muttering' : 'The salesman takes it back', broke ? 'bad' : 'info');
+  g.hooks.toast(how === 'back' ? `"Drives nice, doesn\u2019t she? ${money(asking(g.sim, o))} and she\u2019s yours."` : how === 'left' ? 'The salesman drives it back to the lot, muttering' : 'The salesman takes it back', 'info');
 }
 function driveTick(g: Game, s: Live, dt: number) {
   const t = s.test; if (!t) return;
