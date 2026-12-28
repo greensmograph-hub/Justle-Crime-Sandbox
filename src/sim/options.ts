@@ -21,6 +21,8 @@ export interface Options {
   airport?: boolean;
   /** Set on games with a self-storage building. Older saves leave it out, so nothing in their city changes. */
   storage?: boolean;
+  /** How many city detectives there are, 1 to 3. Older saves leave it out, and have one. */
+  detectives?: number;
   /** How hard an arrest hits. */
   arrest: ArrestLevel;
   /** Blocks along each side of the city. */

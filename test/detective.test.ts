@@ -1,51 +1,81 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { askAbout, clean, complain, detective, moveIn, noteTheft, payOff, recover, refuse, sellWord, thefts } from '../src/sim/detective';
-import { officerOf, officers, refusal, strikeDeal } from '../src/sim/precinct';
+import { detectiveRows, detectiveScreen } from '../src/ui/detective';
+import { CASE, askAbout, clean, detective, enemies, expose, greet, noteTheft, partners, payOff, priceOf, recover, refuse, remove, sellWord, sendAfter, setAgainst, setCount, sleuths, takeJob, together, type Motive } from '../src/sim/detective';
+import { officerOf, strikeDeal } from '../src/sim/precinct';
 import { Sim } from '../src/sim/sim';
 
-let sim: Sim, home: number, d: number;
-beforeEach(() => { sim = new Sim(5); home = sim.state.biz.find(b => b.faction === 0)!.lot; d = sim.district(home); sim.state.day = 10; sim.state.dirty = 1000; sim.state.heat.fill(0); });
-const night = () => { sim.state.x.detective.move!.until = sim.now(); detective.hour(sim); };
+let sim: Sim, home: number;
+beforeEach(() => { sim = new Sim(5); home = sim.city.home; sim.state.dirty = 5000; sim.state.heat.fill(0); });
+const one = (motive: Motive) => { const d = sleuths(sim)[0]; d.motive = motive; return d; };
+const at = (day: number) => { sim.state.day = day; detective.day(sim); };
+const later = () => { const d = sleuths(sim)[0]; d.move!.until = sim.now(); detective.hour(sim); };
+/** One who has been met, warned, and is now watching. */
+const watched = (motive: Motive) => { const d = one(motive); d.met = true; d.stage = 1; d.lean = 90; sim.state.heat.fill(60); at(5); expect(d.move?.kind).toBe('watch'); return d; };
 
-describe('detectives', () => {
-  it('deals motives that differ between games, and never gives home the one who cannot be paid', () => {
-    const seen = new Set<string>();
-    for (let seed = 1; seed <= 12; seed++) {
-      const s = new Sim(seed), at = s.district(s.state.biz.find(b => b.faction === 0)!.lot);
-      expect(officerOf(s, at).motive).not.toBe('crusader'); seen.add(officers(s).map(o => o.motive).join());
+describe('the city detective', () => {
+  it('is one by default, with up to three of different motives on request', () => {
+    expect(sleuths(sim)).toHaveLength(1);
+    setCount(sim, 3); expect(new Set(sleuths(sim).map(d => d.motive)).size).toBe(3);
+    setCount(sim, 1); expect(sleuths(sim)).toHaveLength(1);
+    const two = new Sim(5, { detectives: 2 }); expect(sleuths(two)).toHaveLength(2);
+  });
+  it('leaves precinct deals as they were', () => { officerOf(sim, 0).rel = 50; sim.state.dirty = 9e5; expect(strikeDeal(sim, 0).ok).toBe(true); });
+  it('comes to introduce themselves, and again until met', () => {
+    at(CASE.hello); const d = sleuths(sim)[0]; expect(d.visit?.why).toBe('hello');
+    d.visit = null; at(3); expect(d.visit).not.toBeNull(); greet(sim, d); expect(d.met).toBe(true); expect(d.visit).toBeNull();
+  });
+  it('comes round after a break-in', () => { noteTheft(sim, home, 300); expect(sleuths(sim)[0].visit?.why).toBe('theft'); });
+  it('warns first, and loses interest if the player lies low', () => {
+    const d = one('take'); d.met = true; d.lean = 50; sim.state.heat.fill(60); at(5); expect(d.stage).toBe(1); expect(d.visit?.why).toBe('warn'); expect(d.move).toBeNull();
+    sim.state.heat.fill(0); for (let day = 6; day < 12; day++) at(day); expect(d.stage).toBe(0);
+  });
+  it('on the take names a price that rises with each refusal', () => {
+    const d = watched('take'); later(); expect(d.move?.kind).toBe('price'); const first = d.move!.price;
+    expect(refuse(sim, d.id).ok).toBe(true); expect(priceOf(sim, d)).toBeGreaterThan(first);
+    sim.state.heat.fill(60); d.lean = 90; at(6); later(); expect(payOff(sim, d.id).ok).toBe(true); expect(d.lean).toBe(0);
+  });
+  it('on a crusade searches the place', () => {
+    const d = watched('crusader'), lot = d.move!.lot, b = sim.bizAt(lot)!; b.store.weed = 30; later();
+    expect(d.move).toBeNull(); expect(b.store.weed).toBe(10); expect(b.closedUntil).toBeGreaterThan(sim.now());
+  });
+  it('after headlines takes a bigger name, or arrests', () => {
+    let d = watched('climber'); later(); expect(d.move?.kind).toBe('name'); sim.state.x.unlocks.gangs = [1]; sellWord(sim, d.id, 1); expect(d.move).toBeNull();
+    d = watched('climber'); later(); later(); expect(sim.state.x.detective.collar).toBe(d.id + 1);
+  });
+  it('with their own crew offers a job that is sometimes a setup', () => {
+    const seen = new Set<boolean>();
+    for (let day = 5; day < 30; day++) { const d = one('crew'); d.move = { kind: 'job', lot: home, until: sim.now() + 24, price: 0 }; sim.state.day = day; sim.state.x.detective.collar = 0; takeJob(sim, d.id); seen.add(!!sim.state.x.detective.collar); }
+    expect(seen.size).toBe(2);
+  });
+  it('helps only a clean player with a theft', () => {
+    const d = one('climber'); noteTheft(sim, home, 300); sim.crime(0, 5); expect(clean(sim)).toBe(false); expect(recover(sim, d.id).ok).toBe(false);
+    sim.state.heat.fill(0); sim.state.x.detective.last = -999; expect(recover(sim, d.id).ok).toBe(true); expect(sim.state.dirty).toBe(5300);
+  });
+  it('can be brought down without a shot when crooked and there is proof', () => {
+    const d = one('take'); d.met = true; expect(expose(sim, d.id).ok).toBe(false);
+    for (const p of sim.state.people.filter(q => q.job === 'owner').slice(0, CASE.proof)) askAbout(sim, d.id, p);
+    expect(expose(sim, d.id).ok).toBe(true); expect(sleuths(sim)).toHaveLength(0); expect(Math.max(...sim.state.heat)).toBe(0);
+  });
+  it('brings the city down on the player when cut down, and is replaced after two weeks', () => {
+    const d = sleuths(sim)[0]; sim.state.day = 10; remove(sim, d.id, 'violence'); expect(Math.min(...sim.state.heat)).toBeGreaterThan(0);
+    at(10 + CASE.replace - 1); expect(sleuths(sim)).toHaveLength(0); at(10 + CASE.replace); expect(sleuths(sim)).toHaveLength(1); expect(sleuths(sim)[0].last).not.toBe(d.last);
+  });
+  it('can be sent after, and remembers it if that fails', () => {
+    const outcomes = new Set<string>();
+    for (let day = 1; day < 30; day++) {
+      const s = new Sim(5); s.state.day = day; s.state.dirty = 9e4; const d = sleuths(s)[0];
+      d.hit = { at: s.now(), corner: 0, who: [] }; detective.hour(s); outcomes.add(sleuths(s).length ? (sleuths(s)[0].lean === 100 ? 'failed' : 'other') : 'done');
     }
-    expect(seen.size).toBeGreaterThan(3);
+    expect(outcomes).toEqual(new Set(['done', 'failed'])); expect(sendAfter(sim, sleuths(sim)[0].id, 999).ok).toBe(false);
   });
-  it('gives a save from before motives some, keeping trust and favors', () => {
-    const o = officerOf(sim, d); o.rel = 20; o.favors = 2; delete o.motive;
-    expect(officerOf(sim, d).motive).toBeDefined(); expect(officerOf(sim, d)).toMatchObject({ rel: 20, favors: 2 });
+  it('works with its own kind, against the rest, and can be played off', () => {
+    setCount(sim, 3); const [a, b, c] = sleuths(sim); a.motive = 'take'; b.motive = 'crew'; c.motive = 'crusader';
+    expect(partners(sim, a)).toEqual([b]); expect(enemies(sim, a)).toEqual([c]);
+    a.move = { kind: 'price', lot: home, until: sim.now() + 24, price: 500 }; expect(setAgainst(sim, c.id, a.id).ok).toBe(true); expect(a.move).toBeNull();
+    expect(setAgainst(sim, a.id, b.id).ok).toBe(false); b.proof.push('paid'); expect(setAgainst(sim, a.id, b.id).ok).toBe(true); expect(together(sim, a, b)).toBe(false);
   });
-  it('cannot be paid when on a crusade', () => {
-    const o = officerOf(sim, d); o.motive = 'crusader'; o.rel = 50;
-    expect(refusal(sim, o)).toContain('does not take money'); expect(strikeDeal(sim, d).ok).toBe(false);
+  it('has a window and a place on the phone', () => {
+    const d = one('take'); d.met = true; const g = { sim, city: sim.city, say: () => {} } as never;
+    expect(detectiveRows(g).length).toBeGreaterThan(3); expect(detectiveScreen).toBeDefined();
   });
-  it('gets a clean owner their money back, and nobody else', () => {
-    officerOf(sim, d).motive = 'climber'; noteTheft(sim, home, 300);
-    sim.crime(d, 5); expect(clean(sim, d)).toBe(false); expect(recover(sim, d).ok).toBe(false);
-    sim.state.heat[d] = 0; sim.state.x.detective.last = {};
-    expect(recover(sim, d).ok).toBe(true); expect(sim.state.dirty).toBe(1300); expect(thefts(sim, d)).toHaveLength(0);
-  });
-  it('takes a cut when crooked', () => {
-    officerOf(sim, d).motive = 'take'; noteTheft(sim, home, 300); recover(sim, d); expect(sim.state.dirty).toBe(1210);
-  });
-  it('pays for word about a gang the player knows', () => {
-    officerOf(sim, d).motive = 'climber'; sim.state.x.unlocks.gangs = [1];
-    expect(sellWord(sim, d, 1).ok).toBe(true); expect(sim.state.dirty).toBe(1300); expect(sellWord(sim, d, 1).ok).toBe(false);
-  });
-  it('takes no complaint when there is nothing to complain of', () => { expect(complain(sim, d).ok).toBe(false); });
-  it('tells a shopkeeper\'s rumor and remembers the motive', () => { expect(askAbout(sim, d).ok).toBe(true); expect(officerOf(sim, d).known).toBe(true); });
-  it('watches a place once interest is high, can be paid off, and otherwise searches it', () => {
-    const o = officerOf(sim, d); o.motive = 'take'; o.lean = 90; sim.state.heat[d] = 60; detective.day(sim);
-    expect(moveIn(sim, d)?.price).toBeGreaterThan(0); const price = moveIn(sim, d)!.price;
-    expect(payOff(sim, d).ok).toBe(true); expect(sim.state.dirty).toBe(1000 - price); expect(moveIn(sim, d)).toBeNull();
-    o.lean = 90; detective.day(sim); expect(refuse(sim, d).ok).toBe(true);
-    const b = sim.bizAt(home)!; b.store.weed = 30; night();
-    expect(moveIn(sim, d)).toBeNull(); expect(b.store.weed).toBe(10); expect(b.closedUntil).toBeGreaterThan(sim.now());
-  });
-  it('leaves a clean player alone', () => { const o = officerOf(sim, d); o.lean = 50; detective.day(sim); expect(o.lean).toBeLessThan(50); expect(moveIn(sim, d)).toBeNull(); });
 });
