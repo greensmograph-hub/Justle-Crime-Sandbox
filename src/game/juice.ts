@@ -55,6 +55,22 @@ export function cleaned(g: Game, at: { x: number; y: number; z: number }, spotle
   if (spotless) after(g, 0.16, 'done', 0.55, at);
 }
 
+/** Running a sink tap to fill bottles: valve twist, pressurized water rush, splash droplets, and follow-up drips. */
+export function faucetFill(g: Game, at: { x: number; y: number; z: number }, ok: boolean) {
+  if (!ok) {
+    g.sfx('tick', 0.8, at);
+    after(g, 0.09, 'crank', 0.35, at);
+    return;
+  }
+  g.sfx('faucet', 0.95, at);
+  puff(g, at, 'water');
+  puff(g, { x: at.x, y: at.y - 0.12, z: at.z }, 'splash');
+  puff(g, { x: at.x, y: at.y + 0.05, z: at.z }, 'drip');
+  g.body.kick(0.008);
+  after(g, 0.26, 'pour', 0.8, at);
+  after(g, 0.54, 'drip', 0.7, at);
+}
+
 /** Sounds that follow a moment later. */
 const later = new WeakMap<Game, { wait: number; name: Sfx; v: number; at?: At }[]>();
 function after(g: Game, wait: number, name: Sfx, v: number, at?: At) {

@@ -6,7 +6,7 @@ import { pestsAt } from '../sim/pests';
 import { dist2 } from '../core/rng';
 import type { Furn } from '../sim/sim';
 import { CraftView } from '../ui/craft';
-import { collected, puffAt } from './juice';
+import { collected, faucetFill, puffAt } from './juice';
 import { Mist, Trim, VERB, newJob, titleOf, type Job } from './craftRules';
 import type { Play } from './features';
 import type { Game } from './game';
@@ -96,7 +96,7 @@ export const craftPlay: Play = {
       out.push({
         x: at.x, y: p.y + 0.9, z: at.z, reach: 2.2,
         label: empties > 0 ? `Fill ${empties} empty ${empties === 1 ? 'bottle' : 'bottles'} with tap water` : `${kindLabel} · bring empty bottles for tap water`,
-        act: () => { const r = fillTapWater(sim, room.lot); if (r.ok) g.sfx('pour', 0.9); g.say(r); },
+        act: () => { const r = fillTapWater(sim, room.lot); faucetFill(g, { x: at.x, y: p.y + 0.9, z: at.z }, r.ok); g.say(r); },
       });
       return;
     }
