@@ -4,6 +4,7 @@ import { ELECTION, canAct, cityHall, findDirt, homeOf, nameOf, postersLeft, putP
 import { officerOf, rankName, sergeantPost } from '../sim/precinct';
 import type { Sim } from '../sim/sim';
 import { CURB, core, lotFrame, lotOf, outwardYaw, type City, type Lot } from '../world/city';
+import type { Rect } from '../world/interior';
 import { mainRoom, placeLevel, placeY, planOf } from '../world/interior';
 import type { Actor } from './actors';
 import { JOBS, within } from '../sim/schedule';
@@ -20,7 +21,7 @@ export const CLERK = { u: 6, v: 4.45 };
 /** How close the player is before anybody is put there, how many come to a rally, and how long somebody who was hurt stays away. */
 const NEAR = 58, CROWD = 10, AWAY = 24;
 
-interface Spot { key: string; post: Post; x: number; z: number; yaw: number; y: number | null; nest: string; /** The office they are in, when they are indoors. */ office?: number }
+interface Spot { key: string; post: Post; x: number; z: number; yaw: number; y: number | null; nest: string; /** The office they are in, when they are indoors. */ office?: number; /** The part of a station house they keep to, and which of those in it they are. */ beat?: { lot: number; room: Rect; slot: number } }
 interface Live { people: Map<string, Actor>; gone: Map<string, number>; clock: number; /** Homes of opponents in the ward the player is in. */ homes: { i: number; place: number }[] }
 const games = new WeakMap<Game, Live>(), posts = new WeakMap<Actor, Post>();
 const liveOf = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { people: new Map(), gone: new Map(), clock: 0, homes: [] }); return s; };
@@ -39,8 +40,8 @@ export function spots(sim: Sim, x: number, z: number, loaded: (lot: number, n: n
   all.forEach((w, d) => {
     const desk = sergeantPost(sim, d), post: Post = { kind: 'sergeant', district: d, i: 0 };
     if (!desk.inside) { if (within(h, JOBS.sergeant)) add(desk.lot, `s${d}`, post); }
-    // In the front room of the station house, at any hour, either side of the way through.
-    else if (loaded(desk.lot.id, 0)) { const f = lotFrame(desk.lot), [px, pz] = f.at(f.w / 2 + (desk.slot % 2 ? 1.5 : -1.5), 1.6 + Math.floor(desk.slot / 2) * 1.2); if (dist2(px, pz, x, z) < NEAR * NEAR) out.push({ key: `s${d}`, post, x: px, z: pz, yaw: outwardYaw(desk.lot), y: CURB, nest: `${desk.lot.id}:0` }); }
+    // In their own part of the station house, at any hour.
+    else if (loaded(desk.lot.id, 0)) { const r = planOf(sim.city, desk.lot.id).levels.find(k => k.n === 0)!.rooms.find(q => q.kind === desk.room)!, [px, pz] = lotFrame(desk.lot).at((r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2); if (dist2(px, pz, x, z) < NEAR * NEAR) out.push({ key: `s${d}`, post, x: px, z: pz, yaw: outwardYaw(desk.lot), y: CURB, nest: `${desk.lot.id}:0`, beat: { lot: desk.lot.id, room: r, slot: desk.slot } }); }
     const rally = rallyOn(sim, d), stage = rallyAt(sim, d);
     if (within(h, JOBS.candidate)) w.field.forEach((_, i) => {
       if (!up && i) return;
@@ -66,7 +67,7 @@ function fill(g: Game, s: Live) {
     if (a.mode === 'down') { s.gone.set(k, now + AWAY); s.people.delete(k); continue; }
     if (!here.has(a)) { s.people.delete(k); continue; }
     const q = want.get(k), d2 = dist2(a.x, a.z, p.x, p.z), same = q && idOf(sim, q.post) === a.look;
-    if (same && a.mode === 'stand' && (q.office === undefined ? dist2(a.x, a.z, q.x, q.z) < 4 : a.nest === q.nest)) continue;
+    if (same && a.mode === 'stand' && (q.office === undefined && !q.beat ? dist2(a.x, a.z, q.x, q.z) < 4 : a.nest === q.nest)) continue;
     // Off duty, or shaken off their spot: they go once nobody is looking closely.
     if (q ? d2 > 20 ** 2 : unseen(g, a) || (a.lot >= 0 && goHome(g, a))) { s.people.delete(k); out.add(a); }
   }
@@ -74,6 +75,7 @@ function fill(g: Game, s: Live) {
   for (const [k, q] of want) {
     if (s.people.has(k) || (s.gone.get(k) ?? 0) > now) continue; s.gone.delete(k); const { post } = q, look = idOf(sim, post);
     if (q.office !== undefined) indoorSpot(g, q);
+    if (q.beat) { const at = spotsIn(g, g.city.lots[q.beat.lot], q.beat.room, q.y!, q.beat.slot + 1)[q.beat.slot]; if (at) { q.x = at.x; q.z = at.z; } }
     const a = g.crowd.make(post.kind === 'sergeant' ? 'cop' : q.nest ? 'resident' : 'civ', q.x, q.z, null); Object.assign(a, { look, yaw: q.yaw, rest: q.yaw }); posts.set(a, post); s.people.set(k, a);
     if (q.y !== null) { Object.assign(a, { y: q.y, floor: q.y, nest: q.nest }); g.walls.resolve(a, 0.35, q.y); }
     if (post.kind === 'sergeant') { const o = officerOf(sim, post.district); a.role = 'sergeant'; a.title = rankName(o); a.first = o.first; }
