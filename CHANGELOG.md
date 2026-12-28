@@ -6,7 +6,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## 0.84.4
 
-- Cellar club fixes: club ambience (music + crowd murmur) now plays inside clubs during daytime hours as well as pumping louder at night, and partitioned cellar club washrooms now have real swinging interior doors.
+- Cellar club fixes: NPC clubs and speakeasies now stay closed & locked during daytime hours (no daytime crowd/music) and open in evening/night hours (6 PM–4 AM) with full club ambience, and partitioned cellar club washrooms now have real swinging interior doors.
 - District fog of war: `Money` (district wealth) on the map now stays hidden (`Unknown`) until you physically visit or own a place in that district, and `Sells best` (top black-market demand) stays hidden until you sell product there or ask a local ped/shopkeeper (`"What's selling well around here?"`).
 
 ## 0.84.3

@@ -43,6 +43,8 @@ import { isStorage, listingAt, openTo, othersAt, saleOn, unitName } from '../sim
 import { startAuction } from './storage';
 
 export const officeHours = (hour: number) => within(hour, JOBS.office);
+/** Evening/night hours when NPC clubs and speakeasies are open (6 PM to 4 AM). */
+export const clubHours = (hour: number) => hour >= 18 || hour < 4;
 
 /** Whether a building's street/back lobby door should let the player through without picking or scanning. */
 function buildingOpen(g: Game, lot: number): boolean {
@@ -52,7 +54,7 @@ function buildingOpen(g: Game, lot: number): boolean {
   if (g.sim.state.biz.some(b => b.faction === 0 && lotOf(b.lot) === lot)) return true;
   for (const u of planOf(g.city, lot).units.values()) {
     const k = { id: u.place, kind: 'unit' as const, place: u.place };
-    if (u.kind === 'club' || hasKey(g.sim, u.place) || roomAt(g.sim, u.place) || wholesaleAt(g.sim, u.place) >= 0 || officeAt(g.sim, u.place) !== null || hangoutAt(g.sim, u.place) !== null || onView(g.sim, u.place) || callAt(g.sim, u.place)?.taken || expected(g, k) || stashOpen(g, k) || cartelOpen(g, k) || brokerOpen(g, k)) return true;
+    if ((u.kind === 'club' && clubHours(g.sim.state.hour)) || hasKey(g.sim, u.place) || roomAt(g.sim, u.place) || wholesaleAt(g.sim, u.place) >= 0 || officeAt(g.sim, u.place) !== null || hangoutAt(g.sim, u.place) !== null || onView(g.sim, u.place) || callAt(g.sim, u.place)?.taken || expected(g, k) || stashOpen(g, k) || cartelOpen(g, k) || brokerOpen(g, k)) return true;
     if (officeHours(g.sim.state.hour) && tenantOf(g.city, u.place) && u.place !== fieldOffice(g.sim)) return true;
   }
   return false;
@@ -79,6 +81,8 @@ export function isLocked(g: Game, d: Door): boolean {
   if (k.kind === 'unit' && !b && callAt(g.sim, k.place)?.taken) return false;
   // Somebody whose lease ran out while they were in there can still walk out.
   if (k.kind === 'unit' && !b && inside(g, k.place)) return false;
+  // NPC clubs stay locked during daytime hours and open from 6 PM to 4 AM (owned clubs are always open to you).
+  if (k.kind === 'unit' && unitOf(g.city, k.place)?.kind === 'club') return b?.faction === 0 ? false : !clubHours(g.sim.state.hour) && !inside(g, k.place);
   if (k.kind === 'unit') return !b && !(officeHours(g.sim.state.hour) && tenantOf(g.city, k.place) && k.place !== fieldOffice(g.sim));
   if (b?.faction === 0) return false;
   if (k.kind !== 'shop') return true; // shops keep their back rooms locked

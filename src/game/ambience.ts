@@ -30,7 +30,7 @@ const SPEAKERS = [{ level: 0.16, ref: 4, reach: 40 }, { level: 0.3, ref: 7, reac
 /** Fainter than this and nobody would miss it. */
 const FAINT = 0.0009;
 
-interface Tone { loop: Loop; level: number; rate?: number; reach?: number; /** 'open' only during opening hours. */ when?: 'open' | 'night' | 'day' | 'evening' }
+interface Tone { loop: Loop; level: number; rate?: number; reach?: number; /** 'open' only during opening hours. */ when?: 'open' | 'night' | 'day' | 'evening' | 'club' }
 /** What shops sound like. */
 const SHOPS: Partial<Record<BizKind, Tone[]>> = {
   corner: [{ loop: 'fridge', level: 0.06 }, { loop: 'tube', level: 0.012 }], diner: [{ loop: 'murmur', level: 0.17, when: 'open' }, { loop: 'fridge', level: 0.05 }, { loop: 'radio0', level: 0.05, when: 'open' }],
@@ -48,7 +48,7 @@ const ROOMS: Partial<Record<RoomKind, Tone[]>> = {
   corridor: [{ loop: 'tube', level: 0.014 }], stock: [{ loop: 'tube', level: 0.01 }], lobby: [{ loop: 'filter', level: 0.03, rate: 1.2 }], office: [{ loop: 'fans', level: 0.025, rate: 0.9 }, { loop: 'tube', level: 0.008 }], executive: [{ loop: 'clock', level: 0.02 }],
   warehouse: [{ loop: 'tube', level: 0.016 }], vault: [{ loop: 'mains', level: 0.02 }], turbine: [{ loop: 'turbine', level: 0.26, reach: 60 }], clockroom: [{ loop: 'clock', level: 0.2, reach: 25 }],
   rotunda: [{ loop: 'murmur', level: 0.05, when: 'day' }], auditorium: [{ loop: 'tv', level: 0.12, reach: 24 }], foyer: [{ loop: 'murmur', level: 0.05, when: 'day' }], capitolhall: [{ loop: 'murmur', level: 0.05, when: 'day' }], gallery: [{ loop: 'filter', level: 0.02 }], millhall: [{ loop: 'turbine', level: 0.12, reach: 40, when: 'day' }], markethall: [{ loop: 'murmur', level: 0.18, reach: 26, when: 'day' }, { loop: 'fridge', level: 0.05 }], dome: [{ loop: 'clock', level: 0.03 }],
-  club: [{ loop: 'club', level: 0.22, reach: 20 }, { loop: 'club', level: 0.36, reach: 45, when: 'night' }, { loop: 'murmur', level: 0.18, reach: 20 }],
+  club: [{ loop: 'club', level: 0.42, reach: 45, when: 'club' }, { loop: 'murmur', level: 0.2, reach: 20, when: 'club' }],
 };
 /** One home in three has the television on of an evening. */
 const NEIGHBOUR: Tone = { loop: 'tv', level: 0.07, when: 'evening' }, HOMES = new Set<RoomKind>(['living', 'studio', 'loft', 'penthouse']);
@@ -57,7 +57,7 @@ const DAMP = new Set<RoomKind>(['boiler', 'electrical', 'vault', 'stairs', 'lock
 /** How much of the city's roar each kind of district has, and what the hour adds: least at four in the morning, most at five in the afternoon. */
 const ROAR: Record<DistrictKind, number> = { downtown: 1.25, oldtown: 1, industrial: 0.95, projects: 0.85, rowhouse: 0.65, suburb: 0.4 };
 export const bustle = (hour: number) => 0.4 + 0.6 * (0.5 - 0.5 * Math.cos(((hour - 4) / 24) * Math.PI * 2)) + 0.2 * Math.exp(-(((hour - 8) / 1.5) ** 2)) + 0.25 * Math.exp(-(((hour - 17) / 1.8) ** 2));
-const on = (w: Tone['when'], hour: number, biz?: BizKind) => !w || (w === 'open' ? !!biz && openAt(biz, hour) : w === 'night' ? hour >= 20 || hour < 4 : w === 'day' ? hour >= 8 && hour < 21 : hour >= 17.5 && hour < 23.5);
+const on = (w: Tone['when'], hour: number, biz?: BizKind) => !w || (w === 'open' ? !!biz && openAt(biz, hour) : w === 'night' ? hour >= 20 || hour < 4 : w === 'club' ? hour >= 18 || hour < 4 : w === 'day' ? hour >= 8 && hour < 21 : hour >= 17.5 && hour < 23.5);
 /** A number from 0 to 1 that always belongs to the same thing. */
 const own = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const nearest = (s: Strip, p: Point): Point => ({ x: Math.max(s.x0, Math.min(s.x1, p.x)), y: -1, z: Math.max(s.z0, Math.min(s.z1, p.z)) });

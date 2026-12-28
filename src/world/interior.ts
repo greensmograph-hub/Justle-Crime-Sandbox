@@ -215,7 +215,7 @@ function plan(city: City, l: Lot): Plan {
       const hall = room('club', WALL, WALL, R, front, unit('club', cellarClub(l.id)));
       // Some of the roomier ones go down two storeys, with a balcony round the back.
       if (!low.has(l) && R - WALL >= 10 && front - WALL >= 7 && own(l, 43) < 0.55) { level.y -= CLUB_DROP; hall.high = level.ceil + CLUB_DROP; hall.deck = DECK; }
-      intoHall(hall, 'inner', -1, w * 0.62); intoHall(room('boiler', 2.87, k.s0, R, k.back), 'staff');
+      intoHall(hall, 'inner', cellarClub(l.id), w * 0.62); intoHall(room('boiler', 2.87, k.s0, R, k.back), 'staff');
     }
     else if (l.biz === 'bank') {
       // The strongroom takes the place of the storage cages. The numbers those had stay unused, so every flat upstairs keeps its own.
@@ -300,8 +300,8 @@ function plan(city: City, l: Lot): Plan {
       // A club has the ground floor, off the way in. A warehouse hall keeps its height.
       const id = unit('club', cellarClub(l.id)), hall = room('club', PASSAGE, WALL, R, front, id);
       if (shed === 'hall') hall.high = levelY(1) + 2.9 - level.y;
-      if (l.bigClub) { annex(hall, id); door('inner', PASSAGE - 0.06, front - 1.2, 'v', 1.2); }
-      else intoHall(hall, 'inner', -1, hall.u0 + (hall.u1 - hall.u0) * 0.62);
+      if (l.bigClub) { annex(hall, id); door('inner', PASSAGE - 0.06, front - 1.2, 'v', 1.2, id); }
+      else intoHall(hall, 'inner', id, hall.u0 + (hall.u1 - hall.u0) * 0.62);
     } else if (up) lease(PASSAGE, R);
     else if (shed) {
       const units = shedUnits(l), office = shedOffice(l);
@@ -368,8 +368,8 @@ function plan(city: City, l: Lot): Plan {
     if (l.nightspot === 'supper' && n === supperFloor(l)) {
       // A supper club takes the whole floor, with its staff room behind the stairs.
       const id = unit('club', cellarClub(l.id)), hall = room('club', WALL, WALL, R, front, id);
-      if (l.bigClub) { annex(hall, id); intoHall(hall, 'inner', -1, 2.2); }
-      else { intoHall(hall, 'inner', -1, w * 0.62); intoHall(room('staff', bx, k.s0, R, k.back), 'staff'); }
+      if (l.bigClub) { annex(hall, id); intoHall(hall, 'inner', id, 2.2); }
+      else { intoHall(hall, 'inner', id, w * 0.62); intoHall(room('staff', bx, k.s0, R, k.back), 'staff'); }
       continue;
     }
     const top = n === l.floors - 1 && n > 1, lofty = !!tall && n === l.floors - 2;
@@ -599,6 +599,7 @@ export function lockOn(city: City, lot: number, o: Opening): Lock | null {
   if (o.type === 'stair') return { id: 600000 + Math.floor(o.key / 100) % 100 * 1000 + lot, kind: 'fob', place: -1 };
   // The doors of a house go straight into a home, and lock like the door of any other.
   if (o.type === 'unit' || o.type === 'rollup' || ((o.type === 'street' || o.type === 'back') && o.place >= 0)) return { id: o.place, kind: 'unit', place: o.place };
+  if (o.type === 'inner' && o.place >= 99000) return { id: o.place, kind: 'unit', place: o.place };
   if (o.type === 'street') {
     const sec = entrySecurity(city, city.lots[lot]);
     return sec ? { id: 700000 + lot, kind: sec === 'fob' ? 'entryFob' : 'entry', place: lot } : null;

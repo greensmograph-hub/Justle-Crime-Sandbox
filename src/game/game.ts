@@ -3,6 +3,7 @@ import { wallSpot } from '../sim/wallfit';
 import { putAway, toolOut } from './dirt';
 import { sweep } from '../sim/exporter';
 import { awaited, homeLotOf, isIn, livesAt, residentsOf } from '../sim/visits';
+import { clubHours } from './locks';
 import { swingAt, type Hittable } from './breaking';
 import { bringAlong, letGo } from './dolly';
 import { bagged, inTheOpen, loadOf, pushed, withTop } from '../sim/dolly';
@@ -421,6 +422,7 @@ export class Game {
     const own = new Map<number, Person[]>(), homeOf = (place: number) => { let l = own.get(place); if (!l) own.set(place, (l = place < 0 ? [] : residentsOf(this.sim, place).filter(p => !busy.has(p.id) && isIn(this.sim, p)).sort((a, b) => Number(awaited(this.sim, b)) - Number(awaited(this.sim, a))))); return l; };
     spots.forEach((s, i) => {
       const [x, z] = f.at(s.u, s.v), room = this.interiors.room(lot, x, s.y, z)?.room, place = room?.place ?? -1;
+      if (room?.kind === 'club' && !clubHours(this.sim.state.hour)) return;
       const who = s.role === 'officer' ? null : (s.role === 'resident' ? homeOf(place).shift() : undefined) ?? (folk.length ? folk.splice((lot * 7 + i * 31) % folk.length, 1)[0] : null), a = s.role === 'officer' ? this.crowd.make('cop', x, z, null) : this.crowd.make('resident', x, z, who, lot);
       a.y = s.y; a.floor = s.y; a.nest = nest; a.role = s.role; a.yaw = Math.atan2(-(f.rx * s.fu + f.nx * s.fv), -(f.rz * s.fu + f.nz * s.fv)); a.rest = a.yaw; a.seat = s.seat ?? 0;
       a.place = place; a.here = { role: s.role, room: room?.kind, id: lot * 97 + s.y * 13 + i | 0 };
