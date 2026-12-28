@@ -9,6 +9,10 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 - Scores: people who trust you now tip you about money somebody is sitting on: a gang's cash, what a shopkeeper has put by, a card game, a bag a gang leaves out, or a container of goods by the docks. Ask in conversation, or wait for a friend to send word. Watch the place or pay to have it watched, then take it yourself, or send your own people or a corner crew. Choose quiet or loud, now or after dark, and what to lend them. They ring you from the spot and you say what they do. Whoever tipped you wants a cut, and whoever you robbed may work out who it was. Scores are under Jobs on the phone.
 - Sabotage: when a gang or crew sells what you sell near one of your corners, you can cut their batch, yourself or through a crew. Their buyers stop trusting them and come to you, faster if you charge more and send them over to try it. A sore rival may do the same to you: put a lookout on the corner or test your product. It is under Scores on the phone.
 
+## 0.81.1
+
+- The clock runs slower: a day is 12 minutes, up from 8, in new games and in saved games that were on 8. Settings on the phone now has Length of a day (8, 12 or 18 minutes), and you can change it at any time.
+
 ## 0.81.0
 
 - Each gang has a new street look in its own colors, built from the new outfits, with its signature piece on every member.

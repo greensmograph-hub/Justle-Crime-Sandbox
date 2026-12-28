@@ -156,7 +156,7 @@ describe('a new identity', () => {
 });
 
 describe('trackers', () => {
-  it('bring police to a car left standing', () => { const g = scene('car-tracker'); run(g, 0.5); expect(g.wanted).toBe(0); expect(g.target?.label).toBe('Look for a tracker'); run(g, 45); expect(g.lastCar?.mark?.chased || !g.lastCar).toBeTruthy(); });
+  it('bring police to a car left standing', () => { const g = scene('car-tracker'); run(g, 0.5); expect(g.wanted).toBe(0); expect(g.target?.label).toBe('Look for a tracker'); run(g, 70); expect(g.lastCar?.mark?.chased || !g.lastCar).toBeTruthy(); });
   it('are found against a clock', () => {
     const j = new Sweep(0.5, () => 0.4); for (let t = 0; t < Sweep.TIME + 1 && !j.done; t += 1 / 60) j.step(1 / 60); expect(j.done).toBe('lost');
     const k = new Sweep(0.5, () => 0.4); for (let t = 0; t < Sweep.TIME && !k.done; t += 1 / 60) { k.dial = k.at; k.press(true); k.step(1 / 60); } expect(k.done).toBe('won');
