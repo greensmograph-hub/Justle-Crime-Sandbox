@@ -1,12 +1,13 @@
 import { CRAFT, TASK, canWork, drawWater, rackWater, trimmed, watered, wetness, workByHand, yieldOf, type Task } from '../sim/craft';
 import { FURN, ITEMS, type Item } from '../sim/data';
-import { dexterity } from '../sim/needs';
+import { shovelOut } from '../sim/arms';
+import { dexterity, tire } from '../sim/needs';
 import { GROW, feed, fillTapWater, replantSpent, sprayable, sprayedToday, stageOf, tapWaterPlant } from '../sim/grow';
 import { pestsAt } from '../sim/pests';
 import { dist2 } from '../core/rng';
 import type { Furn } from '../sim/sim';
 import { CraftView } from '../ui/craft';
-import { collected, faucetFill, puffAt } from './juice';
+import { collected, faucetFill, puff, puffAt } from './juice';
 import { Mist, Trim, VERB, newJob, titleOf, type Job } from './craftRules';
 import type { Play } from './features';
 import type { Game } from './game';
@@ -100,18 +101,21 @@ export const craftPlay: Play = {
       });
       return;
     }
-    // Outdoors on a park/field/wood block with empty hands: scoop free rough yard dirt.
-    if (!room && !sim.state.hand) {
+    // Outdoors on a park/field/wood block with a shovel equipped: dig rough yard dirt into your hands (costs energy).
+    if (!room && shovelOut(sim, g.weapon)) {
       const onGrass = g.city.blocks.some(b => (b.kind === 'park' || b.kind === 'field' || b.kind === 'wood') && p.x >= b.x0 && p.x <= b.x1 && p.z >= b.z0 && p.z <= b.z1);
       if (onGrass) {
         const at = g.ahead(1.1);
         out.push({
           x: at.x, y: p.y + 0.2, z: at.z, reach: 2.4,
-          label: 'Scoop yard dirt (rough soil)',
+          label: 'Dig yard dirt with shovel (rough soil)',
           act: () => {
-            sim.give({ item: 'yarddirt', furn: null, n: 2 }, g.ahead(0.8));
-            g.sfx('drop', 0.6);
-            g.hooks.toast('Scooped 2 yard dirt (lower yield & higher mold risk than potting soil).', 'info');
+            tire(sim, 8);
+            sim.state.hand = { item: 'yarddirt', furn: null, n: 2 };
+            puff(g, { x: at.x, y: p.y + 0.15, z: at.z }, 'soil');
+            g.sfx('drop', 0.75, { x: at.x, y: p.y + 0.2, z: at.z });
+            g.body.kick(0.015);
+            g.hooks.toast('Dug up 2 yard dirt (lower yield & higher mold risk than potting soil).', 'info');
           },
         });
       }

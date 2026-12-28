@@ -16,7 +16,7 @@ import type { Outcome } from './war';
 export const SCENARIO_FORMAT_VERSION = 1 as const;
 
 export const WEAPON_IDS: readonly WeaponId[] = [
-  'bat', 'crowbar', 'cutters', 'blade', 'baton', 'pistol', 'snub', 'shotgun', 'smg', 'rifle',
+  'bat', 'crowbar', 'cutters', 'shovel', 'blade', 'baton', 'pistol', 'snub', 'shotgun', 'smg', 'rifle',
 ];
 
 export const DEED_IDS: readonly Deed[] = [

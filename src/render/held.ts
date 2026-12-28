@@ -47,6 +47,13 @@ export function weaponShape(m: MeshBuilder, weapon: WeaponId | null) {
     }
     a.tube(0, 0.26, -0.016, 0, 0.26, 0.016, 0.014, dark, 0.014, 8, true);
   }
+  if (weapon === 'shovel') { // wooden shaft and curved steel spade
+    const wood = a.flat(0x9a6b3e, 0);
+    a.tube(0, -0.2, 0, 0, 0.34, 0, 0.014, wood, 0.014, 8);
+    a.tube(-0.045, -0.21, 0, 0.045, -0.21, 0, 0.012, dark, 0.012, 6, true);
+    a.box(-0.055, 0.34, -0.008, 0.055, 0.49, 0.008, steel);
+    a.box(-0.036, 0.49, -0.006, 0.036, 0.54, 0.006, steel);
+  }
   if (weapon === 'baton') {
     a.tube(0, -0.12, 0, 0, 0.47, 0, 0.016, dark, 0.016, 10); a.tube(0, 0.47, 0, 0, 0.485, 0, 0.016, dark, 0.008, 10); a.tube(0, -0.135, 0, 0, -0.12, 0, 0.012, dark, 0.02, 10);
     for (let i = 0; i < 5; i++) a.tube(0, -0.09 + i * 0.035, 0, 0, -0.084 + i * 0.035, 0, 0.0175, steel, 0.0175, 10);
