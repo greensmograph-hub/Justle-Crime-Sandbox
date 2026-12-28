@@ -27,12 +27,12 @@ export const MOTIVE_KEYS = Object.keys(MOTIVES) as Motive[];
 export const CASE = {
   /** The most there can be at once. Days before a replacement, and the day the first one calls. */ most: 3, replace: 14, hello: 2,
   /** Heat and quiet hours it takes to count as clean. */ heat: 20, quiet: 72,
-  /** How much a crime adds to their interest, what high heat adds each day, and what a quiet day takes off. */ crime: 0.8, hot: 40, daily: 8, cool: 6,
+  /** How much a crime adds to their interest, what high heat adds each day, and what a quiet day takes off. */ crime: 0.5, hot: 40, daily: 6, cool: 6,
   /** Interest at which they warn, press, and drop it again. */ warn: 35, press: 60, ease: 20,
   /** The first day they press, hours they watch, hours a price or an offer stands, and hours a visit lasts. */ from: 3, watch: 48, answer: 24, visit: 48,
   /** A price: a base, more for each place, and more for each refusal. */ price: 400, place: 80, rise: 0.5,
   /** A job from one who runs their own crew: what it pays, and the chance it is a setup. */ job: 600, setup: 0.45,
-  /** Items a search takes, hours the place stays shut, and hours a theft can still be traced. */ haul: 20, shut: 48, trail: 72,
+  /** Share of loose cash and the items a search takes, hours the place stays shut, and hours a theft can still be traced. */ seized: 0.5, haul: 10, shut: 48, trail: 72,
   /** Gang temper at which a complaint is taken up and a warning comes, and days between. */ sore: 25, rest: 7,
   /** What word about a gang is worth, days between, and how much the gang minds. */ info: 200, again: 3, anger: 6,
   /** Pieces of proof that end a crooked one's career. */ proof: 3,
@@ -108,7 +108,8 @@ const places = (sim: Sim) => sim.state.biz.filter(b => b.faction === 0 && b.stat
 /** Where they would wait for the player: one of their places, or home. */
 const doorstep = (sim: Sim, d: Sleuth) => { const mine = places(sim); return mine.length ? mine[(d.id + sim.state.day) % mine.length].lot : sim.city.home; };
 function call(sim: Sim, d: Sleuth, why: 'hello' | 'theft' | 'warn', lot: number) {
-  d.visit = { lot, why, until: sim.now() + CASE.visit };
+  // A first call waits as long as it takes, so it is said once.
+  d.visit = { lot, why, until: sim.now() + (why === 'hello' ? 24 * 9999 : CASE.visit) };
   sim.say(`${nameOfSleuth(d)} is waiting outside ${sim.lotName(lot)}${why === 'theft' ? ', about the break-in' : why === 'warn' ? ', and wants a word' : ' and wants to meet you'}`, why === 'warn' ? 'bad' : 'info');
 }
 /** What they say when the player walks up to one who is waiting. Meeting them ends the wait. */
@@ -205,7 +206,8 @@ function strike(sim: Sim, d: Sleuth) {
 /** Goes through the place they watched. Somewhere with nothing in it is left alone. */
 function search(sim: Sim, d: Sleuth, lot: number) {
   d.move = null; d.lean = 0; d.stage = 0; const b = sim.bizAt(lot); if (!b || b.faction !== 0) return;
-  const cash = loseCash(sim, lot); let n = 0;
+  // What is lying about, and not all of it: some walks off before it is counted.
+  const found = loseCash(sim, lot), cash = Math.round(found * CASE.seized); sim.state.dirty += found - cash; let n = 0;
   for (const k of ITEM_KEYS) if (ITEMS[k].illegal) { const q = Math.min(b.store[k], CASE.haul - n); b.store[k] -= q; n += q; }
   if (!cash && !n) { sim.say(`${nameOfSleuth(d)} searched ${sim.lotName(lot)} and found nothing`, 'good'); return; }
   b.closedUntil = sim.now() + CASE.shut; sim.report(`Police searched ${sim.lotName(lot)}`);
@@ -216,7 +218,7 @@ function press(sim: Sim, d: Sleuth) {
   d.stage = 2; d.visit = null; d.met = true; const lot = doorstep(sim, d); d.move = { kind: 'watch', lot, until: sim.now() + CASE.watch, price: 0 };
   sim.say(`${nameOfSleuth(d)} is watching ${sim.lotName(lot)} and asking around about you`, 'bad');
   const rng = new Rng(hashSeed(`asking ${sim.state.seed} ${sim.state.day} ${d.id}`)), known = sim.state.people.filter(p => p.job === 'owner' && p.rel > 0 && !p.crew);
-  for (const p of rng.shuffle(known).slice(0, 3)) sim.feel(p, -3, 'A detective was asking about you');
+  for (const p of rng.shuffle(known).slice(0, 3)) sim.feel(p, -1, 'A detective was asking about you');
 }
 /** The move their motive makes, once watching has not been enough. */
 function move(sim: Sim, d: Sleuth, lot: number) {
@@ -255,7 +257,7 @@ export const detective = {
     const hot = s.heat.some(h => h >= CASE.hot), quiet = clean(sim);
     sleuths(sim).forEach((d, i) => {
       d.lean = clamp(d.lean + (hot ? CASE.daily * EYE[d.motive] : quiet ? -CASE.cool * 2 : -CASE.cool), 0, 100);
-      // The first call, spread over a few days so they do not all turn up together. They try again until they are met.
+      // The first call, spread over a few days so they do not all turn up together.
       if (!d.met && !d.visit && !d.move && s.day >= CASE.hello + i * 2) call(sim, d, 'hello', doorstep(sim, d));
       if (d.move) return;
       if (d.stage && d.lean < CASE.ease) { d.stage = 0; if (d.met) sim.say(`${nameOfSleuth(d)} seems to have lost interest`, 'good'); }

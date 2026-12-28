@@ -22,7 +22,7 @@ describe('the city detective', () => {
   it('leaves precinct deals as they were', () => { officerOf(sim, 0).rel = 50; sim.state.dirty = 9e5; expect(strikeDeal(sim, 0).ok).toBe(true); });
   it('comes to introduce themselves, and again until met', () => {
     at(CASE.hello); const d = sleuths(sim)[0]; expect(d.visit?.why).toBe('hello');
-    d.visit = null; at(3); expect(d.visit).not.toBeNull(); greet(sim, d); expect(d.met).toBe(true); expect(d.visit).toBeNull();
+    at(9); expect(d.visit?.why).toBe('hello'); greet(sim, d); expect(d.met).toBe(true); expect(d.visit).toBeNull();
   });
   it('comes round after a break-in', () => { noteTheft(sim, home, 300); expect(sleuths(sim)[0].visit?.why).toBe('theft'); });
   it('warns first, and loses interest if the player lies low', () => {
@@ -36,7 +36,7 @@ describe('the city detective', () => {
   });
   it('on a crusade searches the place', () => {
     const d = watched('crusader'), lot = d.move!.lot, b = sim.bizAt(lot)!; b.store.weed = 30; later();
-    expect(d.move).toBeNull(); expect(b.store.weed).toBe(10); expect(b.closedUntil).toBeGreaterThan(sim.now());
+    expect(d.move).toBeNull(); expect(b.store.weed).toBe(20); expect(b.closedUntil).toBeGreaterThan(sim.now());
   });
   it('after headlines takes a bigger name, or arrests', () => {
     let d = watched('climber'); later(); expect(d.move?.kind).toBe('name'); sim.state.x.unlocks.gangs = [1]; sellWord(sim, d.id, 1); expect(d.move).toBeNull();
