@@ -9,6 +9,7 @@ import { BANK_OUT, BORE, DECK, SPAN_OUT, TUNNEL, bore, crossingOf, inward, shore
 import { lotHeight } from '../world/city';
 import type { Colliders } from '../game/physics';
 import { CityBuilder, flatPaint } from './cityKit';
+import { CALM } from './water';
 import type { MeshBuilder, Paint } from './mesh';
 import { Shape } from './shape';
 import { letters } from './sights';
@@ -48,7 +49,7 @@ function nameBoard(m: CityBuilder, city: City, i: 0 | 1, at: (t0: number, q0: nu
 /** One end of a bridge: the deck runs out over the water on piers, between rails and steel frames, until the fog has it. */
 function bridge(m: CityBuilder, city: City, i: 0 | 1, road: Paint, walls: Colliders) {
   const g = city.country!.gates[i], grid = i ? city.country! : city, at = (t0: number, q0: number, t1: number, q1: number) => shoreRect(grid, g.side, g.t + t0, q0, g.t + t1, q1);
-  const block = (t0: number, q0: number, t1: number, q1: number, y0: number, y1: number, p: Paint) => { const s = at(t0, q0, t1, q1); m.box(s.x0, y0, s.z0, s.x1, y1, s.z1, p); };
+  const block = (t0: number, q0: number, t1: number, q1: number, y0: number, y1: number, p: Paint) => { const s = at(t0, q0, t1, q1); m.box(s.x0, y0, s.z0, s.x1, y1, s.z1, p); if (y0 === SEA) m.water?.solid(s.x0, s.z0, s.x1, s.z1); };
   const stop = (t0: number, q0: number, t1: number, q1: number, y1: number) => { const s = at(t0, q0, t1, q1); walls.add(s.x0, s.z0, s.x1, s.z1, 0, y1); };
   const stone: Paint = { tex: 'panel', scale: 3, color: 0xb8b2a6 }, steel: Paint = { tex: 'steel', color: 0x9a5a3c, scale: 3 }, lamp = flatPaint(0xffc070, 1), H = BORE;
   sheet(m, at(-H, 0, H, SPAN_OUT), 0, 12, 5, road);
@@ -65,7 +66,7 @@ function bridge(m: CityBuilder, city: City, i: 0 | 1, road: Paint, walls: Collid
   }
   // A frame over the road every so often, with a lamp on each leg.
   for (let q = 0; q < SPAN_OUT - 4; q += q ? 30 : 34) {
-    for (const e of [-1, 1]) { block(e * (H + 0.25) - 0.25, q, e * (H + 0.25) + 0.25, q + 0.6, SEA, 7.3, steel); block(e * (H - 0.08) - 0.1, q + 0.15, e * (H - 0.08) + 0.1, q + 0.45, 4.6, 4.9, lamp); }
+    for (const e of [-1, 1]) { block(e * (H + 0.25) - 0.25, q, e * (H + 0.25) + 0.25, q + 0.6, SEA, 7.3, steel); block(e * (H - 0.08) - 0.1, q + 0.15, e * (H - 0.08) + 0.1, q + 0.45, 4.6, 4.9, lamp); const l = at(e * H, q + 0.3, e * H, q + 0.3); m.water?.light(l.x0, 4.75, l.z0, 0xffc070); }
     block(-H - 0.5, q, H + 0.5, q + 0.6, 6.7, 7.3, steel);
   }
   nameBoard(m, city, i, at, 5.9);
@@ -140,8 +141,8 @@ export function county(m: CityBuilder, marks: MeshBuilder, city: City, road: Pai
     // How far past each end of this side the grass and hills go: nowhere over the river, which is the whole west side.
     const west = wet_ && onX ? 0 : 1;
     if (wet_ && side === 2) {
-      const q = shoreRect(c, side, lo - SPAN_OUT, BANK_OUT, hi + SPAN_OUT, SPAN_OUT); sheet(m, q, SEA, 40, 8, { tex: 'water' });
-      for (const [a, b] of round(lo, hi, gap)) { sheet(m, shoreRect(c, side, a, 0, b, BANK_OUT), 0, 40, 6, GRASS); const s = shoreRect(c, side, a, BANK_OUT, b, BANK_OUT + 1); m.box(s.x0, SEA, s.z0, s.x1, 1, s.z1, { tex: 'panel', scale: 3, color: 0xb0aca4 }); walls.add(s.x0, s.z0, s.x1, s.z1, 0, 2); }
+      const q = shoreRect(c, side, lo - SPAN_OUT, BANK_OUT, hi + SPAN_OUT, SPAN_OUT); m.water?.add(q, CALM);
+      for (const [a, b] of round(lo, hi, gap)) { sheet(m, shoreRect(c, side, a, 0, b, BANK_OUT), 0, 40, 6, GRASS); const s = shoreRect(c, side, a, BANK_OUT, b, BANK_OUT + 1); m.water?.solid(s.x0, s.z0, s.x1, s.z1); m.box(s.x0, SEA, s.z0, s.x1, 1, s.z1, { tex: 'panel', scale: 3, color: 0xb0aca4 }); walls.add(s.x0, s.z0, s.x1, s.z1, 0, 2); }
       continue;
     }
     // Under the tunnel's front there is no grass, or it would lie on the road.
@@ -170,9 +171,9 @@ export function wild(m: CityBuilder, city: City, b: Block, walls: Colliders) {
   const c = city.country!, rng = new Rng(city.seed + b.id * 733), flat = (s: Strip, p: Paint, y = CURB) => sheet(m, s, y, 40, p.scale ?? 4, { ...p, tint: CUT }), edge: Paint = { tex: 'plaster', scale: 3, color: 0x7a6444 };
   for (const [p, e] of [[[b.x1, 0, b.z0], [b.x0 - b.x1, 0, 0]], [[b.x0, 0, b.z1], [b.x1 - b.x0, 0, 0]], [[b.x0, 0, b.z0], [0, 0, b.z1 - b.z0]], [[b.x1, 0, b.z1], [0, 0, b.z0 - b.z1]]] as [number[], number[]][]) m.quad(p as [number, number, number], e as [number, number, number], [0, CURB, 0], 20, 0.1, edge, 0.8);
   if (b.kind === 'lake') {
-    for (const p of shoreOf(b, c.lake)) m.flat(p, CURB, GRASS); m.flat(c.lake, SEA, { tex: 'water', scale: 8 });
+    for (const p of shoreOf(b, c.lake)) m.flat(p, CURB, GRASS); m.water?.shape(c.lake, CALM);
     const mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2; c.lake.forEach((p, i) => { const q = c.lake[(i + 1) % c.lake.length], long = Math.hypot(q[0] - p[0], q[1] - p[1]), out = (q[1] - p[1]) * (mx - p[0]) - (q[0] - p[0]) * (mz - p[1]) > 0, [s, e] = out ? [q, p] : [p, q]; m.quad([s[0], SEA, s[1]], [e[0] - s[0], 0, e[1] - s[1]], [0, CURB - SEA, 0], long / 3, 0.6, DIRT, 0.75); });
-    const j = c.jetty; m.box(j.x0, CURB - 0.15, j.z0, j.x1, CURB + 0.02, j.z1, PLANK); for (let z = j.z0 + 3; z < j.z1; z += 4) for (const x of [j.x0 + 0.1, j.x1 - 0.1]) m.box(x - 0.09, SEA, z - 0.09, x + 0.09, 0.7, z + 0.09, PLANK);
+    const j = c.jetty; m.box(j.x0, CURB - 0.15, j.z0, j.x1, CURB + 0.02, j.z1, PLANK); for (let z = j.z0 + 3; z < j.z1; z += 4) for (const x of [j.x0 + 0.1, j.x1 - 0.1]) { m.box(x - 0.09, SEA, z - 0.09, x + 0.09, 0.7, z + 0.09, PLANK); m.water?.solid(x - 0.09, z - 0.09, x + 0.09, z + 0.09); }
     return;
   }
   if (c.airport?.block === b.id) { airfield(m, c.airport, b, walls); return; }

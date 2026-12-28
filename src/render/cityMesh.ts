@@ -8,7 +8,7 @@ import { Rng } from '../core/rng';
 import { DECK, LOCKERS, PLATFORM_IN, PLATFORM_OUT, PLATFORM_Y } from '../world/landings';
 import { TRAIN, axisEnds, trainAt } from '../world/train';
 import { CURB, DOCK_DEPTH, FLOOR, GROUND_FLOOR, PLATFORM, ROAD_HALF, besideCut, lotFrame, BAY_H, baysIn, highBay, BAY_CEIL, entryU, openBarn, frontDoors, houseOf, shopCentre, shopDepth, shopFrom, shopSpan, streetShop, vacant, shoreRect, skeleton, stationStairs, type Block, type City, type DistrictKind, type Lot, type Prop, type Pt, type Rail, type Strip } from '../world/city';
-import { SPAN_OUT, crossingOf, inward, outOfTown } from '../world/country';
+import { SPAN_OUT, crossingOf, outOfTown } from '../world/country';
 import { addressOf } from '../world/address';
 import { DOOR_H } from '../world/interior';
 import { GROUND_TOP, baysOf, facadeOf, groundWalls, slantOf } from '../world/facade';
@@ -19,6 +19,7 @@ import type { Glass } from './glass';
 import { hasAwning, storefront } from './storefront';
 import { Colliders, type Box } from '../game/physics';
 import { CityBuilder, flatPaint, upward } from './cityKit';
+import { OPEN, Waters } from './water';
 import { billboard, landmark, paved, quay } from './landmarks';
 import { yardFloor } from './exporter';
 import { lotGround, lotWorks } from './carlots';
@@ -60,6 +61,7 @@ type LodPair = { at: Strip; full?: THREE.Mesh; lite?: THREE.Mesh; near: boolean 
 /** Hides the blocks that are lost in the fog, and picks how finely the rest are drawn. */
 export function cullCity(city: THREE.Group, eye: { x: number; z: number }, far: number) {
   (city.userData.decals as Decals | undefined)?.update(eye);
+  for (const w of (city.userData.waters as Waters[] | undefined) ?? []) w.update(eye);
   const distTo = (at: Strip) => Math.hypot(Math.max(at.x0 - eye.x, 0, eye.x - at.x1), Math.max(at.z0 - eye.z, 0, eye.z - at.z1));
   for (const m of city.children) if (m.userData.seen) m.visible = distTo(m.userData.seen as Strip) < far;
   for (const lod of (city.userData.lods as LodPair[] | undefined) ?? []) {
@@ -102,12 +104,15 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   const mesh = (b: MeshBuilder) => { if (b.dry) return new THREE.Mesh(); const m = new THREE.Mesh(b.build(), material); m.matrixAutoUpdate = false; group.add(m); return m; };
   // The county is out of sight from town, so its meshes wait for the first visit. Its walls and windows can't wait, so each
   // part is run dry at once, which registers them, and again for the picture when somebody gets there.
-  const county_: ((dry: boolean) => void)[] = [], builder = (dry: boolean) => Object.assign(new CityBuilder(), { dry }), pen = (dry: boolean) => Object.assign(new MeshBuilder(), { dry });
+  // Water is noted as the city is drawn, and built into meshes of its own at the end. The county's waits with the county.
+  let wet = new Waters();
+  const waters = group.userData.waters = [wet], splash = () => { for (const p of city.props) if (p.kind === 'lamp') wet.light(p.x, CURB + 4.95, p.z); group.add(...wet.build()); };
+  const county_: ((dry: boolean) => void)[] = [], builder = (dry: boolean) => Object.assign(new CityBuilder(), { dry, water: dry ? undefined : wet }), pen = (dry: boolean) => Object.assign(new MeshBuilder(), { dry });
   const later = (part: (dry: boolean) => void) => { part(true); county_.push(part); };
   const X0 = city.roadX[0] - ROAD_HALF, X1 = city.roadX[city.roadX.length - 1] + ROAD_HALF, Z0 = city.roadZ[0] - ROAD_HALF, Z1 = city.roadZ[city.roadZ.length - 1] + ROAD_HALF;
 
   // Ground, water and sea wall.
-  const ground = new CityBuilder(), markings = new MeshBuilder();
+  const ground = builder(false), markings = new MeshBuilder();
   const step = 24, shaped = city.water.length + city.high.length > 0;
   const road: Paint = { tex: 'asphalt', color: 0xc4c4c8, tint: GROUND_CUT };
   if (!shaped) for (let x = X0; x < X1; x += step) for (let z = Z0; z < Z1; z += step) {
@@ -119,20 +124,21 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   // Where hills ring the town there is sea on the quay side only.
   const past = city.ringed ? 160 : 0;
   for (const [x0, z0, x1, z1] of [[X0 - 160, Z0 - 160, X1 + 160, Z0], [X0 - 160, Z1, X1 + 160, Z1 + 160], [X0 - 160, Z0 - past, X0, Z1 + past], [X1, Z0 - past, X1 + 160, Z1 + past]].filter((_, side) => !city.ringed || side === city.dock.side))
-    for (let x = x0; x < x1 - 0.01; x += 40) for (let z = z0; z < z1 - 0.01; z += 40) { const w = Math.min(40, x1 - x), d = Math.min(40, z1 - z); ground.quad([x, -1.6, z + d], [w, 0, 0], [0, 0, -d], w / 8, d / 8, { tex: 'water' }); }
+    ground.water!.add({ x0, z0, x1, z1 }, OPEN);
   // A bridge goes further out than the sea does, so there is more of it that way.
   if (city.country && crossingOf(city) === 'bridge') {
-    const g = city.country.gates[0], s = shoreRect(city, g.side, g.t - 130, 160, g.t + 130, SPAN_OUT + 60), [ix, iz] = inward(g);
-    for (let x = s.x0; x < s.x1 - 0.01; x += ix ? 20 : 40) for (let z = s.z0; z < s.z1 - 0.01; z += iz ? 20 : 40) { const w = Math.min(ix ? 20 : 40, s.x1 - x), d = Math.min(iz ? 20 : 40, s.z1 - z); ground.quad([x, -1.6, z + d], [w, 0, 0], [0, 0, -d], w / 8, d / 8, { tex: 'water' }); }
+    const g = city.country.gates[0];
+    ground.water!.add(shoreRect(city, g.side, g.t - 130, 160, g.t + 130, SPAN_OUT + 60), OPEN);
   }
   const wall: Paint = { tex: 'panel', scale: 3, color: 0xb0aca4 };
-  const { dock } = city, seawall = (s: Strip, y: number) => { ground.box(s.x0, -1.6, s.z0, s.x1, y, s.z1, wall); walls.add(s.x0, s.z0, s.x1, s.z1, 0, 2); };
+  const { dock } = city, seawall = (s: Strip, y: number) => { ground.water!.solid(s.x0, s.z0, s.x1, s.z1); ground.box(s.x0, -1.6, s.z0, s.x1, y, s.z1, wall); walls.add(s.x0, s.z0, s.x1, s.z1, 0, 2); };
   if (!shaped) for (const side of [0, 1, 2, 3] as const) {
     const [a, b] = side < 2 ? [X0 - 1, X1 + 1] : [Z0, Z1];
     for (const [t0, t1] of side === dock.side ? [[a, dock.t0], [dock.t1, b]] : round(a, b, mouth(city, side))) if (t1 - t0 > 0.1) seawall(shoreRect(city, side, t0, 0, t1, 1), 1);
   }
   // The quay has a low kerb, open where a pier runs out.
   const shore = (t0: number, q0: number, t1: number, q1: number) => shoreRect(city, dock.side, t0, q0, t1, q1), Q = DOCK_DEPTH, onX = dock.side < 2;
+  { const q = shore(dock.t0, 0, dock.t1, Q + 0.5); ground.water!.solid(q.x0, q.z0, q.x1, q.z1); }
   const piers = dock.piers.map(p => { const [a, b] = onX ? [p.x0, p.x1] : [p.z0, p.z1]; return { a, b, out: onX ? p.z1 - p.z0 : p.x1 - p.x0 }; }).sort((p, q) => p.a - q.a);
   let from = dock.t0;
   for (const p of piers) { seawall(shore(from, Q, p.a, Q + 0.5), 0.5); from = p.b; }
@@ -264,7 +270,7 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
     if (outOfTown(city, at.x0)) later(draw); else draw(false);
   }
 
-  flushHills();
+  flushHills(); splash();
   const decals = new Decals(marks); group.userData.decals = decals; group.userData.lods = lods; lampMap(city);
   let posted = paint(); group.add(decals.mesh, sky(), ...posted, train(city, material));
   group.userData.grow = () => {
@@ -289,8 +295,8 @@ export function buildCity(city: City, material: THREE.Material, walls: Colliders
   };
   group.userData.visit = () => {
     if (!county_.length) return [];
-    const before = group.children.length; for (const part of county_.splice(0)) part(false);
-    flushHills(countyGrass);
+    const before = group.children.length; waters.push((wet = new Waters())); for (const part of county_.splice(0)) part(false);
+    flushHills(countyGrass); splash();
     return group.children.slice(before);
   };
   return group;
@@ -377,7 +383,7 @@ function viaduct(m: MeshBuilder, r: Rail, q0: number, q1: number, walls: Collide
   for (const c of r.columns) {
     const q = r.axis === 'z' ? c.z : c.x, p = (r.axis === 'z' ? c.x : c.z) - r.at;
     if (q < q0 || q >= q1) continue;
-    const s = b(p - 0.2, floor(c.x, c.z), q - 0.2, p + 0.2, DECK - 1, q + 0.2, STEEL); walls.add(s.x0, s.z0, s.x1, s.z1, 0, DECK); rows.add(q);
+    const s = b(p - 0.2, floor(c.x, c.z), q - 0.2, p + 0.2, DECK - 1, q + 0.2, STEEL); if (floor(c.x, c.z) < 0) (m as CityBuilder).water?.solid(s.x0, s.z0, s.x1, s.z1); walls.add(s.x0, s.z0, s.x1, s.z1, 0, DECK); rows.add(q);
     b(p - 0.32, 0, q - 0.32, p + 0.32, 0.3, q + 0.32, STEEL); b(p - 0.3, DECK - 1.25, q - 0.3, p + 0.3, DECK - 1, q + 0.3, STEEL); const X = (u: number, v: number): [number, number] => (r.axis === 'z' ? [r.at + u, v] : [v, r.at + u]), i = Math.sign(-p) * 1.3; for (const [du, dv] of [[i, 0], [0, 1.3], [0, -1.3]]) { const [x0, z0] = X(p, q), [x1, z1] = X(p + du, q + dv); brace.tube(x0, DECK - 2.4, z0, x1, DECK - 0.95, z1, 0.09, STEEL, 0.09, 4); }
   }
   for (const q of rows) b(-P - 0.2, DECK - 1, q - 0.25, P + 0.2, DECK - 0.5, q + 0.25, STEEL);

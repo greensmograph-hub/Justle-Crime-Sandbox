@@ -2,9 +2,12 @@ import { clip, type Pt } from '../world/city';
 import type { Colliders } from '../game/physics';
 import { MeshBuilder, type Paint } from './mesh';
 import { Shape } from './shape';
+import type { Waters } from './water';
 
 /** A mesh builder that also takes free-form polygons, for ground cut by an avenue and buildings that are not boxes. */
 export class CityBuilder extends MeshBuilder {
+  /** Where the water under and around what is built here gets noted, to be drawn on its own. */
+  water?: Waters;
   /** A flat convex polygon facing up, with its texture aligned to the world. */
   flat(poly: Pt[], y: number, m: Paint, shade = 1) {
     const k = m.scale || 4, n = upward(poly).map(([x, z], i) => { if (!i) this.pen(m); return this.vert(x, y, z, x / k, -z / k, shade); });

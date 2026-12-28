@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The water moves. The river, the harbor and the county's river and lake drift and swell, shade from shallow to deep, wash foam against banks and piles, take the color of the sky and throw back lamps at night. The harbor runs rougher than the river.
 - Walking into a firm's office with no business there now gets noticed: somebody asks what you are doing, and everybody there trusts you a little less (once a day each). Nobody calls the police. Friends, pest jobs, viewings and somebody you are doing a job for are unaffected.
 - Fixed the floating frame on small shop safes. The solid door now swings open when cracked, revealing a shelf and the remaining valuables.
 
