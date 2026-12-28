@@ -1,6 +1,10 @@
 # Changelog
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
+## 0.81.1
+
+- The clock runs slower: a day is 12 minutes, up from 8, in new games and in saved games that were on 8. Settings on the phone now has Length of a day (8, 12 or 18 minutes), and you can change it at any time.
+
 ## 0.81.0
 
 - Each gang has a new street look in its own colors, built from the new outfits, with its signature piece on every member.

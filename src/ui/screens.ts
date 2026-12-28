@@ -1,4 +1,5 @@
 import { flatAt, inBuilding } from '../sim/landlord';
+import { DAY_LENGTHS } from '../sim/options';
 import { isWeed, showOf, tagged } from '../sim/packaging';
 import { TUNE, grade } from '../sim/tune';
 import { bustText, hoursFor as bustHours } from '../sim/bust';
@@ -384,7 +385,7 @@ export class Screens {
         { tip: 'A DTG printer misprints more as its ink runs down, so keep it topped up. Your safehouse and backrooms can be burgled: a camera and a guard make it rare, and what is in a safe stays there.' },
         { tip: 'Every place supplies only so much power. The order screen on your computer shows what is free.' }, { tip: 'Brick and Sparkle pay far more than weed, and federal agents build a case on whoever makes or sells them.' }],
       Settings: () => [{ h: 'Menus' }, { label: 'New menu design', note: 'Off brings back the classic phone', on: this.actions.newMenus(), run: () => this.swapMenus() }, { h: 'Picture' }, { row: [270, 400, 540, 720].map(n => ({ label: `${n} lines`, on: this.actions.lines() === n, run: () => this.actions.setLines(n) })) }, { label: 'Sun shadows', on: this.actions.shadows(), run: () => this.actions.setShadows(!this.actions.shadows()) }, { label: 'Lines over people’s heads', on: this.actions.chatter(), run: () => this.actions.setChatter(!this.actions.chatter()) }, { label: 'Sound', on: !this.actions.mute(), run: () => { this.g.hooks.sfx('pickup'); this.toggleSound(); } },
-        { h: 'Game' }, { p: `City seed: ${this.g.city.seed}. The game saves by itself in this browser.` }, { label: 'Save and quit to the title', run: () => this.actions.restart() }],
+        { h: 'Length of a day' }, { row: DAY_LENGTHS.map(d => ({ label: `${d.name}, ${d.value / 60} min`, on: this.g.sim.options.day === d.value, run: () => this.g.sim.setDay(d.value) })) }, { h: 'Game' }, { p: `City seed: ${this.g.city.seed}. The game saves by itself in this browser.` }, { label: 'Save and quit to the title', run: () => this.actions.restart() }],
       Unlocks: () => [{ h: 'Phone pages', tone: 'goal', n: `${UNLOCKS.filter(u => isOpen(this.g.sim, u.page)).length} / ${UNLOCKS.length}` }, { pairs: UNLOCKS.map(u => [u.page, isOpen(this.g.sim, u.page) ? '✓ Open' : u.need] as [string, string]) }],
     };
     return [{ seg: Object.keys(sections).map(n => ({ label: n, on: n === this.topic, run: () => { this.topic = n; } })) }, ...sections[this.topic]()];

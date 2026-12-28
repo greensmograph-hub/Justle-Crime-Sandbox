@@ -6,7 +6,7 @@ import type { Result, Sim } from './sim';
 import { money } from '../core/money';
 import { ROUTES } from './routes';
 
-/** Hours are game hours, 20 real seconds each on the normal day length. */
+/** Hours are game hours, 30 real seconds each on the normal day length. */
 export const HOTCAR = {
   /** Hours after taking it that it is reported, police are looking for it, and every patrol wants it. A theft somebody saw starts at the first. */
   listed: 3, hot: 8, burning: 16,

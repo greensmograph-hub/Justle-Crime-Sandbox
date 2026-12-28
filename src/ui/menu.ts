@@ -1,5 +1,5 @@
 import { hashSeed } from '../core/rng';
-import { DEFAULTS, type Level, type Options } from '../sim/options';
+import { DAY_LENGTHS as DAY, DEFAULTS, type Level, type Options } from '../sim/options';
 import { cornersToWin, money, turf } from '../sim/sim';
 import { MAPS, type MapKind } from '../world/terrain';
 import { ARRESTS, type ArrestLevel } from '../sim/needs';
@@ -33,7 +33,6 @@ const CASH: Choice<number>[] = [{ value: 180, name: '$180', note: 'Start from no
 const BANK: Choice<number>[] = [{ value: 0, name: 'Nothing', note: 'Earn it, then deposit it' }, { value: 2500, name: '$2,500', note: 'Enough for a small unit' }, { value: 10000, name: '$10,000', note: 'Buy businesses early' }];
 const RIVAL: Choice<Level>[] = [{ value: 0, name: 'Quiet', note: 'Gangs start small and raid late' }, { value: 1, name: 'Normal', note: 'Four gangs, the two older ones with five fronts each' }, { value: 2, name: 'Ruthless', note: 'The older gangs hold eight each, raids from day 3' }];
 const LAW: Choice<Level>[] = [{ value: 0, name: 'Relaxed', note: 'Heat builds slowly, fades fast' }, { value: 1, name: 'Normal', note: 'The usual precinct' }, { value: 2, name: 'Strict', note: 'Heat builds fast and lingers' }];
-const DAY: Choice<number>[] = [{ value: 300, name: 'Short', note: '5 minutes a day' }, { value: 480, name: 'Normal', note: '8 minutes a day' }, { value: 720, name: 'Long', note: '12 minutes a day' }];
 const WIN: Choice<number>[] = [{ value: 0.25, name: 'Quarter', note: 'A short game' }, { value: 0.5, name: 'Half', note: 'The usual goal' }, { value: 0.75, name: 'Three quarters', note: 'A long war' }];
 const TYPE: Choice<Start['city']>[] = CITY_KEYS.map(value => ({ value, name: CITIES[value].name, note: CITIES[value].note }));
 const FROM: Choice<Start['from']>[] = [{ value: null, name: ANYWHERE.name, note: ANYWHERE.note }, ...HOME_KEYS.map(value => ({ value, name: HOMES[value].name, note: `${HOMES[value].note} People from places like it warm to you ${Math.round((KIN - 1) * 100)}% faster.`.trim() }))];
