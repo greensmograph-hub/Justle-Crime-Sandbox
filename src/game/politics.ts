@@ -1,5 +1,3 @@
-import { FLASH, frisk } from '../sim/flash';
-import { moveIn } from '../sim/detective';
 import { dist2 } from '../core/rng';
 import { officeOf } from '../sim/council';
 import { ELECTION, canAct, cityHall, findDirt, homeOf, nameOf, postersLeft, putPoster, rallyAt, rallyOn, running, shakeHand, standOf, wards } from '../sim/politics';
@@ -14,13 +12,13 @@ import type { Game } from './game';
 import { spotsIn } from './missions';
 import { goHome, unseen } from './schedule';
 
-/** Who somebody in ward politics is: the detective of a district, a candidate or seat holder by number, or the clerk at City Hall. */
+/** Who somebody in ward politics is: the sergeant of a district, a candidate or seat holder by number, or the clerk at City Hall. */
 export interface Post { kind: 'sergeant' | 'candidate' | 'clerk' | 'crowd'; district: number; i: number }
-/** Hours a detective is on the corner, candidates are out, and the clerk is at City Hall. */
+/** Hours a sergeant is on the corner, candidates are out, and the clerk is at City Hall. */
 /** Where the clerk stands in City Hall, behind the counter in the entrance hall, in the lot's u and v. */
 export const CLERK = { u: 6, v: 4.45 };
 /** How close the player is before anybody is put there, how many come to a rally, and how long somebody who was hurt stays away. */
-const NEAR = 58, CROWD = 10, AWAY = 24, /** Metres at which a detective on a stakeout stops the player. */ STOP = 5;
+const NEAR = 58, CROWD = 10, AWAY = 24;
 
 interface Spot { key: string; post: Post; x: number; z: number; yaw: number; y: number | null; nest: string; /** The office they are in, when they are indoors. */ office?: number }
 interface Live { people: Map<string, Actor>; gone: Map<string, number>; clock: number; /** Homes of opponents in the ward the player is in. */ homes: { i: number; place: number }[] }
@@ -39,10 +37,7 @@ export function spots(sim: Sim, x: number, z: number, loaded: (lot: number, n: n
     if (loaded(lot, n) && dist2(px, pz, x, z) < NEAR * NEAR) out.push({ key, post, x: px, z: pz, yaw: outwardYaw(l), y: placeY(sim.city, place), nest: `${lot}:${n}`, office: place });
   };
   all.forEach((w, d) => {
-    // One who is watching the player stands outside that place, at any hour, and not on their usual corner.
-    const watch = moveIn(sim, d);
-    if (watch) add(sim.city.lots[lotOf(watch.lot)], `w${d}`, { kind: 'sergeant', district: d, i: 0 });
-    else if (within(h, JOBS.sergeant)) add(streetPosts(sim, d)[0], `s${d}`, { kind: 'sergeant', district: d, i: 0 });
+    if (within(h, JOBS.sergeant)) add(streetPosts(sim, d)[0], `s${d}`, { kind: 'sergeant', district: d, i: 0 });
     const rally = rallyOn(sim, d), stage = rallyAt(sim, d);
     if (within(h, JOBS.candidate)) w.field.forEach((_, i) => {
       if (!up && i) return;
@@ -85,12 +80,6 @@ function fill(g: Game, s: Live) {
   }
 }
 
-/** Walking past a detective who is watching the player gets their pockets turned out. */
-function streetStop(g: Game, s: Live) {
-  const { sim, player: p } = g, m = sim.state.x.detective.move, a = m && s.people.get(`w${m.district}`);
-  if (!a || g.driving || g.riding || g.drone.on || g.wanted || dist2(a.x, a.z, p.x, p.z) > STOP * STOP || Math.abs(a.y - p.y) > 1.5 || sim.now() < sim.state.x.flash.stopped + FLASH.rest) return;
-  sim.state.x.flash.stopped = sim.now(); a.greet = 2.5; g.hooks.toast(frisk(sim, m!.district), 'bad');
-}
 /** A clear bit of floor in the middle of an office, facing the door somebody would come in by. */
 function indoorSpot(g: Game, q: Spot) {
   const place = q.office!, l = g.city.lots[lotOf(place)], n = placeLevel(g.city, place), at = spotsIn(g, l, mainRoom(g.city, place), q.y!, 1)[0], o = planOf(g.city, l.id).levels.find(k => k.n === n)!.openings.find(v => v.type === 'unit' && v.place === place);
@@ -105,10 +94,10 @@ export function posterAt(l: Lot) { const f = lotFrame(l), u = core(l) + 2.42, [x
 const walls = new WeakMap<City, { lot: Lot; district: number; x: number; z: number }[]>();
 const wallsOf = (c: City) => { let w = walls.get(c); if (!w) walls.set(c, w = c.lots.filter(posterable).map(lot => ({ lot, district: c.corners[lot.corner].district, ...posterAt(lot) }))); return w; };
 
-/** Politics in the street: detectives, candidates, rallies, posters and the clerk at City Hall. */
+/** Politics in the street: sergeants, candidates, rallies, posters and the clerk at City Hall. */
 export const politicsPlay: Play = {
   step(g, dt) {
-    const s = liveOf(g), { sim } = g; if ((s.clock -= dt) > 0) return; s.clock = 0.5; fill(g, s); streetStop(g, s);
+    const s = liveOf(g), { sim } = g; if ((s.clock -= dt) > 0) return; s.clock = 0.5; fill(g, s);
     const d = g.corner().district, w = wards(sim)[d]; s.homes = running(sim) && w.back >= 0 ? w.field.flatMap((q, i) => { const place = i === w.back || w.dirt === i ? -1 : homeOf(sim, d, q); return place < 0 ? [] : [{ i, place }]; }) : [];
   },
   targets(g, near, out) {

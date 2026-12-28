@@ -46,9 +46,9 @@ export function dressDistrict(m: MeshBuilder, l: Lot, kind: DistrictKind, plain:
     }
     case 'projects': {
       if (!up) break;
-      // Balconies in stacks, dishes, and a painted wall here and there.
+      // Balconies in stacks, dishes, and a painted wall here and there. Every other one of those is graffiti, hung by adverts.ts.
       const rail = a.tex('steel', [0x5a7a8a, 0x8a6a5a, 0x6a7a60][l.id % 3], 1.2); if (l.id % 3) for (let i = l.id % 2; i < bays; i += 2) for (let k = 1; k < l.floors; k++) { const x = (i + 0.5) * step, y = G + (k - 1) * FLOOR; if (k === 1 && covers(x, 1.2)) continue; if (lite) { a.quad([x - 1.2, y - 0.08, 0], [x + 1.2, y - 0.08, 0], [x + 1.2, y - 0.08, 1], [x - 1.2, y - 0.08, 1], pale); a.face(x - 1.2, y - 0.08, x + 1.2, y + 0.95, 1, rail); continue; } a.box(x - 1.2, y - 0.08, 0, x + 1.2, y + 0.06, 1, pale, pale); a.box(x - 1.2, y + 0.06, 0.94, x + 1.2, y + 0.95, 1, rail, rail, false); if (!lite) { for (const s of [-1.2, 1.14]) a.box(x + s, y + 0.06, 0, x + s + 0.06, y + 0.95, 0.94, rail, rail, false); const r = rng.next(); if (r < 0.25) a.box(x - 0.9, y + 0.5, 1.0, x + 0.1, y + 1.0, 1.02, a.tex('cloth', rng.pick([0xe8e0d0, 0xc85a4a, 0x5a80b8, 0xe0c060]), 1)); else if (r < 0.4) M.disc(a.at(x + 0.8, y + 1.15, 1), 0, 0, 0.16, 0.36, 0, 0, a.flat(0xd8d8d4), 9); } }
-      if (l.id % 7 === 3) mural(a.at(w, 0, 0, Math.PI / 2), d, Math.min(H, 13), l.id); break;
+      if (l.id % 14 === 10) mural(a.at(w, 0, 0, Math.PI / 2), d, Math.min(H, 13), l.id); break;
     }
     case 'industrial': {
       // Sawtooth roofs, stacks and pipes, and a big painted number.

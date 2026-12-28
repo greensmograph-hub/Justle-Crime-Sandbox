@@ -12,7 +12,7 @@ export interface Rules {
   /** What police deals and bribes cost, and how long a deal lasts. */ bribe: number; deal: number; /** How fast crimes raise heat. */ heat: number;
   /** How many guests gambling houses and clubs draw. */ nightlife: number; /** How strict customs and patrols are at the station and the piers. */ patrols: number;
   /** How far a campaign donation goes. */ donation: number; /** Goods the police no longer care about. */ legal: Item[]; /** Police leave gambling houses alone. */ gaming: boolean;
-  /** Campaigns may use these. */ print: boolean; radio: boolean; /** Every detective takes a deal, whatever happened between you. */ commission: boolean;
+  /** Campaigns may use these. */ print: boolean; radio: boolean; /** Every sergeant takes a deal, whatever happened between you. */ commission: boolean;
 }
 const PLAIN: Rules = { supplies: 1, property: 1, vehicles: 1, bribe: 1, deal: 1, heat: 1, nightlife: 1, patrols: 1, donation: 1, legal: [], gaming: false, print: false, radio: false, commission: false };
 
@@ -37,7 +37,7 @@ export const LAWS = {
   spirits: { name: 'Home Distilling Act', cost: 30, note: 'Moonshine is legal: no heat for selling it, and nobody takes it off you', does: { legal: ['hooch', 'rotgut', 'aged', 'mash'] }, group: 'legal' },
   media: { name: 'Open Media Act', cost: 30, note: 'Bootleg discs are legal: no heat for selling them, and nobody takes them off you', does: { legal: ['bootlegs'] }, group: 'legal' },
   gaming: { name: 'Social Gaming Act', cost: 32, note: 'Police stop raiding gambling houses. Federal agents still care', does: { gaming: true } },
-  commission: { name: 'Police Commission Seat', cost: 18, note: 'Deals last twice as long, and even detectives who hate you will take one', does: { deal: 2, commission: true }, temp: true },
+  commission: { name: 'Police Commission Seat', cost: 18, note: 'Deals last twice as long, and even sergeants who hate you will take one', does: { deal: 2, commission: true }, temp: true },
   relief: { name: 'Shop Relief Act', cost: 14, note: 'Supplies cost another 20% less', does: { supplies: 0.8 }, temp: true },
   rebate: { name: 'Home Buyer Rebate', cost: 24, note: 'Businesses and units cost another 25% less', does: { property: 0.75 }, temp: true },
   vacant: { name: 'Vacant Property Order', cost: 16, note: 'Claim one empty property for nothing', temp: true, claim: true },

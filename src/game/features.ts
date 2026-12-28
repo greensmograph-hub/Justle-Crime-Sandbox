@@ -14,6 +14,7 @@ import { fedsPlay } from './feds';
 import { prisonPlay } from './prison';
 import { gamblingPlay } from './gambling';
 import { heistPlay } from './heist';
+import { scoresPlay } from './scores';
 import { needsPlay } from './needs';
 import { politicsPlay } from './politics';
 import { streetPlay } from './street';
@@ -102,7 +103,7 @@ export interface Play {
   /** The player has just done something against the law where they stand, seen or not. */
   crime?(g: Game, severity: number): void;
 }
-export const PLAYS: Play[] = [needsPlay, flashPlay, heistPlay, fedsPlay, prisonPlay, craftPlay, juicePlay, streetPlay, gamblingPlay,
+export const PLAYS: Play[] = [needsPlay, flashPlay, heistPlay, scoresPlay, fedsPlay, prisonPlay, craftPlay, juicePlay, streetPlay, gamblingPlay,
   missionsPlay, stashPlay,
   crewPlay,
   frontsPlay,

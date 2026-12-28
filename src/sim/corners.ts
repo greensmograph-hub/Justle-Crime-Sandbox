@@ -13,6 +13,7 @@ import { dayOfRisk, gangOn, hourOfRisk, RISK, seen, skimmed, squeeze, sweep, swe
 import { onRoad } from './routes';
 import { onClock, within, type Hours } from './schedule';
 import type { Biz, Person, Result, Sim } from './sim';
+import { lure } from './sabotage';
 import { sceneOf, stepScene, type Scene } from './scenes';
 import { noteSold } from './tally';
 import { eventCornerPriceMult, eventDistrictHeatMult } from './scenarioEvents';
@@ -122,10 +123,10 @@ export function crowdAt(sim: Sim, corner: number, t: Tier = askOf(sim, corner)) 
 /** Customers an hour at a time of day for something sold on its own, before luck. */
 export function customers(sim: Sim, corner: number, good: Good, hour = sim.state.hour, heat = sim.state.heat[sim.city.corners[corner].district]) {
   const S = SELL[good];
-  return S.rate * S.fits[kindOf(sim, corner)] * (within(hour, S.peak) ? CORNERS.busy : CORNERS.slow) * (1 + (CORNERS.known * moodOf(sim, corner, S.mood)) / 100) * (1 - heat / 160) * squeeze(sim, corner) * crowdAt(sim, corner);
+  return S.rate * S.fits[kindOf(sim, corner)] * (within(hour, S.peak) ? CORNERS.busy : CORNERS.slow) * (1 + (CORNERS.known * moodOf(sim, corner, S.mood)) / 100) * (1 - heat / 160) * squeeze(sim, corner) * crowdAt(sim, corner) * lure(sim, corner, good);
 }
 /** The most a corner buys of something in a day. */
-export const mostOf = (sim: Sim, corner: number, good: Good, goods: Good[] = of(sim).pitches[corner] ? goodsOf(of(sim).pitches[corner]) : [good]) => (goods.length > 1 && goods.includes('chip') ? CORNERS.wary : 1) * SELL[good].most * SELL[good].fits[kindOf(sim, corner)] * (1 + (CORNERS.known * moodOf(sim, corner, SELL[good].mood)) / 100) * squeeze(sim, corner) * crowdAt(sim, corner);
+export const mostOf = (sim: Sim, corner: number, good: Good, goods: Good[] = of(sim).pitches[corner] ? goodsOf(of(sim).pitches[corner]) : [good]) => (goods.length > 1 && goods.includes('chip') ? CORNERS.wary : 1) * SELL[good].most * SELL[good].fits[kindOf(sim, corner)] * (1 + (CORNERS.known * moodOf(sim, corner, SELL[good].mood)) / 100) * squeeze(sim, corner) * crowdAt(sim, corner) * lure(sim, corner, good);
 /** What it still wants today, if it is all the same. */
 export const wants = (sim: Sim, corner: number, good: Good) => Math.max(0, Math.round(mostOf(sim, corner, good) * (1 - (of(sim).had[corner] ?? 0))));
 /** What one goes for there, before the seller's share. */

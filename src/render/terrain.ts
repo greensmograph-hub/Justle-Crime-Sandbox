@@ -5,8 +5,7 @@ import { mouth, round } from './country';
 import type { CityBuilder } from './cityKit';
 import type { Colliders } from '../game/physics';
 import type { Paint } from './mesh';
-import { Shape } from './shape';
-import { letters } from './sights';
+import type { Spot } from '../world/ads';
 
 /** Water, hillside and bridges, for the maps that have them. */
 type V3 = [number, number, number];
@@ -65,7 +64,9 @@ function net(m: CityBuilder, p: V3, along: V3, up: V3, v0: number) {
 }
 const LINK = 0.8, NET: Paint = { tex: 'mesh', tint: 5, color: 0xd8dce0 }, PIPE: Paint = { tex: 'steel', color: 0x8c9296, scale: 3 };
 const CONCRETE: Paint = { tex: 'panel', scale: 3, color: 0xa8a49a }, THICK = 0.22, KERB = CURB + 0.45, SPRING = 1.75, RISE = 1.15, CAGE = 3;
-const TAGS = ['ZEPHYR', 'KOLT 9', 'RUZE', 'MELLO', 'VOLTA', 'BOOM'], INKS = [0xff3f98, 0x30d8ff, 0x7cff50, 0xff7a20, 0x202024, 0xf0f0e8];
+/** Where somebody has put a tag on the kerb of a bridge footway, for adverts.ts to paint. Filled as the city is built. */
+const tagged = new WeakMap<City, Spot[]>();
+export const walkwayTags = (city: City) => tagged.get(city) ?? [];
 
 /** The cage over a stretch of footway: round hoops with chain link over them, a pipe along the top and a rail on each side. */
 function cage(m: CityBuilder, city: City, walls: Colliders, s: Footway) {
@@ -96,7 +97,8 @@ function cage(m: CityBuilder, city: City, walls: Colliders, s: Footway) {
     if (rng.chance(0.6)) { const c = rng.range(-0.4, 0.4), p = at(q + 0.3, c - 0.5, CURB + 0.012); m.quad(p, step(p, at(q + 0.3, c + 0.5, CURB + 0.012)), step(p, at(q + 2, c - 0.5, CURB + 0.012)), 1, 1, { tex: 'stain', tint: 5, color: 0x4a4640 }); }
     if (rng.chance(0.3)) {
       const e = rng.chance(0.5) ? 1 : -1, [x, , z] = at(q + bay / 2, e * (half - THICK / 2 - 0.02), 0), [nx, nz] = onX ? [0, -e] : [e, 0];
-      letters(new Shape(m, x, CURB + 0.08, z, nz, -nx, nx, nz, 0, false, false), rng.pick(TAGS), 0, 0, 0, 0.3, { tex: 'white', color: rng.pick(INKS) });
+      tagged.get(city)!.push({ x: x - (nz * 0.8) / 2, y: CURB + 0.06, z: z + (nx * 0.8) / 2, rx: nz, rz: -nx, nx, nz, w: 0.8, h: 0.34 });
+      rng.next(); rng.next();
     }
   }
   for (const c of [lo, hi - THICK]) for (let q = from; q < to - 0.01; q += 6) {
@@ -109,6 +111,7 @@ function cage(m: CityBuilder, city: City, walls: Colliders, s: Footway) {
 /** The footways along the outer sides of the bridges: a concrete deck on posts, caged along the bridge, and fenced wherever else there is water beyond. */
 function footway(m: CityBuilder, city: City, walls: Colliders) {
   const all = walkways(city), slab: Paint = { tex: 'sidewalk', scale: 3, color: 0xbab4a8 };
+  tagged.set(city, []);
   all.forEach((s, n) => {
     for (const r of without(s, all.slice(0, n))) m.box(r.x0, -0.3, r.z0, r.x1, CURB, r.z1, slab);
     const long = s.x1 - s.x0 > s.z1 - s.z0;

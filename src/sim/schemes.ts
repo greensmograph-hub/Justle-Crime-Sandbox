@@ -102,7 +102,7 @@ export const SCHEMES: Record<SchemeId, Scheme> = {
         { label: 'Offer a favor, some day', note: 'Everybody needs one', hours: 6, odds: 0.72, skill: 'talker', suits: ['loyal', 'calm'], bad: ['slip', 'lost'], then: 'We have a deal.' }] }],
   },
   dirt: {
-    name: 'Something on the detective', post: 'mouthpiece', start: 150, rest: 14, target: 'Which precinct?', note: 'Find out what a detective is hiding, and never pay that precinct for a while',
+    name: 'Something on the sergeant', post: 'mouthpiece', start: 150, rest: 14, target: 'Which precinct?', note: 'Find out what a sergeant is hiding, and never pay that precinct for a while',
     steps: [
       { ask: 'Everybody in uniform has a secret. How do we find this one?', choices: [
         { label: 'Follow them home', note: 'And everywhere they go instead of home', hours: 18, odds: 0.84, edge: 0.1, skill: 'careful', suits: ['discreet', 'calm'], bad: ['slip', 'caught'], then: 'Tuesday nights are not choir practice.' },
@@ -110,7 +110,7 @@ export const SCHEMES: Record<SchemeId, Scheme> = {
       { ask: 'It is good, but is it enough?', choices: [
         { label: 'Leave something in their locker', note: 'So there is more to find', cost: 200, hours: 8, odds: 0.78, edge: 0.18, skill: 'quick', suits: ['crooked', 'brave'], bad: ['caught', 'slip'], heat: 5, then: 'In and out in one shift change.' },
         { label: 'Work with what we have', note: 'The truth is cheap', hours: 2, then: 'I had it framed.' }] },
-      { ask: 'The detective is waiting. What do I say?', choices: [
+      { ask: 'The sergeant is waiting. What do I say?', choices: [
         { label: '"This never has to come out"', note: 'Calm voice, closed envelope', hours: 3, odds: 0.7, skill: 'talker', suits: ['calm', 'discreet'], bad: ['caught', 'lost'], pay: 'keep', then: 'We understand each other.' },
         { label: 'Sell it to a colleague who wants the job', note: 'Safe, and only money', hours: 4, odds: 0.93, skill: 'talker', suits: ['crooked', 'greedy'], bad: ['slip'], pay: 'cash', then: 'Ambition is a beautiful thing.' }] }],
   },

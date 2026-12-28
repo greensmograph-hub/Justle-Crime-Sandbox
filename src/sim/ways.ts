@@ -18,7 +18,7 @@ import { fallen, forces } from './war';
 export type Way = 'wiped' | 'starved' | 'locked' | 'taken' | 'turned';
 export const WAYS = {
   /** Mornings with no shop before the rest of them drift away. */ starve: 3,
-  /** What one favor from a paid detective adds to a case, a tip to police, and a raid. It takes 100. */ favor: 25, tip: 35, raid: 20,
+  /** What one favor from a paid sergeant adds to a case, a tip to police, and a raid. It takes 100. */ favor: 25, tip: 35, raid: 20,
   /** A gang is beaten down with this few shops or people, and folds if its boss is this scared. */ shops: 1, people: 2, fold: 45, /** A boss the player is holding something over folds this much sooner. */ sooner: 20,
   /** What a lieutenant wants for each of their levels, and days until they move. */
   /** The daily chance the lieutenant gives themselves away. Each helper adds their own, see HELPERS. */ slip: 0.02, price: 600, plot: 5,
@@ -46,7 +46,7 @@ export function finishOff(sim: Sim, o: Outfit, how: Way) {
 }
 
 // ---------- lock them up ----------
-/** A detective on the payroll with a favor to spend. */
+/** A sergeant on the payroll with a favor to spend. */
 export const contact = (sim: Sim) => officers(sim).map((o, d) => ({ o, d })).filter(q => paidOff(sim, q.d) && q.o.favors > 0).sort((a, b) => b.o.favors - a.o.favors)[0];
 export function addCase(sim: Sim, g: Gang, n: number) {
   const o = outfitOf(sim, g), m = mindOf(sim, g); if (o.gone) return;
@@ -55,7 +55,7 @@ export function addCase(sim: Sim, g: Gang, n: number) {
 }
 export function buildCase(sim: Sim, g: Gang): Result {
   const o = outfitOf(sim, g), m = mindOf(sim, g); if (o.gone) return no('There is nobody left to charge.'); if (m.filed === sim.state.day) return no('Give it a day.');
-  const c = contact(sim); if (!c) return no('You need a detective on your payroll who owes you a favor.');
+  const c = contact(sim); if (!c) return no('You need a sergeant on your payroll who owes you a favor.');
   c.o.favors--; m.filed = sim.state.day; remember(sim, g, 'police'); addCase(sim, g, WAYS.favor);
   return ok(finished(sim, g) ? `${rankName(c.o)} closes the case. They are not coming back.` : `${rankName(c.o)} adds to the file on ${low(sim, g)}: ${m.file} of 100.`);
 }
@@ -102,7 +102,7 @@ export function turnLieutenant(sim: Sim, g: Gang, who: number): Result {
   return ok(`"Give me ${WAYS.plot} days. If this gets out, you never met me."`);
 }
 export const slipOdds = (sim: Sim, g: Gang) => WAYS.slip + (mindOf(sim, g).plot?.helpers ?? []).reduce((n, h) => n + HELPERS[h].slip, 0);
-/** Who could still be brought in: a detective with a favor, a raised crew, or another of theirs who can be bought. */
+/** Who could still be brought in: a sergeant with a favor, a raised crew, or another of theirs who can be bought. */
 export function helpersFor(sim: Sim, g: Gang): Helper[] {
   const p = mindOf(sim, g).plot; if (!p) return [];
   const mouth = outfitOf(sim, g).members.some(m => { const f = fileOf(sim, m.who); return !m.boss && m.who !== p.who && m.cell <= sim.now() && f?.weak === 'greedy' && known(sim, f, 'weak'); });

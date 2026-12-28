@@ -63,7 +63,7 @@ describe('schemes', () => {
     expect(n).toBeGreaterThanOrEqual(Math.floor(SCHEMES_AT.payroll[0] * 1.3)); expect(s.state.x.heist.marked).toBeGreaterThan(s.now()); expect(s.state.x.feds.file).toBeGreaterThan(file);
   });
   it('an outpost: a front far from home whose owner likes you', () => { const { s } = boss('outpost'); luck(s, true); const t = begin(s, 'outpost'), b = s.bizAt(t.id)!; play(s); expect(b).toMatchObject({ status: 'front', faction: 0 }); expect(s.state.people[b.owner].rel).toBeGreaterThan(5); expect(s.state.x.fronts.fronts[b.lot]).toBeTruthy(); });
-  it('the detective: a precinct that costs nothing for a while, or money once', () => {
+  it('the sergeant: a precinct that costs nothing for a while, or money once', () => {
     const { s } = boss('dirt'); luck(s, true); const t = begin(s, 'dirt'); play(s); expect(paidOff(s, t.id)).toBe(true); expect(officerOf(s, t.id).until - s.now()).toBeGreaterThan(24 * 16);
     const b = boss('dirt').s; luck(b, true); const u = begin(b, 'dirt'); play(b, [1, 1, 1]); expect(paidOff(b, u.id)).toBe(false); expect(b.state.stats.earned).toBe(SCHEMES_AT.papers);
   });

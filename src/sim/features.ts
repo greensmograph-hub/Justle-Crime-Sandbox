@@ -27,6 +27,8 @@ import { outreach } from './outreach';
 import { clubs } from './clubs';
 import { routes } from './routes';
 import { rough } from './rough';
+import { scores } from './scores';
+import { sabotage } from './sabotage';
 import { smuggling } from './smuggling';
 import { hall } from './hall';
 import { rare } from './rare';
@@ -152,7 +154,7 @@ export const FEATURES = {
   fronts,
   rivals, barter, nemesis, chain, outreach,
   clubs, nightlife,
-  routes, rough,
+  routes, rough, scores,
   smuggling, hall, rare, tied,
   schemes,
   upgrades,
@@ -167,7 +169,7 @@ export const FEATURES = {
   // Takes rooms too, after the others have theirs.
   wholesale, cartel, brick, sparkle, drybuyer, storage,
   // After everything else somebody on the payroll may be out doing.
-  corners, rise, bosses, poach, pricewar, leverage, alliance, meeting, ways, war, endings, handover, prison, racing, carstore, carlots, dealing, registration,
+  corners, rise, bosses, poach, pricewar, sabotage, leverage, alliance, meeting, ways, war, endings, handover, prison, racing, carstore, carlots, dealing, registration,
   county, airport, leaving,
   // Last, so it sees what everything else has set up.
   unlocks,

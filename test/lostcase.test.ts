@@ -16,7 +16,7 @@ describe('losing the case on a captain', () => {
     const s = new Sim(3), { p, d, o } = taken(s); expect(loseCase(s, d, p).ok).toBe(false); o.rel = 40; expect(loseCase(s, d, p).ok).toBe(false); o.favors = 1; s.state.dirty = 10; expect(loseCase(s, d, p).ok).toBe(false); expect(inJail(s, p)).toBe(true); expect(o.favors).toBe(1);
     s.state.dirty = 9000; const cost = loseCost(s, o, p), rel = p.rel; expect(loseCase(s, d, p).ok).toBe(true); expect(s.state.dirty).toBe(9000 - cost); expect(o.favors).toBe(0); expect(inJail(s, p)).toBe(false); expect(memberOf(s, p).deeds.arrests).toBe(0); expect(p.rel).toBeGreaterThan(rel); expect(loseCase(s, d, p).ok).toBe(false);
   });
-  it('costs less than bail, whoever the detective is, and bail for a captain is steep', () => {
+  it('costs less than bail, whoever the sergeant is, and bail for a captain is steep', () => {
     const s = new Sim(3), { p, o } = taken(s); for (const t of ['greedy', 'upright', 'careful', 'loud'] as const) { o.temper = t; expect(loseCost(s, o, p)).toBeLessThan(bailCost(s, p)); }
     const other = new Sim(3), q = taken(other, false).p; expect(bailCost(s, p)).toBeGreaterThan(bailCost(other, q) * 2); expect(bailCost(other, q)).toBe(CREW.bail);
   });
@@ -28,7 +28,7 @@ describe('losing the case on a captain', () => {
     const s = new Sim(3), { p, d, o } = taken(s); o.rel = 50; o.favors = 1; officerDown(s, d); o.rel = 50; expect(loseCase(s, d, p).ok).toBe(false);
     o.grudge = 0; o.temper = 'loud'; const was = s.state.x.feds.proof.length; expect(loseCase(s, d, p).ok).toBe(true); expect(s.state.x.feds.proof.length).toBe(was + 1); expect(PRECINCT.lose).toBeGreaterThan(0);
   });
-  it('is on the captain\'s card, which names the detective only once they are known', () => {
+  it('is on the captain\'s card, which names the sergeant only once they are known', () => {
     const g = street(11), s = g.sim, { p, d, o } = taken(s); s.state.x.unlocks.all = false; s.state.x.unlocks.cops = []; expect(JSON.stringify(caseRows(g, p))).not.toContain(o.last); s.state.x.unlocks.cops.push(d); expect(JSON.stringify(caseRows(g, p))).toContain(o.last);
   });
   it('works for somebody jailed in an older save', () => {

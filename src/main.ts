@@ -1,3 +1,4 @@
+import { openCall } from './ui/scores';
 import { CarLotView } from './render/carlots';
 import { offerAt, open } from './sim/carlots';
 import { of as dealt, offerFor, priced, site } from './sim/dealing';
@@ -173,7 +174,7 @@ class Session {
       taxi: () => this.show(() => openTaxi(this.game, this.panel)), workshop: (lot, says) => this.show(() => openWorkshop(this.game, this.panel, lot, says)),
       search: s => searchBar(s), found: took => popFound(took),
       shelf: q => this.show(() => openShelf(this.game, this.panel, q)),
-      safe: lot => this.show(() => openCasherSafe(this.game, this.panel, lot)), guard: lot => this.show(() => openGuard(this.game, this.panel, lot)),
+      safe: lot => this.show(() => openCasherSafe(this.game, this.panel, lot)), guard: lot => this.show(() => openGuard(this.game, this.panel, lot)), call: id => this.show(() => openCall(this.game, this.panel, id)),
       fade: t => {
         // One thing to a line, the first in large letters, and longer on screen the more there is to read.
         const f = $('fade'), lines = t.split('\n').map((l, i) => { const p = document.createElement(i ? 'p' : 'b'); p.textContent = l; return p; }), box = document.createElement('div');
@@ -183,7 +184,7 @@ class Session {
     });
     this.ambience = new Ambience(this.game, (n, v, on, at) => audio.play(n, v, on, this.ambience.hear(at, carry(n))));
     const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass); this.adverts = new AdvertView(this.game.city); this.cars.husks = husksOf(this.game.city.props); this.cars.garages = garagesOf(this.game.city);
-    this.fumes = new FumesView(this.game.city); this.wilds = new WildView(this.game.city, this.city.userData.hills); this.blocks = new BlockSceneView(material, this.city, this.fumes);
+    this.fumes = new FumesView(this.game.city); this.wilds = new WildView(this.game.city, this.city.userData.hills); this.blocks = new BlockSceneView(material, this.city, this.fumes, this.game.city.seed);
     const doors = this.doors = new Doors(this.game.city, material, this.game.walls, glass);
     this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned' || emptyFlat(this.game.sim, p), tidy: p => tidy(this.game.sim, p), swept: l => swept(this.game.sim, l), worn: p => wornAt(this.game.sim, p), coat: (p, side) => coatOf(this.game.sim, p, side), coatKey: p => coatKey(this.game.sim, p), hurt: l => hurtIn(this.game.sim, l), hurtKey: l => hurtKey(this.game.sim, l), wreck: q => stageOf(this.game.sim, q.site, q.id, q.i), arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
     this.game.glass = glass; this.game.start(doors, this.interiors); this.game.syncRooms(true);

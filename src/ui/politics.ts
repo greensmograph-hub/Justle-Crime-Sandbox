@@ -1,7 +1,3 @@
-import { askAbout, clean, complain, moveIn, payOff, recover, refuse, sellWord, sore, thefts } from '../sim/detective';
-import { MOTIVES } from '../sim/precinct';
-import { knownGang } from '../sim/unlocks';
-import type { Gang } from '../sim/data';
 import { regRows } from './registration';
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
@@ -79,41 +75,30 @@ function precinctRows(g: Game): Row[] {
   const { sim } = g, now = sim.now();
   const found = officers(sim).map((o, d) => ({ o, d })).filter(q => knownCop(sim, q.d));
   if (!found.length) return [];
-  return [{ h: 'Precincts', tone: 'bad', n: `${found.length} / ${g.city.districts.length}` }, { tiles: found.map(({ o, d }) => ({ label: `${rankName(o)}, ${g.city.districts[d].name}`, note: `${o.known && o.motive ? `${MOTIVES[o.motive].label} · ` : ''}${moveIn(sim, d) ? 'Watching you · ' : ''}${o.met ? `${TEMPERS[o.temper].label} · trust ${signed(o.rel)}` : 'You have not met'}${paidOff(sim, d) ? ` · paid for ${Math.max(0, Math.ceil((o.until - now) / 24))} days` : ''}`, run: () => go(g, streetPosts(sim, d)[0].id, rankName(o)) })) }, { tip: 'Detectives are on their corner from 7 AM to 11 PM. A deal lasts for weeks, keeps heat down and makes officers overlook small crimes.' }];
+  return [{ h: 'Precincts', tone: 'bad', n: `${found.length} / ${g.city.districts.length}` }, { tiles: found.map(({ o, d }) => ({ label: `${rankName(o)}, ${g.city.districts[d].name}`, note: `${o.met ? `${TEMPERS[o.temper].label} · trust ${signed(o.rel)}` : 'You have not met'}${paidOff(sim, d) ? ` · paid for ${Math.max(0, Math.ceil((o.until - now) / 24))} days` : ''}`, run: () => go(g, streetPosts(sim, d)[0].id, rankName(o)) })) }, { tip: 'Sergeants are on their corner from 7 AM to 11 PM. A deal lasts for weeks, keeps heat down and makes officers overlook small crimes.' }];
 }
 
-/** On the card of a captain in jail: the two ways out, side by side. The detective is only named once the player has come across them. */
+/** On the card of a captain in jail: the two ways out, side by side. The sergeant is only named once the player has come across them. */
 export function caseRows(g: Game, p: Person): Row[] {
   const { sim } = g, d = heldIn(sim, p), o = officerOf(sim, d), where = g.city.districts[d].name; if (!memberOf(sim, p).captain) return [];
   const known = knownCop(sim, d), price = bailCost(sim, p), no = known && refusal(sim, o) ? 'Needs more trust' : known && o.favors < 1 ? 'No favor owed yet' : '';
   return [{ h: 'Pick one', tone: 'goal', n: `${where} precinct` }, { tiles: [
     { label: 'Pay the bail', chips: [{ text: money(price), tone: 'cash' }, { text: 'Stays on record', tone: 'bad' }], off: sim.state.dirty < price, run: () => bail(sim, p) },
     known ? { label: `Find ${rankName(o)}`, chips: [{ text: `${money(loseCost(sim, o, p))} + 1 favor`, tone: 'cash' }, { text: 'Record wiped', tone: 'goal' }, ...(no ? [{ text: no }] : [])], detail: 'On their corner from 7 AM to 11 PM', run: () => go(g, streetPosts(sim, d)[0].id, rankName(o)) }
-      : { label: 'Ask the detective', chips: [{ text: 'Not met yet' }, { text: 'Record wiped', tone: 'goal' }], off: true, run: () => {} },
+      : { label: 'Ask the sergeant', chips: [{ text: 'Not met yet' }, { text: 'Record wiped', tone: 'goal' }], off: true, run: () => {} },
   ] }];
 }
 function sergeant(g: Game, d: number): View {
   const { sim } = g, o = officerOf(sim, d), s = sim.state, T = TEMPERS[o.temper], paid = paidOff(sim, d), left = o.until - sim.now(), why = refusal(sim, o), rows: Row[] = [], R = PRECINCT.raid, prey = targetsIn(sim, d).length; o.met = true;
-  const motive = o.motive && o.known ? MOTIVES[o.motive] : null, watch = moveIn(sim, d), lost = thefts(sim, d).reduce((n, t) => n + t.cash, 0), angry = sore(sim, d), gangs = o.motive ? ([...new Set(s.biz.filter(b => b.faction > 0).map(b => b.faction))] as Gang[]).filter(f => knownGang(sim, f)) : [];
-  if (watch) rows.push({ h: 'On your case', tone: 'bad' }, { p: `They are watching ${sim.lotName(watch.lot)}, and will search it in ${Math.max(1, Math.ceil(watch.until - sim.now()))} hours.` },
-    ...(watch.price ? [{ label: 'Pay them to look elsewhere', main: true, note: `${money(watch.price)} cash`, off: s.dirty < watch.price, run: () => payOff(sim, d) }, { label: 'Turn them down', note: 'They search sooner', run: () => refuse(sim, d) }] : []));
-  rows.push({ p: motive ? `${motive.label}. ${motive.note}.` : o.motive ? 'You do not know what drives them yet. Pass the time, or ask a shopkeeper.' : '' },
-    { p: `${T.label}. ${T.note}. Heat in ${g.city.districts[d].name} is ${Math.round(s.heat[d])}.` },
+  rows.push({ p: `${T.label}. ${T.note}. Heat in ${g.city.districts[d].name} is ${Math.round(s.heat[d])}.` },
     { label: 'Pass the time', note: `Trust +${PRECINCT.chat}`, off: o.chatDay === s.day, run: () => chatWith(sim, o) }, { label: 'Give to the benevolent fund', note: `${money(PRECINCT.gift)} cash`, off: o.giftDay === s.day || s.dirty < PRECINCT.gift, run: () => giftTo(sim, o) });
-  if (o.motive) {
-    const ok_ = clean(sim, d);
-    rows.push({ h: 'Police help', tone: 'goal' }, { p: ok_ ? 'Your name is clean here, so they will take your side.' : 'Keep heat low and stay out of trouble here for three days, and they will help with thefts and gangs.' },
-      { label: 'Report a theft', note: lost ? `${money(lost)} missing` : 'Nothing of yours is missing', off: !ok_ || !lost, run: () => recover(sim, d) },
-      { label: 'Complain about a gang', note: angry.length ? 'They raid one of its shops here' : 'No gang here is bothering you', off: !ok_ || !angry.length, run: () => complain(sim, d) },
-      ...gangs.map((f): Row => ({ label: `Tell them about the ${sim.factionName(f)}`, note: 'They pay for it, and the gang will not like it', run: () => sellWord(sim, d, f) })));
-  }
   const held = captainsHeld(sim, d);
   if (held.length) rows.push({ h: 'In their cells', tone: 'bad', n: held.length }, { p: why ? `They won't help your captain yet. ${why}` : o.favors < 1 ? 'They would lose the case for you, but they owe you nothing right now.' : 'Do this instead of bail, not as well. It wipes their record.' },
     ...held.map((p): Row => ({ label: `Lose the case on ${sim.name(p)}`, main: true, note: `${money(loseCost(sim, o, p))} cash · 1 favor · bail would be ${money(bailCost(sim, p))}`, off: !!why || o.favors < 1 || s.dirty < loseCost(sim, o, p), run: () => loseCase(sim, d, p) })));
   rows.push({ h: 'The deal', tone: 'bank', n: paid ? `${Math.max(0, Math.ceil(left / 24))} days left` : undefined }, { p: paid ? 'Their officers overlook small crimes, crimes raise less heat here, and gambling houses are left alone. None of it holds once heat passes 70 or somebody gets badly hurt.' : why ?? 'They are ready to talk about money.' },
     { label: paid ? 'Pay for longer' : 'Make a deal', main: true, note: `${money(dealCost(sim, o))} cash · ${dealDays(sim, o)} days`, off: !!why || left > 72, run: () => strikeDeal(sim, d) });
   rows.push({ h: 'Favors', tone: 'you', n: `They owe you ${o.favors}` }, { label: 'Make a report disappear', note: `Heat -${PRECINCT.call} · 1 favor, with a deal`, off: !paid || o.favors < 1 || o.callDay === s.day, run: () => callOff(sim, d) },
-    { label: 'Something from the evidence room', note: `A pistol and ${PRECINCT.rounds} rounds · 1 favor`, off: o.favors < 1, run: () => spareWeapon(sim, o) }, { label: 'Raid a rival', tone: 'bad', note: prey ? `Shuts one of ${prey} for two days, or for good · ${R.favors} favors, with a deal` : 'No rival has a shop open here', off: (!paid && o.motive !== 'crusader') || !prey || o.favors < R.favors, run: () => raidRival(sim, d) });
+    { label: 'Something from the evidence room', note: `A pistol and ${PRECINCT.rounds} rounds · 1 favor`, off: o.favors < 1, run: () => spareWeapon(sim, o) }, { label: 'Raid a rival', tone: 'bad', note: prey ? `Shuts one of ${prey} for two days, or for good · ${R.favors} favors, with a deal` : 'No rival has a shop open here', off: !paid || !prey || o.favors < R.favors, run: () => raidRival(sim, d) });
   return { title: rankName(o), tone: 'bad', sub: `${o.first} ${o.last} · ${g.city.districts[d].name} precinct · trust ${signed(o.rel)}`, rows };
 }
 function candidate(g: Game, d: number, i: number): View {
@@ -146,7 +131,6 @@ export const politicsScreen: Screen = {
   shop(g, b, p) {
     const { sim } = g, d = sim.district(b.lot), o = officerOf(sim, d), w = wards(sim)[d], rows: Row[] = [];
     if (b.faction <= 0 && o.knows.includes(p.id) && o.rel < TEMPERS[o.temper].trust) rows.push({ label: `Introduce me to ${rankName(o)}`, note: `They know each other. Trust +${PRECINCT.vouch} · 1 favor`, off: p.favors < 1, run: () => introduceTo(sim, p, d) });
-    if (o.motive && !o.known && b.faction <= 0 && p.rel >= 5) rows.push({ label: `What do you hear about ${rankName(o)}?`, note: 'What drives the detective here', run: () => askAbout(sim, d) });
     if (canAct(sim) && w.back >= 0 && !w.spoke.includes(p.lot)) rows.push({ label: `Speak up for ${nameOf(w.field[w.back])}`, note: 'Up to 2 points in the polls · 1 favor', off: p.favors < 1, run: () => speakUp(sim, p, d) });
     return rows.length ? [{ h: 'City Hall', tone: 'you' }, ...rows] : [];
   },
@@ -155,5 +139,5 @@ export const politicsScreen: Screen = {
     return w.rally === sim.state.day && sim.state.hour >= ELECTION.rally - 3 ? [{ text: `Rally at 7 PM · ${w.hands} of ${ELECTION.hands} hands shaken`, tone: 'you' }] : [];
   },
 };
-/** What officers say when asked about their detective. */
+/** What officers say when asked about their sergeant. */
 export const askForSergeant = (g: Game, d: number): Action => { const o = officerOf(g.sim, d); return { label: `Where is ${rankName(o)}?`, note: 'Runs this precinct, and makes longer deals', run: () => go(g, streetPosts(g.sim, d)[0].id, rankName(o)) }; };

@@ -23,7 +23,7 @@ const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { cal
 /** Whether the law is on the player's side against this one. */
 const unprovoked = (g: Game, a: Actor) => !g.wanted && !g.weapon && !a.wronged && a.kind !== 'cop' && a.kind !== 'guard' && a.kind !== 'security';
 const attackers = (g: Game) => g.crowd.list.filter(a => a.attacked && a.mode !== 'down' && dist2(a.x, a.z, g.player.x, g.player.z) < RESCUE.lost ** 2);
-/** An officer on the beat: not a detective, an agent or one somebody else is looking after. */
+/** An officer on the beat: not a sergeant, an agent or one somebody else is looking after. */
 const free = (a: Actor) => a.kind === 'cop' && !a.role && !a.kept && !a.nest && a.mode !== 'down' && !a.after;
 const sees = (g: Game, a: Actor, far: number) => { const p = g.player; return Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < far * far && g.walls.clear(a.x, a.z, p.x, p.z, p.y); };
 

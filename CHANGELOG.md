@@ -1,11 +1,13 @@
 # Changelog
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
+
 ## Unreleased
 
-- The police sergeant of each district is now a plain clothes detective. Each has their own motive, shuffled every new game: on the take, a crusader who takes no money, a climber after headlines, or one who runs their own crew. You find it out by passing the time with them or asking a shopkeeper.
-- Run clean (little heat, no trouble for three days) and your detective traces money stolen from your places, raids a gang that has it in for you, warns you when one is asking about you, and pays for what you know about gangs.
-- Make noise and they watch one of your places, then search it in two days. Some will take money to look elsewhere. Walk past one on a stakeout and they turn out your pockets.
+- New graffiti, sprayed by code: quick tags, bubble-letter throw-ups, full pieces, stencils and roller names, with drips, flares, older work showing underneath and patches painted over it. Every small wall has its own. Half of the big painted end walls in the projects carry a piece and a rolled name; the others keep their painted hills.
+- Banks and check cashers are now the biggest scores. The Heist page and board are gone: plan the job, hire a lookout or packer and mark it on the map from Scores on your phone. Jobs already under way in old saves carry on.
+- Scores: people who trust you now tip you about money somebody is sitting on: a gang's cash, what a shopkeeper has put by, a card game, a bag a gang leaves out, or a container of goods by the docks. Ask in conversation, or wait for a friend to send word. Watch the place or pay to have it watched, then take it yourself, or send your own people or a corner crew. Choose quiet or loud, now or after dark, and what to lend them. They ring you from the spot and you say what they do. Whoever tipped you wants a cut, and whoever you robbed may work out who it was. Scores are under Jobs on the phone.
+- Sabotage: when a gang or crew sells what you sell near one of your corners, you can cut their batch, yourself or through a crew. Their buyers stop trusting them and come to you, faster if you charge more and send them over to try it. A sore rival may do the same to you: put a lookout on the corner or test your product. It is under Scores on the phone.
 
 ## 0.81.0
 

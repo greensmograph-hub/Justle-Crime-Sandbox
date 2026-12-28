@@ -37,16 +37,16 @@ export function sideOf(sim: Sim, g: Gang): { text: string; tone: 'cash' | 'bad' 
   return o.war ? { text: 'At war with you', tone: 'bad' } : atPeace(sim, g) ? { text: 'A truce, no more', tone: 'goal' } : { text: 'Against you', tone: 'bad' };
 }
 
-const HELP_LABEL: Record<Helper, string> = { sergeant: 'Have your detective cover for them', crew: 'Put your crew behind them', mouth: 'Buy another of theirs to help' };
+const HELP_LABEL: Record<Helper, string> = { sergeant: 'Have your sergeant cover for them', crew: 'Put your crew behind them', mouth: 'Buy another of theirs to help' };
 /** The five ways, for one gang. */
 function wayList(g: Game, G: Gang): Row[] {
   const { sim } = g, o = outfitOf(sim, G), m = mindOf(sim, G), shops = shopsOf(sim, G).length, cash = sim.state.dirty, c = contact(sim), why = proud(sim, G), crew = forces(sim)[0], out = pushing(sim);
   const rows: Row[] = [
     { p: `Wipe them out: put down all ${o.members.length} of them, then empty their safehouse.` },
     { p: `Starve them: take every shop they have and they break up after ${WAYS.starve} mornings. They have ${shops} ${shops === 1 ? 'shop' : 'shops'}.` },
-    { p: `Lock up their leaders: a case of 100, built by a detective you pay. A police tip and a police raid add to it too.` },
+    { p: `Lock up their leaders: a case of 100, built by a sergeant you pay. A police tip and a police raid add to it too.` },
     { meters: [{ label: 'The case', n: m.file, of: 100, value: `${m.file} / 100`, tone: m.file >= 60 ? 'cash' : 'goal' }] },
-    { label: 'Have a detective add to the case', note: c ? (m.filed === sim.state.day ? 'Once a day' : `Costs a favor. +${WAYS.favor}`) : 'You need a detective on your payroll who owes you a favor', off: !c || m.filed === sim.state.day, run: () => buildCase(sim, G) },
+    { label: 'Have a sergeant add to the case', note: c ? (m.filed === sim.state.day ? 'Once a day' : `Costs a favor. +${WAYS.favor}`) : 'You need a sergeant on your payroll who owes you a favor', off: !c || m.filed === sim.state.day, run: () => buildCase(sim, G) },
     { label: 'Make them work for you', note: why ?? 'A sit-down, where you tell them how it is', off: !!why || !!sim.state.x.rivals.talk, run: () => summon(sim, G) },
   ];
   const inside = approachable(sim, G);
@@ -81,7 +81,7 @@ function leverageRows(g: Game, G: Gang): Row[] {
     rows.push({ label: 'Put it in the street', note: 'Costs them money and somebody. You lose the hold', run: () => expose(sim, G) });
   } else {
     if (man) rows.push({ label: `Pay ${fullName(sim, fileOf(sim, man.who)!)} to talk`, note: money(LEVERAGE.dirt), off: sim.state.dirty < LEVERAGE.dirt, run: () => buySecret(sim, G) });
-    if (c) rows.push({ label: 'Have a detective pull their boss\'s file', note: 'Costs a favor from your detective', run: () => pullFile(sim, G) });
+    if (c) rows.push({ label: 'Have a sergeant pull their boss\'s file', note: 'Costs a favor from your sergeant', run: () => pullFile(sim, G) });
   }
   return rows;
 }
