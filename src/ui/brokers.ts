@@ -110,7 +110,8 @@ export function brokerRows(g: Game): Row[] {
     {
       tiles: known.map(b => {
         const place = brokerPlace(sim, b), target = place >= 0 ? place : b.lot;
-        const wait = sim.state.day < b.nextDay ? `Back in ${b.nextDay - sim.state.day}d` : !b.paid ? `Buy-in ${money(BROKER_CONF[b.tier].buyIn)}` : place >= 0 ? 'Available now' : 'Off hours';
+        const dead = b.deadUntil !== undefined && sim.state.day < b.deadUntil;
+        const wait = dead ? `Gone (${b.deadUntil! - sim.state.day}d)` : sim.state.day < b.nextDay ? `Back in ${b.nextDay - sim.state.day}d` : !b.paid ? `Buy-in ${money(BROKER_CONF[b.tier].buyIn)}` : place >= 0 ? 'Available now' : 'Off hours';
         return { label: `${brokerName(b)} · Tier ${b.tier}`, note: `${wait} · ${brokerWhere(sim, b)}`, run: () => go(g, target, brokerName(b)) };
       }),
     },

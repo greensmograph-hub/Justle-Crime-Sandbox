@@ -38,21 +38,21 @@ export const BROKER_CONF = {
     venue: 'Diner by day (9 AM–2 PM), bar by night (8 PM–1 AM)',
     dayHours: [9, 14] as [number, number],
     nightHours: [20, 25] as [number, number],
-    buyIn: 0, bankBuyIn: false, flashMin: 0, cooldown: 2, vouchAt: 2,
+    buyIn: 0, bankBuyIn: false, flashMin: 0, cooldown: 2, vouchAt: 2, resetDays: 15,
     prices: { heat: 150, stash: 300, storage: 200, gang: 250 },
   },
   2: {
     label: 'City broker',
     venue: 'Upstairs office (10 AM–4 PM)',
     hours: [10, 16] as [number, number],
-    buyIn: 1500, bankBuyIn: false, flashMin: 0, cooldown: 4, vouchAt: 2,
+    buyIn: 1500, bankBuyIn: false, flashMin: 0, cooldown: 4, vouchAt: 2, resetDays: 30,
     prices: { cityHeat: 500, precinct: 450, detective: 700, racks: 800, foreclosure: 650 },
   },
   3: {
     label: 'High-roller broker',
     venue: 'Supper club lounge (8 PM–1 AM)',
     hours: [20, 25] as [number, number],
-    buyIn: 10000, bankBuyIn: true, flashMin: 45, cooldown: 5, vouchAt: 0,
+    buyIn: 10000, bankBuyIn: true, flashMin: 45, cooldown: 5, vouchAt: 0, resetDays: 60,
     prices: { feds: 2500, secret: 3000, prime: 2500, politics: 2000, cartel: 1800 },
   },
 } as const;
@@ -70,6 +70,8 @@ export interface Broker {
   nextDay: number;
   /** Day until which they refuse you if spooked/crossed. */
   sourUntil: number;
+  /** If killed, the day a replacement broker finally takes over this tier (15 / 30 / 60 days). */
+  deadUntil?: number;
 }
 export interface BrokerNote { day: number; tier: BrokerTier; text: string; lot?: number }
 export interface Brokers {
@@ -99,8 +101,9 @@ export function foreclosureOf(sim: Sim, lot: number) {
   const d = of(sim)?.deals[lot]; return d && d.until >= sim.state.day ? d : null;
 }
 
-/** Which place a broker is at right now, or -1 if they are off-hours / out of town. */
+/** Which place a broker is at right now, or -1 if they are off-hours or dead. */
 export function brokerPlace(sim: Sim, b: Broker): number {
+  if (b.deadUntil !== undefined && sim.state.day < b.deadUntil) return -1;
   const h = sim.state.hour;
   if (b.tier === 1) {
     if (within(h, BROKER_CONF[1].dayHours)) return b.lot;
@@ -111,14 +114,35 @@ export function brokerPlace(sim: Sim, b: Broker): number {
   return within(h, BROKER_CONF[3].hours) ? b.lot : -1;
 }
 
-/** Whether a broker is ready to sell intel right now (past cooldown, paid buy-in, not sour, Flash met). */
+/** Whether a broker is ready to sell intel right now (alive, past cooldown, paid buy-in, not sour, Flash met). */
 export function brokerReady(sim: Sim, b: Broker): string | null {
+  if (b.deadUntil !== undefined && sim.state.day < b.deadUntil) return `Gone. Nobody will take their seat for ${b.deadUntil - sim.state.day} more days.`;
   if (sim.state.day < b.sourUntil) return `Keeping their distance for ${b.sourUntil - sim.state.day} more days.`;
   if (!b.known && b.tier > 1) return b.tier === 2 ? 'Needs an introduction from a street broker.' : 'Needs an introduction from the city broker.';
   if (b.tier === 3 && flash(sim) < BROKER_CONF[3].flashMin) return `Needs Flash ${BROKER_CONF[3].flashMin}+ (you have ${flash(sim)}). Dress the part.`;
   if (!b.paid) return b.tier === 3 ? `Needs the ${money(BROKER_CONF[3].buyIn)} bank buy-in first.` : `Needs the ${money(BROKER_CONF[2].buyIn)} retainer first.`;
   if (sim.state.day < b.nextDay) { const d = b.nextDay - sim.state.day; return `Sources are quiet. Back in ${d} ${d === 1 ? 'day' : 'days'}.`; }
   return null;
+}
+
+/** Pulling a weapon or starting trouble around a broker burns your standing with them for a week. */
+export function angerBroker(sim: Sim, tier: BrokerTier) {
+  const b = brokerOf(sim, tier); if (!b) return;
+  b.sourUntil = Math.max(b.sourUntil, sim.state.day + 7);
+}
+
+/** Killing a broker carries a heavy reset (15 / 30 / 60 days), loses any retainer/buy-in, and sours surviving brokers. */
+export function killBroker(sim: Sim, tier: BrokerTier): string {
+  const b = brokerOf(sim, tier); if (!b) return '';
+  const wait = BROKER_CONF[tier].resetDays, name = brokerName(b);
+  b.deadUntil = sim.state.day + wait; b.met = false; b.deals = 0; b.paid = tier === 1; b.nextDay = 0;
+  for (const o of of(sim).list) if (o !== b) o.sourUntil = Math.max(o.sourUntil, sim.state.day + 7);
+  if (tier === 3) {
+    const f = sim.state.x.feds; f.known = true; f.file = Math.min(100, f.file + 18);
+    if (!f.proof.includes('A high-level fixer turned up dead')) f.proof.unshift('A high-level fixer turned up dead');
+  }
+  const msg = `${name} is dead. The other brokers have gone cold, and nobody will fill that seat for ${wait} days.`;
+  sim.report(msg); return msg;
 }
 
 /** Pay the one-time retainer / buy-in for Tier 2 (cash) or Tier 3 (clean bank money). */
@@ -345,30 +369,39 @@ export function buyCartelBrief(sim: Sim): Result {
 }
 
 // ---------- setup & feature registration ----------
-function placeBrokers(sim: Sim) {
-  const x = of(sim); if (x.list.length === 3) return;
-  const rng = new Rng(sim.state.seed ^ 0x5b4c2d9), names = makeNamer(rng);
+function pickVenue(sim: Sim, tier: BrokerTier, rng: Rng): { lot: number; nightLot: number } {
   const diners = sim.state.biz.filter(b => b.lot < 1000 && sim.kind(b) === 'diner');
   const bars = sim.state.biz.filter(b => b.lot < 1000 && sim.kind(b) === 'bar');
   const fallback = sim.state.biz.find(b => b.lot < 1000 && b.lot !== sim.city.home)?.lot ?? sim.city.home;
-  const t1Lot = (diners.length ? rng.pick(diners).lot : fallback);
-  const t1Night = bars.length ? rng.pick(bars).lot : -1;
-
-  // Tier 2: upstairs office unit not claimed by hideouts or the feds.
-  const offices = sim.city.lots.flatMap(l => [...planOf(sim.city, l.id).units.values()])
-    .filter(u => u.kind === 'office' && !isHideout(sim, u.place) && u.place !== fieldOffice(sim) && !sim.bizAt(u.place));
-  const t2Lot = offices.length ? rng.pick(offices).place : fallback;
-
-  // Tier 3: supper club (tall building club), falling back to a rich-district gallery/jewelry/bar.
+  if (tier === 1) return { lot: diners.length ? rng.pick(diners).lot : fallback, nightLot: bars.length ? rng.pick(bars).lot : -1 };
+  if (tier === 2) {
+    const offices = sim.city.lots.flatMap(l => [...planOf(sim.city, l.id).units.values()])
+      .filter(u => u.kind === 'office' && !isHideout(sim, u.place) && u.place !== fieldOffice(sim) && !sim.bizAt(u.place));
+    return { lot: offices.length ? rng.pick(offices).place : fallback, nightLot: -1 };
+  }
   const clubs = clubLots(sim).filter(lot => hallAt(sim, lot).venue === 'supper' || sim.city.lots[lotOf(lot)].floors >= 4);
   const upscale = sim.state.biz.filter(b => b.lot < 1000 && ['gallery', 'jewelry', 'bar'].includes(sim.kind(b)));
-  const t3Lot = clubs.length ? rng.pick(clubs) : upscale.length ? rng.pick(upscale).lot : fallback;
+  return { lot: clubs.length ? rng.pick(clubs) : upscale.length ? rng.pick(upscale).lot : fallback, nightLot: -1 };
+}
 
-  const mk = (tier: BrokerTier, lot: number, nightLot: number): Broker => ({
-    tier, first: names.first(), last: names.surname(), look: rng.int(0, 1e6),
-    lot, nightLot, known: false, met: false, paid: tier === 1, deals: 0, nextDay: 0, sourUntil: 0,
-  });
-  x.list = [mk(1, t1Lot, t1Night), mk(2, t2Lot, -1), mk(3, t3Lot, -1)];
+function placeBrokers(sim: Sim) {
+  const x = of(sim); if (x.list.length === 3) return;
+  const rng = new Rng(sim.state.seed ^ 0x5b4c2d9), names = makeNamer(rng);
+  const mk = (tier: BrokerTier): Broker => {
+    const v = pickVenue(sim, tier, rng);
+    return { tier, first: names.first(), last: names.surname(), look: rng.int(0, 1e6), lot: v.lot, nightLot: v.nightLot, known: false, met: false, paid: tier === 1, deals: 0, nextDay: 0, sourUntil: 0 };
+  };
+  x.list = [mk(1), mk(2), mk(3)];
+}
+
+/** Replaces any dead broker once their 15 / 30 / 60-day reset period is up. */
+function replaceDue(sim: Sim) {
+  for (const b of of(sim).list) {
+    if (b.deadUntil === undefined || sim.state.day < b.deadUntil) continue;
+    const rng = new Rng(hashSeed(`broker-new ${sim.state.seed} ${sim.state.day} ${b.tier}`)), names = makeNamer(rng);
+    const v = pickVenue(sim, b.tier, rng);
+    Object.assign(b, { first: names.first(), last: names.surname(), look: rng.int(0, 1e6), lot: v.lot, nightLot: v.nightLot, known: false, met: false, paid: b.tier === 1, deals: 0, nextDay: 0, sourUntil: 0, deadUntil: undefined });
+  }
 }
 
 /** Label for a broker's office/venue location. */
@@ -381,6 +414,7 @@ export function brokerWhere(sim: Sim, b: Broker) {
 export const brokers = {
   fresh: (): Brokers => ({ list: [], pollTip: -1, fedTip: -1, deals: {}, customsTip: false, askedRef: {}, notes: [] }),
   ready: placeBrokers,
+  day: replaceDue,
   bend(sim, what, _p, lot) {
     if (what === 'property' && lot !== undefined) {
       const d = foreclosureOf(sim, lot); if (d) return 1 - d.off;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../src/sim/sim';
-import { BROKER_CONF, brokerOf, brokerPlace, brokerReady, buyBossSecret, buyCityHeat, buyDistrictHeat, buyFedLeak, buyForeclosure, buyRivalRacks, foreclosureOf, knowsFeds, knowsPolls, payBuyIn, vouchTier2, vouchTier3 } from '../src/sim/brokers';
+import { BROKER_CONF, brokerName, brokerOf, brokerPlace, brokerReady, brokers, buyBossSecret, buyCityHeat, buyDistrictHeat, buyFedLeak, buyForeclosure, buyRivalRacks, foreclosureOf, killBroker, knowsFeds, knowsPolls, payBuyIn, vouchTier2, vouchTier3 } from '../src/sim/brokers';
 import { GANGS } from '../src/sim/data';
 import { gangFedFile } from '../src/sim/feds';
 import { secretOf } from '../src/sim/leverage';
@@ -93,5 +93,36 @@ describe('3-tier information brokers', () => {
     const sec = buyBossSecret(sim);
     expect(sec.ok).toBe(true);
     expect(GANGS.some(g => !!secretOf(sim, g))).toBe(true);
+  });
+
+  it('enforces 15/30/60-day resets, sours other brokers, and replaces killed brokers cleanly', () => {
+    const sim = new Sim(17);
+    const t1 = brokerOf(sim, 1)!, t2 = brokerOf(sim, 2)!, t3 = brokerOf(sim, 3)!;
+    const oldT3Name = brokerName(t3);
+    t3.known = true; t3.paid = true; t3.deals = 3;
+    const startDay = sim.state.day;
+
+    const msg = killBroker(sim, 3);
+    expect(msg).toContain('60 days');
+    expect(t3.deadUntil).toBe(startDay + 60);
+    expect(t3.paid).toBe(false);
+    expect(t3.deals).toBe(0);
+    expect(brokerPlace(sim, t3)).toBe(-1);
+    expect(t1.sourUntil).toBe(startDay + 7);
+    expect(t2.sourUntil).toBe(startDay + 7);
+    expect(sim.state.x.feds.file).toBeGreaterThanOrEqual(18);
+
+    // Check Tier 1 and Tier 2 reset baselines
+    expect(BROKER_CONF[1].resetDays).toBe(15);
+    expect(BROKER_CONF[2].resetDays).toBe(30);
+    expect(BROKER_CONF[3].resetDays).toBe(60);
+
+    // After 60 days, a fresh Tier 3 broker replaces them
+    sim.state.day = startDay + 60;
+    brokers.day!(sim);
+    expect(t3.deadUntil).toBeUndefined();
+    expect(brokerName(t3)).not.toBe(oldT3Name);
+    expect(t3.known).toBe(false);
+    expect(t3.paid).toBe(false);
   });
 });
