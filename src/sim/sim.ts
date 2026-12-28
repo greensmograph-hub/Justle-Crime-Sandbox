@@ -386,7 +386,7 @@ export class Sim {
   /** What the building is called and where it is, for anything that sends you there. */
   directions(id: number) { const name = this.lotName(id), at = addressOf(this.city, lotOf(id)).text; return name.includes(at) ? name : `${name}, ${at}`; }
   name(p: Person) { return `${p.first} ${p.last}`; }
-  home() { return this.bizByLot.get(this.city.home)!; }
+  home() { const u = this.state.x.scenario?.homeUnit; return (u !== undefined ? this.bizByLot.get(u) : undefined) ?? this.bizByLot.get(this.city.home)!; }
   owned() { return this.state.biz.filter(b => b.faction === 0); }
   crew() { return this.state.people.filter(p => p.crew); }
   crewCap() { return 2 + Math.floor(this.corners(0) / 4) + crewRoom(this); }

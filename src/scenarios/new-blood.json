@@ -24,6 +24,7 @@
     "bank": 0,
     "rivals": 0,
     "pestsClearDays": 4,
+    "homeUnit": "studio",
     "furniture": [
       { "kind": "bagger", "at": "home" }
     ],

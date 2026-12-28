@@ -4,9 +4,13 @@
  */
 import { money } from '../core/money';
 import { dist2 } from '../core/rng';
-import { lotPoint, outwardYaw } from '../world/city';
+import { CURB, lotFrame, lotOf, lotPoint, outwardYaw } from '../world/city';
+import { placeY, planOf, roomsOf } from '../world/interior';
+import { tenantOf } from '../world/tenants';
 import { giveWeapon } from '../sim/arms';
 import { add as addBicycle } from '../sim/bicycles';
+import { fieldOffice } from '../sim/feds';
+import { isHideout } from '../sim/rivals';
 import type { Length } from '../sim/lengths';
 import type { Level } from '../sim/options';
 import { applyOneShotEffect, evalCondition, formatGoalProgress, renderText, resolvePlaceLot } from '../sim/scenarioBlocks';
@@ -17,7 +21,7 @@ import type { Sim } from '../sim/sim';
 import { isStraight } from '../sim/straight';
 import { cousin } from '../sim/story';
 import { atHome } from '../tour/checks';
-import { face, front, furnish, home, own, owner, shops } from '../tour/stage';
+import { face, front, furnish, own, owner, shops } from '../tour/stage';
 import { standOne } from './dolly';
 import type { Game } from './game';
 
@@ -72,7 +76,42 @@ export function setUpScenario(sim: Sim, id: string, length?: Length) {
 
   if (st.bank !== undefined) sim.state.bank = st.bank;
   if (st.hour !== undefined) sim.state.hour = st.hour;
-  if (st.pestsClearDays !== undefined) sim.state.x.pests.clear[sim.city.home] = sim.state.day + st.pestsClearDays;
+
+  // Optionally move the starting safehouse into a small apartment unit instead of the ground-floor storefront.
+  let homePlace = sim.city.home;
+  let homeUnit: number | undefined;
+  if (st.homeUnit) {
+    const origin = lotPoint(sim.city.lots[sim.city.home], 0);
+    const fitsGrow = (place: number) => roomsOf(sim.city, place).some(r => (r.u1 - r.u0) >= 3.2 && (r.v1 - r.v0) >= 3.2);
+    const allUnits = sim.city.lots.flatMap(l => [...planOf(sim.city, l.id).units.values()])
+      .filter(u => !isHideout(sim, u.place) && u.place !== fieldOffice(sim) && !tenantOf(sim.city, u.place) && !sim.bizAt(u.place) && fitsGrow(u.place));
+    const exact = allUnits.filter(u => u.kind === st.homeUnit);
+    const pool = exact.length ? exact : allUnits.filter(u => u.kind === 'studio' || u.kind === 'flat');
+    pool.sort((a, b) => {
+      const pa = lotPoint(sim.city.lots[lotOf(a.place)], 0), pb = lotPoint(sim.city.lots[lotOf(b.place)], 0);
+      return dist2(pa.x, pa.z, origin.x, origin.z) - dist2(pb.x, pb.z, origin.x, origin.z);
+    });
+    const pick = pool[0];
+    if (pick && sim.buyFlat(pick.place, true).ok) {
+      homeUnit = pick.place;
+      homePlace = pick.place;
+      const oldFurn = sim.state.furn.filter(f => f.lot === sim.city.home).sort((a, b) => (a.kind === 'planter' ? -1 : b.kind === 'planter' ? 1 : 0));
+      sim.state.furn = sim.state.furn.filter(f => f.lot !== sim.city.home);
+      for (const old of oldFurn) {
+        const placed = furnish(sim, homePlace, old.kind);
+        if (placed && old.kind === 'planter') Object.assign(placed, { crop: old.crop, wet: old.wet, left: old.left, done: old.done });
+      }
+      const room = roomsOf(sim.city, homePlace)[0];
+      if (room) {
+        const [cx, cz] = lotFrame(sim.city.lots[lotOf(homePlace)]).at((room.u0 + room.u1) / 2, (room.v0 + room.v1) / 2);
+        const cy = placeY(sim.city, homePlace) + 0.15;
+        for (const c of sim.state.crates) { c.x = cx; c.y = cy; c.z = cz; }
+      }
+      sim.removePlace(sim.city.home);
+    }
+  }
+
+  if (st.pestsClearDays !== undefined) sim.state.x.pests.clear[homePlace] = sim.state.day + st.pestsClearDays;
 
   // Items
   if (st.items?.bag) {
@@ -81,7 +120,7 @@ export function setUpScenario(sim: Sim, id: string, length?: Length) {
     }
   }
   if (st.items?.home) {
-    const h = sim.bizAt(sim.city.home);
+    const h = sim.bizAt(homePlace);
     if (h) {
       for (const [k, n] of Object.entries(st.items.home)) {
         if (n) h.store[k as keyof typeof h.store] = (h.store[k as keyof typeof h.store] ?? 0) + n;
@@ -117,7 +156,7 @@ export function setUpScenario(sim: Sim, id: string, length?: Length) {
 
   // Furniture
   for (const f of st.furniture ?? []) {
-    const lot = f.at === 'ownedShop' && ownedShopLot !== undefined ? ownedShopLot : sim.city.home;
+    const lot = f.at === 'ownedShop' && ownedShopLot !== undefined ? ownedShopLot : homePlace;
     const placed = furnish(sim, lot, f.kind);
     if (placed) {
       if (f.done !== undefined) placed.done = f.done;
@@ -127,7 +166,7 @@ export function setUpScenario(sim: Sim, id: string, length?: Length) {
 
   // People ready to work for you
   if (st.people?.length) {
-    const at = lotPoint(home(sim), 0);
+    const at = lotPoint(sim.city.lots[lotOf(homePlace)], 0);
     const gap = (lot: number) => {
       const q = lotPoint(sim.city.lots[lot], 0);
       return (q.x - at.x) ** 2 + (q.z - at.z) ** 2;
@@ -141,7 +180,7 @@ export function setUpScenario(sim: Sim, id: string, length?: Length) {
       for (const p of list) {
         taken.add(p.id);
         if (grp.trust) { p.rel = sim.trustFor(grp.trust, p) + 2; p.met = true; }
-        if (grp.assign) sim.assign(p, grp.assign, ownedShopLot ?? sim.city.home);
+        if (grp.assign) sim.assign(p, grp.assign, ownedShopLot ?? homePlace);
       }
     }
   }
@@ -156,6 +195,7 @@ export function setUpScenario(sim: Sim, id: string, length?: Length) {
     done: 0,
     told: {},
     kin: cousin(sim)?.first,
+    ...(homeUnit !== undefined ? { homeUnit } : {}),
   };
 
   for (const ef of def.cityChanges ?? []) applyOneShotEffect(sim, ef);
@@ -175,28 +215,44 @@ export function setScenarioStreet(g: Game) {
   const def = resolveDef(g.sim);
   if (!def) return;
   const st = def.start;
+  const homePlace = g.sim.state.x.scenario?.homeUnit ?? g.city.home;
+  const homeLot = g.city.lots[lotOf(homePlace)];
   if (st.place?.at === 'home') {
-    atHome(g);
+    if (homePlace > 999) {
+      const room = roomsOf(g.city, homePlace)[0];
+      if (room) {
+        const [x, z] = lotFrame(homeLot).at((room.u0 + room.u1) / 2, (room.v0 + room.v1) / 2);
+        Object.assign(g.player, { x, y: placeY(g.city, homePlace), z });
+        g.interiors.update(g.player);
+      }
+    } else {
+      atHome(g);
+    }
     if (st.place.face) {
-      const f = g.sim.state.furn.find(q => q.kind === st.place!.face && q.lot === g.city.home);
+      const f = g.sim.state.furn.find(q => q.kind === st.place!.face && q.lot === homePlace);
       if (f) face(g, g.furnPoint(f));
     }
   }
   for (const v of st.vehicles ?? []) {
     if (v.kind === 'handtruck') {
-      const p = g.player, side = 1.2, out = 2.2, c = Math.cos(p.yaw), n = Math.sin(p.yaw);
-      standOne(g, p.x + c * side - n * out, p.z - n * side - c * out, p.y, p.yaw + 0.5);
+      if (homePlace > 999) {
+        const door = front(homeLot, 1.8, 1.4);
+        standOne(g, door.x, door.z, CURB, outwardYaw(homeLot) + 0.5);
+      } else {
+        const p = g.player, side = 1.2, out = 2.2, c = Math.cos(p.yaw), n = Math.sin(p.yaw);
+        standOne(g, p.x + c * side - n * out, p.z - n * side - c * out, p.y, p.yaw + 0.5);
+      }
     } else if (v.kind === 'bicycle') {
-      const kerb = front(home(g.sim), 2.6, 3);
+      const kerb = front(homeLot, 2.6, 3);
       addBicycle(g.sim, {
         grade: v.grade ?? 0,
         x: kerb.x,
         z: kerb.z,
-        yaw: outwardYaw(home(g.sim)) + Math.PI / 2,
+        yaw: outwardYaw(homeLot) + Math.PI / 2,
         fit: { frame: 5, ...v.fit },
       });
     } else if (v.kind === 'car') {
-      const h = lotPoint(home(g.sim), 0);
+      const h = lotPoint(homeLot, 0);
       const parked = g.city.parked.filter(q => !q.kind).sort((a, b) => dist2(a.x, a.z, h.x, h.z) - dist2(b.x, b.z, h.x, h.z))[0];
       if (parked) {
         g.sim.state.x.needs.ride = { kind: (v.carKind as 'hatch') ?? 'hatch', color: 3, damage: 0, x: parked.x, z: parked.z, yaw: parked.yaw };

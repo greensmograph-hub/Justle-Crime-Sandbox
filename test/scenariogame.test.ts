@@ -16,7 +16,7 @@ const build = (seed = 'brick-100', more: Partial<Options & Start> = {}, length?:
   const g = street(0, sim); setScenarioStreet(g); return g;
 };
 const ready = (s: Sim) => ({
-  planters: s.state.furn.filter(f => f.kind === 'planter' && f.lot === s.city.home).length,
+  planters: s.state.furn.filter(f => f.kind === 'planter' && f.lot === s.home().lot).length,
   buyers: s.state.biz.filter(b => b.faction === -1 && s.canDeal(b) && s.price(b, 'weed') > 0 && b.demand.weed).length,
   hands: s.state.people.filter(p => p.job === 'street' && !p.crew && p.rel >= s.trustFor('hire', p)).length,
 });
@@ -25,6 +25,7 @@ describe('grow house from the new game steps', () => {
   it('starts with what the menu promises, in an ordinary game', () => {
     const g = build(), s = g.sim;
     expect(s.state.dirty).toBe(800); expect(s.state.x.unlocks.all).toBe(false); expect(s.state.x.trial.id).toBe('');
+    expect(s.home().lot).toBeGreaterThan(999);
     expect(ready(s)).toEqual({ planters: 1, buyers: 3, hands: 2 });
     expect(g.waypoint?.label).toContain('Garden supply');
     expect(scenarioGoal(s)).toEqual({ text: 'Sell $5,000 of weed', hint: '$0 so far' });

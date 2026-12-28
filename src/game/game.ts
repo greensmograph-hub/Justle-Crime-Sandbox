@@ -114,7 +114,8 @@ export class Game {
 
   constructor(readonly sim: Sim, readonly hooks: Hooks) {
     this.city = sim.city; sweep(this.city); this.crowd = new Crowd(this);
-    const l = this.city.lots[this.city.home], p = lotPoint(l, 1.6), yaw = [Math.PI, 0, -Math.PI / 2, Math.PI / 2][l.face];
+    const homeBuilding = sim.state.x.scenario?.homeUnit !== undefined ? lotOf(sim.state.x.scenario.homeUnit) : this.city.home;
+    const l = this.city.lots[homeBuilding], p = lotPoint(l, 1.6), yaw = [Math.PI, 0, -Math.PI / 2, Math.PI / 2][l.face];
     this.home = { ...p, yaw };
     Object.assign(this.player, sim.state.at ?? this.home);
   }

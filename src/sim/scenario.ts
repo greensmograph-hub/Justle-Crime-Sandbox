@@ -41,6 +41,8 @@ export interface ScenarioRun {
   pendingWaypoints?: PendingWaypoint[];
   /** Rendered end line saved when a lose rule triggers. */
   loseEndLine?: string;
+  /** If the scenario started the player in an apartment unit instead of the ground-floor safehouse. */
+  homeUnit?: number;
 }
 
 /** Runs repeating daily scenario effects, plus legacy `leash` for mid-run saves from before JSON scenarios. */

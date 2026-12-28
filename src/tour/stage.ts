@@ -8,6 +8,7 @@ import { shopLayout } from '../render/cityMesh';
 import { FURN, type FurnKind } from '../sim/data';
 import type { Biz, Person, Sim } from '../sim/sim';
 import { CURB, SIDEWALK, entryU, lotFrame, lotOf, lotPoint, outwardYaw, shopDepth, type BizKind, type Lot } from '../world/city';
+import { roomsOf } from '../world/interior';
 
 export interface Spot { x: number; y: number; z: number }
 export const home = (sim: Sim) => sim.city.lots[sim.city.home];
@@ -25,11 +26,26 @@ export function own(sim: Sim, b: Biz) { sim.signOver(b, 'owned'); return b; }
 /** Puts a piece of furniture in the first place in a room where it fits. */
 export function furnish(sim: Sim, lot: number, kind: FurnKind) {
   const put = (u: number, v: number, rot: number) => { const piece = { id: sim.state.nextId++, kind, lot, u, v, rot, load: {}, left: 0, done: 0 }; sim.state.furn.push(piece); return piece; };
+  const tryAt = (u: number, v: number) => {
+    for (const rot of [0, 1]) {
+      if (!sim.fits(lot, kind, u, v, rot)) continue;
+      const at = FURN[kind].wall ? wallSpot(sim, lot, kind, u, v) : null;
+      return at ? put(at.u, at.v, at.rot) : put(u, v, rot);
+    }
+    return null;
+  };
+  if (lot > 999) {
+    for (const r of roomsOf(sim.city, lot)) {
+      for (let v = r.v1 - 0.3; v > r.v0 + 0.3; v -= 0.4)
+        for (let u = r.u0 + 0.3; u < r.u1 - 0.3; u += 0.4) {
+          const hit = tryAt(u, v); if (hit) return hit;
+        }
+    }
+    return null;
+  }
   const f = lotFrame(sim.city.lots[lotOf(lot)]), D = shopDepth(sim.city.lots[lotOf(lot)]);
-  for (let v = D - 0.5 - FURN[kind].d / 2; v > 1; v -= 0.4) for (let u = 0.3 + FURN[kind].w / 2; u < f.w - 0.3; u += 0.4) for (const rot of [0, 1]) {
-    if (!sim.fits(lot, kind, u, v, rot)) continue;
-    const at = FURN[kind].wall ? wallSpot(sim, lot, kind, u, v) : null;
-    return at ? put(at.u, at.v, at.rot) : put(u, v, rot);
+  for (let v = D - 0.5 - FURN[kind].d / 2; v > 1; v -= 0.4) for (let u = 0.3 + FURN[kind].w / 2; u < f.w - 0.3; u += 0.4) {
+    const hit = tryAt(u, v); if (hit) return hit;
   }
   return null;
 }

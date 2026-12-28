@@ -220,6 +220,8 @@ export interface ScenarioStart {
   rivals?: Level;
   hour?: number;
   pestsClearDays?: number;
+  /** Start the player in a small apartment unit instead of the ground-floor safehouse storefront. */
+  homeUnit?: 'studio' | 'flat';
   items?: { bag?: Partial<Record<Item, number>>; home?: Partial<Record<Item, number>> };
   weapons?: { id: WeaponId; ammo?: number }[];
   furniture?: StartFurniture[];

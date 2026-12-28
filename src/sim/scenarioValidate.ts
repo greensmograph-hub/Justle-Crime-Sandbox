@@ -49,7 +49,7 @@ const ROOT_KEYS = new Set([
 const GROUP_KEYS = new Set(['id', 'name', 'note']);
 const LEGACY_KEYS = new Set(['id', 'length', 'firstGoalWas']);
 const START_KEYS = new Set([
-  'cash', 'bank', 'rivals', 'hour', 'pestsClearDays', 'items', 'weapons',
+  'cash', 'bank', 'rivals', 'hour', 'pestsClearDays', 'homeUnit', 'items', 'weapons',
   'furniture', 'vehicles', 'shops', 'people', 'place',
 ]);
 const GOAL_KEYS = new Set(['id', 'text', 'summary', 'when', 'progress', 'endLine', 'endLineIf', 'onComplete']);

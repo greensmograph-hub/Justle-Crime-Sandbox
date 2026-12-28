@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Grow House scenarios (The Debt, New Blood, and War For The City) now start you in a small studio apartment unit instead of a full ground-floor storefront, with your planter, bagging table, shelf, bed, TV, and starting soil crate inside, and your hand truck and bicycle outside the building.
+
 ## 0.84.0
 
 - Four Information Brokers: work your way up from a street broker (diner by day, bar by night, jacket & flatcap) to a city broker (upstairs office, tailored suit, armed with a pistol, $1,500 cash retainer) to a high-roller broker (supper club at night, pinstripe suit, flanked by two armed security guards, Flash 45+, $10,000 clean bank buy-in), plus a 4th computer-only Black-Hat Hacker broker on WireChat 98 paid strictly in crypto coins (15-coin buy-in, 3-day cooldown) selling ATM alarm/dye bypasses, 5-day zero-day cyber shields, police dispatch feeds, bank foreclosure scans, and digital footprint scrubs. Killing a physical broker sours the others for a week, drops your retainer/buy-in, and leaves that tier empty for 15, 30 or 60 days before a replacement arrives.

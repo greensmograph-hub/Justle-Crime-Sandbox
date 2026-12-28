@@ -186,7 +186,7 @@ export const CONDITION_HANDLERS: { [K in ConditionType]: ConditionFn<K> } = {
     const need = c.count ?? 1;
     const where = c.where ?? 'any';
     const inBag = sim.state.bag[c.item] ?? 0;
-    const atHome = sim.bizAt(sim.city.home)?.store[c.item] ?? 0;
+    const atHome = sim.home()?.store[c.item] ?? 0;
     if (where === 'bag') return inBag >= need;
     if (where === 'home') return atHome >= need;
     return inBag + atHome >= need;
@@ -199,7 +199,7 @@ export const CONDITION_HANDLERS: { [K in ConditionType]: ConditionFn<K> } = {
     const at = c.at ?? 'any';
     const list = sim.state.furn.filter(f => {
       if (f.kind !== c.kind) return false;
-      if (at === 'home') return f.lot === sim.city.home;
+      if (at === 'home') return f.lot === sim.home().lot;
       return sim.bizAt(f.lot)?.faction === 0;
     });
     return list.length >= need;
@@ -330,7 +330,7 @@ export const EFFECT_HANDLERS: { [K in OneShotEffectType]: EffectFn<K> } = {
   giveItem(sim, e) {
     const where = e.where ?? 'bag';
     if (where === 'home') {
-      const home = sim.bizAt(sim.city.home);
+      const home = sim.home();
       if (home) home.store[e.item] = Math.max(0, (home.store[e.item] ?? 0) + e.count);
     } else {
       sim.state.bag[e.item] = Math.max(0, (sim.state.bag[e.item] ?? 0) + e.count);
@@ -477,8 +477,8 @@ export const EFFECT_HANDLERS: { [K in OneShotEffectType]: EffectFn<K> } = {
     if (sim.state.raid) return;
     const gang = (typeof e.gang === 'number' ? e.gang : resolveGangRef(sim, e.gang)) ?? pickGangByRule(sim, 'strongest');
     if (!gang) return;
-    const targets = sim.owned().filter(b => b.lot !== sim.city.home);
-    const target: Biz | undefined = targets[0] ?? sim.bizAt(sim.city.home);
+    const targets = sim.owned().filter(b => b.lot !== sim.home().lot);
+    const target: Biz | undefined = targets[0] ?? sim.home();
     if (target) sim.callRaid(gang, target);
   },
   offerJob(sim, e) {
