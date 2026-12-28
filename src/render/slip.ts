@@ -4,6 +4,7 @@ import { SLIP, reach, type Box, type Route, type Slip } from '../sim/slip';
 import { MeshBuilder, type Paint } from './mesh';
 import { PeopleView, type Body } from './people';
 import { setTimeOfDay, uniforms, type PsxRenderer } from './psx';
+import { CALM, Waters } from './water';
 
 /**
  * The yard the player slips across, drawn from above and behind into the window of the game: the containers or counters,
@@ -99,14 +100,14 @@ function ride(m: MeshBuilder, route: Route, gx: number, lay: Flat) {
   lay(gx - 1.2, gx + 1.2, z + 1.15, z + 1.3, 0.02, flat(0x6ae0a0, 1)); lay(gx - 1.2, gx + 1.2, z + 2.6, z + 2.75, 0.02, flat(0x6ae0a0, 1));
 }
 
-function scenery(slip: Slip): THREE.BufferGeometry {
+function scenery(slip: Slip, water: Waters): THREE.BufferGeometry {
   const m = new MeshBuilder(), r = new Rng(31), { route, yard } = slip, W = SLIP.wide, L = SLIP.long;
   const lay: Flat = (x0, x1, z0, z1, y, p) => m.quad([x0, y, z1], [x1 - x0, 0, 0], [0, 0, z0 - z1], p.scale ? (x1 - x0) / p.scale : 1, p.scale ? (z1 - z0) / p.scale : 1, p);
   const floor: Paint = route === 'ship' ? { tex: 'wood', color: 0x8a7a68, scale: 4 } : route === 'jet' ? { tex: 'asphalt', color: 0x8e8e96, scale: 6 } : { tex: 'tiles', color: 0xa8a498, scale: 2.5 };
   // In pieces, so that corners snap to the pixels without tearing.
   for (let z = -L; z < 9; z += 5) for (let x = -W; x < W; x += 5) lay(x, x + 5, z, z + 5, 0, floor);
   if (route === 'ship') {
-    for (const s of [-1, 1]) { for (let z = -L - 4; z < 12; z += 8) lay(s < 0 ? -W - 16 : W, s < 0 ? -W : W + 16, z, z + 8, -0.9, { tex: 'water', color: 0x3a5a80, scale: 4 }); m.box(s * W - 0.25, -0.9, -L, s * W + 0.25, 0.04, 9, { tex: 'wood', color: 0x5a4432, scale: 2 }); for (let z = -L + 2; z < 6; z += 5) m.box(s * (W - 0.35) - 0.18, 0, z - 0.18, s * (W - 0.35) + 0.18, 0.55, z + 0.18, flat(0x1c1c20)); }
+    for (const s of [-1, 1]) { water.add({ x0: s < 0 ? -W - 40 : W, x1: s < 0 ? -W : W + 40, z0: -L - 30, z1: 12 }, CALM); m.box(s * W - 0.25, -0.9, -L, s * W + 0.25, 0.04, 9, { tex: 'wood', color: 0x5a4432, scale: 2 }); for (let z = -L + 2; z < 6; z += 5) m.box(s * (W - 0.35) - 0.18, 0, z - 0.18, s * (W - 0.35) + 0.18, 0.55, z + 0.18, flat(0x1c1c20)); }
   } else {
     for (const s of [-1, 1]) for (let z = -L - 8; z < 12; z += 10) lay(s < 0 ? -W - 14 : W, s < 0 ? -W : W + 14, z, z + 10, -0.02, route === 'jet' ? { tex: 'grass', color: 0x5a6a50, scale: 5 } : { tex: 'tiles', color: 0x6a665e, scale: 2.5 });
     if (route === 'jet') { for (const x of [-W + 0.6, 0, W - 0.7]) for (let z = -L; z < 4; z += 4) lay(x, x + 0.14, z, z + 2.4, 0.012, flat(0xd8b64a)); for (const s of [-1, 1]) rail(m, s * (W + 0.2), flat(0x8a9098)); }
@@ -121,6 +122,7 @@ function scenery(slip: Slip): THREE.BufferGeometry {
 
 export class SlipView {
   private scene = new THREE.Scene(); private camera = new THREE.PerspectiveCamera(44, 2, 0.3, 120); private people = new PeopleView(); private slip: Slip | null = null; private ground: THREE.Mesh | null = null; private bodies: Body[] = []; private trail: { x: number; z: number }[] = []; private lamps = lamps();
+  private water: Waters | null = null; private pools: THREE.Mesh[] = [];
   private cones: { mesh: THREE.Mesh; pos: THREE.BufferAttribute; mat: THREE.MeshBasicMaterial }[] = []; private bottle: THREE.Mesh; private mates: Body[] = []; private walked = 0; private point = new THREE.Vector3();
   constructor(private material: THREE.Material) {
     const m = new MeshBuilder(); m.box(-0.07, -0.14, -0.07, 0.07, 0.1, 0.07, flat(0x3a8a4a, 0.5)); m.box(-0.03, 0.1, -0.03, 0.03, 0.22, 0.03, flat(0x3a8a4a, 0.5)); this.bottle = new THREE.Mesh(m.build(), material); this.bottle.frustumCulled = false;
@@ -129,7 +131,10 @@ export class SlipView {
   private build(slip: Slip) {
     this.slip = slip; this.trail = []; this.walked = 0;
     if (this.ground) { this.scene.remove(this.ground); this.ground.geometry.dispose(); }
-    this.ground = new THREE.Mesh(scenery(slip), this.material); this.ground.frustumCulled = false; this.scene.add(this.ground);
+    for (const q of this.pools) { this.scene.remove(q); q.geometry.dispose(); } this.water?.dispose();
+    this.water = new Waters(-0.9);
+    this.ground = new THREE.Mesh(scenery(slip, this.water), this.material); this.ground.frustumCulled = false; this.scene.add(this.ground);
+    this.pools = this.water.build(); if (this.pools.length) this.scene.add(...this.pools);
     for (const c of this.cones) { this.scene.remove(c.mesh); c.mesh.geometry.dispose(); c.mat.dispose(); }
     this.cones = slip.agents.map(() => {
       // A fan from their feet, each edge as far as they can see that way.
@@ -165,7 +170,7 @@ export class SlipView {
     cam.aspect = canvas.width / canvas.height; const crop = Math.min(1, (canvas.width / W) * H / canvas.height); cam.fov = (2 * Math.atan(Math.tan(23 * Math.PI / 180) / crop) * 180) / Math.PI; cam.updateProjectionMatrix();
     const z = Math.max(-SLIP.long + 1.5, Math.min(-3, slip.z)); cam.position.set(slip.x * 0.55, 12.4, z + 8.6); cam.lookAt(slip.x * 0.55, 0, z - 3); cam.updateMatrixWorld();
     this.people.update(bodies, cam, dt);
-    psx.render(this.scene, cam);
+    this.water?.update(cam.position); psx.render(this.scene, cam);
     const h = (canvas.width * H) / W, sh = Math.min(canvas.height, h), sw = (sh * W) / H, sx = (canvas.width - sw) / 2, sy = (canvas.height - sh) / 2;
     into.imageSmoothingEnabled = false; into.drawImage(canvas, sx, sy, sw, sh, 0, 0, W, H);
     u.uLamps.value = was.lamps; u.uLampArea.value.copy(was.area); u.uLot.value.copy(was.lot); u.uShaft.value.copy(was.shaft); u.uRoomOn.value = was.room; u.uShadeOn.value = was.shade; u.uDarkN.value = was.dark; u.uFogFar.value = was.far;

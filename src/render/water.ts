@@ -31,6 +31,7 @@ export class Waters {
   private pools: Pool[] = []; private solids: Strip[] = []; private lights: Glint[] = [];
   private mats: THREE.ShaderMaterial[] = []; private lit: Glint[] = []; private at = new THREE.Vector2(1e9, 1e9);
 
+  constructor(private level = SEA) {}
   /** A stretch of open water. */
   add(s: Strip, rough = CALM) { this.shape([[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]], rough); }
   /** Water with a shore of any shape, such as a lake. */
@@ -61,7 +62,7 @@ export class Waters {
           let [a, b, d] = t.map(n => piece[n]);
           // Every triangle faces up.
           if ((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]) > 0) [b, d] = [d, b];
-          for (const p of [a, b, d]) { c.pos.push(p[0], SEA, p[1]); c.rough.push(pool.rough); }
+          for (const p of [a, b, d]) { c.pos.push(p[0], this.level, p[1]); c.rough.push(pool.rough); }
         }
       }
     }
@@ -75,6 +76,9 @@ export class Waters {
       return m;
     });
   }
+
+  /** Lets go of what `build` made, apart from the meshes' own shapes. */
+  dispose() { for (const m of this.mats) { (m.uniforms.uDist.value as THREE.Texture).dispose(); m.dispose(); } this.mats = []; }
 
   /** Once a frame: moves the clock on and picks the lamps whose streaks can be seen from here. */
   update(eye: { x: number; z: number }) {
@@ -191,6 +195,8 @@ function waterMaterial(dist: THREE.Texture, area: THREE.Vector4): THREE.ShaderMa
 
         // Lamps: a long broken streak from the far bank towards whoever is looking.
         if (uNight > 0.01) {
+          // Looked at from high overhead a lamp hardly shows.
+          float steep = 1.0 - 0.85 * smoothstep(0.3, 0.6, -view.y);
           vec2 rh = normalize(r.xz); float wobble = (slope.x - slope.y) * 1.7 + (a - b) * 1.4;
           for (int i = 0; i < ${GLINTS}; i++) {
             vec4 lamp = uGlint[i]; if (lamp.w <= 0.0) continue;
@@ -200,7 +206,7 @@ function waterMaterial(dist: THREE.Texture, area: THREE.Vector4): THREE.ShaderMa
               float side = (abs(rh.x * h.y - rh.y * h.x) * far + wobble * 0.55) / (0.75 + far * 0.022), up = r.y / max(0.05, length(r.xz)) - l.y / far;
               glow += exp(-side * side * 1.8) * exp(-up * up * 7.0) * (0.75 + 1.1 * step(0.0, sin(far * 4.0 + t * 2.0 + a * 40.0)));
             }
-            c += uGlintHue[i] * glow * lamp.w * uNight * max(0.0, 1.0 - far / 110.0);
+            c += uGlintHue[i] * glow * steep * lamp.w * uNight * max(0.0, 1.0 - far / 110.0);
           }
         }
 
