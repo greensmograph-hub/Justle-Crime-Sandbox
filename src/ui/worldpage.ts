@@ -8,12 +8,13 @@ import { money, type Person } from '../sim/sim';
 import { NOTICES, markRead, toneOf, unread, when } from '../sim/notices';
 import { DEPOSIT_CAP, FEDS, GANGS, SMUGGLING, type Gang } from '../sim/data';
 import { onBoard } from '../sim/nemesis';
-import { knownCop, knownGang } from '../sim/unlocks';
+import { knownCop, knownGang, knowsHeat } from '../sim/unlocks';
 import { officers, paidOff, rankName } from '../sim/precinct';
 import { calling } from '../sim/chain';
 import { owedTo } from '../sim/barter';
 import { TEMPERS as GANG_TEMPERS, bossOf, outfitOf, person, shopsOf } from '../sim/rivals';
-import { STAGES, payLawyer, stageOf } from '../sim/feds';
+import { STAGES, gangFedFile, payLawyer, stageOf } from '../sim/feds';
+import { knowsFeds } from '../sim/brokers';
 import { cityHall, lawList, nameOf, running, wards } from '../sim/politics';
 import { LAWS, changed, lawOf } from '../sim/laws';
 import { SEASON_NAMES, VIA, coming, contact, holder, risk, seasonOf, steps, doorstep, workplace } from '../sim/smuggling';
@@ -142,13 +143,17 @@ function rivals(g: Game, panel: Panel): Folder {
 }
 
 function feds(g: Game, hooks: WorldHooks): Folder {
-  const { sim } = g, s = sim.state, f = s.x.feds, stage = stageOf(sim), L = FEDS.lawyer, at = f.search?.lot ?? (f.watch >= 0 && sim.bizAt(f.watch) ? f.watch : -1);
+  const { sim } = g, s = sim.state, f = s.x.feds, stage = stageOf(sim), L = FEDS.lawyer, clear = knowsFeds(sim), at = clear && f.watch >= 0 && sim.bizAt(f.watch) ? f.watch : -1;
+  const hotGangs = clear ? standing(sim).filter(q => gangFedFile(sim, q) >= 35).sort((a, b) => gangFedFile(sim, b) - gangFedFile(sim, a)) : [];
   const facts: Fact[] = [
     ...(f.search ? [{ k: 'Search', v: `${sim.lotName(f.search.lot)} in ${Math.max(1, Math.ceil(f.search.eta))}h`, level: 'bad' as const }] : at >= 0 ? [{ k: 'Watching', v: sim.lotName(at), level: 'bad' as const }] : []),
-    ...(f.rat >= 0 && f.hint ? [{ k: 'Informant', v: 'Somebody is talking', level: 'bank' as const }] : []),
+    ...(clear && f.rat >= 0 && f.hint ? [{ k: 'Informant', v: 'Somebody is talking', level: 'bank' as const }] : []),
     ...(stage >= 2 ? [{ k: 'Bank', v: `Takes ${money(sim.depositCap())} of ${money(DEPOSIT_CAP)} a day`, level: 'bank' as const }] : []),
-    ...(s.day < f.lawyer ? [{ k: 'Lawyer', v: `Until day ${f.lawyer}`, level: 'cash' as const }] : []), ...f.proof.map(v => ({ k: 'They have', v }))];
-  return { cards: [{ id: 'feds', name: 'Federal case file', side: STAGES[stage], tone: stage ? 'bad' : 'you', facts, clock: { n: ticks(f.file, 100), level: stage >= 3 ? 'bad' : stage ? 'bank' : 'you', label: `File ${Math.round(f.file)} / 100` } }],
+    ...(s.day < f.lawyer ? [{ k: 'Lawyer', v: `Until day ${f.lawyer}`, level: 'cash' as const }] : []),
+    ...(!clear ? [{ k: 'File details', v: 'Unknown — need a federal leak or the file room' }] : f.proof.map(v => ({ k: 'They have', v }))),
+    ...hotGangs.map(q => ({ k: 'Targeting gang', v: `${sim.factionName(q)} (${gangFedFile(sim, q)} / 100)`, level: (gangFedFile(sim, q) >= 65 ? 'bad' : 'bank') as Level })),
+  ];
+  return { cards: [{ id: 'feds', name: 'Federal case file', side: STAGES[stage], tone: stage ? 'bad' : 'you', facts, clock: clear ? { n: ticks(f.file, 100), level: stage >= 3 ? 'bad' : stage ? 'bank' : 'you', label: `File ${Math.round(f.file)} / 100` } : undefined }],
     bar: { name: STAGES[stage], sub: `${money(f.indicted ? L.trialCost : L.cost)} from the bank for a lawyer`, acts: [
       ...(at >= 0 ? [{ label: 'Open the place →', main: true, run: () => { hooks.goPlace(at); } }, { label: '📍 Mark it', run: () => markLot(g, at, sim.lotName(at)) }] : []),
       { label: f.indicted ? 'Get the warrant thrown out' : 'Pay a lawyer', note: `Takes ${f.indicted ? L.trialOff : L.off} off the file`, off: s.day < f.lawyer || !stage, run: () => payLawyer(sim) }] },
@@ -160,7 +165,7 @@ function city(g: Game): Folder {
   const laws: Card = { id: 'laws', name: 'City laws', side: `${p.influence} influence`, tone: force.length ? 'cash' : 'you',
     facts: force.length ? force.map(id => ({ k: `${LAWS[id].name}${lawOf(id).standing ? ' repealed' : ''}`, v: lawOf(id).note, level: 'cash' as const })) : [{ k: 'Changed for you', v: 'Nothing yet' }] };
   const wardCards = g.city.districts.map((d): Card => {
-    const w = wards(sim)[d.id], here = g.corner().district === d.id || sim.owned().some(b => sim.district(b.lot) === d.id), cop = knownCop(sim, d.id), heat = sim.state.heat[d.id], show = here || cop;
+    const w = wards(sim)[d.id], cop = knownCop(sim, d.id), heat = sim.state.heat[d.id], show = knowsHeat(sim, d.id, g.corner().district);
     const level: Level = heat >= 60 ? 'bad' : heat >= 30 ? 'bank' : 'cash';
     return { id: `d${d.id}`, name: d.name, side: cop ? rankName(officers(sim)[d.id]) : undefined, tone: show ? level : 'you',
       clock: show ? { n: ticks(heat, 100), level, label: `Heat ${Math.round(heat)}` } : undefined,

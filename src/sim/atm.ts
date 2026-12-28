@@ -36,6 +36,7 @@ const dice = (sim: Sim, what: string, lot: number) => new Rng(hashSeed(`atm ${wh
 /** The first time somebody goes at a machine in a day, it may phone home. A jammer in the pocket holds it, and is used up. */
 export function tripAlarm(sim: Sim, lot: number): 'quiet' | 'jammed' | 'alarm' {
   const x = of(sim); if (x.tried[lot] === sim.state.day) return 'quiet'; x.tried[lot] = sim.state.day;
+  if (sim.state.x.brokers?.atmBypass) { x.news.push({ lot, kind: 'jammed' }); return 'jammed'; }
   if (!dice(sim, 'alarm', lot).chance(alarmOdds(sim))) return 'quiet';
   const kind = sim.state.bag.jammer > 0 ? (sim.state.bag.jammer--, 'jammed' as const) : 'alarm' as const;
   x.news.push({ lot, kind }); return kind;
@@ -44,7 +45,9 @@ export function tripAlarm(sim: Sim, lot: number): 'quiet' | 'jammed' | 'alarm' {
 export function emptyAtm(sim: Sim, lot: number, how: 'smash' | 'drill'): number {
   const a = atmAt(sim, lot); if (!a || outOfOrder(sim, lot)) return 0;
   const x = of(sim), s = sim.state, rng = dice(sim, 'open', lot), thin = Math.max(ATM.least, ATM.thinner ** recentRobberies(sim));
-  const inside = rng.int(...ATM.loot) * thin, dyed = how === 'smash' && rng.chance(ATM.dye), take = Math.round((inside * (dyed ? 1 - ATM.spoils : 1)) / 10) * 10;
+  const bypassed = !!s.x.brokers?.atmBypass;
+  if (bypassed) s.x.brokers.atmBypass = false;
+  const inside = rng.int(...ATM.loot) * thin, dyed = !bypassed && how === 'smash' && rng.chance(ATM.dye), take = Math.round((inside * (dyed ? 1 - ATM.spoils : 1)) / 10) * 10;
   x.hit[lot] = s.day; x.days = [...x.days.filter(d => d > s.day - ATM.recent), s.day];
   if (take >= CASH.bagMin) { const [nx, nz] = OUTWARD[a.face], k = 0.75 - ATMS.out; s.crates.push({ id: s.nextId++, item: 'cash', furn: null, n: take, x: a.x + nx * k, y: CURB + 0.02, z: a.z + nz * k }); }
   else s.dirty += take;
