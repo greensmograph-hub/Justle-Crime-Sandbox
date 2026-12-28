@@ -2,7 +2,7 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.84.1
 
 - Open-ended car sales & private warehouse auctions: generated car lots are no longer bought as a fixed minigame—instead, you can park and list cars for public sale (Fair, +15%, +30%) in any garage, chop shop, or warehouse you own, assign normal crew (runners/managers sell faster, operators repair parked cars, guards protect them), or hold private warehouse auctions (10–35% above market, every 2 days).
 - Car lot salesmen (junk lot, used lot, and dealership) now have trust-building interactions (chatting, tipping, and daily supply jobs) that drive haggling discounts instead of relying mainly on style/flash. Damaging a car on a test drive now bills you for repairs at the used lot and dealership—and wrecking a dealership car also freezes you from buying or test-driving there for 7 days and resets dealership trust.
