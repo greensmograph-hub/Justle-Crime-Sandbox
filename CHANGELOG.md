@@ -5,10 +5,23 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 ## Unreleased
 
 - The water moves. The river, the harbor and the county's river and lake drift and swell, shade from shallow to deep, wash foam against banks and piles, take the color of the sky and throw back lamps at night. The harbor runs rougher than the river.
+- Walking into a firm's office with no business there now gets noticed: somebody asks what you are doing, and everybody there trusts you a little less (once a day each). Nobody calls the police. Friends, pest jobs, viewings and somebody you are doing a job for are unaffected.
+
+## 0.82.0
+
+- There is a city detective now, in plain clothes, with one of four motives: on the take, a crusader, a climber after headlines, or one who runs their own crew. They come to meet you, and come round after a break-in.
+- Run clean and the detective traces stolen money, takes up complaints about gangs, warns you, and pays for what you know. Make trouble and they warn you, then watch one of your places and ask around, then make their move.
+- You can take a detective out: send a crew or your own people, do it yourself, or end a crooked one's career with proof and no shooting. Violence brings the whole city down on you. A replacement arrives two weeks later.
+- New games can have two or three detectives, and the City page on your phone changes it at any time. They work together or against each other, and you can play them off.
+- Precinct sergeants now work inside the police station houses, at any hour. Deals, trust and favors are unchanged.
 - New graffiti, sprayed by code: quick tags, bubble-letter throw-ups, full pieces, stencils and roller names, with drips, flares, older work showing underneath and patches painted over it. Every small wall has its own. Half of the big painted end walls in the projects carry a piece and a rolled name; the others keep their painted hills.
 - Banks and check cashers are now the biggest scores. The Heist page and board are gone: plan the job, hire a lookout or packer and mark it on the map from Scores on your phone. Jobs already under way in old saves carry on.
 - Scores: people who trust you now tip you about money somebody is sitting on: a gang's cash, what a shopkeeper has put by, a card game, a bag a gang leaves out, or a container of goods by the docks. Ask in conversation, or wait for a friend to send word. Watch the place or pay to have it watched, then take it yourself, or send your own people or a corner crew. Choose quiet or loud, now or after dark, and what to lend them. They ring you from the spot and you say what they do. Whoever tipped you wants a cut, and whoever you robbed may work out who it was. Scores are under Jobs on the phone.
 - Sabotage: when a gang or crew sells what you sell near one of your corners, you can cut their batch, yourself or through a crew. Their buyers stop trusting them and come to you, faster if you charge more and send them over to try it. A sore rival may do the same to you: put a lookout on the corner or test your product. It is under Scores on the phone.
+
+## 0.81.1
+
+- The clock runs slower: a day is 12 minutes, up from 8, in new games and in saved games that were on 8. Settings on the phone now has Length of a day (8, 12 or 18 minutes), and you can change it at any time.
 
 ## 0.81.0
 

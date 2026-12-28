@@ -191,6 +191,8 @@ export class Sim {
   constructor(seedOrState: number | State, chosen: Partial<Options> & Partial<Start> = {}) {
     const { city: type, from, past, ...options } = chosen, start: Start = { ...PLAIN, ...(type && { city: type }), ...(from && { from }), ...(past && { past }) };
     this.options = { ...DEFAULTS, ...(typeof seedOrState === 'number' ? options : seedOrState.options) };
+    if (typeof seedOrState !== 'number' && !seedOrState.options?.clock && this.options.day === 480) this.options.day = DEFAULTS.day;
+    this.options.clock = true; if (typeof seedOrState !== 'number') seedOrState.options = this.options;
     if (typeof seedOrState === 'number') {
       this.options.ring = this.options.banks = this.options.variety = this.options.fenced = this.options.branded = true; this.options.country = chosen.country ?? true; this.options.airport = chosen.airport ?? true; this.options.storage = true;
       this.city = generateCity(seedOrState, this.options.size, this.options.map, true, true, start.city, start.from, true, true, this.options.country, this.options.airport); nameShops(this.city); placePrecinct(this.city); placeStations(this.city); placeCarLots(this.city); placeTerminal(this.city);
@@ -1066,6 +1068,8 @@ export class Sim {
   }
 
   // ---------- time ----------
+  /** Changes how long a day lasts from here on, and keeps it with the save. */
+  setDay(seconds: number) { this.options.day = seconds; this.state.options = this.options; }
   /** Advance by real seconds of play. */
   tick(seconds: number) { this.advance((seconds / this.options.day) * 24); }
   advance(hours: number) {

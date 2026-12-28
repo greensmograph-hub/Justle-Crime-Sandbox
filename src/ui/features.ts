@@ -1,3 +1,4 @@
+import { detectiveScreen } from './detective';
 import { visitsScreen } from './visits';
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
@@ -96,7 +97,7 @@ export interface Screen {
   /** Short lines above the health bar, such as a timer. */
   hud?(g: Game): { text: string; tone?: Tone }[];
 }
-export const SCREENS: Screen[] = [leaseScreen, namesScreen, needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, picksScreen, gamblingScreen, personaScreen,
+export const SCREENS: Screen[] = [detectiveScreen, leaseScreen, namesScreen, needsScreen, heistScreen, fedsScreen, craftScreen, streetScreen, picksScreen, gamblingScreen, personaScreen,
   missionsScreen,
   wellbeingScreen, gradeScreen, crewScreen,
   tiedScreen, frontsScreen,

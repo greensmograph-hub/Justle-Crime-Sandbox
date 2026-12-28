@@ -52,10 +52,9 @@ import { Rng } from '../core/rng';
 import { corporationOf, directory } from '../world/tenants';
 import { breakIn } from '../sim/hacking';
 import type { Game } from '../game/game';
-import { standAt } from '../game/politics';
 import { FURN, GANGS, ITEM_KEYS, type FurnKind, type Gang } from '../sim/data';
 import { arrest, heldIn, learn, memberOf, promote, wound, CREW, POSTS } from '../sim/crew';
-import { officerOf, rankName, streetPosts } from '../sim/precinct';
+import { officerOf, sergeantPost, rankName } from '../sim/precinct';
 import { giveWeapon } from '../sim/arms';
 import type { Via } from '../world/landings';
 import { contact } from '../sim/smuggling';
@@ -591,7 +590,7 @@ function season(sim: Sim, p: Parameters<typeof learn>[1]) {
 function cells(): Jump {
   let d = 0;
   const base = staffed(['shelf'], ['operator'], s => { const [p] = s.crew(); season(s, p); promote(s, p, 'foreman'); arrest(s, p); d = heldIn(s, p); const o = officerOf(s, d); o.rel = 40; o.favors = 1; o.met = true; s.state.x.unlocks.cops.push(d); });
-  return { sim: base.sim, place: g => { const l = streetPosts(g.sim, d)[0], q = standAt(l), f = outwardYaw(l); outside(g, l); stand(g, { x: q.x - Math.sin(f) * 1.9, y: g.player.y, z: q.z - Math.cos(f) * 1.9 }); face(g, q); mark(g, l, rankName(officerOf(g.sim, d))); } };
+  return { sim: base.sim, place: g => { const l = sergeantPost(g.sim, d).lot; outside(g, l); mark(g, l, rankName(officerOf(g.sim, d))); } };
 }
 
 // ---------- the list ----------
@@ -654,7 +653,7 @@ export const CHECKS: Check[] = [
       go: staffed(['shelf'], ['operator', 'runner'], s => { const [a, b] = s.crew(); arrest(s, a); wound(s, b, 70, 'in a fight'); }) },
     { id: 'gh-captain', title: 'Captains', todo: 'Open the worker\u2019s card from Empire on the phone and make them your Foreman.', expect: 'They become a captain for good, want more pay, and the card says what all your crew gain from it.',
       go: staffed(['still', 'shelf'], ['operator'], s => season(s, s.crew()[0])) },
-    { id: 'gh-lost-case', title: 'A captain in jail', todo: 'One of your captains is in a cell, and the sergeant who has them is ahead of you. Talk to them and have the case lost. Then find your captain under Empire on the phone.', expect: 'The sergeant lists your captain, with a price in cash and a favor, and what bail would be. After you pay, the captain is out at once and back at work. Before you pay, their card shows the two ways out side by side, bail or the sergeant, and you only need one.', go: cells() },
+    { id: 'gh-lost-case', title: 'A captain in jail', todo: 'One of your captains is in a cell, and the sergeant who has them is inside the station house ahead of you. Talk to them and have the case lost. Then find your captain under Empire on the phone.', expect: 'The sergeant lists your captain, with a price in cash and a favor, and what bail would be. After you pay, the captain is out at once and back at work. Before you pay, their card shows the two ways out side by side, bail or the sergeant, and you only need one.', go: cells() },
     { id: 'gh-schemes', title: 'Schemes', todo: 'You have a Foreman. Open Empire on the phone, find Schemes, start one, then answer the captain\u2019s questions as hours pass.', expect: 'The captain asks what to do at each step, by phone or in the street, each answer has odds and a cost, and the result is reported. A bar shows how far the scheme is, and while the captain is busy a second one counts down this step.',
       go: staffed(['still', 'shelf'], ['operator'], s => { const p = s.crew()[0]; season(s, p); promote(s, p, 'foreman'); s.state.dirty = 30000; }) },
   ]),
@@ -726,7 +725,8 @@ export const CHECKS: Check[] = [
       go: staffed(['clubbar', 'booth', 'jukebox'], [], (s, lot) => { Object.assign(s.bizAt(lot)!.store, { hooch: 20, weed: 20 }); s.state.hour = 21; }, 'clubbar') },
     { id: 'cellar-clubs', title: 'Washrooms, balconies and VIP rooms', todo: 'You are inside a two-storey cellar club at night. Take the stair on your left up to the balcony and look into the VIP rooms. Come down and find the washroom by the way in. Then leave by the building stairs to the street and come back.', expect: 'The club is finished as a neon dive, gold art deco or an industrial rave, with a bar, and at the far end or under the balcony a DJ and dance floor, a live band on a stage, a cabaret with a grand piano and supper tables, or a card room with gaming tables and a cashier cage. Which one differs from club to club. It has a high ceiling, booths under a balcony and walled VIP rooms on it. The washroom is a room of its own with stalls, a basin and a doorway. You can walk every stair both ways without sticking. A club you already own is no deeper than before.',
       go: (() => { const deep = (city: Game['city']) => city.lots.find(l => planOf(city, l.id).levels.some(v => v.rooms.some(r => r.deck)))!; return { sim: (s: Sim) => { s.state.hour = 22.5; }, place: (g: Game) => { const l = deep(g.city), v = planOf(g.city, l.id).levels[0], r = v.rooms.find(q => q.deck)!, door = v.openings.find(o => o.type === 'inner' && Math.abs(o.v - r.v1) < 0.3)!; const at = (u: number, w: number) => { const [x, z] = lotFrame(l).at(u, w); return { x, z }; }; stand(g, { ...at(door.u, r.v1 - 0.8), y: v.y }); face(g, at(door.u + 2, r.v0)); } }; })() },
-    { id: 'gh-sergeants', title: 'Police sergeants', todo: 'Open the City tab on the phone and find the sergeant for this district. Visit them, talk, give something, and offer a deal once they trust you.', expect: 'With a deal, small crimes there do not bring police and gambling houses are not raided, for about two weeks.', go: flush(5000) },
+    { id: 'gh-detective', title: 'The city detective', todo: 'Open the City tab on the phone and look under Detective. Wait for the message that one is waiting outside one of your places, then walk up to them and talk. Mark them from the phone later and visit again.', expect: 'A detective in plain clothes, with a marker over them while they wait. The window shows what they can do for a clean player. The phone shows where they are and lets you set one, two or three.', go: flush(5000) },
+    { id: 'gh-sergeants', title: 'Police sergeants', todo: 'Open the City tab on the phone and find the sergeant for this district. Visit them at the station house, talk, give something, and offer a deal once they trust you.', expect: 'With a deal, small crimes there do not bring police and gambling houses are not raided, for about two weeks.', go: flush(5000) },
     { id: 'gh-elections', title: 'Elections and laws', todo: 'Campaign time has started. On the City tab, back a candidate, run events and put up posters. Visit City Hall to change a law.', expect: 'The poll moves, votes are counted on day 14 at 8 PM, and influence lets you pass or repeal laws that change prices, bribes or heat.',
       go: flush(12000, s => { s.state.day = 10; s.state.x.politics.influence = 12; }) },
     { id: 'city-hall', title: 'The new City Hall', todo: 'Walk up the square and in at the doors. Talk to the clerk at the counter, then go through to the council chamber and look in on the records office and the mayor\'s office.', expect: 'A stone hall with columns and a copper dome, on a square of its own. Inside, everything is solid where it looks solid, nothing blocks a doorway, and the clerk opens the list of laws.',
