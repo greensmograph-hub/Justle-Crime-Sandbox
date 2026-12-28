@@ -88,12 +88,14 @@ export const craftPlay: Play = {
   targets(g, _near, out) {
     if (g.driving || g.riding) return;
     const p = g.player, { sim } = g, room = g.roomAt(p.x, p.z, p.y);
-    // Bathroom sink in an owned apartment: fill empty bottles with tap water.
-    if (room && room.kind === 'bath' && sim.bizAt(room.lot)?.faction === 0) {
+    // Sinks in bathrooms, kitchens, or basement utility/boiler/laundry/staff rooms: fill empty bottles with tap water.
+    const sinkRoom = room && (room.kind === 'bath' || room.kind === 'kitchen' || room.kind === 'boiler' || room.kind === 'laundry' || room.kind === 'staff');
+    if (sinkRoom && (room.kind === 'boiler' || room.kind === 'laundry' || room.kind === 'staff' || sim.bizAt(room.lot)?.faction === 0)) {
       const empties = sim.carrying('empties'), at = g.ahead(0.8);
+      const kindLabel = room.kind === 'bath' ? 'Bathroom sink' : room.kind === 'kitchen' ? 'Kitchen sink' : 'Utility sink';
       out.push({
         x: at.x, y: p.y + 0.9, z: at.z, reach: 2.2,
-        label: empties > 0 ? `Fill ${empties} empty ${empties === 1 ? 'bottle' : 'bottles'} with tap water` : 'Bathroom sink · bring empty bottles for tap water',
+        label: empties > 0 ? `Fill ${empties} empty ${empties === 1 ? 'bottle' : 'bottles'} with tap water` : `${kindLabel} · bring empty bottles for tap water`,
         act: () => { const r = fillTapWater(sim, room.lot); if (r.ok) g.sfx('pour', 0.9); g.say(r); },
       });
       return;
