@@ -5,7 +5,7 @@ import { evidenceAt } from '../src/sim/feds';
 import { raidRisk } from '../src/sim/gambling';
 import { LAW_KEYS, contraband, law, lawOf } from '../src/sim/laws';
 import { ELECTION, askSeat, campaign, canAct, changeLaw, cityHall, claimVacant, dayOf, donate, findDirt, foeOf, homeOf, lawBlock, phase, politics, putPoster, rallyAt, running, shakeHand, speakUp, swing, vacant, wards, worth } from '../src/sim/politics';
-import { PRECINCT, TEMPERS, callOff, dealCost, dealDays, introduceTo, looksAway, officerDown, officerOf, officers, paidOff, precinct, raidRival, spareWeapon, strikeDeal, streetPosts, targetsIn } from '../src/sim/precinct';
+import { PRECINCT, TEMPERS, callOff, dealCost, dealDays, introduceTo, looksAway, officerDown, officerOf, officers, paidOff, precinct, raidRival, sergeantPost, spareWeapon, strikeDeal, streetPosts, targetsIn } from '../src/sim/precinct';
 import { Sim } from '../src/sim/sim';
 import { screens } from './views';
 import { officer, put, street } from './street';
@@ -80,7 +80,12 @@ describe('politics in the street', () => {
   const g = street(23), { sim } = g, tick = () => politicsPlay.step!(g, 1), near = (x: number, z: number, r: number) => Math.hypot(x - g.player.x, z - g.player.z) < r;
   const goTo = (lot: { id: number }) => { const l = g.city.lots[lot.id], q = posterable(l) ? posterAt(l) : { x: l.x0, z: l.z0 }; put(g, q.x, 0.15, q.z); g.player.x += l.face === 2 ? -1.5 : l.face === 3 ? 1.5 : 0; g.player.z += l.face === 0 ? -1.5 : l.face === 1 ? 1.5 : 0; tick(); };
   const who = (kind: string) => g.crowd.list.filter(a => postOf(a)?.kind === kind);
-  it('has a sergeant on the beat by day and nobody at night', () => { sim.state.hour = 12; goTo(streetPosts(sim, 0)[0]); const [a] = who('sergeant'); expect(a.title).toContain('Sergeant'); expect(screens(g).meet(a)?.title).toBe(a.title); tick(); expect(who('sergeant')).toHaveLength(1); sim.state.hour = 3; g.player.x += 30; tick(); expect(who('sergeant')).toHaveLength(0); });
+  it('keeps each sergeant in a station house, at any hour, and on the street only where there is none', () => {
+    for (let i = 1; i <= 12; i++) for (const hour of [3, 12]) {
+      const s = new Sim(i); s.state.hour = hour;
+      s.city.districts.forEach((_, d) => { const desk = sergeantPost(s, d), at = spots(s, desk.lot.x0, desk.lot.z0, () => true).find(q => q.post.kind === 'sergeant' && q.post.district === d); expect(desk.inside).toBe(true); expect(at?.nest, `seed ${i}`).toBe(`${desk.lot.id}:0`); });
+    }
+  });
   it('ignores a small crime in a paid ward, and not a big one', () => { sim.state.hour = 12; const d = g.corner().district; Object.assign(officerOf(sim, d), { until: sim.now() + 99 }); sim.state.heat[d] = 0; officer(g, 5); g.setWanted(1); expect(g.wanted).toBe(0); g.setWanted(2); expect(g.wanted).toBe(2); g.wanted = 0; });
   it('puts candidates out, and voters at a rally', () => {
     sim.state.day = 10; sim.state.hour = 12; sim.state.dirty = 9000; for (let d = 0; d < g.city.districts.length; d++) expect(new Set(streetPosts(sim, d).map(l => l.id)).size).toBe(5);

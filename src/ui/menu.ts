@@ -1,5 +1,5 @@
 import { hashSeed } from '../core/rng';
-import { DEFAULTS, type Level, type Options } from '../sim/options';
+import { DAY_LENGTHS as DAY, DEFAULTS, type Level, type Options } from '../sim/options';
 import { cornersToWin, money, turf } from '../sim/sim';
 import { MAPS, type MapKind } from '../world/terrain';
 import { ARRESTS, type ArrestLevel } from '../sim/needs';
@@ -32,8 +32,8 @@ const MAP: Choice<MapKind>[] = (Object.keys(MAPS) as MapKind[]).map(value => ({ 
 const CASH: Choice<number>[] = [{ value: 180, name: '$180', note: 'Start from nothing' }, { value: 1000, name: '$1,000', note: 'A head start' }, { value: 5000, name: '$5,000', note: 'Machines on day one' }];
 const BANK: Choice<number>[] = [{ value: 0, name: 'Nothing', note: 'Earn it, then deposit it' }, { value: 2500, name: '$2,500', note: 'Enough for a small unit' }, { value: 10000, name: '$10,000', note: 'Buy businesses early' }];
 const RIVAL: Choice<Level>[] = [{ value: 0, name: 'Quiet', note: 'Gangs start small and raid late' }, { value: 1, name: 'Normal', note: 'Four gangs, the two older ones with five fronts each' }, { value: 2, name: 'Ruthless', note: 'The older gangs hold eight each, raids from day 3' }];
+const DETECTIVES: Choice<number>[] = [{ value: 1, name: 'One', note: 'A challenge enough' }, { value: 2, name: 'Two', note: 'They work together, or against each other' }, { value: 3, name: 'Three', note: 'The hardest' }];
 const LAW: Choice<Level>[] = [{ value: 0, name: 'Relaxed', note: 'Heat builds slowly, fades fast' }, { value: 1, name: 'Normal', note: 'The usual precinct' }, { value: 2, name: 'Strict', note: 'Heat builds fast and lingers' }];
-const DAY: Choice<number>[] = [{ value: 300, name: 'Short', note: '5 minutes a day' }, { value: 480, name: 'Normal', note: '8 minutes a day' }, { value: 720, name: 'Long', note: '12 minutes a day' }];
 const WIN: Choice<number>[] = [{ value: 0.25, name: 'Quarter', note: 'A short game' }, { value: 0.5, name: 'Half', note: 'The usual goal' }, { value: 0.75, name: 'Three quarters', note: 'A long war' }];
 const TYPE: Choice<Start['city']>[] = CITY_KEYS.map(value => ({ value, name: CITIES[value].name, note: CITIES[value].note }));
 const FROM: Choice<Start['from']>[] = [{ value: null, name: ANYWHERE.name, note: ANYWHERE.note }, ...HOME_KEYS.map(value => ({ value, name: HOMES[value].name, note: `${HOMES[value].note} People from places like it warm to you ${Math.round((KIN - 1) * 100)}% faster.`.trim() }))];
@@ -126,7 +126,7 @@ export class MainMenu {
   private setup() {
     const o = this.options, steps = this.steps(), list = el('ol', 'steps', ...steps.map((s, i) => { const li = el('li', '', `${i + 1}. ${s}`); if (i === this.step) li.setAttribute('aria-current', 'step'); return li; }));
     const body = { Game: () => this.gameStep(), City: () => this.cityStep(), You: () => this.youStep(), Money: () => el('div', '', this.field('cash', 'Cash in your pocket', CASH, o.cash, v => { o.cash = v; }), this.field('bank', 'Money in the bank', BANK, o.bank, v => { o.bank = v; })),
-      Challenge: () => el('div', '', this.field('rivals', 'Rival gangs', RIVAL, o.rivals, v => { o.rivals = v; }), this.field('law', 'Police', LAW, o.police, v => { o.police = v; }), this.field('arrest', 'If the police catch you', (Object.keys(ARRESTS) as ArrestLevel[]).map(value => ({ value, name: ARRESTS[value].name, note: ARRESTS[value].note })), o.arrest, v => { o.arrest = v; }), this.field('day', 'Length of a day', DAY, o.day, v => { o.day = v; }),
+      Challenge: () => el('div', '', this.field('rivals', 'Rival gangs', RIVAL, o.rivals, v => { o.rivals = v; }), this.field('law', 'Police', LAW, o.police, v => { o.police = v; }), this.field('detectives', 'City detectives', DETECTIVES, o.detectives ?? 1, v => { o.detectives = v; }), this.field('arrest', 'If the police catch you', (Object.keys(ARRESTS) as ArrestLevel[]).map(value => ({ value, name: ARRESTS[value].name, note: ARRESTS[value].note })), o.arrest, v => { o.arrest = v; }), this.field('day', 'Length of a day', DAY, o.day, v => { o.day = v; }),
         this.field('win', 'Turf needed to win', WIN.map(w => ({ ...w, note: `${cornersToWin(turf(this.preview().city), w.value)} corners` })), o.win, v => { o.win = v; })),
       Start: () => this.review() }[steps[this.step]]();
     const last = this.step === steps.length - 1, back = button('Back', 'plainbtn', 'back', () => (this.step ? this.go('setup', this.step - 1) : this.go('title')));
