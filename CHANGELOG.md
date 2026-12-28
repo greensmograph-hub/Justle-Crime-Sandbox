@@ -4,6 +4,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- The police sergeant of each district is now a plain clothes detective. Each has their own motive, shuffled every new game: on the take, a crusader who takes no money, a climber after headlines, or one who runs their own crew. You find it out by passing the time with them or asking a shopkeeper.
+- Run clean (little heat, no trouble for three days) and your detective traces money stolen from your places, raids a gang that has it in for you, warns you when one is asking about you, and pays for what you know about gangs.
+- Make noise and they watch one of your places, then search it in two days. Some will take money to look elsewhere. Walk past one on a stakeout and they turn out your pockets.
 - Men around town can wear 16 more street outfits, including oversized tees, layered jerseys, loose denim and two-tone shells.
 - Grassy banks now join hilltop homes to the wooded slopes outside town. Signed guardrails mark road ends.
 - People have far more to say: about 900 new lines for hellos, their temper and friends, the time of day, and what is going on around town.

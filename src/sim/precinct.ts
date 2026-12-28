@@ -31,7 +31,19 @@ export const PRECINCT = {
   rounds: 24, /** Losing the case against a captain: cash, and more for each of their levels. */ lose: 200, loseLevel: 50,
   raid: { favors: 2, shut: 48, cash: 400, anger: 12, frees: 0.35 },
 };
+/**
+ * What drives a detective. Temper is how they talk and what a deal costs; motive is what they want, and it is shuffled
+ * every new game. The county sheriff has none. See detective.ts for what each does about it.
+ */
+export type Motive = 'take' | 'crusader' | 'climber' | 'crew';
+export const MOTIVES: Record<Motive, { label: string; note: string; rumor: string }> = {
+  take: { label: 'On the take', note: 'Sells protection and tips, and leans on you if you stop paying', rumor: '"Everybody on this block pays that one something."' },
+  crusader: { label: 'Crusader', note: 'Takes no money and builds cases, but goes hard at violent gangs', rumor: '"Turned down an envelope in front of the whole diner. Twice."' },
+  climber: { label: 'Climber', note: 'Wants headlines: hand them rivals, or you are the arrest', rumor: '"That one checks the paper for their own name."' },
+  crew: { label: 'Runs their own crew', note: 'Friendly, takes a cut, and may sell you out', rumor: '"Nice as anything. So were the last people who did business with them."' },
+};
 export interface Officer {
+  motive?: Motive; /** Whether the player has found the motive out. */ known?: boolean; /** How hard they are looking at the player, 0 to 100. */ lean?: number;
   first: string; last: string; look: number; temper: Temper; rel: number; favors: number; progress: number; met: boolean;
   /** Hour the deal runs out. */ until: number; told: boolean; chatDay: number; giftDay: number; callDay: number; /** No deals before this day. */ grudge: number; /** Out in the county. */ sheriff?: true; /** Shopkeepers who can put in a word. */ knows: number[];
 }
@@ -40,13 +52,21 @@ const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): 
 
 /** Every detective, by district. They are worked out from the city the first time anybody asks. */
 export function officers(sim: Sim): Officer[] {
-  const p = sim.state.x.precinct; if (p.officers.length) return p.officers;
+  const p = sim.state.x.precinct; if (p.officers.length) return p.officers.every(o => o.motive || o.sheriff) ? p.officers : motives(sim, p.officers);
   const rng = new Rng(sim.state.seed ^ 0x5e29ea7), names = makeNamer(rng), tempers = rng.shuffle<Temper>(['greedy', 'upright', 'careful', 'loud', 'greedy', 'careful']);
   p.officers = sim.city.districts.map((d, i) => ({
     first: names.first(), last: names.surname(), look: rng.int(0, 1e6), temper: tempers[i % tempers.length], rel: 0, favors: 0, progress: 0, met: false, until: 0, told: true, chatDay: 0, giftDay: 0, callDay: 0, grudge: 0, ...(d.id === sim.city.country?.district && { sheriff: true as const }),
     knows: rng.shuffle(sim.state.people.filter(q => q.job === 'owner' && sim.district(q.lot) === d.id).map(q => q.id)).slice(0, 5),
   }));
-  return p.officers;
+  return motives(sim, p.officers);
+}
+/** Deals the motives out. Also run on a save from before there were any. Home never gets the one who cannot be paid. */
+function motives(sim: Sim, all: Officer[]) {
+  const rng = new Rng(sim.state.seed ^ 0x0de7ec7), deck = rng.shuffle<Motive>(['take', 'crusader', 'climber', 'crew']);
+  const home = sim.state.biz.find(b => b.faction === 0), near = home ? sim.district(home.lot) : 0;
+  all.forEach((o, i) => { if (!o.sheriff) o.motive ??= deck[i % deck.length]; });
+  if (all[near]?.motive === 'crusader') all[near].motive = 'take';
+  return all;
 }
 export const officerOf = (sim: Sim, district: number) => officers(sim)[district];
 export const rankName = (o: Officer) => `${o.sheriff ? 'Sheriff' : 'Detective'} ${o.last}`;
@@ -82,7 +102,7 @@ function warm(sim: Sim, o: Officer, n: number) {
 }
 export function chatWith(sim: Sim, o: Officer): Result {
   if (o.chatDay === sim.state.day) return no('You already caught up today.'); o.chatDay = sim.state.day; if (o.rel < -20) return no(`${rankName(o)} has nothing to say to you.`);
-  warm(sim, o, PRECINCT.chat); return ok('"Long shift. Quiet is how I like it."');
+  warm(sim, o, PRECINCT.chat); if (o.rel >= 8) o.known = true; return ok('"Long shift. Quiet is how I like it."');
 }
 export function giftTo(sim: Sim, o: Officer): Result {
   if (o.giftDay === sim.state.day) return no('Once a day. People are watching.'); if (sim.state.dirty < PRECINCT.gift) return no(`You need ${money(PRECINCT.gift)}.`);
@@ -100,6 +120,7 @@ export function introduceTo(sim: Sim, p: Person, district: number): Result {
 /** Why they won't take your money, or null when they will. */
 export function refusal(sim: Sim, o: Officer): string | null {
   if (law(sim).commission) return null;
+  if (o.motive === 'crusader') return `${rankName(o)} does not take money.`;
   if (o.grudge > sim.state.day) return `An officer went down here. Nobody in this precinct will talk about money until day ${o.grudge}.`;
   const need = TEMPERS[o.temper].trust; return o.rel < need ? `They need to trust you more: ${need}, and you have ${o.rel}.` : null;
 }
@@ -133,10 +154,10 @@ export function loseCase(sim: Sim, district: number, p: Person): Result {
 }
 /** Rival shops here that a raid could hit. */
 export const targetsIn = (sim: Sim, district: number) => sim.state.biz.filter(b => b.faction > 0 && b.status === 'gang' && !sim.offline(b) && sim.district(b.lot) === district);
-export function raidRival(sim: Sim, district: number): Result {
-  const o = officerOf(sim, district), R = PRECINCT.raid, s = sim.state, all = targetsIn(sim, district); if (!paidOff(sim, district)) return no('Not without a deal.');
-  if (!all.length) return no('No rival has a shop open here.'); if (o.favors < R.favors) return no(`That is worth ${R.favors} favors.`);
-  o.favors -= R.favors; const b = sim.rng.pick(all), f = b.faction as Gang, name = sim.lotName(b.lot); b.closedUntil = sim.now() + R.shut; s.gangCash[f] = Math.max(0, s.gangCash[f] - R.cash); s.hostility[f] = clamp(s.hostility[f] + R.anger, 0, 100);
+export function raidRival(sim: Sim, district: number, /** A complaint from a clean owner, which costs nothing. */ free_ = false): Result {
+  const o = officerOf(sim, district), R = PRECINCT.raid, s = sim.state, all = targetsIn(sim, district); if (!free_ && !paidOff(sim, district) && o.motive !== 'crusader') return no('Not without a deal.');
+  if (!all.length) return no('No rival has a shop open here.'); if (!free_ && o.favors < R.favors) return no(`That is worth ${R.favors} favors.`);
+  if (!free_) o.favors -= R.favors; const b = sim.rng.pick(all), f = b.faction as Gang, name = sim.lotName(b.lot); b.closedUntil = sim.now() + R.shut; s.gangCash[f] = Math.max(0, s.gangCash[f] - R.cash); s.hostility[f] = clamp(s.hostility[f] + R.anger, 0, 100);
   const free = sim.rng.chance(R.frees); if (free) { b.faction = -1; b.status = 'free'; s.influence[sim.lot(b).corner][f] *= 0.3; }
   const held = pinch(sim, f); sim.report(`Police raided ${name}`); remember(sim, f, 'police'); addCase(sim, f, WAYS.raid); return ok(`Officers kick in the door of ${name}. ${free ? `The ${sim.factionName(f)} have lost it for good.` : 'It stays shut for two days.'}${held ? ` ${held} goes to a cell for three.` : ''}`);
 }

@@ -9,6 +9,7 @@ import { laws } from './laws';
 import { needs } from './needs';
 import { politics } from './politics';
 import { precinct } from './precinct';
+import { detective } from './detective';
 import { street } from './street';
 import { persona } from './persona';
 import { said } from './said';
@@ -154,7 +155,7 @@ export const FEATURES = {
   schemes,
   upgrades,
   story, ranks,
-  laws, precinct, politics,
+  laws, precinct, detective, politics,
   burglary, cash, posts, hardware, hacking, risks,
   layout, tally, lease, growth,
   // After everything that takes a room for itself.

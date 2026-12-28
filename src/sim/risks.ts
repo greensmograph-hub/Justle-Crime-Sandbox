@@ -12,6 +12,7 @@ import { loseCash, onFloor } from './cash';
 import { stealEnvelopes, tillOf } from './fronts';
 import { FURN, ITEMS, ITEM_KEYS, RISK, spoken, type FurnKind, type Item } from './data';
 import { evidence } from './feds';
+import { noteTheft } from './detective';
 import type { Feature } from './features';
 import { aired, GROW, lampsAt } from './grow';
 import { DIRT, dirtAt } from './dirt';
@@ -135,6 +136,7 @@ export function breakInHome(sim: Sim, b: Biz) {
   for (const c of stashed(sim, b.lot)) { const n = Math.min(c.n, room); c.n -= n; room -= n; goods += n; }
   sim.state.crates = sim.state.crates.filter(c => !c.item || c.n > 0);
   const took = [cash ? `${money(cash)}${envelopes ? ` (${money(envelopes)} of it in envelopes)` : ''}` : '', goods ? `${goods} items` : ''].filter(Boolean).join(' and ');
+  noteTheft(sim, b.lot, cash);
   if (took) sim.say(`Somebody broke into ${sim.lotName(b.lot)} and took ${took}. A camera, a fob lock, a safe or a guard would help.`, 'bad');
 }
 
