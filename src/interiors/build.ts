@@ -160,6 +160,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       if (hurt) for (const q of clearFor(city, l.id, level, hurt, r)) kit.claim(...q);
       // Shop equipment goes in first, so that everything else finds room round it. The player's own shop has none.
       if (r.kind === 'shop' && r.place === l.id && hasEquipment(l.biz) && !owned(r.place) && !vacant(l, r.place)) equip(kit, r);
+      if (r.kind === 'club' && r.place >= 0 && !owned(r.place)) equipClub(kit, r);
       // The caretaker's key cabinet hangs where nothing else is put in front of it.
       if (cabinet?.level === level && within(l, cabinet.u, cabinet.v, 0) && inRect(r, cabinet.u, cabinet.v)) {
         const { u, v } = cabinet, cu = u - r.u0; kit.claim(cu - 0.45, D - 0.7, cu + 0.45, D);
@@ -219,6 +220,16 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       const spot = kit.against(w, d, h, 0.35, sides) ?? kit.against(w, d, h, 0, sides) ?? kit.middle(w, d, 0.25) ?? kit.frame('left', i * (w + 0.1), i ? kit.w - d : 0, w, d);
       const [ox, oz] = spot.at(0, 0), [ax, az] = spot.at(1, 0), [bx, bz] = spot.at(0, 1), [cx, cz] = spot.at(w, d);
       breakables.push({ biz: l.biz!, site: 'shop', id: l.id, i, kind, ox, oy: y, oz, ax: ax - ox, az: az - oz, bx: bx - ox, bz: bz - oz, glow: kit.glow, x0: Math.min(ox, cx), y0: y, z0: Math.min(oz, cz), x1: Math.max(ox, cx), y1: y + h, z1: Math.max(oz, cz) });
+    });
+  }
+
+  /** Breakable DJ rig and bar cooler inside NPC cellar/warehouse/supper clubs. */
+  function equipClub(kit: Kit, r: Room) {
+    (['jukebox', 'cooler'] as const).forEach((kind, i) => {
+      const { w, d, h } = SIZE[kind], sides: Side[] = i ? ['right', 'left'] : ['left', 'right'];
+      const spot = kit.against(w, d, h, 0.35, sides) ?? kit.against(w, d, h, 0, sides) ?? kit.middle(w, d, 0.25) ?? kit.frame('left', i * (w + 0.1), i ? kit.w - d : 0, w, d);
+      const [ox, oz] = spot.at(0, 0), [ax, az] = spot.at(1, 0), [bx, bz] = spot.at(0, 1), [cx, cz] = spot.at(w, d);
+      breakables.push({ biz: 'bar', site: 'club', id: r.place, i, kind, ox, oy: y, oz, ax: ax - ox, az: az - oz, bx: bx - ox, bz: bz - oz, glow: kit.glow, x0: Math.min(ox, cx), y0: y, z0: Math.min(oz, cz), x1: Math.max(ox, cx), y1: y + h, z1: Math.max(oz, cz) });
     });
   }
 

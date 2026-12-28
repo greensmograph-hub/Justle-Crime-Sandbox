@@ -1,5 +1,5 @@
 import { vacant, type BizKind } from '../world/city';
-import { brokenAt, type Fixture, type Piece, type Site } from './breaking';
+import { brokenAt, creditBust, type Fixture, type Piece, type Site } from './breaking';
 import { crossed } from './rivals';
 import type { Biz, Sim } from './sim';
 
@@ -61,6 +61,7 @@ export const shopSite: Site = {
       if (blow.first) { sim.feel(owner, SHOPFIT.first, 'You smashed up their place'); sim.bump('smashed'); if (b.faction > 0) crossed(sim, b.faction as 1, 8); }
       if (blow.destroyed) sim.feel(owner, SHOPFIT.piece, `You destroyed their ${blow.piece.name}`);
     }
+    if (blow.destroyed) creditBust(sim, lot, blow.piece.cost);
     if (blow.destroyed && blow.all && b.closedUntil < sim.now() + SHOPFIT.shut) b.closedUntil = sim.now() + SHOPFIT.shut;
   },
   mended(sim, lot, piece, all) { const b = smashable(sim, lot); if (b) sim.report(`${sim.lotName(lot)} replaced ${all ? 'what was broken' : `their ${piece.name}`}`, [sim.state.people[b.owner]]); },

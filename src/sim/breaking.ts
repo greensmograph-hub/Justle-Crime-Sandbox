@@ -1,9 +1,11 @@
 import { atmSite } from './atm';
-import { FURN, ITEMS } from './data';
+import { FURN, ITEMS, type FurnKind } from './data';
 import { hush, securityOf } from './burglary';
 import type { Feature } from './features';
 import { shopSite } from './shopfit';
 import type { Sim } from './sim';
+import { lotOf } from '../world/city';
+import { unitOf } from '../world/interior';
 
 /**
  * Breaking things, for anything in the game. Whatever can be broken belongs to a *site*, such as a shop. A site says what
@@ -30,6 +32,22 @@ export interface Site {
   /** After a destroyed piece has been replaced, or everything when `all` is set. */
   mended?(sim: Sim, id: number, piece: Piece, all: boolean): void;
 }
+/** Credit dollar damage inflicted at a venue toward any active bust-up job targeting it. */
+export function creditBust(sim: Sim, lot: number, value: number) {
+  const jobs = sim.state.x.bust?.jobs;
+  if (!jobs?.length || value <= 0) return;
+  for (const j of jobs) {
+    if (j.done) continue;
+    if (j.lot === lot || lotOf(j.lot) === lot) j.damage = (j.damage ?? 0) + value;
+  }
+}
+
+/** Placed gambling, club, and hangout equipment that can be physically smashed. */
+export const smashableFurn = (kind: FurnKind) => {
+  const spec = FURN[kind];
+  return spec.h > 0.1 && (!!spec.game || !!spec.club || !!spec.hang || kind === 'housebar');
+};
+
 /** Global breakable crates: any non-cash crate in the world can be smashed by fists, weapons, or gunfire. */
 export const crateSite: Site = {
   hard: 0.35,
@@ -37,7 +55,7 @@ export const crateSite: Site = {
     const c = sim.state.crates.find(q => q.id === id && q.item !== 'cash');
     if (!c) return null;
     const name = c.furn ? `${FURN[c.furn].name.toLowerCase()} crate` : c.item ? `${ITEMS[c.item].name.toLowerCase()} crate` : 'crate';
-    return [{ kind: 'case', name, cost: 0, hard: 0.35 }];
+    return [{ kind: 'case', name, cost: c.fromShop !== undefined ? 140 : 0, hard: 0.35 }];
   },
   pay: () => false,
   struck(sim, id, blow, by) {
@@ -47,6 +65,7 @@ export const crateSite: Site = {
     const [c] = sim.state.crates.splice(i, 1);
     delete of(sim)?.sites[`crate:${id}`];
     if (c.fromShop !== undefined) {
+      creditBust(sim, c.fromShop, 140);
       const b = sim.bizAt(c.fromShop);
       if (b && b.faction !== 0) {
         b.till = Math.max(0, b.till - 45);
@@ -69,15 +88,54 @@ export const secSite: Site = {
   pay(sim, lot, cost) { const b = sim.bizAt(lot); if (!b || b.till < cost + 60) return false; b.till -= cost; return true; },
   struck(sim, lot, blow) {
     if (!blow.destroyed) return;
+    creditBust(sim, lot, blow.piece.cost);
     const b = sim.bizAt(lot); if (!b) return;
     // Basic Tier 1 alarms stop when smashed; Tier 2+ monitored alarms trigger a tamper alert (handled in game/security.ts).
     if (blow.i === 1 && securityOf(sim.city, lot) <= 1) hush(sim, lot, sim.kind(b));
   },
 };
 
+/** Equipment inside NPC cellar clubs, warehouse clubs, and supper clubs. */
+export const CLUB_PIECES: readonly Piece[] = [
+  { kind: 'jukebox', name: 'DJ booth & sound rig', cost: 480, hard: 0.9 },
+  { kind: 'cooler', name: 'club bar & bottles', cost: 380, hard: 0.65 },
+];
+export const clubSite: Site = {
+  pieces(sim, place) {
+    if (unitOf(sim.city, place)?.kind !== 'club' || sim.bizAt(place)?.faction === 0) return null;
+    return CLUB_PIECES;
+  },
+  pay: () => true,
+  struck(sim, place, blow, by) {
+    if (!blow.destroyed) return;
+    creditBust(sim, place, blow.piece.cost);
+    if (by === 'player') sim.bump('smashed');
+  },
+};
+
+/** Placed gambling tables, house bars, club decks/bars, and hangout equipment. */
+export const furnSite: Site = {
+  pieces(sim, id) {
+    const f = sim.state.furn.find(q => q.id === id);
+    if (!f || !smashableFurn(f.kind)) return null;
+    const spec = FURN[f.kind];
+    const hard = f.kind === 'slots' || f.kind === 'arcade' ? 1.0 : f.kind === 'clubbar' || f.kind === 'housebar' ? 0.9 : 0.7;
+    return [{ kind: 'machine', name: spec.name.toLowerCase(), cost: spec.cost, hard }];
+  },
+  pay: () => false,
+  struck(sim, id, blow) {
+    if (!blow.destroyed) return;
+    const i = sim.state.furn.findIndex(q => q.id === id);
+    if (i < 0) return;
+    const [f] = sim.state.furn.splice(i, 1);
+    delete of(sim)?.sites[`furn:${id}`];
+    creditBust(sim, f.lot, FURN[f.kind].cost);
+  },
+};
+
 /** Every kind of thing with something to break. A new one is one more line here. */
 // A getter, because a site may use this file too, and whichever of the two loads first must not find the other empty.
-export const SITES = { get shop(): Site { return shopSite; }, get atm(): Site { return atmSite; }, get crate(): Site { return crateSite; }, get sec(): Site { return secSite; } } satisfies Record<string, Site>;
+export const SITES = { get shop(): Site { return shopSite; }, get atm(): Site { return atmSite; }, get crate(): Site { return crateSite; }, get sec(): Site { return secSite; }, get club(): Site { return clubSite; }, get furn(): Site { return furnSite; } } satisfies Record<string, Site>;
 export type SiteKind = keyof typeof SITES;
 
 export const BREAKING = {
