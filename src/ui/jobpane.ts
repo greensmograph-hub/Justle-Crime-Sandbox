@@ -1,10 +1,9 @@
 /** The Jobs page of the new phone: a list, and beside it the one picked, laid out for its kind and how far along it is. */
 import type { Game } from '../game/game';
 import { BUST, claimBust, targetsAt, bustWhy } from '../sim/bust';
-import { BANK_HOURS, HEIST, ITEMS } from '../sim/data';
+import { ITEMS } from '../sim/data';
 import { away } from '../sim/crew';
 import { EXPORT, clock, of as exporterOf, paintName, whereIs } from '../sim/exporter';
-import { INTEL, banksOf, boxCount, hire, inBox, isFull, lootIn, type Hand } from '../sim/heist';
 import { HOTEL, hotelPrice, quitHotel } from '../sim/hotels';
 import { bigWhy, claimBig, rewardText, rewardsOf } from '../sim/missions';
 import { PESTS, kindOfPlace, pestsOf, sendPestControl, takeCall } from '../sim/pests';
@@ -15,7 +14,6 @@ import { DRY, buyerOf, dryBuyer, dryHeld } from '../sim/drybuyer';
 import { PAINTS } from '../sim/tune';
 import { knownCrew } from '../sim/unlocks';
 import { SPECS, type CarKind } from '../game/carPhysics';
-import { lotPoint, type Lot } from '../world/city';
 import { el, press } from './hubdom';
 import { left, payText, canSend, crewOn, SOON, type Entry, type Spot, type Stage } from './jobs';
 import type { Action, Panel } from './panel';
@@ -24,9 +22,8 @@ import type { Level } from './stations';
 /** What the player has picked on the pages here. Kept while the game is open, never saved. */
 export interface Planning {
   /** Jobs they have said they will see to themselves. */ going: Set<string>; /** By job: whether a crew goes, and which one. */ choice: Record<string, { crew: boolean; who: number }>;
-  heist: { target: number; loud: boolean; locked: boolean; notes: boolean };
 }
-export const freshPlanning = (): Planning => ({ going: new Set(), choice: {}, heist: { target: -1, loud: false, locked: false, notes: false } });
+export const freshPlanning = (): Planning => ({ going: new Set(), choice: {} });
 
 type Act = Action & { bad?: boolean };
 const button = (panel: Panel, a: Act) => { const b = press(panel, a.bad ? 'act bad' : a.main && !a.off ? 'act main' : 'act', a.run, el('span', '', el('b', '', a.label), ...(a.note ? [el('small', '', a.note)] : []))); b.disabled = !!a.off; return b; };
@@ -122,30 +119,3 @@ export function jobPane(g: Game, panel: Panel, plans: Planning, e: Entry, doors:
   const q = w.gig, done = Math.floor(q.frames - q.left), bar = el('span', 'hbar you'), fill = el('i'); fill.style.width = `${(done / q.frames) * 100}%`; bar.append(fill, el('b', '', `${done} / ${q.frames} frames`));
   return show([fact('Pays', `${money(q.pay)} to bank`, 'cash'), time(q.due), fact('Where', 'Your render nodes'), fact('From', q.client)], [el('div', 'planstep', el('div', 'phead', el('b', '', 'Progress')), bar)], []);
 }
-
-// ---------- the heist board ----------
-const lootOf = (g: Game, l: Lot) => (isFull(g.sim, l) ? `${boxCount(g.sim, l)} boxes · ${money(boxCount(g.sim, l) * inBox(g.sim, l) * ITEMS.loot.price)}` : 'Emptied, filling again');
-/** Planning a bank job. It only marks the way and pays the help: the job itself is done on foot, as ever. */
-export function heistPane(g: Game, panel: Panel, plans: Planning): HTMLElement {
-  const { sim } = g, s = sim.state, h = s.x.heist, plan = plans.heist, banks = banksOf(g.city), cashers = g.city.lots.filter(l => l.biz === 'checks'), targets = [...banks, ...cashers];
-  const target = targets.find(l => l.id === plan.target) ?? targets[0]; plan.target = target.id;
-  const bank = !!banks.find(l => l.id === target.id), drill = sim.carrying('drill') > 0 || s.trunk.some(c => c.item === 'drill'), to = { ...lotPoint(target, 0), label: target.name };
-  const at: Stage = h.live || plan.locked ? 'underway' : 'plan', intel = `${h.cased.length} / ${INTEL.length}`;
-  const notes: Act = { label: 'Full notes →', note: 'What you know, and the tools', run: () => { plan.notes = true; } };
-  const head = (body: Node[], strip: HTMLElement[], acts: Act[]) => { const p = pane('bad', '🏦', 'Heist planner', `Intel ${intel}`, at, strip, body, acts, panel); p.querySelector('header em')!.className = heistStatus(g)[0]; return p; };
-  if (at === 'underway') {
-    const hired = h.hired.map(k => (k === 'lookout' ? 'Lookout' : 'Packer')).join(' + ') || 'On your own', loot = lootIn(sim) * ITEMS.loot.price, hot = h.marked > sim.now();
-    return head([card(h.live ? 'bad' : 'cash', h.live ? 'The job is on' : `Ready to hit ${target.name}`, plan.loud ? 'Walk up to the counter by day with a weapon in your hand.' : bank ? 'Side door at night, cut the alarm downstairs, pick the strongroom, drill the boxes.' : 'Work the dial of the safe behind the counter, or drill it.')],
-      [fact('Target', target.name, 'cash'), fact('Approach', plan.loud ? '🔫 Loud, by day' : '🌙 Quiet, at night', 'bank'), fact('Crew', hired), fact('Stolen money', loot ? `${money(loot)}${hot ? ` · hot ${Math.ceil(h.marked - sim.now())}h` : ''}` : 'None', hot ? 'bad' : 'cash')],
-      [markAct(g, to, `📍 Mark ${target.name}`), ...(h.live ? [] : [{ label: '← Edit plan', run: () => { plan.locked = false; } }]), notes]);
-  }
-  const hand = (who: Hand, label: string, note: string) => ({ label, note: h.hired.includes(who) ? `Paid · ${note}` : `${money(HEIST.hire[who])} up front · ${note}`, on: h.hired.includes(who), off: h.hired.includes(who), run: () => hire(sim, who) });
-  const body: Node[] = [
-    step(panel, 'Step 1 · Pick a target', `${BANK_HOURS[0]} AM to ${BANK_HOURS[1] - 12} PM`, targets.map(l => ({ label: l.name, note: banks.includes(l) ? lootOf(g, l) : 'A small safe, no strongroom', on: l.id === plan.target, run: () => { plan.target = l.id; } }))),
-    step(panel, 'Step 2 · Approach', plan.loud ? 'Day, at the counter' : 'Night, side door', [{ label: '🌙 Quiet', note: 'Slow and unseen', on: !plan.loud, run: () => { plan.loud = false; } }, { label: '🔫 Loud', note: 'Weapon in hand, fast and hot', on: plan.loud, run: () => { plan.loud = true; } }]),
-    step(panel, 'Step 3 · Crew and tools', `${drill ? 'Drill ✓' : 'No drill'} · ${s.bag.jammer} ${s.bag.jammer === 1 ? 'jammer' : 'jammers'}`, [hand('lookout', '👁️ Lookout', `police ${HEIST.lookout}s later`), hand('packer', '🎒 Packer', `+${Math.round((HEIST.packed - 1) * 100)}% a box`)]),
-  ];
-  return head(body, [], [{ label: `Lock plan & mark ${target.name}`, main: true, run: () => { plan.locked = true; g.waypoint = { ...to }; return 'Marked on your map.'; } }, notes]);
-}
-/** The line under the board in the list. */
-export const heistStatus = (g: Game): [Level, string] => { const n = g.sim.state.x.heist.cased.length; return n >= INTEL.length ? ['cash', 'Ready to hit'] : ['bank', `${n} / ${INTEL.length} intel`]; };
