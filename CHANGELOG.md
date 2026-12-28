@@ -2,7 +2,7 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.84.0
 
 - Four Information Brokers: work your way up from a street broker (diner by day, bar by night, jacket & flatcap) to a city broker (upstairs office, tailored suit, armed with a pistol, $1,500 cash retainer) to a high-roller broker (supper club at night, pinstripe suit, flanked by two armed security guards, Flash 45+, $10,000 clean bank buy-in), plus a 4th computer-only Black-Hat Hacker broker on WireChat 98 paid strictly in crypto coins (15-coin buy-in, 3-day cooldown) selling ATM alarm/dye bypasses, 5-day zero-day cyber shields, police dispatch feeds, bank foreclosure scans, and digital footprint scrubs. Killing a physical broker sours the others for a week, drops your retainer/buy-in, and leaves that tier empty for 15, 30 or 60 days before a replacement arrives.
 - Fog of war now covers what brokers sell: the Map matches World → City by hiding remote district heat until you visit, own a place, know the precinct officer, or get word from a trusted contact or broker; ward polling and detailed Federal case files (exact file score, watched property, informant status, and rival gang cases) stay hidden until uncovered.
