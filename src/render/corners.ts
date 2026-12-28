@@ -4,7 +4,7 @@ import { POSTER, posterAt, posterable } from '../game/politics';
 import { CORNERS, SELL, type Mood } from '../sim/corners';
 import { sceneOf } from '../sim/scenes';
 import type { Sim } from '../sim/sim';
-import { displaysOf, onSide, openSide } from '../world/ads';
+import { displaysOf, onSide, openSide, paintedEnd } from '../world/ads';
 import { CURB, baysIn, entryU, lotFrame, shopLevel, shopSpan, type City, type Lot } from '../world/city';
 import { windowsOf } from '../world/facade';
 import { MeshBuilder } from './mesh';
@@ -36,7 +36,7 @@ export function wallsAt(city: City, corner: number): Walls {
     if (posterable(l)) { const { u } = posterAt(l); busy.push([u - POSTER.w / 2 - 0.05, u + POSTER.w / 2 + 0.05]); }
     for (let u = 0.3, wide = 2.8; u + 1.5 < f.w - 0.25; u += 0.2) { const w = [wide, 2.1, 1.5].find(q => u + q < f.w - 0.25 && !busy.some(([a, b]) => a < u + q && b > u)); if (!w) continue; const [x, z] = f.at(u, -0.05); out.runs.push({ x, y: CURB + 0.7, z, rx: f.rx, rz: f.rz, nx: -f.nx, nz: -f.nz, w, h: w * 0.42 }); u += w; }
     for (let u = 0.4; u + W < f.w - 0.35; u += 0.12) if (!busy.some(([a, b]) => a < u + W && b > u)) { const [x, z] = f.at(u, -0.055); out.bills.push({ x, y: CURB + 1.05 + r.range(-0.08, 0.08), z, rx: f.rx, rz: f.rz, nx: -f.nx, nz: -f.nz, w: W, h: H }); u += W - 0.08; }
-    if (!l.yard && !l.grown) for (const end of [0, 1] as const) if (openSide(city, l, end)) for (let s = 0.7, n = 0; s + 0.8 < f.d - 0.7 && n < 5; s += 0.4) {
+    if (!l.yard && !l.grown) for (const end of [0, 1] as const) if (openSide(city, l, end) && !(end && paintedEnd(city, l))) for (let s = 0.7, n = 0; s + 0.8 < f.d - 0.7 && n < 5; s += 0.4) {
       if (n === 0 && s + 2.4 < f.d - 0.7) { const q = onSide(l, end, s, CURB + 0.7, 2.4, 1.1); if (![...taken.hung, ...taken.scrawls].some(o => Math.hypot(o.x - q.x, o.z - q.z) < 2.6)) out.runs.push(q); }
       const q = onSide(l, end, s, CURB + 0.95 + r.range(-0.08, 0.08), 0.78, 1.12), mid = (o: typeof q) => ({ x: o.x + (o.rx * o.w) / 2, z: o.z + (o.rz * o.w) / 2 }), m = mid(q);
       if ([...taken.hung, ...taken.scrawls].some(o => { const k = mid(o); return Math.hypot(k.x - m.x, k.z - m.z) < (o.w + q.w) / 2 + 0.05; })) continue; out.bills.push(q); s += 0.45; n++;
