@@ -17,7 +17,7 @@ import type { Game } from './game';
  * the police over it: getting through a locked door is its own crime, and somebody's home is in visits.ts.
  */
 export const WALKIN = { /** Seconds in view before they take it up, so a step through the wrong door costs nothing. */ grace: 1.5, /** Trust each of them loses, once a day. */ trust: 4 };
-export const WALKED_IN = 'You walked into their office';
+export const WALKED_IN = 'You walked into the office uninvited';
 
 interface Visit { key: string; t: number; done: boolean }
 const visits = new WeakMap<Game, Visit>();
