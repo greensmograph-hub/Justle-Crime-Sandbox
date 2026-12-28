@@ -1,6 +1,6 @@
 import type { BizKind, DistrictKind } from '../world/city';
 import type { RoomKind } from '../world/interior';
-import { STREETWEAR } from './streetwear';
+import { STREETWEAR, STREETWEAR_WOMEN } from './streetwear';
 import type { Look } from './peopleWear';
 
 /**
@@ -130,55 +130,83 @@ export function racksFor(kind: string, role: string, at: Scene): Odds {
 
 // ---------- rival gangs
 /**
- * Every gang has a way of dressing and one thing all of them wear. `mark` is that thing. The rest is a choice of outfits
- * in the same spirit, so that two of them are never dressed alike by rule, and `boss` is how the one at the top looks.
+ * Every gang has its colours, one thing all of them wear and two or three street outfits in those colours, each with
+ * small differences from one member to the next. `mark` is the shared thing, `looks` the outfits (`f` swaps in the
+ * pieces women wear) and `boss` is how the one at the top looks.
  */
-export interface Outfit { /** What gives them away, in words. */ sign: string; mark: Pieces; wear: Rack; boss: Rack; /** Hair and beards that go with it. */ hair?: Pieces }
+export interface Outfit { sign: string; mark: Pieces; looks: readonly Rack[]; boss: Rack; hair?: Pieces }
 export const GANGWEAR: Record<string, Outfit> = {
   Saltmen: {
-    sign: 'knitted watch caps and roll-neck sweaters', mark: { hat: 'watchcap', hatColor: [NAVY, 0x2a3440, 0x7a2a24] },
-    wear: { top: ['turtle', 'turtle', 'peacoat', 'sweater', 'duster'], print: 'plain', topColor: [CREAM, NAVY, 0x3a4a5a, 0x24303c], under: [CREAM, NAVY], neckwear: ['roll', 'none', 'scarf'], neckColor: [CREAM, NAVY], bottom: ['work', 'jeans'], bottomColor: [NAVY, 0x3a3a38, INDIGO[0]], shoe: 'boot', shoes: [0x2a2018, BROWN], gloves: [0, 0x4a3a28], ink: [5, 1, 7], mouth: ['none', 'cigarette', 'toothpick'] },
+    sign: 'navy and cream knitwear under navy watch caps', mark: { hat: 'watchcap', hatColor: NAVY },
+    looks: [
+      { top: 'crewneck', topColor: [CREAM, 0xc9bfa4, 0xe4e0d6], trim: NAVY, bottom: ['wideJeans', 'jeans'], bottomColor: [NAVY, INDIGO[0]], shoe: 'boot', shoes: [BROWN, 0x2a2018], f: { top: ['long', 'crewneck'], bottom: ['jeans', 'wideCargo'] } },
+      { top: 'rugby', print: 'hoops', topColor: [NAVY, 0x1a2440], trim: [CREAM, 0xe4e0d6], bottom: ['wideJeans', 'work'], bottomColor: [NAVY, 0x3a3a38], shoe: 'boot', shoes: [BROWN, 0x2a2018], f: { top: 'widePolo', print: 'stripes', bottom: ['jeans', 'wideJeans'] } },
+      { top: 'puffer', print: 'yoke', topColor: [NAVY, 0x24303c], trim: [CREAM, 0xc9bfa4], bottom: ['work', 'jeans'], bottomColor: [NAVY, 0x3a3a38, INDIGO[0]], shoe: 'boot', shoes: [BROWN, 0x2a2018], f: { bottom: 'jeans' } },
+    ],
     boss: { hat: 'captain', hatColor: NAVY, trim: WHITE, top: ['peacoat', 'peacoat', 'coat'], topColor: [0x1a2434, 0x1c1c22], under: CREAM, neckwear: 'roll', neckColor: CREAM, bottom: 'slacks', bottomColor: [NAVY, BLACK], shoe: 'boot', shoes: BLACK, mouth: ['cigar', 'none'], gloves: [0, BLACK] }, hair: { beardKind: ['full', 'big', 'chops'], beard: [0.95, 0.8, 0.9] },
   },
   'Ninth Ward Kings': {
-    sign: 'number 9 jerseys, gold rope chains and caps turned sideways', mark: { neckwear: 'rope', neckColor: GOLD },
-    wear: { top: ['jersey', 'jersey', 'varsity', 'tee', 'track'], print: ['number', 'number', 'letter', 'plain', 'panels'], word: ['9', '9', 'KINGS'], topColor: [BLACK, WHITE, PURPLE, 0x2a1c3a], trim: [GOLD, GOLD, PURPLE], under: [WHITE, BLACK], hat: ['cap', 'durag', 'headband', 'cap'], hatColor: [BLACK, WHITE, PURPLE], turn: [0.14, 0.86, 1, 0.14], bottom: ['baggy', 'shorts', 'joggers'], bottomColor: [BLACK, INDIGO[2], INDIGO[0]], shoe: 'hightop', shoes: [WHITE, BLACK, GOLD], watch: [GOLD, 0], ink: [1, 3, 5] },
+    sign: 'purple and gold number 9 jerseys and gold rope chains', mark: { neckwear: 'rope', neckColor: GOLD },
+    looks: [
+      { top: 'courtJersey', print: 'number', word: '9', topColor: [PURPLE, 0x4a2a70, 0x6a3a90], trim: [GOLD, 0xefbb57], bottom: ['wideJeans', 'baggy'], bottomColor: [BLACK, INDIGO[2], INDIGO[0]], shoe: 'hightop', shoes: [WHITE, BLACK], hat: ['durag', 'cap'], hatColor: [PURPLE, BLACK], turn: [0.14, 0.86, 1], watch: [GOLD, 0], f: { bottom: ['jeans', 'leggings', 'baggy'] } },
+      { top: 'layeredJersey', print: 'number', word: '9', topColor: [PURPLE, 0x4a2a70, 0x6a3a90], trim: [GOLD, 0xefbb57], under: [WHITE, BLACK], bottom: ['wideJeans', 'baggy', 'shorts'], bottomColor: [BLACK, INDIGO[2], INDIGO[0]], shoe: 'hightop', shoes: [WHITE, BLACK], hat: ['headband', 'cap', 'none'], hatColor: [GOLD, PURPLE, BLACK], watch: [GOLD, 0], f: { bottom: ['jeans', 'leggings', 'mini'] } },
+    ],
     boss: { top: 'fur', topColor: [0x5a3a22, WHITE, 0x2a2224], under: [BLACK, WHITE], hat: ['fedora', 'durag', 'cap'], hatColor: [WHITE, BLACK, PURPLE], neckwear: 'rope', neckColor: GOLD, bottom: 'slacks', bottomColor: [BLACK, WHITE], shoe: ['sneaker', 'loafer'], shoes: WHITE, watch: GOLD, shades: [4, 1, 6], earrings: 1, jewel: GOLD }, hair: { beardKind: ['chinstrap', 'goatee', 'full'], beard: [0.8, 0.5, 0.2] },
   },
   'Rook Street Crew': {
-    sign: 'checkered bucket hats and letterman jackets with an R', mark: { hat: 'bucket', hatColor: [WHITE, CREAM], turn: 1 },
-    wear: { top: ['varsity', 'varsity', 'polo', 'windbreaker', 'bomber'], print: ['letter', 'letter', 'check', 'yoke', 'word'], word: ['ROOK'], topColor: [BLACK, 0x5a1a20, 0x22262c, 0x2a3a2c], trim: [CREAM, WHITE], under: [WHITE, BLACK], bottom: ['jeans', 'joggers', 'cargo'], bottomColor: [BLACK, INDIGO[2], GREY], shoe: ['sneaker', 'hightop'], shoes: [WHITE, BLACK], neckwear: ['none', 'chain', 'phones'], neckColor: SILVER, shades: [0, 0, 3] },
+    sign: 'black and white under a white bucket hat worn sideways', mark: { hat: 'bucket', hatColor: [WHITE, CREAM], turn: 1 },
+    looks: [
+      { top: 'widePolo', print: 'stripes', topColor: [WHITE, 0xf1e8d3], trim: [BLACK, 0x26262b], bottom: ['wideJeans', 'baggy'], bottomColor: [BLACK, CHAR], shoe: ['hightop', 'sneaker'], shoes: [WHITE, BLACK], neckwear: ['chain', 'none'], neckColor: SILVER, f: { bottom: ['jeans', 'leggings'] } },
+      { top: 'tallTee', topColor: [BLACK, 0x222226, CHAR], bottom: ['wideJeans', 'shorts', 'wideTrack'], bottomColor: [BLACK, CHAR, GREY], shoe: 'hightop', shoes: [WHITE, 0xd0d6dd], neckwear: 'chain', neckColor: SILVER, f: { top: 'crop', bottom: ['jeans', 'leggings', 'baggy'] } },
+      { top: 'varsity', print: 'letter', word: 'ROOK', topColor: [BLACK, 0x22262c], trim: [WHITE, CREAM], under: [WHITE, BLACK], bottom: ['jeans', 'wideJeans'], bottomColor: [BLACK, CHAR], shoe: 'sneaker', shoes: [WHITE, BLACK] },
+    ],
     boss: { top: ['coat', 'coat', 'blazer'], topColor: [TAN, CREAM], under: BLACK, neckwear: 'roll', print: 'plain', hat: 'bucket', hatColor: CREAM, turn: 1, trim: WHITE, bottom: 'slacks', bottomColor: BLACK, shoe: ['loafer', 'sneaker'], shoes: [BLACK, WHITE], watch: SILVER, shades: [3, 5], gloves: [0, BLACK] },
   },
   Vipers: {
-    sign: 'snakeskin and green bandanas', mark: { neckwear: 'bandana', neckColor: [0x2f7a34, 0x1f5a2c, 0x3f8a2c] },
-    wear: { top: ['camp', 'leather', 'cutoff', 'bomber', 'leather'], print: ['snake', 'plain', 'patch', 'snake', 'plain'], word: ['VIPERS'], topColor: [0x5a7a34, BLACK, 0x23281e, 0x3a4a28], trim: [0xa8b45a, 0x7a9a3a], under: [BLACK, 0x4a6a2c, WHITE], bottom: ['jeans', 'leathers', 'jeans'], bottomColor: [BLACK, 0x1f2430], shoe: ['cowboy', 'boot'], shoes: [0x3a4a28, BLACK, 0x5a4a28], shades: [0, 1, 4], ink: [3, 1, 7, 11], mouth: ['none', 'toothpick'] },
+    sign: 'green camouflage and green, with a green bandana at the neck', mark: { neckwear: 'bandana', neckColor: [0x2f7a34, 0x3f8a2c] },
+    looks: [
+      { top: 'fieldJacket', print: 'camo', topColor: [0x4a7a34, 0x3f6a2c, 0x567f3a], trim: [0x1f3a1c, 0x23281e], under: [BLACK, 0x23281e], bottom: ['wideCargo', 'cargo'], bottomColor: [BLACK, 0x2a3224], shoe: 'boot', shoes: [BLACK, 0x3a4a28], ink: [3, 1, 7], f: { bottom: ['wideCargo', 'jeans', 'leggings'] } },
+      { top: 'boxTee', topColor: [0x2f7a34, 0x276a30, 0x3a8438], bottom: ['wideCargo', 'baggy'], bottomColor: [BLACK, 0x2a3224, OLIVE], shoe: 'boot', shoes: [BLACK, 0x3a4a28], ink: [3, 7, 11], f: { top: ['crop', 'tank'], bottom: ['wideCargo', 'leggings'] } },
+    ],
     boss: { top: 'suit', print: 'snake', topColor: [0x4a6a30, 0x6a6a44], trim: [0x9aa858, 0x2a3a1c], under: [BLACK, WINE], neckwear: ['chain', 'pendant'], neckColor: GOLD, bottom: 'slacks', bottomColor: BLACK, shoe: 'cowboy', shoes: 0x3a4a28, shades: [4, 1, 6], watch: GOLD, ink: [2, 6], mouth: ['cigar', 'toothpick'] }, hair: { hairKind: ['slick', 'mullet', 'slick', 'buzz', 'tail'], beardKind: ['mustache', 'vandyke', 'horseshoe'], beard: [0.8, 0.6, 0.1] },
   },
   'Tallow Boys': {
-    sign: 'flat caps and suspenders', mark: { hat: 'flatcap', hatColor: [0x4a4238, 0x3a3a3c, 0x5e4c34] },
-    wear: { top: ['braces', 'braces', 'waistcoat', 'waistcoat', 'peacoat'], print: ['plain', 'plain', 'pinstripe'], topColor: [0xc4bca8, 0x6a5a44, 0x4a4238, 0x3a3a3c], trim: [BLACK, WINE, BROWN], under: [WHITE, 0xc4bca8, 0xb0b8c0], bottom: 'slacks', bottomColor: [0x3a3630, 0x4a4238, CHAR], shoe: ['dress', 'boot'], shoes: LEATHERS, neckwear: ['none', 'tie', 'bowtie'], neckColor: [WINE, BLACK], gloves: [0, 0, 0x2a1a14], mouth: ['none', 'toothpick', 'cigarette'] },
+    sign: 'brown and tan work layers under flat caps', mark: { hat: 'flatcap', hatColor: [0x4a4238, 0x5e4c34, 0x3a3a3c] },
+    looks: [
+      { top: 'denimJacket', topColor: [0x6a4a30, 0x5e4228, 0x7a5a3a], under: [0xd8ceb4, WHITE], bottom: ['work', 'wideJeans'], bottomColor: [0x3a3630, 0x4a4238], shoe: 'boot', shoes: [BROWN, 0x2a1a14], f: { top: 'denim', bottom: ['work', 'jeans', 'longskirt'] } },
+      { top: 'crewneck', topColor: [0xb4945e, 0xa08458, 0xc4a46c], bottom: ['slacks', 'work'], bottomColor: [0x4a3220, 0x3a3630], shoe: ['boot', 'dress'], shoes: [BROWN, BLACK], f: { top: 'long', bottom: ['slacks', 'longskirt'] } },
+    ],
     boss: { top: 'suit', print: 'pinstripe', topColor: [0x24242a, 0x2e2a28, 0x1f2636], under: [WHITE], neckwear: 'tie', neckColor: [WINE, 0xb0a070], hat: 'fedora', hatColor: [0x24242a, 0x4a4238], bottom: 'slacks', bottomColor: [0x24242a, 0x2e2a28], shoe: 'dress', shoes: BLACK, mouth: 'cigar', watch: GOLD }, hair: { hairKind: ['slick', 'fade', 'short', 'fade'], beardKind: ['mustache', 'soul', 'full'], beard: [0.7, 0.1, 0.3] },
   },
   'Night Shift': {
     sign: 'all black, with small round dark glasses at any hour', mark: { shades: 3 },
-    wear: { top: ['duster', 'turtle', 'leather', 'coat', 'suit'], print: 'plain', topColor: [BLACK, 0x141416, 0x222226], under: [BLACK], trim: [CHAR], bottom: ['slacks', 'leathers', 'cargo'], bottomColor: [BLACK, 0x141416], shoe: ['combat', 'boot'], shoes: BLACK, gloves: [BLACK, BLACK, 0], neckwear: ['none', 'roll'], neckColor: BLACK, hat: ['none', 'none', 'beanie'], hatColor: BLACK },
+    looks: [
+      { top: 'denimJacket', topColor: [BLACK, 0x1c1c22, 0x222226], under: [BLACK, 0x141416], trim: CHAR, bottom: ['wideJeans', 'jeans'], bottomColor: [BLACK, 0x141416], shoe: ['combat', 'boot'], shoes: BLACK, gloves: [BLACK, 0], f: { top: 'denim', bottom: ['jeans', 'leathers'] } },
+      { top: 'puffer', topColor: [BLACK, 0x141416, 0x222226], trim: CHAR, bottom: ['wideCargo', 'wideJeans', 'wideTrack'], bottomColor: [BLACK, 0x141416, 0x222226], shoe: ['combat', 'boot'], shoes: BLACK, gloves: [BLACK, 0], hat: ['none', 'beanie'], hatColor: BLACK, f: { bottom: ['leggings', 'leathers', 'wideCargo'] } },
+      { top: 'tallTee', topColor: [BLACK, 0x141416, 0x222226], bottom: ['wideCargo', 'wideJeans'], bottomColor: [BLACK, 0x1c1c22], shoe: 'combat', shoes: BLACK, gloves: BLACK, neckwear: 'none', f: { top: ['tank', 'crop'], bottom: ['leathers', 'mini'] } },
+    ],
     boss: { top: 'duster', topColor: [0x141416, 0x3a1016], under: [BLACK, 0x4a1218], neckwear: ['roll', 'tie'], neckColor: [BLACK, 0x5a1218], bottom: 'leathers', bottomColor: BLACK, shoe: 'combat', shoes: BLACK, gloves: BLACK, shades: 3 }, hair: { hairKind: ['slick', 'bald', 'buzz', 'fade', 'slick'], beard: [0.1, 0.1, 0.5], beardKind: ['soul', 'goatee'] },
   },
   'Dockside Union': {
-    sign: 'red plaid flannel and orange work caps', mark: { hat: ['trucker', 'beanie', 'watchcap', 'hardhat'], hatColor: [0xd8641e, 0xe07020] },
-    wear: { top: ['flannel', 'flannel', 'vest', 'shirt', 'denim'], print: ['plaid', 'plaid', 'plain', 'plaid', 'plain'], topColor: [0xa02a24, 0x8a2420, 0x9a3a28], trim: [BLACK, 0x1c1416], under: [WHITE, GREY, CREAM], bottom: ['work', 'jeans', 'cargo'], bottomColor: [KHAKI, 0x4a4038, INDIGO[0]], shoe: 'boot', shoes: TIMBS, gloves: [TAN, 0, 0x5a4a34], bag: ['none', 'toolbelt', 'none'], bagColor: BROWN, ink: [1, 0, 5], neckwear: ['none', 'bandana'], neckColor: [RED, NAVY] },
+    sign: 'rust red work clothes under orange caps', mark: { hat: ['beanie', 'watchcap', 'trucker'], hatColor: [0xd8641e, 0xe07020] },
+    looks: [
+      { top: 'fieldJacket', print: 'plaid', topColor: [0xa02a24, 0x8a2420, 0x9a3a28], trim: [BLACK, 0x1c1416], under: [WHITE, GREY, CREAM], bottom: ['work', 'jeans'], bottomColor: [KHAKI, 0x4a4038, INDIGO[0]], shoe: 'boot', shoes: TIMBS, gloves: [TAN, 0], f: { top: 'flannel', bottom: ['jeans', 'work'] } },
+      { top: 'puffer', print: 'yoke', topColor: [0x8a3a1c, 0x9a4a26, 0x7a2a20], trim: [0x2a1a14, BLACK], bottom: ['work', 'wideCargo'], bottomColor: [KHAKI, 0x4a4038, BROWN], shoe: 'boot', shoes: TIMBS, gloves: [TAN, 0x5a4a34], f: { bottom: ['jeans', 'wideCargo'] } },
+    ],
     boss: { top: ['leather', 'coat'], topColor: [0x5a3a22, 0x4a3220], print: 'plain', under: [0xa02a24, WHITE], neckwear: 'fur', neckColor: CREAM, hat: ['hardhat', 'trucker'], hatColor: 0xd8641e, trim: WHITE, bottom: ['work', 'jeans'], bottomColor: [0x3a3630, INDIGO[2]], shoe: 'boot', shoes: TIMBS[0], mouth: 'cigar', watch: SILVER }, hair: { beardKind: ['full', 'mustache', 'horseshoe', 'big'], beard: [0.9, 0.85, 0.5] },
   },
   'Pale Horses': {
-    sign: 'pale cowboy hats and a white skull on the back', mark: { hat: 'cowboy', hatColor: [0xd8ceb4, 0xe4e0d4, 0xc4b898] },
-    wear: { top: ['cutoff', 'cutoff', 'denim', 'leather', 'duster'], print: 'patch', word: ['PALE'], topColor: [0x8a98a8, BLACK, 0xa8b0b8, 0x2a2624], trim: [0xe8e4da], under: [BLACK, WHITE, GREY], bottom: ['jeans', 'jeans', 'leathers'], bottomColor: [FADED[1], 0x8a98a8, BLACK], shoe: 'cowboy', shoes: [0xb0a078, BROWN, BLACK], ink: [1, 3, 7], neckwear: ['none', 'bolo', 'pendant'], neckColor: SILVER, gloves: [0, BLACK], mouth: ['none', 'cigarette', 'toothpick'] },
+    sign: 'faded denim and pale cowboy hats, with their name on the back', mark: { hat: 'cowboy', hatColor: [0xd8ceb4, 0xe4e0d4, 0xc4b898] },
+    looks: [
+      { top: 'cutoff', print: 'patch', word: 'PALE', topColor: [0x8aa0b8, 0x98a8b8, 0x7a94ac], trim: 0xe8e4da, under: [BLACK, WHITE], bottom: 'jeans', bottomColor: [FADED[1], 0x8a98a8], shoe: 'cowboy', shoes: [0xb0a078, BROWN], ink: [1, 3, 7], f: { bottom: ['jeans', 'flares', 'hotpants'] } },
+      { top: 'denimJacket', print: 'patch', word: 'PALE', topColor: [0x8aa0b8, 0x98a8b8, 0x7a94ac], trim: 0xe8e4da, under: [WHITE, 0xd8ceb4], bottom: ['jeans', 'wideJeans'], bottomColor: [FADED[1], 0x8a98a8, BLACK], shoe: 'cowboy', shoes: [0xb0a078, BROWN], neckwear: ['bolo', 'none'], neckColor: SILVER, f: { top: 'denim', bottom: ['jeans', 'flares', 'mini'] } },
+    ],
     boss: { top: ['suit', 'suit', 'duster'], print: 'plain', topColor: [0xd8d2c2, 0xcac2ac], under: [BLACK, WHITE], neckwear: 'bolo', neckColor: SILVER, hat: 'cowboy', hatColor: 0xe8e4da, bottom: 'slacks', bottomColor: [0xd8d2c2, 0xcac2ac], shoe: 'cowboy', shoes: 0xd8d2c2, watch: SILVER, mouth: ['none', 'cigar'] }, hair: { hairKind: ['long', 'tail', 'mullet', 'short', 'bald'], beardKind: ['horseshoe', 'big', 'full', 'mustache'], beard: [0.9, 0.95, 0.8] },
   },
   /** A gang with a name from somewhere else. */
   Outfit: {
-    sign: 'velour tracksuits and gold chains', mark: { neckwear: 'pendant', neckColor: GOLD },
-    wear: { top: ['track', 'track', 'leather', 'camp'], print: ['panels', 'panels', 'plain', 'hoops'], topColor: [WINE, 0x1f3a5a, BLACK, 0x2a4a3a], trim: [WHITE, CREAM], under: [WHITE, BLACK], bottom: 'trackpants', bottomColor: [WINE, 0x1f3a5a, BLACK], shoe: ['sneaker', 'loafer'], shoes: [WHITE, BLACK], watch: [GOLD, 0], mouth: ['none', 'toothpick', 'cigar'] },
+    sign: 'two-tone tracksuits and gold pendants', mark: { neckwear: 'pendant', neckColor: GOLD },
+    looks: [{ top: 'windbreaker', print: 'panels', topColor: [WINE, 0x1f3a5a, BLACK, 0x2a4a3a], trim: [WHITE, CREAM, GOLD], bottom: 'wideTrack', bottomColor: [WINE, 0x1f3a5a, BLACK], shoe: ['sneaker', 'hightop'], shoes: [WHITE, BLACK], watch: [GOLD, 0] }],
     boss: { top: 'suit', print: 'pinstripe', topColor: [0x24242a], under: [WINE, BLACK], bottom: 'slacks', bottomColor: 0x24242a, shoe: 'loafer', shoes: BLACK, neckwear: 'chain', neckColor: GOLD, watch: GOLD, shades: [1, 4], mouth: 'cigar' },
   },
 };
@@ -240,8 +268,8 @@ export function choose(rack: Rack | Pieces, female: boolean, d: Dice): Partial<L
 export function clothes(kind: string, role: string, at: Scene, female: boolean, d: Dice): Partial<Look> {
   const odds = racksFor(kind, role, at); let t = d.next() * odds.reduce((n, q) => n + q[1], 0), pick = odds[0][0]; for (const [k, w] of odds) { if ((t -= w) <= 0) { pick = k; break; } }
   // Keep district and time weights, plus explicit dress and work assignments.
-  if (!female && kind === 'civ' && !role && !at.dress && (pick === 'street' || pick === 'casual')
-      && d.chance(pick === 'street' ? .5 : .25)) return { ...d.pick(STREETWEAR) };
+  if (kind === 'civ' && !role && !at.dress && (pick === 'street' || pick === 'casual')
+      && d.chance(pick === 'street' ? .5 : .25)) return { ...d.pick(d.pick(female ? STREETWEAR_WOMEN : STREETWEAR)) };
   const c: Partial<Look> = { ...none, ...choose(RACKS[pick] as Rack, female, d) };
   // Darker clothes after dark in the rough parts of town, and something warmer.
   if (isNight(at.hour) && at.district !== 'downtown' && !at.dress && c.top === 'tank' && kind === 'civ' && d.chance(0.6)) c.top = 'hoodie';
@@ -249,5 +277,5 @@ export function clothes(kind: string, role: string, at: Scene, female: boolean, 
   return c;
 }
 /** What a gang member wears: an outfit of their gang's, and always the thing that gives them away. */
-export function gangClothes(gang: number, boss: boolean, female: boolean, d: Dice): Partial<Look> { const o = wearOf(gang); return { ...none, ...choose(o.wear, female, d), ...choose(o.hair ?? {}, female, d), ...choose(boss ? o.boss : o.mark, female, d) }; }
+export function gangClothes(gang: number, boss: boolean, female: boolean, d: Dice): Partial<Look> { const o = wearOf(gang); return { ...none, ...choose(d.pick(o.looks), female, d), ...choose(o.hair ?? {}, female, d), ...choose(boss ? o.boss : o.mark, female, d) }; }
 export const uniform = (racks: readonly Rack[], female: boolean, d: Dice): Partial<Look> => ({ ...none, ...choose(d.pick(racks), female, d) });

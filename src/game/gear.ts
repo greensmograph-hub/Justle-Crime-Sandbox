@@ -1,6 +1,12 @@
 import { isWeed } from '../sim/packaging';
 import { clamp } from '../core/rng';
 import { beatOut, bodywork, newWheel } from '../sim/damage';
+import { jobsLeft, locked } from '../sim/carworth';
+import { offerFor } from '../sim/dealing';
+import { fitted } from '../sim/fixup';
+import { me } from '../sim/needs';
+import { money } from '../core/money';
+import { keepRide } from './needs';
 import { isStraight } from '../sim/straight';
 import { contraband } from '../sim/laws';
 import { arrestTerms, dexterity, tire } from '../sim/needs';
@@ -90,12 +96,16 @@ function mend(g: Game, c: Car, job: Dents | Wheel, after: (score: number) => str
   });
 }
 /** Whether a car's body can still be hammered straight. */
-export const dented = (c: Car) => !c.harm.burnt && !c.harm.fire && bodywork(c.damage, c.harm) > 0.03;
+export const dented = (c: Car) => !c.harm.burnt && !c.harm.fire && Math.min(bodywork(c.damage, c.harm), c.damage - locked(c)) > 0.03;
 export const bare = (c: Car) => (c.harm.burnt || SPECS[c.kind].bike ? -1 : c.harm.tires.findIndex(t => t >= 1));
-export function beat(g: Game, c: Car, back?: () => void) { mend(g, c, new Dents(dexterity(g.sim)), n => { c.damage = beatOut(c.damage, c.harm, n); return n > 0.85 ? 'You can hardly tell it was hit' : n > 0.5 ? 'Straighter than it was' : 'You made as many dents as you took out'; }, back, true); }
+export function beat(g: Game, c: Car, back?: () => void) { mend(g, c, new Dents(dexterity(g.sim)), n => { c.damage = beatOut(c.damage, c.harm, n, locked(c)); return n > 0.85 ? 'You can hardly tell it was hit' : n > 0.5 ? 'Straighter than it was' : 'You made as many dents as you took out'; }, back, true); }
 export function boltOn(g: Game, c: Car, back?: () => void, garage = false) {
   const i = bare(c); if (i < 0) return;
   mend(g, c, new Wheel(dexterity(g.sim)), n => { c.damage = newWheel(c.damage, c.harm, i, n); g.traffic.look(c, c.harm); return n > 0.6 ? 'The wheel is on tight' : 'It is on, but it wobbles'; }, back, garage);
+}
+/** New glass and wheels, with the wheel nuts done up by hand. */
+export function fitGlass(g: Game, c: Car, back?: () => void) {
+  mend(g, c, new Wheel(dexterity(g.sim)), n => { fitted(c, 'glass', n); g.traffic.look(c, c.harm); keepRide(g); return n > 0.6 ? 'New glass in, and the wheels are on tight' : 'New glass in, but a wheel wobbles'; }, back, true);
 }
 /** The car a garage could look at: the one the player drives now or bought, parked in front. */
 export function outside(g: Game, b: Biz): Car | null {
@@ -119,6 +129,12 @@ export const gearPlay: Play = {
     half = now + 0.5; g.sim.crime(d, TUNE.noise / 2); if (now - told > 12 || now < told) { told = now; g.hooks.toast('Neighbors are calling the police about your music. T turns it off', 'bad'); }
   },
   targets(g, near, out) {
+    // What is left to do on a car bought used, read off its windscreen.
+    const own = g.traffic.bought(), ride = me(g.sim).ride;
+    if (own && ride && g.driving !== own && own.mode === 'parked' && own.rough?.todo && !g.sim.state.hand) {
+      const d = SPECS[own.kind].len / 2 - 0.3, q = { x: own.x - Math.sin(own.yaw) * d, y: own.y + 1, z: own.z - Math.cos(own.yaw) * d };
+      if (near(q.x, q.z, 2)) out.push({ ...q, reach: 2, label: 'See what it still needs', act: () => { keepRide(g); g.hooks.toast(`Sells for ${money(offerFor(ride, 'private'))} as it stands. To do: ${jobsLeft(ride).join(', ')}`); } });
+    }
     const c = g.lastCar; if (!c || c.mode !== 'parked' || c.harm.spent || c.harm.fire || g.sim.state.hand) return; const i = bare(c); if (i < 0) return;
     const s = SPECS[c.kind], x = ((i % 2 ? 1 : -1) * s.wide) / 2, z = i < 2 ? -s.front : s.back, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), q = { x: c.x + x * cs + z * sn, y: c.y + 0.4, z: c.z - x * sn + z * cs };
     if (near(q.x, q.z, 2.6)) out.push({ ...q, reach: 2.6, label: 'Put the spare wheel on', act: () => boltOn(g, c, () => { if (c.harm.tires[i] < 1) c.harm.spent = true; }) });
