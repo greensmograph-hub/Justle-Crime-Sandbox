@@ -14,7 +14,7 @@ import { money, type Person } from '../sim/sim';
 import { officeOf } from '../sim/council';
 import { lotOf, lotPoint } from '../world/city';
 import { unitOf } from '../world/interior';
-import { askHeat, askedHeatToday, canAskHeat, knownCop } from '../sim/unlocks';
+import { askHeat, askedHeatToday, askMarket, askedMarketToday, canAskHeat, canAskMarket, knownCop } from '../sim/unlocks';
 import type { Screen } from './features';
 import type { Action, Row, View } from './panel';
 
@@ -136,15 +136,16 @@ export const politicsScreen: Screen = {
   },
   meet(g, a: Actor) { const p = postOf(a); return !p ? null : p.kind === 'sergeant' ? sergeant(g, p.district) : p.kind === 'candidate' ? candidate(g, p.district, p.i) : p.kind === 'clerk' ? clerk(g) : null; },
   talk(g, p) {
-    const { sim } = g, here = g.corner().district;
-    if (!canAskHeat(sim, p, here)) return [];
-    const asked = askedHeatToday(sim, p);
-    return [{ label: 'Heard how the police are looking at me?', note: asked ? 'Asked today' : 'Chance of word on heat in another district', off: asked, run: () => askHeat(sim, p, here) }];
+    const { sim } = g, here = g.corner().district, out: Row[] = [];
+    if (canAskHeat(sim, p, here)) { const asked = askedHeatToday(sim, p); out.push({ label: 'Heard how the police are looking at me?', note: asked ? 'Asked today' : 'Chance of word on heat in another district', off: asked, run: () => askHeat(sim, p, here) }); }
+    if (canAskMarket(sim, p)) { const asked = askedMarketToday(sim, p); out.push({ label: "What's selling well around here?", note: asked ? 'Asked today' : 'Word on local black-market demand', off: asked, run: () => askMarket(sim, p) }); }
+    return out;
   },
   shop(g, b, p) {
     const { sim } = g, d = sim.district(b.lot), o = officerOf(sim, d), w = wards(sim)[d], rows: Row[] = [], here = g.corner().district;
     if (b.faction <= 0 && o.knows.includes(p.id) && o.rel < TEMPERS[o.temper].trust) rows.push({ label: `Introduce me to ${rankName(o)}`, note: `They know each other. Trust +${PRECINCT.vouch} · 1 favor`, off: p.favors < 1, run: () => introduceTo(sim, p, d) });
     if (b.faction <= 0 && canAskHeat(sim, p, here)) { const asked = askedHeatToday(sim, p); rows.push({ label: 'Heard how the police are looking at me?', note: asked ? 'Asked today' : 'Chance of word on heat in another district', off: asked, run: () => askHeat(sim, p, here) }); }
+    if (b.faction <= 0 && canAskMarket(sim, p)) { const asked = askedMarketToday(sim, p); rows.push({ label: "What's selling well around here?", note: asked ? 'Asked today' : 'Word on local black-market demand', off: asked, run: () => askMarket(sim, p) }); }
     if (canAct(sim) && w.back >= 0 && !w.spoke.includes(p.lot)) rows.push({ label: `Speak up for ${nameOf(w.field[w.back])}`, note: 'Up to 2 points in the polls · 1 favor', off: p.favors < 1, run: () => speakUp(sim, p, d) });
     return rows.length ? [{ h: 'City Hall', tone: 'you' }, ...rows] : [];
   },

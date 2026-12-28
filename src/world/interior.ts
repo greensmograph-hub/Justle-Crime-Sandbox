@@ -55,8 +55,20 @@ export const levelAt = (y: number) => (y < -0.6 ? -1 : y < 2.9 ? 0 : Math.floor(
 const cache = new WeakMap<City, Map<number, Plan>>();
 export function planOf(city: City, lotId: number): Plan {
   let m = cache.get(city); if (!m) cache.set(city, (m = new Map()));
-  let p = m.get(lotId); if (!p) { m.set(lotId, (p = city.lots[lotId].storage ? storagePlan(city.lots[lotId]) : city.lots[lotId].mark ? marked(city.lots[lotId]) : city.lots[lotId].slant ? slanted(city, city.lots[lotId]) : plan(city, city.lots[lotId]))); fitReaders(p); }
+  let p = m.get(lotId); if (!p) { m.set(lotId, (p = city.lots[lotId].storage ? storagePlan(city.lots[lotId]) : city.lots[lotId].mark ? marked(city.lots[lotId]) : city.lots[lotId].slant ? slanted(city, city.lots[lotId]) : plan(city, city.lots[lotId]))); fitReaders(p); fitClubDoors(p); }
   return p;
+}
+/** Adds swinging interior doors to partitioned washrooms inside cellar/warehouse/supper clubs. */
+function fitClubDoors(p: Plan) {
+  for (const level of p.levels) {
+    for (const r of level.rooms) {
+      if (r.kind !== 'club') continue;
+      const wash = clubFixed(p.lot, r).wash;
+      if (!wash) continue;
+      const gap0 = wash.v1 - 1.25, gap1 = wash.v1 - 0.3;
+      level.openings.push({ u: wash.u1 + 0.06, v: (gap0 + gap1) / 2, along: 'v', w: gap1 - gap0, h: 2.15, type: 'inner', place: -1, key: p.lot.id * 10000 + (level.n + 2) * 100 + 88 });
+    }
+  }
 }
 /** Works a building out again, after `settle`. */
 export const replan = (city: City, lotId: number) => { cache.get(city)?.delete(lotId); };

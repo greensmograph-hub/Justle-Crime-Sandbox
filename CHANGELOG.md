@@ -4,6 +4,11 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+## 0.84.4
+
+- Cellar club fixes: club ambience (music + crowd murmur) now plays inside clubs during daytime hours as well as pumping louder at night, and partitioned cellar club washrooms now have real swinging interior doors.
+- District fog of war: `Money` (district wealth) on the map now stays hidden (`Unknown`) until you physically visit or own a place in that district, and `Sells best` (top black-market demand) stays hidden until you sell product there or ask a local ped/shopkeeper (`"What's selling well around here?"`).
+
 ## 0.84.3
 
 - Tightened detective intel & leverage: asking shopkeepers about a city detective now requires 20+ trust in that detective's own district (once per day, with odds rather than 100% guarantee unless they know the precinct officer), street rumors cap at 2 of the 3 proof pieces so exposing a crooked detective requires at least 1 piece of hard proof (a payoff, rival detective tip, or Tier 2 Information Broker dossier), and selling rival gang word to a detective now has a 6-day cooldown, smaller pressure drop (-20), and steeper gang hostility (+12).

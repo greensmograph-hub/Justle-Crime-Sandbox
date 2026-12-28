@@ -48,7 +48,7 @@ const ROOMS: Partial<Record<RoomKind, Tone[]>> = {
   corridor: [{ loop: 'tube', level: 0.014 }], stock: [{ loop: 'tube', level: 0.01 }], lobby: [{ loop: 'filter', level: 0.03, rate: 1.2 }], office: [{ loop: 'fans', level: 0.025, rate: 0.9 }, { loop: 'tube', level: 0.008 }], executive: [{ loop: 'clock', level: 0.02 }],
   warehouse: [{ loop: 'tube', level: 0.016 }], vault: [{ loop: 'mains', level: 0.02 }], turbine: [{ loop: 'turbine', level: 0.26, reach: 60 }], clockroom: [{ loop: 'clock', level: 0.2, reach: 25 }],
   rotunda: [{ loop: 'murmur', level: 0.05, when: 'day' }], auditorium: [{ loop: 'tv', level: 0.12, reach: 24 }], foyer: [{ loop: 'murmur', level: 0.05, when: 'day' }], capitolhall: [{ loop: 'murmur', level: 0.05, when: 'day' }], gallery: [{ loop: 'filter', level: 0.02 }], millhall: [{ loop: 'turbine', level: 0.12, reach: 40, when: 'day' }], markethall: [{ loop: 'murmur', level: 0.18, reach: 26, when: 'day' }, { loop: 'fridge', level: 0.05 }], dome: [{ loop: 'clock', level: 0.03 }],
-  club: [{ loop: 'club', level: 0.42, reach: 45, when: 'night' }, { loop: 'murmur', level: 0.2, reach: 20, when: 'night' }],
+  club: [{ loop: 'club', level: 0.22, reach: 20 }, { loop: 'club', level: 0.36, reach: 45, when: 'night' }, { loop: 'murmur', level: 0.18, reach: 20 }],
 };
 /** One home in three has the television on of an evening. */
 const NEIGHBOUR: Tone = { loop: 'tv', level: 0.07, when: 'evening' }, HOMES = new Set<RoomKind>(['living', 'studio', 'loft', 'penthouse']);

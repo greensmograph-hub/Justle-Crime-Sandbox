@@ -4,7 +4,7 @@ import { directory } from '../world/tenants';
 import { lotOf, lotPoint, onLot, type BizKind, type Lot } from '../world/city';
 import { addressOf } from '../world/address';
 import { BIZ, GANGS, ITEMS, type Gang, type Item } from '../sim/data';
-import { knownGang, knowsHeat, seenHolder } from '../sim/unlocks';
+import { knownGang, knowsHeat, knowsMarket, knowsWealth, seenHolder } from '../sim/unlocks';
 import { hoursText, openAt } from '../sim/burglary';
 import { money, type Faction } from '../sim/sim';
 import { badge, mark, swatch, type CityMap, type Layer, type Mark, type Place } from './map';
@@ -171,9 +171,12 @@ export class BigMap {
     if (!this.running) { this.running = true; requestAnimationFrame(this.start); }
   }
   private knowsHeat(id: number) { return knowsHeat(this.g.sim, id, this.g.corner().district); }
+  private knowsWealth(id: number) { return knowsWealth(this.g.sim, id, this.g.corner().district); }
   private district(id: number) {
     const { sim } = this.g, m = sim.state.market[id], top = (Object.keys(m) as Item[]).sort((a, b) => m[b]! - m[a]!)[0];
-    return `${this.g.city.districts[id].name}: ${wealth(sim.state.wealth[id])}, heat ${this.knowsHeat(id) ? Math.round(sim.state.heat[id]) : 'unknown'}. Best price: ${ITEMS[top].name.toLowerCase()} at ${money(ITEMS[top].price * m[top]!)}`;
+    const moneyText = this.knowsWealth(id) ? wealth(sim.state.wealth[id]) : 'unknown wealth';
+    const bestText = knowsMarket(sim, id) ? `${ITEMS[top].name.toLowerCase()} at ${money(ITEMS[top].price * m[top]!)}` : 'unknown';
+    return `${this.g.city.districts[id].name}: ${moneyText}, heat ${this.knowsHeat(id) ? Math.round(sim.state.heat[id]) : 'unknown'}. Best price: ${bestText}`;
   }
 
   // ---------- drawing ----------
@@ -350,8 +353,10 @@ export class BigMap {
     if (c.district !== undefined) {
       const { sim, city } = this.g, id = c.district, m = sim.state.market[id], top = (Object.keys(m) as Item[]).sort((a, b) => m[b]! - m[a]!)[0];
       const heat = this.knowsHeat(id) ? `${Math.round(sim.state.heat[id])} of 100` : 'Unknown';
+      const moneyVal = this.knowsWealth(id) ? wealth(sim.state.wealth[id]) : 'Unknown';
+      const bestVal = knowsMarket(sim, id) ? `${ITEMS[top].name}, ${money(ITEMS[top].price * m[top]!)}` : 'Unknown';
       out.push(el('div', 'area', el('span', 'type', 'District'), el('b', '', city.districts[id].name),
-        el('dl', '', el('dt', '', 'Money'), el('dd', '', wealth(sim.state.wealth[id])), el('dt', '', 'Heat'), el('dd', '', heat), el('dt', '', 'Sells best'), el('dd', '', `${ITEMS[top].name}, ${money(ITEMS[top].price * m[top]!)}`))));
+        el('dl', '', el('dt', '', 'Money'), el('dd', '', moneyVal), el('dt', '', 'Heat'), el('dd', '', heat), el('dt', '', 'Sells best'), el('dd', '', bestVal))));
     }
     return out;
   }

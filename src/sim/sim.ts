@@ -19,6 +19,7 @@ import type { HotCar } from './hotcar';
 import { GROW_HOURS, SUPPLY } from './data';
 import { withYou } from './flash';
 import { WHOLESALE, soldTo, supplierOut } from './wholesale';
+import { noteMarket } from './unlocks';
 import { GROW, sow, tapWaterPlant } from './grow';
 import { tenantOf } from '../world/tenants';
 import { money } from '../core/money';
@@ -529,7 +530,7 @@ export class Sim {
     const have = this.carrying(item), n = Math.min(have, b.demand[item] ?? 0);
     if (n < 1) return no((b.demand[item] ?? 0) < 1 ? 'Fully stocked. Come back in a day or two.' : "You don't have any.");
     const total = n * this.price(b, item), t = TIERS[this.tierOf(b)];
-    this.spend(item, n); b.demand[item]! -= n; if (supply) b.stock[item] = Math.min(this.shelfMax(b, item), (b.stock[item] ?? 0) + n); this.state.dirty += total; noteSold(this, OWN, item, n, total); this.glut(this.district(b.lot), item, n);
+    this.spend(item, n); b.demand[item]! -= n; if (supply) b.stock[item] = Math.min(this.shelfMax(b, item), (b.stock[item] ?? 0) + n); this.state.dirty += total; noteSold(this, OWN, item, n, total); this.glut(this.district(b.lot), item, n); noteMarket(this, this.district(b.lot));
     this.bump('sales'); this.bump('earned', total);
     // Trust comes from doing business today, not from slicing one sale into ten.
     if (b.dealDay !== this.state.day || t.rel < 0) this.feel(owner, t.rel, `Bought ${n} ${ITEMS[item].name.toLowerCase()} at ${t.label.toLowerCase()}`);
@@ -551,7 +552,7 @@ export class Sim {
     const pack = packOf(item);
     if (pack && pack.takes < 1 && !this.rng.chance(pack.takes)) return no(`${p.first} doesn't buy it loose. Bag it first.`);
     const n = Math.min(this.carrying(item), this.rng.int(...(pack?.units ?? [1, 3]))), total = Math.round(n * each * this.state.market[this.district(p.lot)][item]! * eventStreetPriceMult(this, p.lot, item));
-    this.spend(item, n); this.state.dirty += total; noteSold(this, OWN, item, n, total); this.bump('sales'); this.bump('earned', total);
+    this.spend(item, n); this.state.dirty += total; noteSold(this, OWN, item, n, total); noteMarket(this, this.district(p.lot)); this.bump('sales'); this.bump('earned', total);
     if (isWeed(item)) this.bump('weedStreet');
     this.feel(p, 2, 'You sorted them out'); if (contraband(this, item)) this.crime(this.district(p.lot), 2.5 * heatOf(item));
     return ok(`Sold ${n} for ${money(total)}.${dealt(this, item, n) ? ' Federal agents will hear about it.' : ''}`);

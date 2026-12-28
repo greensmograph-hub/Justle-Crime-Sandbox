@@ -1,3 +1,4 @@
+import { seeDistrict } from '../sim/unlocks';
 import { wallSpot } from '../sim/wallfit';
 import { putAway, toolOut } from './dirt';
 import { sweep } from '../sim/exporter';
@@ -139,7 +140,7 @@ export class Game {
   endMini(o: Outcome) { const m = this.mini; if (!m) return; this.mini = null; this.hooks.mini(null); m.done(o); }
 
   // ---------- where am I ----------
-  corner() { return this.city.corners[nearestCornerId(this.city, this.player.x, this.player.z)]; }
+  corner() { const c = this.city.corners[nearestCornerId(this.city, this.player.x, this.player.z)]; seeDistrict(this.sim, c.district); return c; }
   localHeat() { return this.sim.state.heat[this.corner().district]; }
   /** The room at a point. `lot` is the place id when it belongs to a shop or unit, and -1 in shared halls. */
   roomAt(x: number, z: number, y = CURB) {

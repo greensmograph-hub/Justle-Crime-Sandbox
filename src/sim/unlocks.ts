@@ -6,9 +6,10 @@
  * Gangs, corner crews and precinct sergeants are found the same way: the phone and the map only know the ones the player
  * has run into.
  */
+import { money } from '../core/money';
 import { Rng, hashSeed } from '../core/rng';
 import { lotOf } from '../world/city';
-import { GANGS, type Gang } from './data';
+import { GANGS, ITEMS, type Gang, type Item } from './data';
 import { officers, rankName } from './precinct';
 import { banksOf } from './heist';
 import type { Feature } from './features';
@@ -20,10 +21,13 @@ export interface Unlocks {
   /** Gangs run into, districts whose sergeant has been come across, and corners whose crew is known. */ gangs: Gang[]; cops: number[]; crews: number[];
   /** Districts whose police heat a trusted contact has shared (district -> last day it stays visible). */ heatTip?: Record<number, number>;
   /** Last day each person was asked about police heat. */ heatAsked?: Record<number, number>;
+  /** Districts the player has physically visited (reveals Money / wealth). */ visited?: number[];
+  /** Districts whose top black-market demand is known (district -> last day it stays visible). */ marketTip?: Record<number, number>;
+  /** Last day each person was asked about local market demand. */ marketAsked?: Record<number, number>;
   /** A game already under way has had what it knows worked out. */ surveyed: boolean;
 }
-/** How many days a contact's word on police heat stays visible on the map and City page. */
-export const HEAT_TIP_DAYS = 3;
+/** How many days a contact's word on police heat or market demand stays visible on the map and City page. */
+export const HEAT_TIP_DAYS = 3, MARKET_TIP_DAYS = 5;
 export interface Unlock { page: string; /** What the player has to do, shown while it is closed. */ need: string; /** Said when it opens, if it is not a page of its own. */ news?: string; met(sim: Sim): boolean }
 
 const places = (sim: Sim) => sim.owned().filter(b => sim.kind(b) !== 'home');
@@ -47,6 +51,43 @@ export const knownCrew = (sim: Sim, corner: number) => sim.state.x.unlocks.all |
 export function knowsHeat(sim: Sim, district: number, _here?: number) {
   const tip = sim.state.x.unlocks.heatTip?.[district];
   return knownCop(sim, district) || (tip !== undefined && tip >= sim.state.day);
+}
+/** Marks a district as physically visited, organically revealing its wealth tier on the map. */
+export function seeDistrict(sim: Sim, district: number) {
+  const v = (sim.state.x.unlocks.visited ??= []);
+  if (!v.includes(district)) v.push(district);
+}
+/** Whether the player knows how wealthy `district` is (visited, standing there, or owns a place). */
+export function knowsWealth(sim: Sim, district: number, here?: number) {
+  const x = sim.state.x.unlocks;
+  return x.all || here === district || !!x.visited?.includes(district) || sim.owned().some(b => sim.district(b.lot) === district);
+}
+/** Records local black-market demand intel for `district` (from selling there or asking a contact). */
+export function noteMarket(sim: Sim, district: number, days = MARKET_TIP_DAYS) {
+  const m = (sim.state.x.unlocks.marketTip ??= {});
+  m[district] = Math.max(m[district] ?? 0, sim.state.day + days);
+}
+/** Whether the player knows what sells best in `district`. */
+export function knowsMarket(sim: Sim, district: number) {
+  const x = sim.state.x.unlocks;
+  return x.all || (x.marketTip?.[district] ?? -1) >= sim.state.day;
+}
+export const askedMarketToday = (sim: Sim, p: Person) => sim.state.x.unlocks.marketAsked?.[p.id] === sim.state.day;
+export const canAskMarket = (sim: Sim, p: Person) => !p.crew && p.job !== 'gang' && p.job !== 'gone' && p.rel >= 5 && sim.city.districts.some(d => !knowsMarket(sim, d.id));
+/** Ask a local ped or shopkeeper what's selling well around their district (or another district if trusted). */
+export function askMarket(sim: Sim, p: Person): string {
+  const x = sim.state.x.unlocks; (x.marketAsked ??= {})[p.id] = sim.state.day;
+  const home = sim.district(p.lot), unknown = sim.city.districts.filter(d => !knowsMarket(sim, d.id));
+  if (!unknown.length) return 'You already know what is selling across town.';
+  const pick = unknown.find(d => d.id === home) ?? (p.rel >= sim.trustFor('deal', p) ? unknown[0] : null);
+  if (!pick) return '"I only know what moves around my own block."';
+  const rng = new Rng(hashSeed(`market ${sim.state.seed} ${sim.state.day} ${p.id}`));
+  const chance = pick.id === home ? 0.75 + (p.rel >= 15 ? 0.25 : 0) : 0.6 + (p.rel >= 30 ? 0.25 : 0);
+  if (!rng.chance(chance)) return '"Hard to say what people are buying this week. Ask me another day."';
+  noteMarket(sim, pick.id);
+  seeDistrict(sim, pick.id);
+  const m = sim.state.market[pick.id], top = (Object.keys(m) as Item[]).sort((a, b) => m[b]! - m[a]!)[0];
+  return `"In ${pick.name}, ${ITEMS[top].name.toLowerCase()} is moving best — about ${money(ITEMS[top].price * m[top]!)}." (On your map for ${MARKET_TIP_DAYS} days.)`;
 }
 export const askedHeatToday = (sim: Sim, p: Person) => sim.state.x.unlocks.heatAsked?.[p.id] === sim.state.day;
 export const canAskHeat = (sim: Sim, p: Person, here: number) => !p.crew && p.job !== 'gang' && p.job !== 'gone' && p.rel >= sim.trustFor('deal', p) && sim.city.districts.some(d => !knowsHeat(sim, d.id, here));
