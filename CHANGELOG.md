@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Sergeants who share a station house are spread through it: front desk, squad room, captain's office and interrogation room. The menu says where to look.
+
 ## 0.82.0
 
 - There is a city detective now, in plain clothes, with one of four motives: on the take, a crusader, a climber after headlines, or one who runs their own crew. They come to meet you, and come round after a break-in.

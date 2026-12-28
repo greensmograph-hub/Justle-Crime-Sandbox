@@ -67,16 +67,21 @@ export function streetPosts(sim: Sim, district: number): Lot[] {
   return all[district];
 }
 
+/** The rooms of a station house that its sergeants are dealt into, in turn, so they never all stand in one. */
+const ROOMS = { precinct: ['frontdesk', 'squadroom', 'captain', 'frontdesk', 'squadroom', 'interrogation', 'squadroom', 'frontdesk'], substation: ['frontdesk', 'interrogation'] } as const;
+export const POSTED = { frontdesk: 'at the front desk', squadroom: 'in the squad room', captain: "in the captain's office", interrogation: 'in the interrogation room' };
+export type PostRoom = keyof typeof POSTED;
 /**
  * Where a district's sergeant works: the station house nearest to it, its own if it has one. A city with no station house
- * keeps them out on the pavement. `slot` sets apart the sergeants who share one.
+ * keeps them out on the pavement. Those who share one are spread through its rooms, and `slot` sets apart two in one room.
  */
-export function sergeantPost(sim: Sim, district: number): { lot: Lot; inside: boolean; slot: number } {
+export function sergeantPost(sim: Sim, district: number): { lot: Lot; inside: boolean; slot: number; room?: PostRoom } {
   const { city } = sim, houses = city.lots.filter(isStation);
   if (!houses.length) return { lot: streetPosts(sim, district)[0], inside: false, slot: 0 };
   const nearest = (d: number) => { const own = houses.find(l => city.corners[l.corner].district === d), at = city.districts[d], far = (l: Lot) => Math.hypot(l.x0 - at.x, l.z0 - at.z); return own ?? houses.reduce((a, l) => (far(l) < far(a) ? l : a)); };
-  const lot = nearest(district);
-  return { lot, inside: true, slot: city.districts.slice(0, district).filter((_, d) => nearest(d) === lot).length };
+  const lot = nearest(district), before = city.districts.slice(0, district).filter((_, d) => nearest(d) === lot).length;
+  const rooms: readonly PostRoom[] = ROOMS[lot.mark as keyof typeof ROOMS], at = (n: number) => rooms[n % rooms.length], room = at(before);
+  return { lot, inside: true, slot: Array.from({ length: before }, (_, n) => at(n)).filter(r => r === room).length, room };
 }
 
 // ---------- what the rest of the game asks ----------

@@ -86,6 +86,13 @@ describe('politics in the street', () => {
       s.city.districts.forEach((_, d) => { const desk = sergeantPost(s, d), at = spots(s, desk.lot.x0, desk.lot.z0, () => true).find(q => q.post.kind === 'sergeant' && q.post.district === d); expect(desk.inside).toBe(true); expect(at?.nest, `seed ${i}`).toBe(`${desk.lot.id}:0`); });
     }
   });
+  it('spreads the sergeants who share a station through its rooms', () => {
+    for (let i = 1; i <= 12; i++) {
+      const s = new Sim(i), posts = s.city.districts.map((_, d) => sergeantPost(s, d)), taken = new Map<string, number>();
+      for (const q of posts) { const at = `${q.lot.id}:${q.room}`; expect(q.slot, `seed ${i}`).toBe(taken.get(at) ?? 0); taken.set(at, q.slot + 1); }
+      expect(Math.max(...taken.values()), `seed ${i}`).toBeLessThanOrEqual(5);
+    }
+  });
   it('ignores a small crime in a paid ward, and not a big one', () => { sim.state.hour = 12; const d = g.corner().district; Object.assign(officerOf(sim, d), { until: sim.now() + 99 }); sim.state.heat[d] = 0; officer(g, 5); g.setWanted(1); expect(g.wanted).toBe(0); g.setWanted(2); expect(g.wanted).toBe(2); g.wanted = 0; });
   it('puts candidates out, and voters at a rally', () => {
     sim.state.day = 10; sim.state.hour = 12; sim.state.dirty = 9000; for (let d = 0; d < g.city.districts.length; d++) expect(new Set(streetPosts(sim, d).map(l => l.id)).size).toBe(5);
