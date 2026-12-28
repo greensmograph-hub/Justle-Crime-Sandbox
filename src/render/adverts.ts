@@ -10,7 +10,9 @@ import type { Sim } from '../sim/sim';
 import { displaysOf, type Ad, type Ghost, type Hung, type Spot } from '../world/ads';
 import type { City } from '../world/city';
 import { HAIR, INKS, SKIN, pick } from './campaign';
-import { Panels, Sheet, bite, cased, css, drawLogo, letter, mix, setFont, sheetMaterial, weather, type Cell, type Pen } from './signkit';
+import { spray, type GraffitiKind } from './graffiti';
+import { walkwayTags } from './terrain';
+import { Panels, Sheet, bite, cased, css, drawLogo, letter, mix, sheetMaterial, weather, type Cell, type Pen } from './signkit';
 
 /** Size of a billboard's picture and of a poster's, and how many of each are kept free for news. */
 const WIDE = [288, 144] as const, TALL = [98, 160] as const; export const SPARE = { wide: 14, tall: 30 };
@@ -60,27 +62,37 @@ export function paintAd(g: Pen, w: number, h: number, ad: Ad, torn = 0) {
   for (let i = 0; i < torn; i++) { const side = t.chance(0.5), y0 = t.range(0.1, 0.75) * h, deep = t.range(0.2, 0.62) * w, tall = t.range(0.12, 0.32) * h, P: [number, number][] = [[-6, y0]]; for (let j = 1; j < 6; j++) P.push([deep * Math.sin((j / 6) * Math.PI) * t.range(0.6, 1.1), y0 + (tall * j) / 6]); P.push([-6, y0 + tall]);
     const path = (grow: number) => { g.beginPath(); P.forEach(([x, y], j) => { const q = x < 0 ? x : x + grow, d = y + (j < 3 ? -grow : grow); g.lineTo(side ? q : w - q, d); }); g.closePath(); g.fill(); }; g.fillStyle = '#e4dfd0'; path(3); bite(g, () => path(0)); }
 }
-/** A tag, sprayed in fat letters. */
-function paintTag(g: Pen, w: number, h: number, text: string, c: number, r: Rng) {
-  setFont(g, 'marker', h * 0.62); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.translate(w / 2, h * 0.48); g.rotate(r.range(-0.1, 0.05)); g.strokeStyle = css(mix(c, 0, 0.72)); g.lineWidth = h * 0.2; g.strokeText(text, 0, 0, w - 16); g.fillStyle = css(c); g.fillText(text, 0, 0, w - 16); g.fillStyle = css(mix(c, 0xffffff, 0.55)); g.fillText(text, -1.5, -2.5, w - 18); g.fillStyle = css(c); g.fillText(text, 0, 0, w - 18);
-  g.fillStyle = css(mix(c, 0, 0.3)); for (let i = 0; i < 4; i++) g.fillRect(r.range(-0.4, 0.4) * w, h * 0.12, 2, r.range(0.12, 0.34) * h); g.fillRect(-w * 0.36, h * 0.36, w * r.range(0.5, 0.72), 2.5);
-}
 /** An advert painted on brick long ago. Most of it has worn off, and the wall shows through what is left. */
 function paintGhost(g: Pen, w: number, h: number, q: Ghost, r: Rng) {
   g.strokeStyle = g.fillStyle = css(q.ink); g.lineWidth = 3; g.strokeRect(3, 3, w - 6, h - 6); const [a, b, c] = q.lines, s = h * 0.26; letter(g, a.toUpperCase(), w / 2, h * 0.2, w - 24, h * 0.2, 'slab'); letter(g, b.toUpperCase(), w / 2, h * 0.5, w - 20, h * 0.34, 'narrow'); letter(g, c.toUpperCase(), w / 2 + (w > 130 ? s * 0.6 : 0), h * 0.81, w * 0.55, h * 0.16, 'slab'); if (w > 130) drawLogo(g, q.logo, 'bare', w * 0.2, h * 0.8, s, q.ink, q.ink, q.ink);
   // Gone in courses of brick first, then in specks.
   bite(g, () => { for (let y = 0; y < h; y += 4) { g.fillRect(0, y, w, 1); for (let x = (y / 4) % 2 ? 0 : 5; x < w; x += 11) if (r.next() > q.left + 0.12) g.fillRect(x, y, 10, 3); } for (let n = (w * h * (1 - q.left)) / 5; n > 0; n--) g.fillRect(r.int(0, w), r.int(0, h), r.int(1, 2), 1); });
 }
-const HUES = [0x40b8c8, 0xe05890, 0xe0b830, 0xc8ccd0];
+/** What the small walls get, in turn: mostly quick tags, some bubble letters, now and then a stencil. */
+const SMALL: GraffitiKind[] = ['handstyle', 'throwup', 'handstyle', 'stencil', 'handstyle', 'throwup', 'handstyle'];
 
 export class AdvertView {
   readonly mesh: THREE.Mesh; private sheet = new Sheet(); private usual: Cell[] = []; private spare: Record<Shape, Cell[]>; private painted = new Map<Cell, string>(); private showing = new Map<number, Cell>(); private hung: Hung[]; private key = '';
   constructor(city: City) {
-    const { hung, scrawls, ghosts, tags } = displaysOf(city), p = new Panels(), known = new Map<string, Cell>(), { sheet } = this; this.hung = hung;
+    const { hung, scrawls, ghosts, painted } = displaysOf(city), p = new Panels(), known = new Map<string, Cell>(), { sheet } = this; this.hung = hung;
     const cell = (h: Hung) => { const s = shapeOf(h), k = `${s}|${h.ad.key}|${h.torn}`; let c = known.get(k); if (!c) known.set(k, (c = sheet.cell(s === 'wide' ? WIDE[0] : TALL[0], s === 'wide' ? WIDE[1] : TALL[1], (g, a, b) => paintAd(g, a, b, h.ad, h.torn)))); return c; };
     const put = (c: Cell, s: Spot, lit: number) => p.add(c, [s.x, s.y, s.z], [s.rx * s.w, 0, s.rz * s.w], [0, s.h, 0], lit);
     for (const h of hung) { const c = cell(h); this.usual.push(c); put(c, h, h.where === 'poster' ? 0.6 : 1); }
-    for (const s of scrawls) { const k = `t${s.tag}|${s.hue}`; let c = known.get(k); if (!c) known.set(k, (c = sheet.cell(112, 47, (g, w, h) => paintTag(g, w, h, tags[s.tag], HUES[s.hue], new Rng(s.tag * 31 + s.hue + 1))))); put(c, s, 0.6); }
+    // Every small wall has work of its own, and so do the footways of the bridges. A quarter have been at it more than once.
+    // A stencil is square, and goes up in the middle of its stretch of wall.
+    for (const [i, s] of [...scrawls, ...walkwayTags(city)].entries()) {
+      const bridge = !('wear' in s), kind = bridge ? 'handstyle' : SMALL[i % SMALL.length], square = kind === 'stencil', wear = bridge ? 1 : s.wear as number;
+      const c = sheet.cell(square ? 128 : 160, square ? 128 : 67, (g, w, h) => spray(g, w, h, city.seed, { kind, wall: i, layers: !bridge && i % 4 === 0 ? 2 : 1, wear }));
+      put(c, square ? { ...s, w: 0.9, h: 0.9, x: s.x + (s.rx * (s.w - 0.9)) / 2, z: s.z + (s.rz * (s.w - 0.9)) / 2 } : s, 0.6);
+    }
+    // The big end walls: a full piece low down, and on a tall one a name rolled high up. A few of each go round the city.
+    const often = (cells: Map<number, Cell>, n: number, make: () => Cell) => { let c = cells.get(n); if (!c) cells.set(n, (c = make())); return c; }, pieces = new Map<number, Cell>(), rollers = new Map<number, Cell>();
+    for (const [i, s] of painted.entries()) {
+      const wide = Math.min(s.w, 9.6), low = { ...s, w: wide, h: wide / 2.4, x: s.x + (s.rx * (s.w - wide)) / 2, z: s.z + (s.rz * (s.w - wide)) / 2 };
+      put(often(pieces, i % 8, () => sheet.cell(384, 160, (g, w, h) => spray(g, w, h, city.seed, { kind: 'piece', wall: 1000 + (i % 8), layers: 3 }))), low, 0.55);
+      const thin = Math.min(s.w, 7.2), up = s.h - low.h - 0.6; if (up < thin / 2.4) continue;
+      put(often(rollers, i % 6, () => sheet.cell(256, 108, (g, w, h) => spray(g, w, h, city.seed, { kind: 'roller', wall: 1100 + (i % 6) }))), { ...s, w: thin, h: thin / 2.4, y: s.y + s.h - thin / 2.4, x: s.x + (s.rx * (s.w - thin)) / 2, z: s.z + (s.rz * (s.w - thin)) / 2 }, 0.55);
+    }
     for (const q of ghosts) put(sheet.cell(q.w * 26, q.h * 26, (g, w, h) => paintGhost(g, w, h, q, new Rng(Math.round(q.x * 97 + q.z * 31) >>> 0))), q, 0.5);
     const some = (n: number, [w, h]: readonly [number, number]) => Array.from({ length: n }, () => sheet.cell(w, h, (g, a, b) => { g.fillStyle = '#24262a'; g.fillRect(0, 0, a, b); }));
     this.spare = { wide: some(SPARE.wide, WIDE), tall: some(SPARE.tall, TALL) }; const tex = sheet.finish(); this.mesh = p.build(sheet, sheetMaterial(tex)); this.mesh.name = 'adverts'; this.mesh.frustumCulled = false;
