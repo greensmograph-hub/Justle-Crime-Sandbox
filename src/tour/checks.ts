@@ -57,6 +57,7 @@ import { FURN, GANGS, ITEM_KEYS, type FurnKind, type Gang } from '../sim/data';
 import { arrest, heldIn, learn, memberOf, promote, wound, CREW, POSTS } from '../sim/crew';
 import { officerOf, sergeantPost, rankName } from '../sim/precinct';
 import { giveWeapon } from '../sim/arms';
+import { OUTWARD } from '../world/atms';
 import type { Via } from '../world/landings';
 import { contact } from '../sim/smuggling';
 import { buyer, ROOMS, roomFor } from '../sim/hall';
@@ -171,6 +172,11 @@ export interface Check {
 }
 
 // ---------- scenes used more than once ----------
+/** In front of the nearest cash machine to home, looking at it. */
+function atCashMachine(g: Game) {
+  const p = lotPoint(home(g.sim), 0), far = (a: { x: number; z: number }) => Math.hypot(a.x - p.x, a.z - p.z), a = [...g.city.atms!].sort((a, b) => far(a) - far(b))[0], [nx, nz] = OUTWARD[a.face];
+  stand(g, { x: a.x + nx * 1.4, y: CURB, z: a.z + nz * 1.4 }); face(g, { x: a.x, z: a.z, y: 1.3 });
+}
 function outside(g: Game, l: Lot) { stand(g, front(l, 1.8)); face(g, front(l, -4)); }
 /** Behind the counter of a bank or check casher, at its first cash drawer. */
 function behindCounter(g: Game, l: Lot) {
@@ -858,6 +864,8 @@ export const CHECKS: Check[] = [
       go: { sim: s => { s.state.hour = 14; cash(s, 2000); s.state.weapons = { bat: true, pistol: true, ammo: 36 }; const c = s.state.x.rivals.crews.find(q => !q.hustle)!; seeCrew(s, c.corner); for (const p of s.state.people) if (p.job === 'owner' || p.job === 'street') { p.rel = 45; p.met = true; } const p = s.state.people.find(q => knowsScore(s, q)); if (p) tip(s, p); }, place: () => {} } },
     { id: 'sabotage', title: 'Scores: cutting a rival\'s batch', todo: 'Open the phone (Tab), then Jobs, then Scores. Under Rival supply press Sabotage, send somebody and answer the call. Then set your corner to charge high and sleep a few days.', expect: 'The rival is listed with how far buyers trust them. After the job that number falls each day, faster while you charge high, and your corner sells more.',
       go: { sim: s => { s.state.hour = 14; cash(s, 3000); s.state.weapons = { bat: true, pistol: true, ammo: 36 }; rivalNearby(s); }, place: () => {} } },
+    { id: 'atm', title: 'Cash machines: using one and breaking one open', todo: 'You are at a cash machine with a crowbar out. Press E. The machine fills the view: use the keys beside the screen to pay some in and take some out, and try Other amount with the keypad. Step away and swing at the machine until it gives. Pick up the duffel. Wait a few days, or try another with a core drill in your hands.', expect: 'Paying in counts against the same daily limit as the bank counter. Nine or so swings break it open and a duffel or cash comes out, sometimes spoiled by dye. A silent alarm may bring police unless you carry a signal jammer, and the machine stays out of order for four days.',
+      go: { sim: s => { s.state.hour = 23; cash(s, 1500, 500); s.state.bag.jammer = 1; giveWeapon(s, 'crowbar'); }, place: g => { atCashMachine(g); g.weapon = 1; } } },
     { id: 'heist-quiet', title: 'Bank heist, the quiet way', todo: 'It is night and you are under the bank. Cut the alarm (E). Pick the strongroom door. Pick up the drill, drill a box, put the drill down (G), carry the bundles out and get 70 m away.', expect: 'The line goes dead without ringing, each box pays out a crate, and once you are 70 m away and not wanted a "Clean away" message names the amount.',
       go: { sim: s => { s.state.hour = 22; cash(s, 500); }, place: g => {
         const l = theBank(g.city)!, level = planOf(g.city, l.id).levels.find(v => v.n === -1)!, cab = level.rooms.find(r => r.kind === 'electrical')!, f = lotFrame(l), [x, z] = f.at(cab.u0 + ALARM.u + ALARM.w / 2, cab.v0 + 0.15);

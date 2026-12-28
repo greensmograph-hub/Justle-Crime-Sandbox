@@ -1,3 +1,4 @@
+import type { Atm } from './atms';
 import { Rng, clamp, dist2 } from '../core/rng';
 import { makeNamer, ordinal } from './names';
 import type { CarLot } from './carlots';
@@ -66,7 +67,7 @@ export type Marked = keyof typeof MARKS;
 export interface Slant { a: number; b: number; c: number }
 export interface Strip { x0: number; z0: number; x1: number; z1: number }
 export interface Spot { x: number; z: number; yaw: number; /** A car that is always of this kind. */ kind?: 'police' }
-export type PropKind = 'lamp' | 'tree' | 'bin' | 'crate' | 'bench' | 'hydrant' | 'payphone' | 'news' | 'mailbox' | 'dumpster' | 'barrel' | 'cone' | 'pallet' | 'busstop' | 'container' | 'bollard' | 'bush' | 'fence' | Flavor;
+export type PropKind = 'lamp' | 'tree' | 'bin' | 'crate' | 'bench' | 'hydrant' | 'payphone' | 'news' | 'mailbox' | 'dumpster' | 'barrel' | 'cone' | 'pallet' | 'busstop' | 'atm' | 'container' | 'bollard' | 'bush' | 'fence' | Flavor;
 /** Things that came with variety. They are drawn in src/render/flavor.ts. */
 export type Flavor = 'foodcart' | 'newsstand' | 'stall' | 'cafe' | 'bikes' | 'planter' | 'clock' | 'vent' | 'lights' | 'statue' | 'fountainlet' | 'gazebo' | 'chess' | 'hoop' | 'grill' | 'picnic' | 'tent' | 'firebarrel' | 'wreck' | 'portaloo' | 'postbox' | 'hedge' | 'pool' | 'shed' | 'washline';
 export type FenceKind = 'rails' | 'picket' | 'chain' | 'slabs' | 'brick' | /** Across an alley as wide as the prop's `s`, standing open or shut for good. */ 'gate' | 'shutgate';
@@ -87,7 +88,7 @@ export type Pt = [number, number];
 /** Quay on one side of the city, spanning t0 to t1 along that side. */
 export interface Dock { side: Facing; t0: number; t1: number; piers: (Strip & { block: number })[] }
 export interface City {
-  /** Worked out on every load, see carlots.ts. */ carLots?: CarLot[];
+  /** Worked out on every load, see carlots.ts. */ carLots?: CarLot[]; /** And atms.ts. */ atms?: Atm[];
   seed: number; districts: District[]; corners: Corner[]; blocks: Block[]; lots: Lot[]; alleys: Strip[];
   parked: Spot[]; props: Prop[]; gangs: string[]; roadX: number[]; roadZ: number[]; home: number;
   /** Open road edges, as pairs of corner ids. Avenue edges join corners that differ in both i and j. */

@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Cash machines: every bank and a handful of shop fronts have one. Press E and the machine fills the view, a late nineties screen with keys down its sides and a keypad. Pay in and take out on the spot, with the same daily limit as the counter. A crowbar breaks one open and a core drill opens it cleanly. A silent alarm may go off unless you carry a signal jammer, smashing one can set off dye, and a robbed machine is out of order for four days.
 - Traffic lights: every crossroads in town has them, with stop lines. Cars, bicycles and taxis stop on red and queue, and people on foot wait at the kerb to cross with the green. Your own driving is up to you.
 - Weather: most days are clear or overcast, some bring rain or a downpour with thunder, and some mornings are foggy. In rain, fewer people walk about, corners sell a little less and wet roads are slicker. In rain and fog, police and passers-by can't make you out as far. The clock shows the sky, and each morning a message says what the day will bring.
 - Sergeants who share a station house are spread through it: front desk, squad room, captain's office and interrogation room. The menu says where to look.

@@ -477,6 +477,10 @@ To do damage from somewhere else, call `damage` in the simulation, or `strike` i
 
 **Bust up jobs** (`src/sim/bust.ts`) come only from somebody the player has collected three debts for and who trusts them (20). They only watch for a shop to be wrecked. Corner crews take them, and collections, through `errands` in `src/sim/rough.ts`.
 
+## Cash machines
+
+`src/world/atms.ts` puts one at every bank and more at shop fronts, worked out on each load with its own dice, so old saves get them. Using one is the bank account (`sim.deposit`, `sim.withdraw`), with the same daily limit. Robbing is `src/sim/atm.ts`: the cabinet is the `atm` site in `breaking.ts` (only a crowbar hits it, `src/game/atm.ts`), or a core drill opens it without the dye risk. A signal jammer holds the silent alarm. Each robbery in the last week makes alarms likelier and leaves less in every machine. The screen with its keys and keypad is `src/ui/atm.ts`. Numbers are in `ATM`.
+
 ## Clubs
 
 After City of Gangsters' speakeasies: a room of the player's own that sells their goods for about twice the street price, for as long as it is stocked. Rules in `src/sim/clubs.ts`, numbers in `data.ts` (`CLUB`, `CLUB_SIZES`, `VENUES`, `DOOR_PRICES`), the room in `src/game/clubs.ts`, screens in `src/ui/clubs.ts`, models in `src/render/club.ts`. Checked by `test/clubs.test.ts`.

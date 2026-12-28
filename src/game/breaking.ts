@@ -23,7 +23,7 @@ export const SMASH = {
 /** Somebody who saw it is ringing it in: seconds left, and where it happened. */
 const calls = new WeakMap<Game, { t: number; x: number; z: number }>();
 export const callingIn = (g: Game) => calls.get(g)?.t ?? null;
-function ring(g: Game, at: { x: number; z: number }) {
+export function ring(g: Game, at: { x: number; z: number }) {
   if (calls.has(g)) return;
   calls.set(g, { t: SMASH.call * (policed(g.city, g.corner().district) ? POLICING.response : 1), x: at.x, z: at.z }); g.sfx('alert'); g.hooks.toast('Somebody is calling the police. Finish up and get out', 'bad');
 }
