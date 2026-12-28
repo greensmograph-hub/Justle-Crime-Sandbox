@@ -9,7 +9,7 @@ import { buryNews, buyCoins, clickQuote, cooling, hasKiosk, hypeShop, renderPowe
 import { money, type Furn, type Sim } from '../sim/sim';
 import { duplicated } from '../sim/risks';
 import { boardRows } from './hangouts';
-import { hackerRows } from './brokers';
+import { hackerPage } from './wirechat';
 import { hackerVisible } from '../sim/brokers';
 import { shopPage, type Shopping } from './catalog';
 import type { Panel, Row, View } from './panel';
@@ -130,7 +130,7 @@ export function computerView(g: Game, id: number, state: { app: App } & Partial<
   const h = Math.floor(s.hour), clock = `${h % 12 || 12}:${String(Math.floor((s.hour % 1) * 60)).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
   const apps = (Object.keys(APPS) as App[]).filter(k => k === 'wire' ? hackerVisible(sim) : (k !== 'coin' && k !== 'clicks' && k !== 'gigs' && k !== 'virus') || installed(sim, k));
   if (!apps.includes(state.app)) state.app = 'shop';
-  const rows = state.app === 'shop' ? [{ el: shopPage(g, Object.assign(state, { lot: state.lot ?? pc.lot, shelf: state.shelf ?? 'Machines' }), panel) }] : state.app === 'coin' ? [...coinRows(sim), ...chart(s.x.hacking.prices)] : state.app === 'clicks' ? clickRows(g) : state.app === 'gigs' ? [...gigRows(sim), ...warningRows(sim)] : state.app === 'machines' ? machineRows(sim, pc) : state.app === 'board' ? boardRows(sim) : state.app === 'wire' ? hackerRows(g) : virusRows(sim, pc);
+  const rows = state.app === 'shop' ? [{ el: shopPage(g, Object.assign(state, { lot: state.lot ?? pc.lot, shelf: state.shelf ?? 'Machines' }), panel) }] : state.app === 'coin' ? [...coinRows(sim), ...chart(s.x.hacking.prices)] : state.app === 'clicks' ? clickRows(g) : state.app === 'gigs' ? [...gigRows(sim), ...warningRows(sim)] : state.app === 'machines' ? machineRows(sim, pc) : state.app === 'board' ? boardRows(sim) : state.app === 'wire' ? [{ el: hackerPage(g, panel) }] : virusRows(sim, pc);
   return { title: APPS[state.app].title, skin: 'pc', close: 'Shut down', sub: `${clock} · Day ${s.day} · ${money(s.bank)} banked · ${money(s.dirty)} cash`, msg: avLevel(pc) || !installed(sim, 'virus') ? '' : 'Warning: this computer has no anti-virus.',
     tabs: apps.map(k => ({ name: APPS[k].name, art: APPS[k].art, on: k === state.app, go: () => { state.app = k; if (k === 'gigs' && sim.state.online.gigs.some(j => !j.taken)) g.sfx('mail'); } })), rows };
 }
