@@ -43,10 +43,10 @@ export const isOpen = (sim: Sim, page: string) => sim.state.x.unlocks.all || !UN
 export const knownGang = (sim: Sim, g: Gang) => sim.state.x.unlocks.all || sim.state.x.unlocks.gangs.includes(g);
 export const knownCop = (sim: Sim, district: number) => sim.state.x.unlocks.all || sim.state.x.unlocks.cops.includes(district);
 export const knownCrew = (sim: Sim, corner: number) => sim.state.x.unlocks.all || sim.state.x.unlocks.crews.includes(corner);
-/** Whether the player knows police heat in `district`: standing there, owns a place, knows the precinct officer, or has recent word from a trusted contact. */
-export function knowsHeat(sim: Sim, district: number, here?: number) {
+/** Whether the player knows police heat in `district`: only if they know the precinct officer or have recent word from a trusted contact / information broker. */
+export function knowsHeat(sim: Sim, district: number, _here?: number) {
   const tip = sim.state.x.unlocks.heatTip?.[district];
-  return here === district || sim.owned().some(b => sim.district(b.lot) === district) || knownCop(sim, district) || (tip !== undefined && tip >= sim.state.day);
+  return knownCop(sim, district) || (tip !== undefined && tip >= sim.state.day);
 }
 export const askedHeatToday = (sim: Sim, p: Person) => sim.state.x.unlocks.heatAsked?.[p.id] === sim.state.day;
 export const canAskHeat = (sim: Sim, p: Person, here: number) => !p.crew && p.job !== 'gang' && p.job !== 'gone' && p.rel >= sim.trustFor('deal', p) && sim.city.districts.some(d => !knowsHeat(sim, d.id, here));

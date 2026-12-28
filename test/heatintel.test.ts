@@ -4,17 +4,19 @@ import { HEAT_TIP_DAYS, askHeat, askedHeatToday, canAskHeat, knowsHeat, seeCop }
 import { officers } from '../src/sim/precinct';
 
 describe('district heat visibility and contact tips', () => {
-  it('hides remote district heat until visited, owned, known to the precinct, or tipped', () => {
+  it('hides district heat everywhere until known to the precinct or tipped by a contact/broker', () => {
     const sim = new Sim(7);
     const homeDistrict = sim.district(sim.owned()[0].lot);
     const remote = sim.city.districts.find(d => d.id !== homeDistrict && !sim.owned().some(b => sim.district(b.lot) === d.id))!;
 
-    expect(knowsHeat(sim, homeDistrict, homeDistrict)).toBe(true);
+    // Standing in or owning a place in a district no longer reveals exact police heat.
+    expect(knowsHeat(sim, homeDistrict, homeDistrict)).toBe(false);
     expect(knowsHeat(sim, remote.id, homeDistrict)).toBe(false);
-    expect(knowsHeat(sim, remote.id, remote.id)).toBe(true);
+    expect(knowsHeat(sim, remote.id, remote.id)).toBe(false);
 
     seeCop(sim, remote.id, false);
     expect(knowsHeat(sim, remote.id, homeDistrict)).toBe(true);
+    expect(knowsHeat(sim, homeDistrict, homeDistrict)).toBe(false);
   });
 
   it('lets a trusted contact share word on remote district heat for a few days', () => {
