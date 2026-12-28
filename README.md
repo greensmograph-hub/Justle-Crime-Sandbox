@@ -475,7 +475,7 @@ To do damage from somewhere else, call `damage` in the simulation, or `strike` i
 
 ## Cash machines
 
-`src/world/atms.ts` puts one at every bank and more at shop fronts, worked out on each load with its own dice, so old saves get them. Using one is the bank account (`sim.deposit`, `sim.withdraw`), with the same daily limit. Robbing is `src/sim/atm.ts`: the cabinet is the `atm` site in `breaking.ts` (only a crowbar hits it, `src/game/atm.ts`), or a core drill opens it without the dye risk. A signal jammer holds the silent alarm. Each robbery in the last week makes alarms likelier and leaves less in every machine. Numbers are in `ATM`.
+`src/world/atms.ts` puts one at every bank and more at shop fronts, worked out on each load with its own dice, so old saves get them. Using one is the bank account (`sim.deposit`, `sim.withdraw`), with the same daily limit. Robbing is `src/sim/atm.ts`: the cabinet is the `atm` site in `breaking.ts` (only a crowbar hits it, `src/game/atm.ts`), or a core drill opens it without the dye risk. A signal jammer holds the silent alarm. Each robbery in the last week makes alarms likelier and leaves less in every machine. The screen with its keys and keypad is `src/ui/atm.ts`. Numbers are in `ATM`.
 
 ## Clubs
 

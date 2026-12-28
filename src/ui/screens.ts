@@ -1,3 +1,4 @@
+import { atmView } from './atm';
 import { flatAt, inBuilding } from '../sim/landlord';
 import { isWeed, showOf, tagged } from '../sim/packaging';
 import { TUNE, grade } from '../sim/tune';
@@ -182,11 +183,8 @@ export class Screens {
     return [...WEAPON_KEYS.filter(k => WEAPONS[k].price).map(k => ({ icon: k, label: hasWeapon(sim, k) ? `${WEAPONS[k].name}: owned` : WEAPONS[k].name, note: `${money(WEAPONS[k].price)} · ${WEAPONS[k].note}`, off: hasWeapon(sim, k), run: () => { const r = buyWeapon(sim, k); if (r.ok) this.g.weapon = slotOf(k); return r; } })),
       { label: 'Box of 24 rounds', note: `$60 · you have ${w.ammo}`, off: !weaponsOwned(sim, 'gun').length, run: () => { if (sim.state.dirty < 60) return { ok: false, text: 'You need $60.' }; sim.state.dirty -= 60; w.ammo += 24; return { ok: true, text: 'Loaded.' }; } }];
   }
-  /** A cash machine in the street: the same account and the same limit as the counter. */
-  atm() {
-    const { sim } = this.g;
-    this.panel.open(() => ({ title: 'Cash machine', tone: 'bank', sub: `${money(sim.state.bank)} in your account`, rows: this.account() }));
-  }
+  /** A cash machine in the street, up close, see atm.ts. The same account and the same limit as the counter. */
+  atm() { this.panel.open(atmView(this.g.sim, this.panel)); }
   private bank(): View {
     const s = this.g.sim.state;
     return { title: 'City Savings Bank', tone: 'bank', sub: `${money(s.bank)} in your account`, rows: [...this.account(), ...SCREENS.flatMap(f => f.bank?.(this.g, this.panel) ?? [])] };

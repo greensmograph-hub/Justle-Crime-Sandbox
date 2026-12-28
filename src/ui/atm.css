@@ -1,0 +1,47 @@
+/* A late nineties cash machine filling the view: a beige cabinet, a dark green tube behind the glass, grey keys. It is the ordinary panel, dressed up. */
+#panel.atm { width: min(760px, 96vw); height: auto; max-height: 96vh; background: #b9b29c; backdrop-filter: none; color: #222; border: 6px solid; border-color: #ded8c4 #6f6a58 #6f6a58 #ded8c4; --tone: #1d3a6e; --ink: #111; --ink-2: #333; }
+#panel.atm::before, #panel.atm header { display: none; }
+#panel.atm .scroll { display: block; padding: 10px 14px 0; }
+#panel.atm .col { display: block; }
+#panel.atm section { background: none; border: 0; padding: 0; }
+#panel.atm footer { border: 0; padding: 6px 14px 10px; flex-direction: row; justify-content: flex-end; }
+#panel.atm footer .msg { visibility: hidden; }
+#panel.atm footer button { background: #8d8874; color: #111; border: 3px solid; border-color: #d9d3bd #4d4939 #4d4939 #d9d3bd; }
+#panel .atm button { font: inherit; cursor: pointer; }
+#panel .atm button:disabled { cursor: default; }
+.atmsign { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 14px 6px; background: #1d3a6e; color: #f0ead0; border: 3px solid; border-color: #12264a #5576b0 #5576b0 #12264a; text-transform: uppercase; }
+.atmsign b { font-size: 34px; line-height: 1; letter-spacing: 2px; }
+.atmface { display: grid; grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1fr) 58px; grid-template-rows: minmax(128px, auto) repeat(4, 46px) auto; column-gap: 12px; row-gap: 4px; margin-top: 8px; }
+/* The tube, with its scan lines, behind the two middle columns. */
+.atmscreen { grid-area: 1 / 2 / 7 / 4; margin: 0 -6px; border-radius: 14px; border: 8px solid #3b382d; background: repeating-linear-gradient(0deg, rgb(0 0 0 / .22) 0 2px, transparent 2px 4px), radial-gradient(ellipse at center, #0f5a3c, #06291c 90%); }
+.atmtop { grid-area: 1 / 2 / 2 / 4; position: relative; display: grid; align-content: center; justify-items: center; text-align: center; padding: 14px 12px 4px; }
+.atmtop h4 { margin: 0 0 6px; font-size: 32px; line-height: 1; font-weight: normal; text-transform: uppercase; color: #c9ffd9; }
+#panel .atmtop p { margin: 0; color: #8fe8b0; text-transform: uppercase; }
+#panel .atmtop p.sum { font-size: 52px; line-height: 1; margin: 2px 0 6px; color: #c9ffd9; }
+.atmstatus { grid-area: 6 / 2 / 7 / 4; position: relative; display: flex; justify-content: space-between; gap: 8px; padding: 6px 14px 14px; color: #6fc493; text-transform: uppercase; font-size: 20px; }
+#panel .atm .atmopt { position: relative; justify-self: start; align-self: center; margin: 0 4px; padding: 2px 8px 4px; background: none; border: 0; color: #c9ffd9; text-transform: uppercase; font-size: 26px; line-height: 1; text-align: left; }
+#panel .atm .atmopt::before { content: '\2039 '; }
+#panel .atm .atmopt.right { justify-self: end; text-align: right; }
+#panel .atm .atmopt.right::before { content: none; }
+#panel .atm .atmopt.right::after { content: ' \203A'; }
+#panel .atm .atmopt:hover:not(:disabled), #panel .atm .atmopt:focus-visible { background: #c9ffd9; color: #06291c; outline: none; }
+#panel .atm .atmopt:disabled { color: #3f7a5c; }
+#panel .atm .atmkey { align-self: center; height: 34px; display: grid; place-items: center; background: #9a9a96; border: 3px solid; border-color: #dcdcd6 #55554f #55554f #dcdcd6; }
+.atmkey i { width: 22px; height: 4px; background: #3a3a36; }
+#panel .atm .atmkey:active:not(:disabled), #panel .atm .atmpad button:active:not(:disabled) { border-color: #55554f #dcdcd6 #dcdcd6 #55554f; }
+.atmlower { display: flex; gap: 18px; align-items: stretch; justify-content: center; margin-top: 10px; }
+.atmpad { display: grid; grid-template-columns: repeat(3, 52px) 92px; grid-auto-rows: 36px; gap: 5px; padding: 8px; background: #6f6a58; border: 3px solid; border-color: #4d4939 #cfc9b3 #cfc9b3 #4d4939; }
+#panel .atm .atmpad button { background: #cfcfc9; color: #111; border: 3px solid; border-color: #efefe9 #55554f #55554f #efefe9; font-size: 26px; line-height: 1; }
+#panel .atm .atmpad button.fn { text-transform: uppercase; font-size: 22px; }
+#panel .atm .atmpad button.cancel { background: #c0453a; color: #fff; }
+#panel .atm .atmpad button.clear { background: #d8b83a; }
+#panel .atm .atmpad button.enter { background: #3f8f52; color: #fff; }
+#panel .atm .atmpad button.num:disabled { color: #77776f; }
+#panel .atm .atmpad button.fn:disabled { opacity: .55; }
+.atmslots { flex: 1; max-width: 250px; display: grid; align-content: space-around; justify-items: center; gap: 8px; text-transform: uppercase; }
+.atmslot { width: 100%; display: grid; justify-items: center; gap: 2px; }
+.atmslot i { width: 68%; height: 9px; background: #16150f; border: 3px solid #8d8874; box-sizing: content-box; }
+.atmslot.cash i { width: 86%; height: 14px; }
+.atmslot small { font-size: 18px; color: #333; }
+@media (max-height: 700px) { .atmface { grid-template-rows: minmax(100px, auto) repeat(4, 38px) auto; } .atmpad { grid-auto-rows: 30px; } .atmsign b { font-size: 28px; } }
+@media (max-width: 620px) { .atmslots { display: none; } .atmface { grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr) 40px; column-gap: 8px; } #panel .atm .atmopt { font-size: 20px; } }
