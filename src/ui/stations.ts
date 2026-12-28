@@ -20,7 +20,10 @@ import { denAt, managerOf, running, tablesIn, whyShut } from '../sim/gambling';
 import { clubLots, hallAt, inStock, whyQuiet } from '../sim/clubs';
 import { galleryAt, isGallery } from '../sim/art';
 import { waitingAt, type Venue } from '../sim/talent';
-import { storedAt } from '../sim/carstore';
+import { askPrice, auctionWait, carName, driveFee, driverNote, freeAt, holdAuction, isWarehouse, listCar, sellStored, storedAt, takesCar } from '../sim/carstore';
+import { bringOut, sendAway } from '../game/carstore';
+import { me } from '../sim/needs';
+import { resale } from '../sim/racing';
 import { upkeepOf, accountOf, troubleOf } from '../sim/lease';
 import { frontAt, tillOf } from '../sim/fronts';
 import { onDuty, roomForCrew } from '../sim/posts';
@@ -175,8 +178,37 @@ export function stations(g: Game, panel: Panel, b: Biz, doors: Doors): Station[]
   }
   if (of('workbench').length) add('bench', '🛠️', 'Workbench', [{ label: 'Benches', value: String(of('workbench').length), tone: 'you' }], ['you', 'Ready'], [inPerson(g, lot, 'Open bench', () => openBench(g, panel, lot))]);
   if (of('corkboard').length) add('board', '📌', 'Murder board', [{ label: 'Files', value: String(s.x.nemesis.files.filter(f => !f.dead && f.seen).length), tone: 'you' }], ['you', 'Up'], [inPerson(g, lot, 'Open board', () => openBoard(g, panel))]);
-  const cars = storedAt(sim, lot);
-  if (cars.length) add('garage', '🔧', 'Garage', [{ label: 'Cars kept', value: String(cars.length), tone: 'you' }], ['you', 'Stored'], [{ label: 'Mark on map', run: () => markPlace(g, lot) }]);
+  const cars = storedAt(sim, lot), cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+  const short = sim.state.dirty < driveFee(sim), ride = me(sim).ride;
+  for (const c of cars) {
+    const name = carName(c), cond = Math.round((1 - c.damage) * 100);
+    const facts: Fact[] = [
+      { label: 'Condition', value: `${cond}%`, n: 1 - c.damage, of: 1, tone: c.damage > 0.35 ? 'bad' : 'cash' },
+      { label: 'Value', value: money(resale(c)), tone: 'you' },
+      ...(c.ask ? [{ label: 'Listed', value: money(askPrice(c)), tone: 'cash' as Level }] : []),
+    ];
+    const acts: Action[] = [
+      { label: `Bring the ${name} round`, off: short, note: driverNote(sim), run: () => bringOut(g, c.id) },
+      { label: c.ask === 1 ? 'Fair ✓' : 'List fair', run: () => listCar(sim, c.id, 1) },
+      { label: c.ask === 1.15 ? '+15% ✓' : 'List +15%', run: () => listCar(sim, c.id, 1.15) },
+      { label: c.ask === 1.3 ? '+30% ✓' : 'List +30%', run: () => listCar(sim, c.id, 1.3) },
+      ...(c.ask ? [{ label: 'Take off sale', run: () => listCar(sim, c.id, 0) }] : []),
+      { label: `Quick-sell · ${money(resale(c))}`, tone: 'bad', run: () => sellStored(sim, c.id) },
+    ];
+    add(`car-${c.id}`, '🚗', cap(name), facts, c.ask ? ['cash', `Listed ${money(askPrice(c))}`] : ['you', 'Parked'], acts);
+  }
+  if (takesCar(sim, lot)) {
+    const free = freeAt(sim, lot).length, wait = isWarehouse(sim, lot) ? auctionWait(sim, lot) : -1;
+    const acts: Action[] = [
+      ...(ride && free > 0 ? [{ label: `Put your ${carName(ride)} away here`, off: short, note: `${driverNote(sim)} · ${free} bays free`, run: () => sendAway(g, lot) }] : []),
+      ...(isWarehouse(sim, lot) && cars.length > 0 ? [{ label: 'Hold private car auction', main: wait === 0, off: wait > 0, note: wait > 0 ? `Next auction in ${wait}d` : `Private buyers bid 10–35% above market`, run: () => holdAuction(sim, lot) }] : []),
+    ];
+    if (acts.length) {
+      add('carbay', '🔧', isWarehouse(sim, lot) ? 'Car bay & auction' : 'Car bay',
+        [{ label: 'Parked', value: `${cars.length}`, tone: 'you' }, { label: 'Free bays', value: String(free), tone: free ? 'cash' : 'bank' }],
+        isWarehouse(sim, lot) && cars.length > 0 && wait === 0 ? ['cash', 'Auction ready'] : ['you', free ? 'Open' : 'Full'], acts);
+    }
+  }
 
   if (b.status === 'front' || (b.status === 'owned' && sim.kind(b) !== 'home' && !unitOf(sim.city, lot))) {
     const env = Math.floor(tillOf(sim, lot)), grown = frontAt(sim, lot)?.grown.length ?? 0;
