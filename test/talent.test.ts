@@ -6,6 +6,7 @@ import { FURN, TALENT, type FurnKind } from '../src/sim/data';
 import { memberOf } from '../src/sim/crew';
 import { Sim, type State } from '../src/sim/sim';
 import { catchKnown, gradeKnown, sign, spotAt, spotLots, standGame, talent, waitingAt, type Prospect } from '../src/sim/talent';
+import { onFloor } from '../src/sim/cash';
 
 function owned(...kinds: FurnKind[]) {
   const s = new Sim(1), b = s.state.biz.find(q => q.lot < 1000 && q.faction !== 0 && s.kind(q) !== 'bank')!; b.faction = 0; b.status = 'owned';
@@ -19,9 +20,9 @@ describe('the player\'s own pool hall and gaming den', () => {
   it('takes table money, leaves it as cash there, and draws people looking for work', () => {
     for (const [kinds, v, trades] of [[['pooltable'], 'hall', ['muscle']], [['arcade', 'gamedesk'], 'den', ['hustler', 'hacker']]] as const) {
       const { s, lot } = owned(...kinds); s.state.furn.push({ id: s.state.nextId++, kind: 'camera', lot, u: 1, v: 1, rot: 0, load: {}, left: 0, done: 0 });
-      expect(spotLots(s, v)).toEqual([lot]); const before = s.state.x.cash.rack[lot] ?? 0, crates = s.state.crates.length; let came = 0;
+      expect(spotLots(s, v)).toEqual([lot]); const before = onFloor(s, lot), crates = s.state.crates.length; let came = 0;
       for (let i = 0; i < 20; i++) { days(s, 1); came += waitingAt(s, lot, v).length; for (const p of waitingAt(s, lot, v)) expect(trades).toContain(p.trade); expect(waitingAt(s, lot, v).length).toBeLessThanOrEqual(TALENT.waiting); }
-      expect(came).toBeGreaterThan(0); expect(spotAt(s, lot, v).last >= 0).toBe(true); expect(s.state.crates.length > crates || (s.state.x.cash.rack[lot] ?? 0) > before).toBe(true);
+      expect(came).toBeGreaterThan(0); expect(spotAt(s, lot, v).last >= 0).toBe(true); expect(s.state.crates.length > crates || onFloor(s, lot) > before).toBe(true);
     }
   });
   it('lets the player size somebody up and sign them on', () => {

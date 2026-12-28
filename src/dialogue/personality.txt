@@ -1,0 +1,282 @@
+# Their temper, who they know, and what they remember about you.
+# One line of speech per line. Add new lines at the END of a group. How to write them: docs/dialogue.md
+
+# Something good you did for them this week. {memory} is what they remember, in lower case.
+# Blanks: {memory}
+[remembered.good]
+I haven’t forgotten: {memory}. That meant something.
+Still thinking about it: {memory}. Good on you.
+You did right by me: {memory}. I owe you one.
+Not many people would do that: {memory}.
+I keep track of favors, and this one’s on the list: {memory}.
+Appreciate you for that: {memory}.
+That stood out to me: {memory}.
+People forget quick around here, not me: {memory}.
+You earned some credit with me: {memory}.
+I told somebody about that: {memory}. Respect.
+
+# Something bad you did to them this week. {memory} is what they remember, in lower case.
+# Blanks: {memory}
+[remembered.bad]
+Don’t think I forgot: {memory}.
+Still sore about it: {memory}.
+We’re not square after that: {memory}.
+You think this just blows over: {memory}?
+I’ve got a long memory for stuff like that: {memory}.
+That wasn’t right: {memory}.
+Hard to look past it: {memory}.
+You’ve got nerve acting friendly after that: {memory}.
+Every time I see you, I think of one thing: {memory}.
+I’m still chewing on that: {memory}.
+
+# Somebody greedy.
+[temper.greedy]
+Talk’s free. Barely.
+Everything’s got a price, sweetheart.
+If there’s no money in it, why are we standing here?
+I don’t do favors. I do invoices.
+Show me the upside first.
+Goodwill doesn’t pay the electric bill.
+Everybody wants a discount. Nobody brings cash.
+I count my change twice, even from family.
+If it’s worth doing, it’s worth charging for.
+My time costs more than it used to.
+
+# Somebody generous.
+[temper.generous]
+You eaten? You look like you haven’t eaten.
+Whatever I’ve got, we’ll work it out.
+If you’re short a few bucks, don’t sweat it.
+What’s the point of having extra if you hoard it?
+Take what you need, pay me when you’re up.
+Somebody helped me once. Might as well pass it on.
+You need a ride or a coat or anything, just say.
+Money comes and goes. Neighbors stay.
+I always cook too much anyway.
+If I can spare it, it’s yours.
+
+# Somebody brave.
+[temper.brave]
+Nobody on this block scares me.
+Somebody’s got to say it to their faces.
+You back down once, you back down forever.
+I’ve stared down worse before breakfast.
+Let them try. I’m right here.
+Running just gets you tired before the fight.
+If there’s a mess to handle, I don’t hide.
+Big talk doesn’t rattle me.
+I’ve walked darker streets than this alone.
+You stand your ground or you don’t have one.
+
+# Somebody timid.
+[temper.timid]
+Not so loud, okay?
+I don’t want any trouble.
+Can we maybe talk somewhere quieter?
+I just keep my head down and mind my own.
+Please tell me this isn’t going to get messy.
+Every siren makes my stomach drop.
+I cross the street when people start yelling.
+Just looking to get through the week in one piece.
+Don’t drag me into anything, all right?
+I’m really not the confrontational type.
+
+# A hothead.
+[temper.hothead]
+Don’t start with me today.
+Some guy just cut me in line. I almost lost it.
+One more idiot honks at me and I’m kicking a bumper.
+My patience ran out around nine this morning.
+Everybody in this city walks too slow.
+Tell me something good before I snap.
+I swear people test me on purpose.
+If somebody bumps my shoulder one more time, I’m swinging.
+Don’t tell me to calm down. That makes it worse.
+I’ve got half a mind to go back in there and yell.
+
+# Somebody calm.
+[temper.calm]
+No rush. It’ll keep.
+Breathe. Most things sort themselves out.
+Getting worked up never fixed a flat tire.
+Take it one block at a time.
+People yell too much in this town.
+Whatever it is, it’ll still be there in five minutes.
+Easy does it. No need to sweat.
+I stopped panicking ten years ago. Saved my blood pressure.
+Sit with it a minute. The answer usually shows up.
+Storms pass. They always do.
+
+# Somebody crooked.
+[temper.crooked]
+If it fell off a truck, I didn’t see which truck.
+Cash is quieter than checks.
+Receipts are just paper trails for nosy people.
+Rules are for folks who don’t know a guy.
+Every lock’s just a polite suggestion.
+I like deals with no names on them.
+Why pay retail when there’s a back door?
+Honest work’s fine if you like being broke.
+Don’t ask where it came from, ask what it costs.
+The city takes its cut; I take mine.
+
+# Somebody upright.
+[temper.upright]
+I pay my taxes and I sleep fine.
+Keep it clean around me.
+A straight deal never comes back to bite you.
+I don’t touch anything with the serial number filed off.
+Shortcuts always cost more in the end.
+My word’s good because I don’t bend it.
+If I have to look over my shoulder, I don’t want it.
+Do the work, take your pay, go home. Simple.
+Too many corners cut in this town already.
+I like looking myself in the mirror in the morning.
+
+# Somebody discreet.
+[temper.discreet]
+I didn’t see anything. I never do.
+What’s said here stays here.
+My mouth’s a vault. Always has been.
+I don’t repeat names, not even to myself.
+You talk to me, it stops at me.
+Loose lips ruin good neighborhoods.
+I forget things professionally.
+No names, no dates, no problem.
+Half of living here is knowing what not to notice.
+If anybody asks, we never even spoke.
+
+# A loudmouth.
+[temper.loudmouth]
+Stop me if you’ve heard this one. You haven’t.
+You will not believe what I just heard.
+Lean in, this is too good to keep to myself.
+Oh, I wasn’t supposed to tell anybody, so listen close.
+Half the block already knows, might as well tell you too.
+Wait till I tell you who I saw coming out of there.
+I’m not one to gossip, but did you hear?
+Remind me to tell you the rest later, it gets wilder.
+People tell me everything. Don’t ask me why.
+If you want the real story, you ask me.
+
+# Somebody loyal.
+[temper.loyal]
+I stick by my people.
+You do right by me, I don’t forget it.
+Once you’re in my corner, you’re there for good.
+I don’t switch sides when the wind changes.
+You look out for yours. That’s the whole code.
+If my friend’s in a jam, I’m in it too.
+Fair-weather folks make me sick.
+I’d rather take a hit than sell somebody out.
+Trust takes years. I don’t throw it away cheap.
+Stand by me and I’ll stand by you. Simple as that.
+
+# Somebody who holds grudges.
+[temper.grudge]
+Some people still owe me an apology from ’94.
+I remember everything. Everything.
+Forgive and forget? Pick one. I pick neither.
+Cross me once and your name’s in ink.
+I still won’t buy bread from that bakery after what they pulled.
+Time doesn’t heal a thing. It just marinates it.
+People act surprised when I bring up old business.
+I’ve got a list, and nobody’s ever come off it.
+You burn a bridge with me, I watch it burn.
+I don’t get mad right away. I wait.
+
+# A hard worker.
+[temper.grafter]
+No rest. Bills don’t.
+I’ve done more before noon than most do all week.
+If I’m sitting still, I’m losing money.
+Two shifts down, one to go.
+Sleep’s what Sundays are for. Sometimes.
+My hands haven’t been clean since Tuesday.
+Somebody’s got to keep the lights on around here.
+I don’t wait for luck. I show up early.
+Clock’s ticking and the rent isn’t shrinking.
+You want it done right, you put the hours in.
+
+# Somebody idle.
+[temper.idler]
+I’d help, but I’m on a break.
+Tomorrow’s a fine day for that.
+Why rush? The work’s not going anywhere.
+I already did one thing today. That’s my quota.
+People work too hard for money they don’t enjoy.
+I’m conserving my energy for an emergency.
+If it can wait till Monday, it’s waiting till Monday.
+Nothing beats leaning on a railing and watching traffic.
+I’ve got plans to do absolutely nothing later.
+Hurry up and do what? Get tired faster?
+
+# A relative of theirs, {name}, likes you.
+# Blanks: {name}
+[ties.good.family]
+{name} says you treat people right. We’re family, so that counts.
+{name} had nothing but good things to say about you.
+You’ve been good to {name}. That goes a long way with our family.
+{name}’s blood, and {name} vouches for you. Good enough for me.
+Heard your name at Sunday dinner. {name}’s a fan.
+Anyone {name} trusts is welcome at my table.
+{name} told me if you ever need a hand, I should listen.
+Our family remembers who’s decent. {name} mentioned you.
+{name} doesn’t praise folks lightly. You must be all right.
+You looked out for {name}, so you’re square with me.
+
+# A friend of theirs, {name}, likes you.
+# Blanks: {name}
+[ties.good.friend]
+My friend {name} says you treat people right.
+{name} speaks well of you. That carries weight.
+I was grabbing coffee with {name} and your name came up. All good.
+{name} says you’re solid. Good enough for me.
+If {name} vouches for you, I’m listening.
+{name} told me you’re one of the decent ones.
+Any friend of {name}’s gets a fair shake from me.
+{name}’s picky about people, and {name} likes you.
+Heard good things from {name} the other day.
+{name} says you keep your word. Rare around here.
+
+# {name}, who they know, is sore at you, and this person likes you anyway.
+# Blanks: {name}
+[ties.sore.friendly]
+{name}’s sore at you. I told them you’re all right with me.
+{name}’s been complaining about you, but I judge for myself.
+Don’t mind {name}. They hold onto things too long.
+{name} tried to warn me off you. Didn’t work.
+I heard {name}’s side of it. You’re still fine by me.
+{name}’s mad at you, not me. We’re still good.
+{name} had plenty to say about you. I tuned it out.
+Whatever happened with {name} is between you two.
+{name}’s still fuming, by the way. I didn’t pile on.
+You’ve always been straight with me, whatever {name} says.
+
+# {name}, who they know, told them what you did, and this person is wary.
+# Blanks: {name}
+[ties.sore]
+{name} told me what you did. I’m keeping my eye on you.
+{name} warned me about you. I’m not ignoring it.
+After what you pulled with {name}, don’t expect favors.
+{name}’s got a right to be sore at you.
+I heard what went down with {name}. Not a good look.
+You did {name} dirty. People talk, you know.
+{name} told me to watch my pockets around you.
+I’m taking {name}’s word over yours right now.
+Word travels. {name} wasn’t shy about what happened.
+If you’ll do that to {name}, you’ll do it to anybody.
+
+# They do not get on with {name} either, and {name} does not like you.
+# Blanks: {name}
+[ties.rivals]
+You and {name} don’t get along? That makes two of us.
+Heard you had words with {name}. About time somebody did.
+If {name} can’t stand you, you must be doing something right.
+{name}’s been a headache to me for months too.
+Anybody who rubs {name} the wrong way is fine in my book.
+{name} was badmouthing you. Made me like you more.
+Looks like {name}’s got a problem with both of us.
+Me and {name} don’t speak either. Small world.
+Don’t lose sleep over {name}. Half the block can’t stand them.
+{name}’s sore at you? Welcome to the club.

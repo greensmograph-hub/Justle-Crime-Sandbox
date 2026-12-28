@@ -78,7 +78,7 @@ Some tiles may ship inside the built game but must not be shared as files, so th
 Everyone is a blend of measured human shapes (sex, age, build, ancestry and about forty features of face and body) on one shared mesh, moved by captured human motion. Nothing is downloaded: it all lives in `src/render/peopleData.ts` and `peopleShapes.ts`, which `tools/people` generates.
 
 - `src/render/peopleLooks.ts` decides who somebody is from their number: body, face, skin, hair. That never changes. The oldest are middle-aged, and nobody is a child.
-- `src/render/wardrobe.ts` decides what they wear. `RACKS` are sets of pieces to pick from, `STREET` says which racks each district uses by day and by night, `KEEPERS` and `ROOMS` do the same for people at work, people busy in the street (`src/game/life.ts`) name their racks in `dress`, `GANGWEAR` is each gang's way of dressing (`mark` is the piece all of them wear), and `COPS`, `AGENTS` and `GUARDS` are the uniforms. Change outfits here. A new gang name needs an entry, or it gets the tracksuits of `Outfit`.
+- `src/render/wardrobe.ts` decides what they wear. `RACKS` are sets of pieces to pick from, `STREET` says which racks each district uses by day and by night, `KEEPERS` and `ROOMS` do the same for people at work, people busy in the street (`src/game/life.ts`) name their racks in `dress`, `GANGWEAR` is each gang's way of dressing (`looks` are its outfits, `mark` is the piece all of them wear; street outfits and their color sets for passers-by are in `streetwear.ts`), and `COPS`, `AGENTS` and `GUARDS` are the uniforms. Change outfits here. A new gang name needs an entry, or it gets the tracksuits of `Outfit`.
 - `src/render/peopleWear.ts` lists every piece and its cut. The order of the lists is what the shader goes by, so add new pieces at the end.
 - `settle` in `peopleLooks.ts` takes back pieces that would push through each other, such as an afro under a cap. `wear` puts chosen clothes on somebody and settles them.
 - `src/render/peoplePaint.ts` writes colors and cuts where the shader reads them.
@@ -326,6 +326,8 @@ The player's needs, for the rest of the city. Rules are in `src/sim/wellbeing.ts
 
 ## Walking and chatter
 
+What people say is in text files under `src/dialogue/`; see `docs/dialogue.md`.
+
 - **Walkers** follow straight lines along the pavement. When something solid is on the line (after running off, or coming out somewhere unusual) they go round by `Paths`, the same way officers do (`detour` in `src/game/actors.ts`). Anybody moving within 50 m is pushed out of walls, so nothing that moves people can put them through one.
 - **Lines over heads** are picked in `src/game/chatter.ts` and drawn in `src/ui/chatter.ts`. `say(g, actor, text, tone)` puts one over somebody from any feature. At most `CHATTER.most` show at once, only from people near enough and in plain view. Nothing is saved.
 
@@ -569,6 +571,14 @@ The lots are outdoor businesses, not buildings, so they are not in `city.lots` a
 No trade may pay: part exchange is at most 80% of what was paid, a race prize sale at most 75%, repairs add no more than they cost, and a crew vehicle is never priced low enough to sell to a chop shop at a profit. `test/carlots.test.ts` checks each of these, older saves, and that every bay can be driven out of.
 
 The junk lot's gate is open in opening hours and opens for anybody within 14 m, so nothing is ever shut in. The first car in the showroom goes round on the platform and comes down to the floor to be driven. A sign's piece is built facing +z and has to be turned, never mirrored, or its lettering reads backwards (`facing`).
+
+### A lot of one's own, and flipping
+
+`src/sim/dealing.ts` (numbers in `DEAL`), `src/ui/dealing.ts`, and the street part in `src/game/carlots.ts`. A car bought used wants four jobs (`JOB` in `src/sim/carworth.ts`): the hammer does the dents only, a respray the rust and odd panel, and glass and wheels and the engine take two car parts each (`src/sim/fixup.ts`), from the player's crates or sold as they are fitted. It sells for 80% of the price as it is, and each job adds its share (`WEIGHT`). A lot or a private buyer adds at most `DEAL.flip` over the price with everything done, and each takes one car a day. Together those two clear at most `DEAL.day` after costs, one limit for beaters and stolen cars on new IDs (`countCar`). Sales off your own lot, of either, are held by the level's sales a day. Your own lot adds up to the level's `most` and a shop's charge for the repair. Rims and other extras add nothing to a sale. The player can buy the junk lot and build it up twice. Sales need a salesman and are limited per day, the night can take or damage a car, the books wash a little cash, and a stolen car can be given false papers. The mechanic repairs `mend` damage points a morning, more at each level. A car can be held back from the salesman until it is fixed, and damaged cars bought in while there is a mechanic start that way. A salesman is paid in the morning for any day they worked, let go or not. `test/dealing.test.ts` checks it, with a 30-day earnings run per level.
+
+### Registration and new papers
+
+`src/sim/registration.ts` (numbers in `REG`), `src/game/registration.ts` and `src/ui/registration.ts`. A car's `reg` says it has no registration, or that it is on new papers, and goes with it through storage and the player's lot. No `reg` means registered, so older saves need nothing. The street half counts how long an unregistered car has stood where `offStreet` is false, tows it into the pound (whose days stand still while there is nowhere to keep the current car, `onHold`), and rolls for a weak fake being scanned. Who can make papers is dealt out once per city (`ready`). A car on new papers never sells for more than `REG.margin` over what the papers cost, whatever is repaired, which `test/registration.test.ts` holds under the average beater flip, and selling it to a lot or a private buyer uses the same two sales and `DEAL.day` as beaters do. The Exporter's identity change in the player's own garage is separate and unchanged.
 
 ### Cars put away
 

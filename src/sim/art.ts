@@ -80,7 +80,7 @@ export function guestsOf(sim: Sim, lot: number) {
   const g = galleryAt(sim, lot), [, share] = ART.fees[g.fee];
   if (!g.pieces.length) return 0;
   const show = Math.min(1.6, 0.4 + g.pieces.length * 0.12 + collection(sim, lot) / 40000);
-  return Math.round(around(sim.city, lot) * ART.draw * sim.state.wealth[sim.district(lot)] * show * share * (hasBar(sim, lot) ? 1.25 : 1) * sim.bend('nightlife'));
+  return Math.round(around(sim.city, lot) * ART.draw * sim.state.wealth[sim.district(lot)] * show * share * (hasBar(sim, lot) ? 1.25 : 1) * sim.bend('nightlife', undefined, lot));
 }
 export const upkeepOf = (sim: Sim, lot: number) => Math.round(ART.upkeep + collection(sim, lot) * ART.insure + (hasBar(sim, lot) ? ART.barWage : 0));
 export const theftRisk = (sim: Sim, lot: number) => ART.theft * Math.max(0, 1 - Math.min(2, camerasIn(sim, lot)) * ART.camera) * Math.max(0, 1 - Math.min(2, guardsAt(sim, lot)) * ART.guard);

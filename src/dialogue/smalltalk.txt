@@ -1,0 +1,391 @@
+# Passing the time: the hour, being tired, their routine, idle talk.
+# One line of speech per line. Add new lines at the END of a group. How to write them: docs/dialogue.md
+
+# Badly short of sleep.
+[energy.exhausted]
+I’ve been up way too long. Talk before I fall over.
+I need my bed.
+My eyes are closing on their own.
+Running on fumes and bad coffee.
+If I blink too slow, I’m out cold.
+I don’t even remember what day it is.
+My brain’s already asleep. My legs didn’t get the memo.
+One more hour on my feet and I’m napping on the curb.
+I’m too tired to even complain right.
+Tell me quick before I forget how words work.
+
+# A bit tired.
+[energy.tired]
+I could use a coffee.
+My feet are killing me.
+Long day. Still not over.
+Should’ve gone to bed an hour earlier.
+My shoulders feel like concrete.
+Dragging a bit today, not going to lie.
+I’ve got maybe half a tank left in me.
+Every stair felt steeper today.
+Ready to kick my shoes off and stare at a wall.
+Running a little slow today. Bear with me.
+
+# Very well rested.
+[energy.rested]
+Slept like a log. Feels illegal.
+Actually got eight hours. Who am I?
+Woke up before the alarm and felt fine. Weird.
+Fresh as paint today.
+Didn’t even need a second coffee this morning.
+My back doesn’t hurt for once. Must be a miracle.
+Full tank today. Bring it on.
+Best sleep I’ve had all month.
+Feel like I could walk across the whole district twice.
+Caught up on my sleep and suddenly the city looks nicer.
+
+# Police officer, 11pm to 5am.
+[hour.cop.late]
+Nothing good happens at this hour. Go home.
+Graveyard shift. Just me and the alley cats.
+Streets should be empty by now.
+You got a good reason to be out past midnight?
+This is the hour when the weird calls come in.
+Quiet out here. Never stays that way for long.
+Third thermos of coffee tonight, and it’s not helping.
+Headlights look different at this time of night.
+Most honest folks are asleep right now.
+Keep it moving. I don’t want extra paperwork tonight.
+
+# Gang member, 11pm to 5am.
+[hour.goon.late]
+You’re out late for a stranger.
+Night’s ours. Mind your step.
+Not many folks walking around at this hour.
+Quiet streets make it easier to hear footsteps.
+You lost, or you looking for late-night trouble?
+Streetlights buzz loud when the traffic dies down.
+Everybody out past midnight wants something.
+Keep your hands out of your pockets this late.
+Long stretch till sunrise.
+Only two kinds of people out now, and I know which one I am.
+
+# Police officer or gang member, 5am to 10am.
+[hour.tough.morning]
+Too early for this.
+Sun’s barely up and I’m already out here.
+Coffee hasn’t kicked in yet. Don’t push it.
+Morning air’s cold. My mood’s colder.
+Half the city’s still snoring and I’m on my feet.
+First shift’s always the roughest.
+Nothing should happen before nine in the morning.
+Early birds can have the worm. I want a nap.
+I’m awake, technically. Don’t ask for much else.
+Even the pigeons look half asleep.
+
+# Police officer, 5pm to 11pm.
+[hour.cop.evening]
+Night shift. Lucky me.
+Sun goes down, calls go up. Every time.
+Evening rush is over. Now the real shift starts.
+Streetlights are on. Here we go.
+Dinner hour’s quiet, then everybody gets brave.
+Watch yourself once it gets dark.
+Evening’s when half the bad ideas start.
+Just came on shift. Don’t make it a long one.
+Bars are filling up. Going to be one of those nights.
+Evening, citizen. Keep it civil out here.
+
+# Gang member, 5pm to 11pm.
+[hour.goon.evening]
+Evenings are when it gets busy.
+Sun’s down. Time to wake up.
+Corner’s starting to fill out.
+Evening crowd’s always got cash to spend.
+Good time of night to keep your eyes open.
+Daytime’s for sleeping. Now we work.
+Neon’s on. Block’s coming alive.
+Traffic’s thinning out. Just how we like it.
+Watch the shadows once the streetlights kick on.
+Night’s just starting. Let’s see who shows up.
+
+# Shop owner, 11pm to 5am.
+[hour.owner.late]
+I should’ve locked up an hour ago.
+Late one. You and the roaches.
+Don’t tell me you need change for a hundred at this hour.
+Register’s already half counted. Make it quick.
+Only the night owls and the insomniacs come in this late.
+My sign’s still on by mistake, honestly.
+Late shift’s quiet, at least. Too quiet sometimes.
+Coffee’s burnt, floors are mopped, what do you need?
+You’re my last customer, I swear.
+I’m locking the bolt right after you walk out.
+
+# Anybody else, 11pm to 5am.
+[hour.late]
+Little late to be out, isn’t it?
+Nothing good happens at this hour.
+City sounds different after midnight.
+Even the buses give up at this hour.
+Can’t sleep either, huh?
+Streets feel twice as wide when nobody’s on them.
+I always swear I’ll be in by ten. Never happens.
+Late air’s crisp, I’ll give it that.
+Just grabbing some air before I try sleeping again.
+Every footstep echoes this late.
+
+# Shop owner, 5am to 10am.
+[hour.owner.morning]
+First customer. Don’t make me open the register twice.
+Coffee’s still brewing.
+Just unlocked the door. Give me a second to wake up.
+Morning rush hasn’t hit yet. Thank goodness.
+Lights are on, brain isn’t. What can I get you?
+You’re up early. Half the block isn’t even open yet.
+Still wiping down the counter. Go ahead and look.
+Fresh start, clean floor. Let’s see how long that lasts.
+Delivery’s not here yet, so what you see is what I’ve got.
+Morning. Hope you brought small bills.
+
+# Anybody else, 5am to 10am.
+[hour.morning]
+Too early for this.
+Morning. Allegedly.
+Don’t talk to me until I’ve had a mug of something hot.
+Streets smell like wet pavement and exhaust. Love mornings.
+Alarm went off and I almost threw it out the window.
+At least the sidewalk’s not crowded yet.
+Morning. Here we go again.
+Sun’s too bright for this time of day.
+Trying to remember what I forgot at home.
+Still waking up. Speak slow.
+
+# Shop owner, 5pm to 11pm.
+[hour.owner.evening]
+Almost closing time. Almost.
+Evening rush did me in.
+People wait till the last twenty minutes every single day.
+Feet are barking, till’s heavy. Decent evening.
+Just trying to finish stocking before I lock up.
+Evening crowd’s always in a hurry.
+One more hour and I’m flipping the sign to closed.
+Everybody remembers what they forgot around six.
+Good evening. Still open, barely.
+Swept the floor twice already since five.
+
+# Anybody else, 5pm to 11pm.
+[hour.evening]
+Finally off my feet for the night.
+Good night for it.
+Evening air’s a relief after the day I had.
+Trying to decide what’s for dinner. Probably toast.
+Whole block unwinds once the sun drops.
+Made it through another day. That’s something.
+Best part of the day is clocking out.
+City looks better with the streetlights on.
+Nice evening for a slow walk.
+Just stretching my legs before I turn in.
+
+# Their own clothes are not very clean.
+[look.laundry]
+Don’t mind the clothes. Laundry day keeps moving.
+Yeah, I know, this shirt’s seen better weeks.
+Washer’s been broken since Thursday. Don’t look too close.
+Ran out of quarters at the laundromat. Long story.
+I’ve got clean clothes at home. Mostly.
+Don’t judge the jacket. It’s been a rough week.
+Dry cleaner lost my ticket, so here we are.
+Stain’s from coffee. Or grease. Either way, it’s staying.
+I’ll get to the laundry tomorrow. Probably.
+Clean enough for this street, anyway.
+
+# Gang member small talk.
+[street.goon]
+This is our corner.
+Long night.
+Boss wants it quiet.
+Keep walking or keep talking.
+Nothing moves here without us seeing it.
+My shift ends when somebody says it ends.
+Standing around’s harder on the knees than people think.
+Same cars circling the same blocks.
+Keep your eyes on your own business.
+We’ve got this stretch covered.
+
+# Police officer small talk.
+[street.cop]
+Ten more hours of this.
+Somebody’s always double parked.
+Quiet shift. Keep it that way.
+The paperwork alone, I swear.
+Third noise complaint today, same stereo.
+My radio hasn’t shut up all day.
+Coffee at the precinct tastes like burnt tires.
+Every hydrant on this street’s got a bumper next to it.
+Dispatch loves sending me clear across the ward.
+Just trying to finish my rounds without a headache.
+
+# Shop owner small talk.
+[street.owner]
+Slow one today.
+Exact change helps.
+Delivery guy was late again.
+Who keeps leaving fingerprints on the glass?
+The building owner wants a word. I bet he does.
+My back says close early.
+Somebody paid me in quarters this morning.
+The sign’s been flickering all week.
+I keep meaning to repaint this place.
+People come in just to use the phone.
+
+# Small talk from your own people.
+[street.crew]
+Same old. Keeping busy.
+Nothing you need to worry about.
+Work’s work.
+Keeping my head down and my ears open, boss.
+Quiet stretch today. I’ll take it.
+Just making the rounds, boss.
+Everything’s ticking along fine.
+Put in the hours, collect the check.
+No fires to put out yet today.
+Steady as she goes, boss.
+
+# Street small talk that somebody renting from you never says.
+[street.person.renter-skips]
+Rent went up again.
+Radiator bangs all night and still stays cold.
+Asked my landlord to fix a leak and he raised the rent.
+Hallway bulb’s been out for three weeks. Landlord doesn’t care.
+
+# Street person small talk.
+[street.person]
+You see the game last night?
+That bus is never on time.
+This block has changed.
+Payday can’t come soon enough.
+Lotto’s up to nine million. I’m feeling it.
+My upstairs neighbor practices drums. Badly.
+Laundromat ate my socks again.
+I’ve got a cousin who swears pigeons follow him.
+There’s a new place doing noodles. Too salty.
+I need new shoes. These are done.
+Radio’s played that song nine times today.
+
+# Out on a club floor.
+[venue.club]
+WHAT? I can’t hear you over this!
+This song. This song right here.
+Meet me by the bar, it’s too loud.
+Speaker’s rattling my teeth and I love it.
+Floor’s sticky, music’s loud, drinks are strong. Perfect.
+I’m going to be ringing in my ears till Tuesday.
+Best crowd this place has had all month.
+Hold my spot, I’m grabbing another round!
+You call that dancing? Actually, keep going.
+Somebody tell the DJ to run that back!
+
+# At a gambling table.
+[venue.tables]
+Not now, I’m on a streak.
+One more hand and I’m even.
+Don’t stand behind me. It’s bad luck.
+Dealer’s got ice in their veins tonight.
+This deck owes me money.
+Quiet, I’m counting. Don’t tell the pit boss.
+Next hand’s the one. I can feel it.
+Push my luck? That’s why I’m here.
+Cards haven’t been this cold since last winter.
+Double down or go home, right?
+
+# Owner of a shop that never closes.
+[routine.always-open]
+We never close. I never sleep.
+Open twenty-four hours. Lost the front key years ago.
+Day or night, lights stay on here.
+Doors don’t lock. Neither do my knees.
+Come back at three in the morning, I’ll still be behind this counter.
+Always open. Even when I wish we weren’t.
+Neon never goes off on this block.
+Midnight, noon, makes no difference in here.
+You need something at four in the morning, you know where I am.
+Some places have hours. I just have coffee.
+
+# Owner close to closing time. {shut} is closing time.
+# Blanks: {shut}
+[routine.closing]
+I shut at {shut}. Buy something or walk me out.
+Closing up at {shut}, so don’t browse too slow.
+Register closes at {shut} sharp.
+Lights go off at {shut}. Get what you need.
+Almost {shut}. I’m itching to turn the lock.
+Got till {shut}, then I’m pulling the shutter down.
+I’m out the door at {shut}, rain or shine.
+Broom comes out at {shut}. Take the hint.
+Make your pick, I lock up at {shut}.
+Last call for the counter. I shut at {shut}.
+
+# Owner telling you their hours. {open} and {shut} are the times.
+# Blanks: {open} {shut}
+[routine.hours]
+I’m here {open} to {shut}. Every day.
+Doors open at {open}, locked by {shut}.
+Catch me between {open} and {shut}. After that, I’m gone.
+Hours are {open} to {shut}. Says so on the glass.
+{open} to {shut}, same routine, week in, week out.
+I flip the sign at {open} and pull the shade at {shut}.
+Need anything? Come by between {open} and {shut}.
+From {open} to {shut}, this counter’s my whole world.
+I unlock at {open} and count the till at {shut}.
+Regular hours: {open} to {shut}. No surprises.
+
+# Your own person, about their shift. {shut} is when it ends.
+# Blanks: {shut}
+[routine.shift]
+I’m off at {shut}, boss.
+Clocking out at {shut}, boss, unless you need me longer.
+Shift wraps at {shut}. Holding it down till then.
+Counting down to {shut}, boss.
+I’m on the post until {shut}.
+My shift runs till {shut}, then I’m grabbing dinner.
+Got it covered until {shut}, boss.
+Wrapping up at {shut}. Everything’s steady so far.
+Relief comes at {shut}. Should be smooth till then.
+Here till {shut}, boss. You know where to find me.
+
+# Street person about to go home.
+[routine.heading-home]
+I’m about ready to head home.
+Another hour and I’m on my couch.
+Calling it a day pretty soon.
+Feet are telling me it’s time to head back.
+Just finishing one last errand, then I’m home.
+Ready to lock my door and forget the street exists.
+Dinner’s waiting, or at least the fridge is.
+Heading back in a bit. Had enough of the sidewalk.
+Almost time to hang up my coat for the night.
+One more block and I’m turning for home.
+
+# Street person about when they are out. {open} and {shut} are the times.
+# Blanks: {open} {shut}
+[routine.out]
+You’ll find me out here from {open} or so.
+I’m usually home by {shut}.
+I step out around {open} and wrap up by {shut}.
+Between {open} and {shut}, I’m mostly around this stretch.
+Look for me after {open}. By {shut}, I’m off the street.
+My loop runs from {open} to {shut}, give or take.
+Out the door by {open}, back indoors by {shut}.
+If you need me, I’m around from {open} till {shut}.
+I keep simple hours: out at {open}, home by {shut}.
+Usually walking the block between {open} and {shut}.
+
+# Late at night in a club or at the tables.
+[drinking]
+I’ve had four of these and I love everybody.
+Buy me one more. I’ll pay you back in compliments.
+Don’t tell me what time it is. I’m having a great night.
+The floor’s tilting a little, or is that just me?
+Wait, did I already pay my tab? Don’t answer that.
+You’re a good listener. Best one in this room.
+One last pour and I’m walking home in a straight line.
+Everything’s funny after the third glass.
+I swear these drinks get stronger after midnight.
+Cheers to whatever we’re celebrating tonight.

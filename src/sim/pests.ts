@@ -59,7 +59,7 @@ export function pestsAt(sim: Sim, place: number): { rats: number; bugs: number }
 /** The player's own places that need spraying. */
 export const infestedOwned = (sim: Sim) => [...sim.owned().map(b => b.lot), ...flats(sim), ...sharedPlaces(sim)].filter(place => pestsAt(sim, place));
 export const callAt = (sim: Sim, place: number) => pestsOf(sim).calls.find(c => c.place === place);
-export const payFor = (sim: Sim, place: number) => Math.round(((PESTS.pay + PESTS.rich * wealth(sim, place)) * sim.bend('job')) / 5) * 5;
+export const payFor = (sim: Sim, place: number) => Math.round(((PESTS.pay + PESTS.rich * wealth(sim, place)) * sim.bend('job', undefined, place)) / 5) * 5;
 /** The shopkeeper who would pay for a spraying nobody asked for: theirs, and open. */
 const keeperOf = (sim: Sim, place: number) => { const b = sim.bizAt(place); return b && b.faction !== 0 && b.owner >= 0 && b.status !== 'shut' && !sim.isClosed(b) ? sim.state.people[b.owner] : undefined; };
 const theirs = (sim: Sim, place: number) => sim.bizAt(place)?.faction !== 0;

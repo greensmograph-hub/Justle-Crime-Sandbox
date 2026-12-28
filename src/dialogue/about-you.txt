@@ -1,0 +1,111 @@
+# Remarks about you: how you look, your tenants, your tables, visiting them.
+# One line of speech per line. Add new lines at the END of a group. How to write them: docs/dialogue.md
+
+# An officer talking to you while you are wanted.
+[look.wanted.cop]
+Hold it. I’ve heard your description on the radio.
+
+# Anybody else while you are wanted.
+[look.wanted]
+There’s sirens looking for you. Not here. Please.
+You bring cops to my door, I never saw you.
+
+# A gang member while you have a weapon out.
+[look.armed.goon]
+You came heavy. Bad idea on this block.
+
+# One of your people while you have a weapon out.
+[look.armed.crew]
+Expecting company, boss?
+
+# Anybody else while you have a weapon out.
+[look.armed]
+Put that away before somebody calls it in.
+Whoa. Is that thing loaded?
+
+# You are dirty. (The game does not set this yet.)
+[look.dirty]
+You smell like you slept in a dumpster.
+Wash that shirt. I’m begging.
+
+# You are carrying a box or goods.
+[look.carrying]
+What’s in the box?
+That looks heavy. Don’t tell me what it is.
+
+# You are dressed to stand out in this district.
+[look.flashy]
+Dressed like that around here? Somebody’s going to notice.
+Look at you, shining. Watch your back walking home.
+
+# Somebody who owes you gambling money.
+[debts]
+About what I owe you. Friday. I swear.
+I’m good for it. I just need one lucky night.
+
+# Your tenant, after you gave them notice.
+[tenant.notice]
+You really want me out? I’ve got nowhere lined up.
+I’m packing. Don’t stand there counting the hours.
+
+# Your tenant, with something broken. {flat} is their flat.
+# Blanks: {flat}
+[tenant.damaged]
+Something’s broken up in {flat}. Are you coming to look?
+When is somebody fixing {flat}, landlord?
+
+# Your tenant, with pests. {flat} is their flat.
+# Blanks: {flat}
+[tenant.pests]
+There’s something living in my walls, landlord.
+{flat} has bugs. You going to spray, or am I?
+
+# Your tenant, behind on rent.
+[tenant.owes]
+I know I’m behind on the rent. Give me a few days.
+The rent’s coming. I swear it’s coming.
+
+# Your tenant, with no complaints. {flat} is their flat.
+# Blanks: {flat}
+[tenant.content]
+The place is good. No complaints, landlord.
+{flat} suits me fine.
+
+# Somebody you barred from your gambling house.
+[tables.barred]
+You threw me out. I haven’t forgotten.
+So am I allowed back yet, or what?
+
+# A regular who is losing a lot at your tables.
+[tables.losing]
+Your house has had a lot of my money lately.
+Tell your dealer to go easy on me.
+
+# A regular who is winning a lot at your tables.
+[tables.winning]
+Your tables have been good to me.
+I’m taking your money fair and square.
+
+# A regular at your tables.
+[tables.regular]
+See you at the tables tonight?
+I’m feeling lucky for later.
+
+# A gang member you have knocked about.
+[where.hurt.goon]
+You’ll pay for this one.
+
+# Anybody else who is badly hurt.
+[where.hurt]
+Look what they did to me. Everything hurts.
+I think something’s cracked. Don’t touch.
+
+# You are in the home of somebody who likes you.
+[where.home.friendly]
+Come in, shoes off. Mind the cat.
+You found my place. Sit down a minute.
+
+# You are in the home of somebody who does not.
+[where.home]
+You came to my door? Who gave you the address?
+This is my home. Make it quick.

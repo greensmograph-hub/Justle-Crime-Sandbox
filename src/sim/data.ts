@@ -10,7 +10,7 @@ export type Item =
   | 'j_fake' | 'j_silver' | 'j_gold' | 'j_diamond' | 'j_digital' | 'j_steel' | 'j_goldwatch' | 'j_iced' | 'j_ring' | 'j_necklace' | 'j_watch' // jewelry off your body
   | 'brick' | 'shimmer' | 'sparkle' // Brick and Sparkle, both made up, with what they are made from
   | 'parcel' | 'ride' // never sold: a job's parcel, and a stolen car waiting on a lift
-  | 'cash' // a crate of bills, where the count is dollars: see cash.ts
+  | 'cash' // a duffel bag of bills, where the count is dollars: see cash.ts
   | 'whisky' | 'cigars' | 'watches' | 'guns' // only from out of town: see smuggling.ts
   | 'strongbox' // a gang's savings, locked
   | 'cognac' | 'saffron' | 'emeralds' // only from the longshoremen's hall: see rare.ts
@@ -324,7 +324,7 @@ export const GAMBLING = {
   startFloat: 1000,
 };
 /** Physical money: what pockets hold, what a crate and a safe hold, and what friends charge to wash it. parcel: a load this big, seen moving, gets noticed. */
-export const CASH = { pocket: 5000, crate: 5000, safe: 20000, safeGoods: 30, fee: 0.3, washer: 2000, parcel: 2000 };
+export const CASH = { pocket: 5000, /** The most and the least a duffel bag is packed with. */ bag: 5000, bagMin: 500, safe: 20000, safeGoods: 30, fee: 0.3, washer: 2000, parcel: 2000 };
 export const TRUST_TO_WASH = 22;
 /** Trouble at the tables, as chances. thieves and cheats: of a new regular. steals, take: per hour a thief is in. spot, camera, guard: of catching them each hour. */
 export const HOUSE = { thieves: 0.16, cheats: 0.12, steals: 0.3, take: [60, 260] as [number, number], crack: 0.03, spot: 0.02, camera: 0.14, guard: 0.12, drunk: 0.015, drunkFree: 0.08, brawl: 0.2, cab: 20, barred: 25 };

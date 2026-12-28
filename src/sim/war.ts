@@ -11,6 +11,7 @@ import { backed, called, like, turfOf, type Rise } from './rise';
 import type { Biz, Result, Sim } from './sim';
 import { guardsFree } from './turning';
 import { beaten, finished } from './ways';
+import { eventExtraCops } from './scenarioEvents';
 
 /**
  * The war for the city. Nobody starts it from a menu: it begins once the player goes after a gang for real, and it has no clock.
@@ -67,14 +68,14 @@ const jumpy = (sim: Sim) => { const w = warNow(sim); return !!w && sim.now() < w
 /** Shops shut early while the streets are jumpy. */
 export const curfew = (sim: Sim) => jumpy(sim) && (sim.state.hour >= WAR.shut || sim.state.hour < WAR.open);
 /** Officers more in the street while they are. */
-export const extraCops = (sim: Sim) => (jumpy(sim) ? WAR.cops : 0);
+export const extraCops = (sim: Sim, district?: number) => (jumpy(sim) ? WAR.cops : 0) + eventExtraCops(sim, district);
 /** Too hot to walk away from: somebody is shooting at the player, or a gang has just fallen. */
 export const atWar = (sim: Sim) => !!warNow(sim) && (jumpy(sim) || sim.state.x.rivals.outfits.some(o => !o.gone && o.war > 0));
 
 // ---------- the start ----------
 /** The gangs whose boss still stands against the player. In the full Grow house story the boss the agents want has to fall. */
 export function standing(sim: Sim): Gang[] {
-  const run = sim.state.x.scenario, must = run.length === 'full' ? (run.target as Gang | undefined) : undefined;
+  const run = sim.state.x.scenario, must = (run.mustFall ?? (run.length === 'full' ? run.target : undefined)) as Gang | undefined;
   return GANGS.filter(g => !beaten(sim, g) || (g === must && !finished(sim, g) && !vassal(sim, g)));
 }
 function note(sim: Sim, w: War, text: string, tone: 'good' | 'bad' | 'info' = 'info') { w.log.unshift(`Day ${sim.state.day - w.since + 1}: ${text}`); w.log.length = Math.min(w.log.length, 8); sim.say(text, tone); sim.report(text); }

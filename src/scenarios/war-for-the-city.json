@@ -1,0 +1,265 @@
+{
+  "$schema": "./scenario.schema.json",
+  "formatVersion": 1,
+  "id": "war-for-the-city",
+  "title": "War For The City",
+  "note": "One planter, a little cash and a goal",
+  "blurb": "Your cousin has been talking to federal agents, and it gets them killed. The agents put you in their place: take over the city and bring down the boss they want, while they hold your leash.",
+  "brief": "One planter at home, a little cash and a few people who will deal with you. Grow it into an operation, any way you like. The city is still yours to play once your goals are met.",
+  "kit": "$800 in your pocket, a half-grown planter, a bagging table, supplies for the next crop, a hand truck by the door, an old bicycle with a basket, three shops that will buy (your cousin's bar is one) and two people ready to work for you.",
+  "group": {
+    "id": "weed",
+    "name": "Grow house",
+    "note": "One planter, a little cash and a goal"
+  },
+  "length": "full",
+  "parDays": 50,
+  "legacy": {
+    "id": "weed",
+    "length": "full",
+    "firstGoalWas": 3000
+  },
+  "start": {
+    "cash": 800,
+    "bank": 0,
+    "rivals": 0,
+    "pestsClearDays": 4,
+    "furniture": [
+      { "kind": "bagger", "at": "home" }
+    ],
+    "vehicles": [
+      { "kind": "handtruck", "at": "homeDoor" },
+      { "kind": "bicycle", "grade": 0, "at": "homeKerb", "fit": { "frame": 5, "basket": true } }
+    ],
+    "shops": [
+      {
+        "count": 2,
+        "kinds": ["corner", "laundry", "barber", "diner"],
+        "near": "home",
+        "trust": "deal",
+        "excludeStraight": true
+      }
+    ],
+    "people": [
+      { "count": 2, "role": "street", "near": "home", "trust": "hire" }
+    ],
+    "place": {
+      "at": "home",
+      "face": "planter",
+      "waypoint": { "shopKind": "garden", "label": "Garden supply: soil, seeds, water" }
+    }
+  },
+  "cityChanges": [
+    { "type": "pickGang", "which": "strongest", "saveAs": "target", "mustFall": true }
+  ],
+  "goals": [
+    {
+      "id": "sell-weed",
+      "text": "Sell $5,000 of weed",
+      "summary": "Sell $5,000 of weed",
+      "when": { "type": "statAtLeast", "stat": "weedCash", "value": 5000, "useLegacyWant": true },
+      "progress": { "type": "stat", "stat": "weedCash", "format": "money", "suffix": " so far" },
+      "onComplete": [
+        { "type": "addWaypoint", "target": "nearestCrew", "label": "A corner crew", "onlyIfNoBackedCrew": true }
+      ]
+    },
+    {
+      "id": "small-gang",
+      "text": "Raise a street crew to a small gang",
+      "summary": "raise a street crew into a small gang",
+      "when": {
+        "any": [
+          { "type": "hasBackedCrew", "minStage": 2, "standing": "with" },
+          { "type": "warActive" },
+          { "type": "warEnded" }
+        ]
+      },
+      "progress": { "type": "crewRaising" }
+    },
+    {
+      "id": "win-war",
+      "text": "Win the war for the city",
+      "summary": "take the city from the other gangs",
+      "when": { "type": "warOutcome", "outcomes": ["won", "settled"] },
+      "progress": { "type": "warProgress" },
+      "endLine": "you won the war for the city",
+      "endLineIf": [
+        { "when": { "type": "warOutcome", "outcomes": ["settled"] }, "text": "you forced a settlement in the war for the city" }
+      ]
+    }
+  ],
+  "loseWhen": [
+    {
+      "when": { "type": "warOutcome", "outcomes": ["lost"] },
+      "say": "{title}: the war is lost, and with it the run. The city is still yours to play.",
+      "endLine": "the war for the city was lost on day {day}"
+    }
+  ],
+  "beats": [
+    {
+      "id": "open",
+      "from": "{cousin}, from the bar",
+      "text": "\"Good, you're growing. Sell me what you like, I'll pay fair. Just do me one thing. If anybody comes around asking about me, you don't know a thing.\""
+    },
+    {
+      "id": "strange",
+      "when": {
+        "any": [
+          { "type": "statAtLeast", "stat": "weedCash", "value": 1500 },
+          { "type": "daysSinceBeat", "beat": "open", "days": 3 }
+        ]
+      },
+      "from": "{cousin}, late at night",
+      "text": "\"If something happens to me, look under the till. No. Forget it. I've had too much. Forget I called.\""
+    },
+    {
+      "id": "dead",
+      "when": {
+        "any": [
+          { "type": "goalsReached", "count": 1 },
+          { "type": "daysSinceBeat", "beat": "strange", "days": 3 }
+        ]
+      },
+      "from": "The morning news",
+      "text": "{cousin} was found behind the bar this morning. The police are calling it a robbery. Nothing was taken from the register.",
+      "then": [
+        {
+          "type": "replaceCousin",
+          "first": "Dolores",
+          "last": "Vance",
+          "keepDealing": true,
+          "report": "{cousin.full} was found dead behind {cousin.shop}"
+        }
+      ]
+    },
+    {
+      "id": "deal",
+      "when": { "type": "daysSinceBeat", "beat": "dead", "days": 1 },
+      "from": "Agent Mercer, federal",
+      "text": "\"Your cousin was telling us things for a year. Now you will. We want {boss.target} finished and {gang.target} with them, and we want somebody we own standing where they stood. The others are collateral. Say no and we take your plants, your money and you. This is Agent Kroll. Kroll will look after you.\"",
+      "then": [
+        {
+          "type": "startRecurring",
+          "id": "leash",
+          "kind": "cashShare",
+          "everyDays": 3,
+          "share": 0.1,
+          "max": 400,
+          "message": "Agent Kroll sent somebody for their share: {amount}",
+          "tone": "bad",
+          "stopWhen": { "type": "encounterDown", "id": "agent" }
+        }
+      ]
+    },
+    {
+      "id": "note",
+      "when": { "type": "daysSinceBeat", "beat": "deal", "days": 1 },
+      "from": "Under the till",
+      "text": "Dolores, who runs the bar now, found a note in {cousin}'s hand: \"Kroll takes a cut. Kroll is not on anybody's books. Mercer doesn't know. Don't trust Kroll.\""
+    },
+    {
+      "id": "muscle",
+      "when": {
+        "all": [
+          { "type": "goalsReached", "count": 1 },
+          { "type": "daysSinceBeat", "beat": "deal", "days": 1 }
+        ]
+      },
+      "from": "Agent Mercer",
+      "text": "\"You can't take a city by yourself. Find a corner crew and make something of them. Guns are your problem. I never heard of them.\""
+    },
+    {
+      "id": "war",
+      "when": { "type": "warActive" },
+      "from": "Agent Mercer",
+      "text": "\"It's started. Good. {boss.target.cap} is the one that matters. Don't let them talk you into a truce.\""
+    },
+    {
+      "id": "kroll",
+      "when": { "type": "warActive", "minDays": 1 },
+      "prepare": [
+        {
+          "type": "placeEncounter",
+          "id": "agent",
+          "name": "Agent Kroll",
+          "friendTitle": "a friend of Kroll",
+          "friends": 2,
+          "where": "farBar",
+          "hp": 130,
+          "arms": "pistol",
+          "onlyDuringWar": true,
+          "fileOnDown": 15,
+          "fileReason": "A federal agent, put down in a bar fight nobody saw",
+          "downMessage": "Agent Kroll is down. Nobody will be coming for a share, but the agents will want to know who did it",
+          "stopRecurring": "leash"
+        }
+      ],
+      "from": "A number you don't know",
+      "text": "\"Kroll drinks at {place.agent} while your war is on, with two friends and no badge. Nobody would look very hard for who did it. That's all I'm saying.\""
+    }
+  ],
+  "closing": [
+    {
+      "when": { "any": [{ "type": "runLost" }, { "type": "warOutcome", "outcomes": ["lost"] }] },
+      "text": "Agent Mercer doesn't return your calls. {boss.target.cap} is still standing, and knows who sent you."
+    },
+    {
+      "when": {
+        "all": [
+          { "any": [{ "type": "runLost" }, { "type": "warOutcome", "outcomes": ["lost"] }] },
+          { "type": "encounterDown", "id": "agent" }
+        ]
+      },
+      "text": "At least Kroll will not be taking another cent."
+    },
+    {
+      "when": {
+        "all": [
+          { "any": [{ "type": "runLost" }, { "type": "warOutcome", "outcomes": ["lost"] }] },
+          { "not": { "type": "encounterDown", "id": "agent" } }
+        ]
+      },
+      "text": "Kroll still knows where you live."
+    },
+    {
+      "when": {
+        "all": [
+          { "not": { "any": [{ "type": "runLost" }, { "type": "warOutcome", "outcomes": ["lost"] }] } },
+          { "type": "warOutcome", "outcomes": ["settled"] }
+        ]
+      },
+      "text": "You forced a peace. {boss.target.cap} is still breathing, and Agent Mercer says that was not the deal."
+    },
+    {
+      "when": {
+        "all": [
+          { "not": { "any": [{ "type": "runLost" }, { "type": "warOutcome", "outcomes": ["lost"] }] } },
+          { "not": { "type": "warOutcome", "outcomes": ["settled"] } }
+        ]
+      },
+      "text": "{gang.target.cap} are finished as a power, and you stand where {boss.target} stood, just as Agent Mercer ordered."
+    },
+    {
+      "when": {
+        "all": [
+          { "not": { "any": [{ "type": "runLost" }, { "type": "warOutcome", "outcomes": ["lost"] }] } },
+          { "type": "encounterDown", "id": "agent" }
+        ]
+      },
+      "text": "Kroll is gone, and the leash with them. Somebody at the federal building is asking who did it."
+    },
+    {
+      "when": {
+        "all": [
+          { "not": { "any": [{ "type": "runLost" }, { "type": "warOutcome", "outcomes": ["lost"] }] } },
+          { "not": { "type": "encounterDown", "id": "agent" } }
+        ]
+      },
+      "text": "Kroll is still alive, and still wants a share. Every 3 days, for as long as you have something to take."
+    },
+    {
+      "when": { "not": { "any": [{ "type": "runLost" }, { "type": "warOutcome", "outcomes": ["lost"] }] } },
+      "text": "That leaves you at the top of their list. {cousin} could have told you how this goes."
+    }
+  ]
+}

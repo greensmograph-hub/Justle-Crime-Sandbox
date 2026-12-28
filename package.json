@@ -1,13 +1,14 @@
 {
   "name": "justle-crime-sandbox",
   "private": true,
-  "version": "0.80.0",
+  "version": "0.81.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:scenarios": "node scripts/check-scenarios.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

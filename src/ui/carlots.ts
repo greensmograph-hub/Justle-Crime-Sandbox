@@ -7,6 +7,8 @@ import { condition, faultsOf } from '../sim/carworth';
 import { carStyle, me, style, tradeValue } from '../sim/needs';
 import { noSpace } from '../sim/routes';
 import { TIERS, carLotsOf } from '../world/carlots';
+import { owns, site } from '../sim/dealing';
+import { runView, sellRows, stepRow, unitView } from './dealing';
 import type { Screen } from './features';
 import type { Row, View } from './panel';
 
@@ -14,6 +16,8 @@ import type { Row, View } from './panel';
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export function carView(g: Game, key: string): View {
+  if (key === 'run') return runView(g);
+  if (key.startsWith('own:')) return unitView(g, Number(key.slice(4)));
   const c = carFor(g, key), o = c && offerOf(g, c), { sim } = g;
   if (!c || !o) return { title: 'Off the lot', rows: [{ p: 'It is not for sale here any more.' }] };
   const spec = SPECS[c.kind], tier = tierAt(sim, o.place), ride = me(sim).ride, faults = faultsOf(o.damage, o.harm), price = asking(sim, o);
@@ -49,10 +53,15 @@ const HELLO = ['"Cash only. You look it over, you drive it off, we never met."',
 export const carlotsScreen: Screen = {
   meet: (g, a) => {
     const i = staffLot(a); if (i < 0) return null; const l = carLotsOf(g.city)[i], t = TIERS[l.tier], trust = of(g.sim).trust[l.tier];
+    if (owns(g.sim, i)) return runView(g);
+    // A lot buys cars too, and pays the way it charges. The junk lot is the one that can be bought.
+    const sell = sellRows(g, 'lot', l.tier !== 0), mine = i === site(g.sim) ? stepRow(g) : [];
     return { title: cap(a.title ?? 'a salesman'), sub: l.name, tone: 'goal', rows: [
       { p: HELLO[l.tier] }, { p: `${t.sells}. Open ${t.hours[0]}:00 to ${t.hours[1]}:00.` },
       { p: l.tier === 2 && style(g.sim) < LOTS.style ? `They are looking at your shoes. You need style ${LOTS.style} to buy here.` : 'Walk up to a car to see its price and faults, take it out, or make an offer.' },
       ...(trust >= 2 ? [{ p: '"For a regular, I can do a little better."' } as Row] : []),
+      ...(sell.length ? [{ h: 'Sell them a car', tone: 'cash' } as Row, ...sell] : []),
+      ...(mine.length ? [{ h: 'Own it', tone: 'goal' } as Row, ...mine] : []),
     ] };
   },
 };

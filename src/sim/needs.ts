@@ -1,3 +1,4 @@
+import type { Reg } from './registration';
 import { exchangeValue, repairCost, type Rough } from './carworth';
 import { money } from '../core/money';
 import { clamp } from '../core/rng';
@@ -21,7 +22,7 @@ export interface Self {
   /** Meals bought to go and not yet eaten, under the name the shop sold them by. */ takeout?: Takeout[];
   /** Punches landed on a bag towards the next warm up, and the hour a warm up wears off. */ reps?: number; warm?: number;
 }
-export interface Ride { kind: string; color: number; damage: number; /** Where the damage is. */ harm?: Harm; x: number; z: number; /** Set when it was left up a parking garage. */ y?: number; yaw: number; /** Paint, rims and parts: see tune.ts. */ tune?: Tune; /** What was paid for it, on a car bought used, and the worn look it came with. See carworth.ts. */ paid?: number; rough?: Rough }
+export interface Ride { kind: string; color: number; damage: number; /** Where the damage is. */ harm?: Harm; x: number; z: number; /** Set when it was left up a parking garage. */ y?: number; yaw: number; /** Paint, rims and parts: see tune.ts. */ tune?: Tune; /** What was paid for it, on a car bought used, and the worn look it came with. See carworth.ts. */ paid?: number; rough?: Rough; /** The damage it had when it was bought. */ bad?: number; /** Registration and new papers, see registration.ts. */ reg?: Reg }
 
 // ---------- energy ----------
 export const ENERGY = {

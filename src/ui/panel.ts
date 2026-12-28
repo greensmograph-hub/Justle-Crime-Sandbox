@@ -14,7 +14,7 @@ export interface Meter { label: string; n: number; of: number; value: string; to
 /** A button small enough to sit in a grid: a name, a few facts, and the rest shown when it is pointed at. */
 export interface Tile extends Action { chips?: Chip[]; detail?: string }
 export type Row = { h: string; n?: number | string; tone?: Tone } | { p: string } | /** A sum in large figures. */ { total: string; tone?: Tone } | /** An explanation, kept behind the ? of its section. */ { tip: string | HTMLElement } | { chips: Chip[] } | { meters: Meter[] } | { tiles: Tile[] } | /** Picks what the rest of the page shows. */ { seg: Action[] } | /** Two columns of short words. */ { pairs: [string, string][]; keys?: boolean } | { mem: [string, string] } | { row: Action[] } | { el: HTMLElement } | { slots: Slot[]; room?: number } | { banner: HTMLElement } | Action;
-export interface View { title: string; sub?: string; tone?: Tone; /** Dresses the panel up as something else: a computer's desktop, or the map across the whole screen, on its own or (plan) with a column beside it. */ skin?: 'pc' | 'chart' | 'plan' | /** The end of a goal or a story. */ 'finale' | /** A column at the left, with the street in view beside it. */ 'bay'; /** What the button that shuts the screen says. */ close?: string; /** One column, however long. */ single?: boolean; tabs?: { name: string; tone?: Tone; on: boolean; go: () => void; /** A picture above the name. */ art?: string }[]; rows: Row[]; msg?: string; /** A way out of the game, kept in the footer beside Close. */ leave?: { label: string; run: () => void }; /** The new phone design: a rail of sections down the left, see hub.ts. */ hub?: Hub }
+export interface View { title: string; sub?: string; tone?: Tone; /** Dresses the panel up as something else: a computer's desktop, or the map across the whole screen, on its own or (plan) with a column beside it. */ skin?: 'pc' | 'rack' | 'chart' | 'plan' | /** The end of a goal or a story. */ 'finale' | /** A column at the left, with the street in view beside it. */ 'bay'; /** What the button that shuts the screen says. */ close?: string; /** One column, however long. */ single?: boolean; tabs?: { name: string; tone?: Tone; on: boolean; go: () => void; /** A picture above the name. */ art?: string }[]; rows: Row[]; msg?: string; /** A way out of the game, kept in the footer beside Close. */ leave?: { label: string; run: () => void }; /** The new phone design: a rail of sections down the left, see hub.ts. */ hub?: Hub }
 export interface RailItem { name: string; tone: Tone; on: boolean; badge?: number; go: () => void }
 export interface Hub { rail: RailItem[]; /** The large figures at the top right. */ stats: { label: string; value: string; tone?: Tone }[]; /** The column between the rail and the page. */ list?: HTMLElement; /** Takes the place of the rows. */ body?: HTMLElement; /** A second button in the footer. */ swap?: { label: string; run: () => void } }
 
@@ -27,7 +27,7 @@ const tall = (r: Row): number => ('h' in r ? 56 : 'tip' in r ? 0 : 'chips' in r 
 export class Panel {
   private make: (() => View) | null = null; private msg = ''; /** What colour the message is in on the new phone: red for a no, green for done. */ private msgTone = ''; private wide = false; private split = '';
   constructor(private el: HTMLElement, private onClose: () => void, private onAct: (ok: boolean) => void, /** The mouse on a computer's desktop. */ private onClick: () => void = () => {}) {}
-  private pc = false;
+  private pc = false; /** Screens that make their own sounds. */ private quiet = false;
   /** Sections whose explanation is open. */ private told = new Set<string>();
   get isOpen() { return !!this.make; }
   /** What is open now, for coming back to it. */
@@ -70,7 +70,7 @@ export class Panel {
     if (this.convo && this.trail.length) { this.convo.sheet = groups(make().rows)[0]?.name ?? null; this.draw(); }
   }
   close() { if (!this.make) return; this.make = null; this.trail = []; this.rail = []; this.endTalk(); this.el.hidden = true; this.el.replaceChildren(); this.onClose(); }
-  /** Does what a button does: runs it, says what came of it and redraws. */ act(run: Action['run'], from?: Action) { const talk = this.convo, r = talk && from ? talk.press(from, run) : run(); if (!this.make) return; if (typeof r === 'string') { this.msg = r; this.msgTone = 't-you'; } else if (r) { this.msg = r.text; this.msgTone = r.ok ? 't-cash' : 't-bad'; if (!this.pc || !r.ok) this.onAct(r.ok); } this.draw(); }
+  /** Does what a button does: runs it, says what came of it and redraws. */ act(run: Action['run'], from?: Action) { const talk = this.convo, r = talk && from ? talk.press(from, run) : run(); if (!this.make) return; if (typeof r === 'string') { this.msg = r; this.msgTone = 't-you'; } else if (r) { this.msg = r.text; this.msgTone = r.ok ? 't-cash' : 't-bad'; if (!this.quiet || !r.ok) this.onAct(r.ok); } this.draw(); }
   private button(a: Action) {
     const b = h('button', a.main && !a.off ? 'act main' : 'act'), text = h('span'); b.disabled = !!a.off; if (a.tone) b.classList.add('toned', a.tone); if (a.alert) b.classList.add('alert');
     if (a.icon) { const i = h('img'); i.src = icon(a.icon); i.alt = ''; b.append(i); }
@@ -127,7 +127,7 @@ export class Panel {
   }
   private draw(fresh = false) {
     if (!this.make) return;
-    const v = this.make(); this.pc = v.skin === 'pc';
+    const v = this.make(); this.pc = v.skin === 'pc'; this.quiet = this.pc || v.skin === 'rack';
     // Opening a screen that is already behind this one goes back to it, rather than stacking a second copy.
     if (fresh) { const at = this.trail.findIndex(t => t.title === v.title); if (at >= 0) this.trail.length = at; }
     this.title = v.title; this.rail = v.hub?.rail ?? [];
@@ -143,7 +143,7 @@ export class Panel {
     const old = this.el.querySelector('.scroll')?.scrollTop ?? 0, listed = this.el.querySelector('.hublist')?.scrollTop ?? 0, side = this.el.querySelector('.col')?.scrollTop ?? 0, crewed = this.el.querySelector('.crewlist')?.scrollTop ?? 0, filed = this.el.querySelector('.dossiers')?.scrollTop ?? 0, packed = [...this.el.querySelectorAll('.mecol')].map(e => e.scrollTop), racked = this.el.querySelector('.mecloset')?.scrollTop ?? 0, focus = [...this.el.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
     const head = h('header'), body = h('div', 'scroll'), foot = h('footer'), x = h('button', '', v.close ?? 'Close');
     head.append(h('h2', '', v.title)); if (v.sub) head.append(h('p', 'sub', v.sub));
-    x.onclick = () => { if (this.pc) this.onClick(); this.close(); }; const msg = this.msg || v.msg || ''; foot.append(h('p', `msg${v.hub && this.msg ? ` ${this.msgTone}` : ''}`, msg), x);
+    x.onclick = () => { if (this.pc) this.onClick(); this.close(); }; const msg = this.msg || v.msg || ''; foot.append(h('p', `msg${(v.hub || v.skin === 'rack') && this.msg ? ` ${this.msgTone}` : ''}`, msg), x);
     if (v.leave) { const b = h('button', 'leave', v.leave.label); b.onclick = v.leave.run; x.before(b); }
     if (v.hub?.swap) { const b = h('button', 'leave', v.hub.swap.label); b.onclick = v.hub.swap.run; x.before(b); }
     if (this.trail.length) { const b = h('button', 'back', '← Back'); b.onclick = () => this.back(); x.before(b); }

@@ -9,6 +9,7 @@ import type { Feature } from './features';
 import { newcomer, unitsNear } from './missions';
 import { is } from './persona';
 import type { Biz, Person, Result, Sim } from './sim';
+import { eventSupplyShortage } from './scenarioEvents';
 
 /**
  * Wholesalers: where the shops that make things get their deliveries, see `economy` in sim.ts. They sell the player crates
@@ -56,7 +57,11 @@ export function keeperOf(sim: Sim, i: number): Person {
   return sim.state.people[x.who[i]];
 }
 export const supplierOf = (k: Item) => HOUSES.findIndex(h => h.goods.includes(k));
-export const supplierOut = (sim: Sim, k: Item) => sim.state.day < (of(sim).out[supplierOf(k)] ?? 0);
+export const supplierOut = (sim: Sim, k: Item, lot?: number) => {
+  const i = supplierOf(k);
+  const checkLot = lot ?? of(sim).rooms[i];
+  return sim.state.day < (of(sim).out[i] ?? 0) || eventSupplyShortage(sim, k, undefined, checkLot);
+};
 export const voucherOf = (sim: Sim): Person | undefined => sim.state.people[of(sim).voucher];
 
 /** Why they won't serve the player, or an empty string. */

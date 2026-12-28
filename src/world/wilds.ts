@@ -122,3 +122,27 @@ export function wilds(city: City): Plant[] {
   }
   return out;
 }
+
+/** Render-only ground, sampled on the same triangles as the visible hillside.
+ * A positive pad marks a town block with a level house pad. */
+export interface Hillside {
+  bounds: Strip;
+  pad: number;
+  seed: number;
+  height(x: number, z: number): number;
+}
+
+export function hillCover({bounds:s, pad, seed, height}: Hillside): Plant[] {
+  const out: Plant[] = [], rng = new Rng(seed ^ 0x269f17);
+  const count = (s.x1-s.x0)*(s.z1-s.z0)*(pad ? .66 : .26);
+  for (let i=0; i<count; i++) {
+    const x = rng.range(s.x0,s.x1), z = rng.range(s.z0,s.z1);
+    const edge = Math.min(x-s.x0,s.x1-x,z-s.z0,s.z1-z);
+    if (edge < .8 || (pad && edge > pad-.8)) continue;
+    const bed = pad && edge < 2.35;
+    const kind = bed ? rng.pick(MIX.meadow) : rng.pick(MIX.wood);
+    const [lo,hi,wide] = SIZE[kind], h = rng.range(lo,hi);
+    out.push({kind,x,z,y:height(x,z),h,w:h*wide*rng.range(.85,1.15),tint:rng.next(),flip:rng.chance(.5)});
+  }
+  return out;
+}

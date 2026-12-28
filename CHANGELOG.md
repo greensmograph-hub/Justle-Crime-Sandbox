@@ -1,6 +1,26 @@
 # Changelog
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
+## 0.81.0
+
+- Each gang has a new street look in its own colors, built from the new outfits, with its signature piece on every member.
+- Women around town can wear 16 new street outfits, and every new outfit, men's and women's, comes in four color sets.
+- Fixing up a beater is now four jobs: dents, paint, glass and wheels, and the engine. The hammer only does the dents. A car sells for more with each job done, its windshield says what it sells for now, and the lots take one of your cars a day.
+- Your car lot pays its way: repairs count when a sale is capped, the mechanic fixes more at a bigger lot, and a car can be held back from the salesman until it is fixed.
+- Fixed: paint and parts were lost on a car put up on your lot, and a salesman let go before morning went unpaid.
+- Cars need registration. Beaters from the junk lot, cars from a body shop's forecourt and cars won in races come without it; the used lot, the dealership and crew vehicles are registered, and so is every car you already had unless it is stolen. City Hall registers one for $100 ($60 for a motorcycle), never a stolen one.
+- An unregistered car left in the street is warned about after three hours and can be towed after six. Keep it in a parking garage, on a car lot or at your own garage, chop shop or warehouse door. Get a towed one back at the police station within three days. The days stop while you have nowhere to keep the car you are driving.
+- A few body shop and chop shop owners can give a stolen car new papers, if they trust you. Ask around. A lesser hand can be caught out by a police scan. Selling one counts against the same daily limit as selling a fixed-up beater, and never pays better.
+- Cars can be sold. A lot takes one when you talk to its staff, and a private buyer from the Empire page. Fix a beater first and there is a little money in it; sell it straight back and you lose.
+- You can buy the junk lot and build it up into a used car lot, then a dealership. Stock it, set prices, hire a salesman, a mechanic and a night guard, fit protection against night thieves, wash some cash through the books, or put false papers on a stolen car at your own risk.
+- Men around town can wear 16 more street outfits, including oversized tees, layered jerseys, loose denim and two-tone shells.
+- Grassy banks now join hilltop homes to the wooded slopes outside town. Signed guardrails mark road ends.
+- People have far more to say: about 900 new lines for hellos, their temper and friends, the time of day, and what is going on around town.
+- Scenarios are now plain files, one each, with a guide (SCENARIOS.md) so new ones can be made without writing code. The Debt, New Blood and War For The City play as before. A scenario can have timed events that change prices, police, shop hours, laws and more for a while.
+- Rolling hills around town and the county now have wooded slopes, wild ground cover and level ground beneath hillside homes.
+- Big money travels in black duffel bags, unzipped halfway with the bills showing. You carry, drop, load and drive them like crates. A duffel holds up to $5,000, and takes at least $500 to pack. Bank bundles come in duffels too.
+- Storage racks no longer take cash. Lock it in a safe or bank it. Anything your save had stacked on racks is in duffels on the floor of the same place.
+- The storage rack has a new screen: your hands and pockets on the left, what is on the rack on the right. Move 1, 5, 10 or all, split a stack, drag things across, filter the goods, and see which machines and runners are short.
 
 ## 0.80.0
 

@@ -1,3 +1,4 @@
+import type { Hills } from './hills';
 import { Rng } from '../core/rng';
 import { CURB, ROAD_HALF, SEA, isWater, shoreRect, walkways, type Block, type City, type Footway, type Strip } from '../world/city';
 import { mouth, round } from './country';
@@ -10,8 +11,8 @@ import { letters } from './sights';
 /** Water, hillside and bridges, for the maps that have them. */
 type V3 = [number, number, number];
 const BANK = 0.5;
-const QUAY: Paint = { tex: 'panel', scale: 3, color: 0xb0aca4 }, ROCK: Paint = { tex: 'panel', scale: 4, color: 0x8a7458 };
-const SLOPE: Paint = { tex: 'grass', scale: 5, color: 0xc0b888 }, TOP: Paint = { tex: 'grass', scale: 5 };
+const QUAY: Paint = { tex: 'panel', scale: 3, color: 0xb0aca4 };
+const TOP: Paint = { tex: 'grass', scale: 5 };
 
 /** The grid as tiles, road and block alike, with what stands on each. */
 function tiles(city: City) {
@@ -43,7 +44,7 @@ function without(s: Strip, holes: Strip[]): Strip[] {
 /** A bank or sea wall, kept below the deck wherever a bridge's footway crosses it. */
 function bank(m: CityBuilder, city: City, walls: Colliders, s: Strip, y: number, paint: Paint) {
   const open = without(s, walkways(city));
-  for (const r of open) { m.box(r.x0, SEA, r.z0, r.x1, y, r.z1, paint); walls.add(r.x0, r.z0, r.x1, r.z1, 0, paint === ROCK ? 60 : 2); }
+  for (const r of open) { m.box(r.x0, SEA, r.z0, r.x1, y, r.z1, paint); walls.add(r.x0, r.z0, r.x1, r.z1, 0, 2); }
   for (const r of without(s, open)) m.box(r.x0, SEA, r.z0, r.x1, -0.3, r.z1, paint);
 }
 
@@ -138,7 +139,7 @@ function footway(m: CityBuilder, city: City, walls: Colliders) {
 }
 
 /** Roads and yards where there is land, water and banks where there isn't, and the outer sea wall. */
-export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint) {
+export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint, hills: Hills) {
   const grid = tiles(city), { dock } = city;
   const wall = (s: Strip, y: number) => bank(m, city, walls, s, y, QUAY);
   grid.forEach((row, j) => row.forEach((t, i) => {
@@ -149,14 +150,19 @@ export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint
       if (row[i + 1] && row[i + 1].kind !== 'water') wall({ ...t, x0: t.x1 - BANK }, 0.9);
       if (grid[j - 1] && grid[j - 1][i].kind !== 'water') wall({ ...t, z1: t.z0 + BANK }, 0.9);
       if (grid[j + 1] && grid[j + 1][i].kind !== 'water') wall({ ...t, z0: t.z1 - BANK }, 0.9);
-    } else {
-      sheet(m, t, 0, 24, 5, road);
-      if (t.kind === 'hill') {
-        walls.add(t.x0, t.z0, t.x1, t.z1, 0, 60);
-        // Blocks are drawn with their own mesh; the strips where a road used to be are drawn here.
-        if (!(i % 2 && j % 2)) mound(m, t, 2.6, Math.min(t.x1 - t.x0, t.z1 - t.z0) * 0.3);
+    } else if (t.kind === 'hill') {
+      walls.add(t.x0, t.z0, t.x1, t.z1, 0, 60);
+      hills.tiles.push(t);
+      const x = (t.x0+t.x1)/2, z = (t.z0+t.z1)/2;
+      if (j%2 === 0) {
+        if (row[i-1]?.kind === 'land') hills.end(t.x0,z,-1,0);
+        if (row[i+1]?.kind === 'land') hills.end(t.x1,z,1,0);
       }
-    }
+      if (i%2 === 0) {
+        if (grid[j-1]?.[i].kind === 'land') hills.end(x,t.z0,0,-1);
+        if (grid[j+1]?.[i].kind === 'land') hills.end(x,t.z1,0,1);
+      }
+    } else sheet(m, t, 0, 24, 5, road);
   }));
   // The sea wall round the outside, wherever the edge is land.
   const last = grid.length - 1;
@@ -168,11 +174,27 @@ export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint
     for (const [t0, t1] of side === dock.side ? [[a, Math.min(b, dock.t0)], [Math.max(a, dock.t1), b]] : round(a, b, mouth(city, side))) if (t1 - t0 > 0.1) {
         const r = shoreRect(city, side, t0, 0, t1, 1);
         if (!city.ringed || side === dock.side) wall(r, 1);
-        // Against the hills the wall holds them back, and nobody climbs over it.
-        else { m.box(r.x0, 0, r.z0, r.x1, 2.6, r.z1, ROCK); walls.add(r.x0, r.z0, r.x1, r.z1, 0, 60); }
+        else {
+          walls.add(r.x0, r.z0, r.x1, r.z1, 0, 60);
+          if (t.kind !== 'land') continue;
+          const onX = side < 2;
+          const centre = onX ? (t.x0 + t.x1) / 2 : (t.z0 + t.z1) / 2;
+          const end = (at: number, width = 8.6, sign = true) => {
+            const q = shoreRect(city, side, at, 0, at, 0);
+            hills.end(q.x0, q.z0, side === 2 ? 1 : side === 3 ? -1 : 0,
+              side === 0 ? 1 : side === 1 ? -1 : 0, width, sign);
+          };
+          // The elevated railway needs a gap in the slope. Mark the whole
+          // blocked street edge below it, including the two shoulders.
+          const rail = city.rail;
+          if ((rail.axis === 'z') === onX && t0 < rail.at + 8 && t1 > rail.at - 8) {
+            const lo = Math.max(t0, rail.at - 8), hi = Math.min(t1, rail.at + 8);
+            end((lo + hi) / 2, hi - lo, k % 2 === 0);
+          } else if (k % 2 === 0 && t0 <= centre - 4.3 && t1 >= centre + 4.3) end(centre);
+        }
       }
   }
-  if (city.ringed) range(m, city, grid);
+  if (city.ringed) range(m, city, grid, hills);
   footway(m, city, walls);
   // Bridges: a deck with some depth to it, and a steel frame over the middle.
   const steel: Paint = { tex: 'steel', color: 0x9a5a3c, scale: 3 };
@@ -191,44 +213,18 @@ export function ground(m: CityBuilder, city: City, walls: Colliders, road: Paint
   }
 }
 
-/** A flat-topped mound with sloping sides over a low rock face. */
-export function mound(m: CityBuilder, s: Strip, h: number, inset: number) {
-  const foot = Math.min(1.6, h * 0.5), x0 = s.x0 + inset, x1 = s.x1 - inset, z0 = s.z0 + inset, z1 = s.z1 - inset;
-  const f = new Shape(m, 0, 0, 0, 1, 0, 0, 1, 0, false, false);
-  m.box(s.x0, 0, s.z0, s.x1, foot, s.z1, ROCK, SLOPE);
-  const lo = foot + 0.02;
-  f.quad([s.x0, lo, s.z1], [s.x1, lo, s.z1], [x1, h, z1], [x0, h, z1], SLOPE);
-  f.quad([s.x1, lo, s.z0], [s.x0, lo, s.z0], [x0, h, z0], [x1, h, z0], SLOPE);
-  f.quad([s.x1, lo, s.z1], [s.x1, lo, s.z0], [x1, h, z0], [x1, h, z1], SLOPE);
-  f.quad([s.x0, lo, s.z0], [s.x0, lo, s.z1], [x0, h, z1], [x0, h, z0], SLOPE);
-  f.quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], TOP);
-}
-
 /** A hillside block: a tall mound with a few houses on top and pines round it. */
-export function hill(m: CityBuilder, city: City, b: Block) {
+export function hill(m: CityBuilder, city: City, b: Block, hills: Hills) {
   const rng = new Rng(city.seed + b.id * 977 + 5), h = rng.range(8, 16), inset = Math.min(b.x1 - b.x0, b.z1 - b.z0) * rng.range(0.24, 0.32);
-  mound(m, b, h, inset);
   const top = { x0: b.x0 + inset, x1: b.x1 - inset, z0: b.z0 + inset, z1: b.z1 - inset };
   for (let n = rng.int(1, 3); n > 0; n--) {
     const w = rng.range(5, 8), d = rng.range(5, 7), x = rng.range(top.x0 + 1, top.x1 - w - 1), z = rng.range(top.z0 + 1, top.z1 - d - 1), tall = rng.range(3.5, 7);
     m.box(x, h, z, x + w, h + tall, z + d, { tex: 'sidingWin', scale: 3, color: rng.pick([0xd8c8b0, 0xa8b8c0, 0xc09080]) }, { tex: 'roof' });
   }
-  pines(m, b, h, inset, rng, 16);
+  hills.add(b, h, inset, rng, 16, true);
 }
-export function pines(m: CityBuilder, b: Strip, h: number, inset: number, rng: Rng, count: number) {
-  const f = new Shape(m, 0, 0, 0, 1, 0, 0, 1, 0, false, false), pine: Paint = { tex: 'leaves', scale: 2, color: 0x6a8a60 };
-  for (let n = 0; n < count; n++) {
-    // Up one of the four slopes, at the height the slope has there.
-    const side = rng.int(0, 3), up = rng.range(0.1, 0.85), along = rng.range(0.12, 0.88), g = inset * up;
-    const x = side < 2 ? b.x0 + (b.x1 - b.x0) * along : side === 2 ? b.x0 + g : b.x1 - g, z = side > 1 ? b.z0 + (b.z1 - b.z0) * along : side === 0 ? b.z0 + g : b.z1 - g;
-    const y = 1.6 + (h - 1.6) * up - 0.4, r = rng.range(1, 1.9), t = y + r * 2.8, tip = [x, t, z];
-    f.quad([x - r, y, z + r], [x + r, y, z + r], tip, tip, pine); f.quad([x + r, y, z - r], [x - r, y, z - r], tip, tip, pine);
-    f.quad([x + r, y, z + r], [x + r, y, z - r], tip, tip, pine); f.quad([x - r, y, z - r], [x - r, y, z + r], tip, tip, pine);
-  }
-}
-
 /** The wooded range outside town, past every side but the quay's. A river runs out through it, and so does the railway. */
-function range(m: CityBuilder, city: City, grid: (Strip & { kind: string })[][]) {
+function range(m: CityBuilder, city: City, grid: (Strip & { kind: string })[][], hills: Hills) {
   const rng = new Rng(city.seed ^ 0x51e2a7), last = grid.length - 1, DEEP = 160, { dock, rail } = city;
   const X0 = city.roadX[0] - ROAD_HALF, X1 = city.roadX[city.roadX.length - 1] + ROAD_HALF, Z0 = city.roadZ[0] - ROAD_HALF, Z1 = city.roadZ[city.roadZ.length - 1] + ROAD_HALF;
   for (const side of [0, 1, 2, 3] as const) {
@@ -239,19 +235,24 @@ function range(m: CityBuilder, city: City, grid: (Strip & { kind: string })[][])
     const gaps: [number, number][] = [];
     for (let k = 0; k <= last; k++) {
       const t = side < 2 ? grid[side ? last : 0][k] : grid[k][side === 2 ? 0 : last], [a, b] = onX ? [t.x0, t.x1] : [t.z0, t.z1];
-      if (t.kind === 'water') { sheet(m, at(a, 0, b, DEEP), SEA, 40, 8, { tex: 'water' }); gaps.push([a, b]); } else for (const [p, q] of round(a, b, mouth(city, side))) sheet(m, at(p, 1, q, DEEP), 0, 40, 6, TOP);
+      if (t.kind === 'water') { sheet(m, at(a, 0, b, DEEP), SEA, 40, 8, { tex: 'water' }); gaps.push([a, b]); } else for (const [p, q] of round(a, b, mouth(city, side))) sheet(m, at(p, 0, q, DEEP), 0, 40, 6, TOP);
     }
     // The corner beyond the end of this side, shared with its neighbour unless that is the sea.
     if (onX) for (const [a, b, next] of [[X0 - DEEP, X0, 2], [X1, X1 + DEEP, 3]] as const) if (dock.side !== next) sheet(m, at(a, 0, b, DEEP), 0, 40, 6, TOP);
     if ((rail.axis === 'z') === onX) gaps.push([rail.at - 8, rail.at + 8]);
     const way = mouth(city, side); if (way) gaps.push(way);
+    // Join the terrain all the way to the road edge. The older overlapping
+    // footprints below now only distribute trees.
+    let runs: [number, number][] = [[lo - (onX && dock.side !== 2 ? 92 : 0), hi + (onX && dock.side !== 3 ? 92 : 0)]];
+    for (const gap of gaps) runs = runs.flatMap(([a,b]) => round(a,b,gap));
+    for (const [a,b] of runs) hills.tiles.push(at(a,0,b,92));
     for (const [near, far, tall] of [[2, 40, 14], [36, 92, 26]] as const) {
       for (let t = lo - (onX && dock.side !== 2 ? far : 0), end = hi + (onX && dock.side !== 3 ? far : 0); t < end - 12;) {
         let w = rng.range(34, 58);
         const cut = gaps.filter(([a, b]) => b > t && a < t + w).sort((p, q) => p[0] - q[0])[0];
         if (cut) { if (cut[0] - t < 14) { t = cut[1]; continue; } w = cut[0] - t; }
         const s = at(t, near + rng.range(0, 6), t + w, far), h = rng.range(tall * 0.6, tall), inset = Math.min(s.x1 - s.x0, s.z1 - s.z0) * rng.range(0.26, 0.36);
-        mound(m, s, h, inset); pines(m, s, h, inset, rng, near < 10 ? 14 : 7);
+        hills.add(s, h, inset, rng, near < 10 ? 14 : 7);
         t += w - (cut ? 0 : rng.range(2, 8));
       }
     }

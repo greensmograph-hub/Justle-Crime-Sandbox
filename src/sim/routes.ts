@@ -19,6 +19,7 @@ import { VIA, closed, exports, pickUpLanded, sendOut } from './smuggling';
 import { looksAway } from './precinct';
 import { atPeace } from './rivals';
 import type { Biz, Person, Result, Sim } from './sim';
+import { eventDistrictHeatMult } from './scenarioEvents';
 
 /**
  * Rounds the player plans stop by stop, and the cars and vans the crew drive them in. After City of Gangsters: one car for
@@ -368,7 +369,7 @@ function visit(sim: Sim, r: Route, v: Van, p: Person): number {
 /** Police at the kerb. Contraband, stolen plates and a wreck of a car all give them a reason. Returns the hours lost, or 0. */
 function pulledOver(sim: Sim, r: Route, v: Van, p: Person, d: number): number {
   const s = sim.state, bad = ITEM_KEYS.filter(k => contraband(sim, k) && (v.cargo[k] ?? 0) > 0), why = (bad.length ? 1 : 0.25) * (v.hot ? ROUTES.hot : 1) * (v.wear > ROUTES.worn ? 1.5 : 1);
-  if (!sim.rng.chance((s.heat[d] / 100) * ROUTES.police * why * sim.bend('heat', p) * (s.bribedUntil[d] > sim.now() || looksAway(sim, d) ? ROUTES.bribed : 1))) return 0;
+  if (!sim.rng.chance((s.heat[d] / 100) * ROUTES.police * why * sim.bend('heat', p) * eventDistrictHeatMult(sim, d) * (s.bribedUntil[d] > sim.now() || looksAway(sim, d) ? ROUTES.bribed : 1))) return 0;
   const where = sim.city.districts[d].name, taken = bad.reduce((n, k) => n + v.cargo[k]!, 0), cash = Math.floor(v.cash);
   if (v.hot) { sim.say(`${p.first} was pulled over in ${where}. The police took the stolen ${v.kind} and everything in it`, 'bad'); drop(sim, v); v.run = null; if (sim.rng.chance(CREW.arrest)) arrest(sim, p); return ROUTES.held; }
   if (!taken) { const f = Math.min(ROUTES.fine$, cash); v.cash -= f; sim.say(`${p.first} was pulled over in ${where} and fined ${money(f)}`, 'bad'); return ROUTES.halt * 4; }

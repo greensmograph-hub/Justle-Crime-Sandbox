@@ -3,7 +3,7 @@ import { Sim } from '../src/sim/sim';
 import { footing, frontStep } from '../src/world/backdoors';
 import { ROAD_HALF, frontDoors } from '../src/world/city';
 import { inLake } from '../src/world/country';
-import { wilds } from '../src/world/wilds';
+import { hillCover, wilds } from '../src/world/wilds';
 import { inStrip } from '../src/world/airport';
 
 describe('what grows wild in the county', () => {
@@ -33,8 +33,25 @@ describe('what grows wild in the county', () => {
     expect(round.reduce((n, t) => n + by(t.x, t.z), 0) / round.length).toBeGreaterThan(mean);
   });
 
-  it('grows in a county from before there was an airfield, and not at all without a county', () => {
+  it('keeps county growth separate from terrain patches and supports pre-airfield saves', () => {
     expect(wilds(new Sim(7, { airport: false }).city).length).toBeGreaterThan(5000);
     expect(wilds(new Sim(7, { country: false }).city)).toEqual([]);
+  });
+});
+
+describe('hillside ground cover', () => {
+  it('grows independently of county generation and covers former walls but stays off house pads', () => {
+    const patch = { bounds: { x0: 0, x1: 60, z0: 0, z1: 50 }, height: (x: number, z: number) => .2*x + .1*z, pad: 14, seed: 71 };
+    const plants = hillCover(patch);
+    expect(plants).toEqual(hillCover(patch));
+    expect(plants.length).toBeGreaterThan(500);
+    expect(plants.some(p => p.kind === 'fern')).toBe(true);
+    expect(plants.some(p => p.x < 2.35)).toBe(true);
+    expect(plants.some(p => p.x > 2.35 && p.x < 3.7 && p.z > 5 && p.z < 45)).toBe(true);
+    for (const p of plants) {
+      const edge = Math.min(p.x, 60-p.x, p.z, 50-p.z);
+      expect(edge >= .8 && edge < 14).toBe(true);
+      expect(p.y).toBe(patch.height(p.x, p.z));
+    }
   });
 });
