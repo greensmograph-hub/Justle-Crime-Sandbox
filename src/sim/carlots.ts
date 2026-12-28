@@ -5,6 +5,7 @@
 import { money } from '../core/money';
 import { hashSeed } from '../core/rng';
 import { TIERS, carLotsOf, type CarLot, type Tier } from '../world/carlots';
+import { ITEMS, type Item } from './data';
 import { putAway, withRoom } from './carstore';
 import { WORTH, cleanValue, toFix, valueOf, worn, type Rough } from './carworth';
 import type { Harm } from './damage';
@@ -22,9 +23,10 @@ export const LOTS = {
   /** Days the dealership freezes the player out after wrecking a test-drive car. */ dealerFreeze: 7,
   /** Cost to buy a lot salesman lunch / goodwill tip by tier. */ tipCost: [25, 45, 90] as const,
 };
-export interface CarLotsState { /** Cars that have left, by key. */ gone: string[]; /** How well each kind of lot knows the player, 0 to 6. */ trust: number[]; /** What has been talked off a car, and the day a salesman stopped listening. */ off: Record<string, number>; sore: Record<string, number>; /** Last day chatted or tipped per tier. */ chatDay?: number[]; tipDay?: number[]; /** Day until which buying/test-driving is frozen per tier (e.g. after wrecking a dealership car). */ frozen?: number[] }
+export interface LotJob { tier: Tier; item: Item; n: number; pay: number; day: number }
+export interface CarLotsState { /** Cars that have left, by key. */ gone: string[]; /** How well each kind of lot knows the player, 0 to 6. */ trust: number[]; /** What has been talked off a car, and the day a salesman stopped listening. */ off: Record<string, number>; sore: Record<string, number>; /** Last day chatted or tipped per tier. */ chatDay?: number[]; tipDay?: number[]; /** Day until which buying/test-driving is frozen per tier (e.g. after wrecking a dealership car). */ frozen?: number[]; /** Active errand per tier, and last day a job was finished per tier. */ jobs?: (LotJob | null)[]; jobDay?: number[] }
 export const carlots = {
-  fresh: (): CarLotsState => ({ gone: [], trust: [0, 0, 0], off: {}, sore: {}, chatDay: [-1, -1, -1], tipDay: [-1, -1, -1], frozen: [0, 0, 0] }),
+  fresh: (): CarLotsState => ({ gone: [], trust: [0, 0, 0], off: {}, sore: {}, chatDay: [-1, -1, -1], tipDay: [-1, -1, -1], frozen: [0, 0, 0], jobs: [null, null, null], jobDay: [-1, -1, -1] }),
   /** Old stock is forgotten. */
   day(sim: Sim) {
     const x = of(sim), live = (k: string) => Number(k.split(':')[1]) >= periodOf(sim, k[0] === 's') - 1;
@@ -56,6 +58,38 @@ export function tipLot(sim: Sim, tier: Tier): Result {
   x.trust[tier] = Math.min(LOTS.trust, x.trust[tier] + 1.5);
   return ok(`They pocket the ${money(cost)} with a grin. Trust is now ${x.trust[tier].toFixed(1).replace(/\.0$/, '')} of ${LOTS.trust}.`);
 }
+/** Daily supply errand a car lot salesman can offer to build trust. */
+const LOT_NEEDS: { item: Item; n: number; pay: number }[][] = [
+  [{ item: 'paint', n: 2, pay: 150 }, { item: 'propane', n: 2, pay: 140 }, { item: 'carparts', n: 2, pay: 190 }],
+  [{ item: 'paint', n: 3, pay: 220 }, { item: 'carparts', n: 3, pay: 260 }, { item: 'parts', n: 2, pay: 210 }],
+  [{ item: 'paint', n: 3, pay: 300 }, { item: 'carparts', n: 4, pay: 360 }, { item: 'parts', n: 3, pay: 310 }],
+];
+export function offerLotJob(sim: Sim, tier: Tier): LotJob | null {
+  const x = of(sim);
+  if (lotFrozenDays(sim, tier) > 0 || (x.jobDay?.[tier] ?? -1) === sim.state.day) return null;
+  const active = x.jobs?.[tier]; if (active) return active;
+  const pool = LOT_NEEDS[tier], pick = pool[hashSeed(`${sim.state.seed}/lotjob/${tier}/${sim.state.day}`) % pool.length];
+  return { tier, item: pick.item, n: pick.n, pay: pick.pay, day: sim.state.day };
+}
+export function takeLotJob(sim: Sim, tier: Tier): Result {
+  const x = of(sim), jobs = (x.jobs ??= [null, null, null]);
+  if (jobs[tier]) return no('You already took that job.');
+  const j = offerLotJob(sim, tier); if (!j) return no('Nothing needed right now.');
+  jobs[tier] = j;
+  return ok(`Bring ${j.n} ${ITEMS[j.item].name.toLowerCase()} back here for ${money(j.pay)} and trust.`);
+}
+export function finishLotJob(sim: Sim, tier: Tier): Result {
+  const x = of(sim), jobs = (x.jobs ??= [null, null, null]), j = jobs[tier];
+  if (!j) return no('No active job here.');
+  if ((sim.state.bag[j.item] ?? 0) < j.n) return no(`You need ${j.n} ${ITEMS[j.item].name.toLowerCase()} in your pockets (you have ${sim.state.bag[j.item] ?? 0}).`);
+  sim.state.bag[j.item] = (sim.state.bag[j.item] ?? 0) - j.n;
+  if (tier === 2) sim.state.bank += j.pay; else sim.state.dirty += j.pay;
+  sim.bump('earned', j.pay); sim.bump('jobs');
+  jobs[tier] = null; (x.jobDay ??= [-1, -1, -1])[tier] = sim.state.day;
+  x.trust[tier] = Math.min(LOTS.trust, x.trust[tier] + 1.5);
+  return ok(`"Appreciate the hustle." Paid ${money(j.pay)}${tier === 2 ? ' to your bank' : ''} · Trust is now ${x.trust[tier].toFixed(1).replace(/\.0$/, '')} of ${LOTS.trust}.`);
+}
+
 /** Bill the player for damaging a test-drive car, drop trust, and freeze dealership access if it was a dealership car. */
 export function billTestDamage(sim: Sim, tier: Tier, o: Offer, delta: number): string {
   const x = of(sim), d = Math.max(0.05, delta);

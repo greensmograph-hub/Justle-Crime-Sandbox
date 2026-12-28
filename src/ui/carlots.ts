@@ -2,7 +2,8 @@ import { money } from '../core/money';
 import { carFor, offerOf, purchase, purchaseForCrew, staffLot, testDrive } from '../game/carlots';
 import { SPECS } from '../game/carPhysics';
 import type { Game } from '../game/game';
-import { LOTS, asking, chatLot, due, haggle, lotFrozenDays, lotTrustWord, noBuy, placeName, sore, tierAt, tipLot, of } from '../sim/carlots';
+import { LOTS, asking, chatLot, due, finishLotJob, haggle, lotFrozenDays, lotTrustWord, noBuy, offerLotJob, placeName, sore, takeLotJob, tierAt, tipLot, of } from '../sim/carlots';
+import { ITEMS } from '../sim/data';
 import { condition, faultsOf } from '../sim/carworth';
 import { carStyle, me, style, tradeValue } from '../sim/needs';
 import { noSpace } from '../sim/routes';
@@ -57,13 +58,20 @@ export const carlotsScreen: Screen = {
     // A lot buys cars too, and pays the way it charges. The junk lot is the one that can be bought.
     const sell = sellRows(g, 'lot', l.tier !== 0), mine = i === site(g.sim) ? stepRow(g) : [], frozen = lotFrozenDays(g.sim, l.tier), x = of(g.sim);
     const chatted = (x.chatDay?.[l.tier] ?? -1) === g.sim.state.day, tipped = (x.tipDay?.[l.tier] ?? -1) === g.sim.state.day, tipCost = LOTS.tipCost[l.tier];
+    const activeJob = x.jobs?.[l.tier] ?? null, offered = activeJob ?? offerLotJob(g.sim, l.tier), have = offered ? (g.sim.state.bag[offered.item] ?? 0) : 0;
+    const jobRow: Row[] = offered
+      ? activeJob
+        ? [{ label: `Deliver ${activeJob.n} ${ITEMS[activeJob.item].name.toLowerCase()} · ${money(activeJob.pay)}`, main: have >= activeJob.n, note: have >= activeJob.n ? 'Trust +1.5' : `You have ${have} of ${activeJob.n} in your pockets`, off: have < activeJob.n, run: () => finishLotJob(g.sim, l.tier) }]
+        : [{ label: `Do a supply run (${offered.n} ${ITEMS[offered.item].name.toLowerCase()})`, note: `${money(offered.pay)} · Trust +1.5`, off: frozen > 0, run: () => takeLotJob(g.sim, l.tier) }]
+      : [];
     return { title: cap(a.title ?? 'a salesman'), sub: `${l.name} · ${lotTrustWord(trust)} (${trust.toFixed(1).replace(/\.0$/, '')}/${LOTS.trust})`, tone: 'goal', rows: [
       { p: frozen ? `"You're still barred from this lot for ${frozen} more days after wrecking a car."` : HELLO[l.tier] },
       { p: `${t.sells}. Open ${t.hours[0]}:00 to ${t.hours[1]}:00.` },
       { p: l.tier === 2 && style(g.sim) < LOTS.style && trust < 4 ? `They are looking at your shoes. Reach style ${LOTS.style} or build trust (4+) to buy here.` : 'Walk up to a car to see its price and faults, take it out, or make an offer.' },
-      { h: 'Build trust', tone: 'you' },
+      { h: 'Build trust & work', tone: 'you' },
       { label: 'Pass the time', note: chatted ? 'Talked today' : 'Trust +1 · unlocks better haggling', off: chatted || frozen > 0, run: () => chatLot(g.sim, l.tier) },
       { label: `Slip them ${money(tipCost)} for lunch`, note: tipped ? 'Looked after today' : 'Trust +1.5 · cash', off: tipped || frozen > 0 || g.sim.state.dirty < tipCost, run: () => tipLot(g.sim, l.tier) },
+      ...jobRow,
       ...(sell.length ? [{ h: 'Sell them a car', tone: 'cash' } as Row, ...sell] : []),
       ...(mine.length ? [{ h: 'Own it', tone: 'goal' } as Row, ...mine] : []),
     ] };
