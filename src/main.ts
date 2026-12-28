@@ -49,6 +49,7 @@ import { bundles } from './game/stash';
 import { WildView } from './render/wilds';
 import { garagesOf } from './world/garage';
 import { buildCity, cullCity, growCity, paintShops, visitCounty } from './render/cityMesh';
+import { waterUniforms, type Waters } from './render/water';
 import { wornAt } from './sim/decor';
 import { coatKey, coatOf } from './sim/reno';
 import { RenoView } from './render/reno';
@@ -146,7 +147,7 @@ let touring = false, inRun = false;
 const BEFORE = () => `${saveSlot(touring, inRun)}-before-ending`;
 const store = { keep: (v: string) => { try { localStorage.setItem(BEFORE(), v); } catch { /* private mode: there is no way back */ } }, kept: () => { try { return localStorage.getItem(BEFORE()); } catch { return null; } }, get: (key = saveSlot(touring, inRun)) => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(saveSlot(touring, inRun), v); } catch { /* private mode: play on without saving */ } } };
 /** Choices about the picture, kept apart from the saved game. */
-const options = { shadows: true, chatter: true, newMenus: true }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
+const options = { shadows: true, chatter: true, newMenus: true, simpleWater: false }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
 const keep = () => { try { localStorage.setItem('justle-options', JSON.stringify(options)); } catch { /* private mode */ } };
 const canvas = $<HTMLCanvasElement>('view'), psx = new PsxRenderer(canvas), camera = new THREE.PerspectiveCamera(72, 1, 0.06, 400), audio = createAudio(), material = worldMaterial();
 setPortraits(portraits(psx.gl));
@@ -189,10 +190,10 @@ class Session {
     this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned' || emptyFlat(this.game.sim, p), tidy: p => tidy(this.game.sim, p), swept: l => swept(this.game.sim, l), worn: p => wornAt(this.game.sim, p), coat: (p, side) => coatOf(this.game.sim, p, side), coatKey: p => coatKey(this.game.sim, p), hurt: l => hurtIn(this.game.sim, l), hurtKey: l => hurtKey(this.game.sim, l), wreck: q => stageOf(this.game.sim, q.site, q.id, q.i), arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
     this.game.glass = glass; this.game.start(doors, this.interiors); this.game.syncRooms(true);
     this.map = new CityMap(this.game.city); this.hud = new Hud(this.map);
-    this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); keepPrefs(); }, lines: () => psx.lines, mute: () => audio.muted, shadows: () => options.shadows, setShadows: on => { options.shadows = this.shadows.on = on; keep(); }, chatter: () => options.chatter, setChatter: on => { options.chatter = on; keep(); }, newMenus: () => options.newMenus, setNewMenus: on => { options.newMenus = on; keep(); } });
+    this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); keepPrefs(); }, lines: () => psx.lines, mute: () => audio.muted, shadows: () => options.shadows, setShadows: on => { options.shadows = this.shadows.on = on; keep(); }, simpleWater: () => options.simpleWater, setSimpleWater: on => { options.simpleWater = on; waterUniforms.uSimple.value = on ? 1 : 0; keep(); }, chatter: () => options.chatter, setChatter: on => { options.chatter = on; keep(); }, newMenus: () => options.newMenus, setNewMenus: on => { options.newMenus = on; keep(); } });
     this.screens.toggleSound = () => { audio.muted = !audio.muted; keepPrefs(); };
     this.ghostRoom = new RoomView(this.ghostMat);
-    this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows;
+    this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows; waterUniforms.uSimple.value = options.simpleWater ? 1 : 0;
     camera.clear(); camera.add(this.hands.group);
     this.scene.add(this.city, this.adverts.mesh, this.interiors.group, doors.group, this.people.group, this.trades.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.dollies.group, this.storage.group, this.bicycles.group, this.campaign.mesh, this.corners.mesh, this.blocks.group, this.exporter.mesh, this.envelopes.group, this.art.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.meeting.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.juice.group, this.damage.mesh, this.reno.mesh, this.dirt.mesh, this.wipes.group, this.tracers.group, this.fumes.mesh, this.carLots.group, this.wilds.mesh, this.cab.mesh, this.dust.points, camera);
   }
@@ -220,7 +221,7 @@ class Session {
   /** Builds every shader in the city ahead of time, so nothing turns up late. Slow the first time on some graphics cards, the people's most of all. */
   prepare() { return psx.prepare(this.scene, camera, this.scene); }
   save() { store.set(JSON.stringify(this.game.snapshot())); }
-  dispose() { this.shadows.dispose(); this.scene.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
+  dispose() { this.shadows.dispose(); for (const w of this.city.userData.waters as Waters[]) w.dispose(); this.scene.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
 
   /** Puts up whatever the city has finished building since the last look, and takes the player out from inside it. */
   private grow() {

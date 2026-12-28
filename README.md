@@ -55,6 +55,10 @@ Slightly transparent dark panels with bold colours that each mean one thing: gre
 - `src/world/litter.ts` decides where marks and heaps go, with random numbers of its own, so cities and saves stay the same. `DIRT` sets how neglected each kind of district is: downtown is swept, the projects and the works are not.
 - `src/render/decals.ts` draws the marks on a sheet of their own, not on the shared tiles. All marks within 56 m are one draw call. To add one, name it in `MARKS`, give it a size, and draw it in `draw`.
 
+## Water
+
+`src/render/water.ts` draws all open water with a small shader of its own: the river, the harbor and sea, the county's river and lake, and the smuggling yard by the boats. The builders only note where water lies (`water.add`, `water.shape`), what stands in it (`water.solid`) and which lamps are near (`water.light`). A map of the distance to the nearest solid thing gives the shallow to deep color, the foam and where the swell dies away. The swell and drift come from a clock, so no geometry is rebuilt. `waterUniforms.uRoughness` is the one setting for weather to turn up. "Simple water" in Settings leaves out ripples, lamp streaks and ragged foam. Fountains and pools are still drawn still, as parts of their models.
+
 ## Models
 
 Everything is drawn in code at start-up, so there are almost no files to load.

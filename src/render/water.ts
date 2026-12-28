@@ -12,6 +12,8 @@ export const waterUniforms = {
   uClock: { value: 0 },
   /** How rough every stretch of water is: 1 on a fair day. Weather can turn it up. */
   uRoughness: { value: 1 },
+  /** 1 leaves out ripples, lamp streaks and ragged foam, for slower computers. */
+  uSimple: { value: 0 },
 };
 
 /** How choppy a body of water is by its nature. */
@@ -71,7 +73,8 @@ export class Waters {
       g.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3));
       g.setAttribute('aRough', new THREE.Float32BufferAttribute(c.rough, 1));
       g.computeBoundingSphere(); g.boundingSphere!.radius += 1;
-      const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.name = 'water';
+      // Drawn after everything solid, so that no time goes on water that is behind something.
+      const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.name = 'water'; m.renderOrder = 1;
       g.computeBoundingBox(); const b = g.boundingBox!; m.userData.seen = { x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z };
       return m;
     });
@@ -159,7 +162,7 @@ function waterMaterial(dist: THREE.Texture, area: THREE.Vector4): THREE.ShaderMa
       }`,
     fragmentShader: /* glsl */ `
       precision highp sampler2DArray;
-      uniform sampler2DArray uTex; uniform float uLayer, uClock, uNight, uFogFar; uniform vec3 uAmbient; uniform sampler2D uDist; uniform vec4 uArea;
+      uniform sampler2DArray uTex; uniform float uLayer, uClock, uNight, uFogFar, uSimple; uniform vec3 uAmbient; uniform sampler2D uDist; uniform vec4 uArea;
       uniform vec4 uGlint[${GLINTS}]; uniform vec3 uGlintHue[${GLINTS}];
       ${HAZE}
       in vec3 vWorld; in float vRough; out vec4 frag;
@@ -170,7 +173,16 @@ function waterMaterial(dist: THREE.Texture, area: THREE.Vector4): THREE.ShaderMa
         vec2 q = (floor(vWorld.xz * 4.0) + 0.5) / 4.0;
         // The map measures from the middle of a cell, half a metre short of the edge.
         float off = max(0.0, texture(uDist, (q - uArea.xy) * uArea.zw).r * 16.0 - 0.5);
-        float a = texture(uTex, vec3(q / 9.0 + t * vec2(0.020, 0.008), uLayer)).g, b = texture(uTex, vec3(q.yx / 13.0 - t * vec2(0.012, 0.015), uLayer)).g;
+        float a = texture(uTex, vec3(q / 9.0 + t * vec2(0.020, 0.008), uLayer)).g;
+        if (uSimple > 0.5) { // colour by depth, a drifting pattern, the sky and a plain line of foam
+          vec3 s = mix(vec3(0.25, 0.37, 0.31), vec3(0.055, 0.135, 0.20), smoothstep(0.5, 11.0, off)) * (0.55 + a * 1.9) * (uAmbient * 0.85 + uSunCol * 0.45) + vec3(0.008, 0.020, 0.036) * uNight;
+          vec3 way = normalize(vWorld - cameraPosition);
+          s = mix(s, haze(vec3(way.x, -way.y, way.z)) * 0.92, 0.10 + 0.62 * pow(1.0 - clamp(-way.y, 0.0, 1.0), 3.0));
+          s = mix(s, vec3(0.74, 0.80, 0.77) * (uAmbient * 0.8 + uSunCol * 0.4 + 0.06), step(off, 0.6) * 0.7);
+          float gone = clamp(length(vWorld - cameraPosition) / uFogFar, 0.0, 1.0);
+          frag = vec4(mix(s, haze(way), gone * gone), 1.0); return;
+        }
+        float b = texture(uTex, vec3(q.yx / 13.0 - t * vec2(0.012, 0.015), uLayer)).g;
 
         // The slope of the ripples.
         vec2 slope = vec2(0.0);
@@ -201,8 +213,10 @@ function waterMaterial(dist: THREE.Texture, area: THREE.Vector4): THREE.ShaderMa
           for (int i = 0; i < ${GLINTS}; i++) {
             vec4 lamp = uGlint[i]; if (lamp.w <= 0.0) continue;
             vec3 l = lamp.xyz - vWorld; float far = max(0.5, length(l.xz)); vec2 h = l.xz / far;
+            // Most lamps do nothing for most spots, which are let off the sums.
+            bool toward = dot(rh, h) > 0.0; if (far > 110.0 || (!toward && far > 14.0)) continue;
             float glow = exp(-far * far / 45.0) * 0.22;
-            if (dot(rh, h) > 0.0) {
+            if (toward) {
               float side = (abs(rh.x * h.y - rh.y * h.x) * far + wobble * 0.55) / (0.75 + far * 0.022), up = r.y / max(0.05, length(r.xz)) - l.y / far;
               glow += exp(-side * side * 1.8) * exp(-up * up * 7.0) * (0.75 + 1.1 * step(0.0, sin(far * 4.0 + t * 2.0 + a * 40.0)));
             }
