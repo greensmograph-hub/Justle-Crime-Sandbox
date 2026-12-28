@@ -1,21 +1,21 @@
 import { CRAFT, TASK, canWork, drawWater, rackWater, trimmed, watered, wetness, workByHand, yieldOf, type Task } from '../sim/craft';
 import { FURN, ITEMS, type Item } from '../sim/data';
 import { dexterity } from '../sim/needs';
-import { feed, sprayable, sprayedToday, stageOf } from '../sim/grow';
+import { GROW, feed, fillTapWater, replantSpent, sprayable, sprayedToday, stageOf, tapWaterPlant } from '../sim/grow';
 import { pestsAt } from '../sim/pests';
 import { dist2 } from '../core/rng';
 import type { Furn } from '../sim/sim';
 import { CraftView } from '../ui/craft';
 import { collected, puffAt } from './juice';
-import { Mist, VERB, newJob, titleOf } from './craftRules';
+import { Mist, Trim, VERB, newJob, titleOf, type Job } from './craftRules';
 import type { Play } from './features';
 import type { Game } from './game';
 
 /** Starts a job by hand. Walking away from it costs nothing: the batch just stays ordinary. */
-function start(g: Game, f: Furn, task: Task, after: (score: number) => void) {
+function start(g: Game, f: Furn, task: Task, after: (score: number, job: Job) => void) {
   if (g.mini) return;
   const job = newJob(task, dexterity(g.sim), f.kind);
-  g.startMini(new CraftView(job, task, f.kind, titleOf(task, f.kind), (n, v) => g.sfx(n, v)), o => { if (o === 'won' && g.sim.state.furn.includes(f)) after(job.score); });
+  g.startMini(new CraftView(job, task, f.kind, titleOf(task, f.kind), (n, v) => g.sfx(n, v)), o => { if (o === 'won' && g.sim.state.furn.includes(f)) after(job.score, job); });
 }
 const word = (score: number) => (score > 0.85 ? 'Perfect' : score > 0.6 ? 'Good work' : score > 0.3 ? 'Good enough' : 'Sloppy');
 /** What leaves the work bench when a job is done by hand. */
@@ -30,8 +30,23 @@ function answer(g: Game, f: Furn, task: Task) {
 const work = (g: Game, f: Furn) => { const task = TASK[f.kind]!; start(g, f, task, score => { workByHand(f, score); answer(g, f, task); const jar = task === 'jar'; if (jar) g.sim.bump('jarsPoured');
   g.hooks.toast(`${word(score)}. ${jar ? (score > 0.85 ? 'The first jar is out of it.' : 'Some of the first jar got in.') : score > 0.3 ? 'This batch will come out bigger.' : 'This batch will be nothing special.'}`, score > (jar ? 0.6 : 0.3) ? 'good' : jar ? 'bad' : 'info'); }); };
 const water = (g: Game, f: Furn) => {
-  if (!g.sim.carrying('water') && !rackWater(g.sim, f.lot)) { g.say({ ok: false, text: 'You need water. The garden supply sells it.' }); return; }
-  start(g, f, 'water', score => { if (!drawWater(g.sim, f.lot, true)) return; f.wet = Math.max(wetness(f), 0.5 + 0.5 * score); puffAt(g, f, 'water', 0.42, 'pour', 1.2); g.hooks.toast(`${word(score)}. The soil will stay wet for about ${Math.max(1, Math.round(f.wet * CRAFT.soak))} hours.`, 'good'); });
+  if (!g.sim.carrying('water') && !g.sim.carrying('tapwater') && !rackWater(g.sim, f.lot)) { g.say({ ok: false, text: 'You need water. Buy bottles or fill empties at an apartment sink.' }); return; }
+  start(g, f, 'water', score => {
+    const kind = drawWater(g.sim, f.lot, true);
+    if (!kind) return;
+    if (kind === 'tap') {
+      f.wet = Math.max(wetness(f), GROW.tapSoak * (0.65 + 0.35 * score));
+      tapWaterPlant(f);
+      puffAt(g, f, 'water', 0.42, 'pour', 1.2);
+      const hrs = Math.max(1, Math.round(f.wet * (f.crop ? GROW.soak : CRAFT.soak)));
+      g.hooks.toast(`${word(score)}. Tap water drains fast (~${hrs}h) and is harsh on the crop.`, 'info');
+    } else {
+      f.wet = Math.max(wetness(f), 0.5 + 0.5 * score);
+      puffAt(g, f, 'water', 0.42, 'pour', 1.2);
+      const hrs = Math.max(1, Math.round(f.wet * (f.crop ? GROW.soak : CRAFT.soak)));
+      g.hooks.toast(`${word(score)}. The soil will stay wet for about ${hrs} hours.`, 'good');
+    }
+  });
 };
 /** A can of fertilizer spray to hand: in your pockets or hands, or on the racks of this place. */
 const cans = (g: Game, lot: number) => g.sim.carrying('fert') + (g.sim.bizAt(lot)?.store.fert ?? 0);
@@ -70,6 +85,36 @@ export const craftPlay: Play = {
       if (dist2(at.x, at.z, p.x, p.z) < 196 && Math.abs(at.y - p.y) < 3) g.traffic.wisp(at.x, at.y + (f.kind === 'still' ? 1.75 : 1.2), at.z);
     }
   },
+  targets(g, _near, out) {
+    if (g.driving || g.riding) return;
+    const p = g.player, { sim } = g, room = g.roomAt(p.x, p.z, p.y);
+    // Bathroom sink in an owned apartment: fill empty bottles with tap water.
+    if (room && room.kind === 'bath' && sim.bizAt(room.lot)?.faction === 0) {
+      const empties = sim.carrying('empties'), at = g.ahead(0.8);
+      out.push({
+        x: at.x, y: p.y + 0.9, z: at.z, reach: 2.2,
+        label: empties > 0 ? `Fill ${empties} empty ${empties === 1 ? 'bottle' : 'bottles'} with tap water` : 'Bathroom sink · bring empty bottles for tap water',
+        act: () => { const r = fillTapWater(sim, room.lot); if (r.ok) g.sfx('pour', 0.9); g.say(r); },
+      });
+      return;
+    }
+    // Outdoors on a park/field/wood block with empty hands: scoop free rough yard dirt.
+    if (!room && !sim.state.hand) {
+      const onGrass = g.city.blocks.some(b => (b.kind === 'park' || b.kind === 'field' || b.kind === 'wood') && p.x >= b.x0 && p.x <= b.x1 && p.z >= b.z0 && p.z <= b.z1);
+      if (onGrass) {
+        const at = g.ahead(1.1);
+        out.push({
+          x: at.x, y: p.y + 0.2, z: at.z, reach: 2.4,
+          label: 'Scoop yard dirt (rough soil)',
+          act: () => {
+            sim.give({ item: 'yarddirt', furn: null, n: 2 }, g.ahead(0.8));
+            g.sfx('drop', 0.6);
+            g.hooks.toast('Scooped 2 yard dirt (lower yield & higher mold risk than potting soil).', 'info');
+          },
+        });
+      }
+    }
+  },
   // The spray has a key of its own, so that nothing else the planter offers ever starts it.
   furn(g, f) {
     const own = job(g, f); if (!own || f.kind !== 'planter' || !sprayable(f) || !cans(g, f.lot)) return own;
@@ -81,7 +126,12 @@ export const craftPlay: Play = {
 function job(g: Game, f: Furn) {
   const recipe = FURN[f.kind].recipe, task = TASK[f.kind]; if (!recipe || !task) return null;
   const { sim } = g, held = sim.state.hand?.item, keys = Object.keys(recipe.needs) as Item[], takes = recipe.alt ? [...keys, recipe.alt.take] : keys, name = FURN[f.kind].name.toLowerCase(), plant = f.kind === 'planter';
-  const room = takes.some(k => sim.carrying(k) > 0 && (f.load[k] ?? 0) < (recipe.needs[k] ?? recipe.needs[keys[0]]!) * 3);
+  const extraTakes: Item[] = plant ? ['yarddirt', 'tapwater'] : [];
+  const allTakes = [...takes, ...extraTakes];
+  const room = allTakes.some(k => {
+    const slot = k === 'yarddirt' ? 'soil' : k === 'tapwater' ? 'water' : k;
+    return sim.carrying(k) > 0 && (f.load[slot] ?? 0) < (recipe.needs[slot] ?? recipe.needs[keys[0]]!) * 3;
+  });
   const fed = plant && sprayable(f) && sprayedToday(sim, f);
   const ails = plant ? `${f.mold ? ' · Mold' : ''}${f.left > 0 && pestsAt(sim, f.lot) ? ' · Pests' : ''}${sprayable(f) ? (fed ? ' · Sprayed today' : ' · Not sprayed today') : ''}` : '';
   const left = `${plant ? stageOf(1 - f.left / recipe.hours) : recipe.verb}, ${Math.ceil(f.left)}h left${ails}`;
@@ -92,13 +142,35 @@ function job(g: Game, f: Furn) {
     else if (f.kind === 'mashbarrel') puffAt(g, f, 'splash', 1.28, 'pour', 0.9); else if (f.kind === 'still') puffAt(g, f, 'spark', 0.3, 'shut', 0.6); else if (f.kind === 'oakbarrel') puffAt(g, f, 'splash', 1.0, 'pour', 0.8); else if (f.kind === 'bottler') puffAt(g, f, 'shine', 1.1, 'drop', 0.5);
     if (plant && idle && canWork(f)) work(g, f);
   } }, alt = room ? load : undefined;
-  if (held && takes.includes(held) && room) return { ...load, label: `Load ${name} · ${f.left > 0 ? left : f.done ? 'Ready' : 'Empty'}` };
-  if (f.done && plant) return { label: `Trim and harvest · ${Object.values(yieldOf(f)).reduce((n, a) => n + a, 0)} ready`, act: () => start(g, f, 'trim', s => { const extra = trimmed(f, s); empty(g, f, s); if (extra) g.hooks.toast(`${word(s)}. Trimming added ${extra} ${ITEMS.weed.name.toLowerCase()}.`, 'good'); }), alt: { label: 'Pull it up as it is', act: () => empty(g, f, 0) } };
+  if (held && allTakes.includes(held) && room) return { ...load, label: `Load ${name} · ${f.left > 0 ? left : f.done ? 'Ready' : 'Empty'}` };
+  if (f.done && plant) return {
+    label: `Trim and harvest · ${Object.values(yieldOf(f)).reduce((n, a) => n + a, 0)} ready`,
+    act: () => start(g, f, 'trim', (s, j) => {
+      const extra = trimmed(f, s), nicks = j instanceof Trim ? j.nicks : 0;
+      const gotSeeds = Math.min(3, Math.floor(nicks / 2), sim.pocketRoom('seeds'));
+      if (gotSeeds > 0) sim.state.bag.seeds += gotSeeds;
+      empty(g, f, s);
+      if (extra || gotSeeds) {
+        const parts = [...(extra ? [`+${extra} ${ITEMS.weed.name.toLowerCase()}`] : []), ...(gotSeeds ? [`+${gotSeeds} ${gotSeeds === 1 ? 'seed packet' : 'seed packets'} from clipped buds`] : [])];
+        g.hooks.toast(`${word(s)}. Trimming gave ${parts.join(' and ')}.`, 'good');
+      }
+    }),
+    alt: { label: 'Pull it up as it is', act: () => empty(g, f, 0) },
+  };
+  // Replant directly into depleted soil already in the planter (costs no soil, needs seeds + water/tapwater).
+  if (plant && f.spentSoil && !f.done && f.left <= 0 && sim.carrying('seeds') > 0 && (sim.carrying('water') > 0 || sim.carrying('tapwater') > 0) && !sim.carrying('soil') && !sim.carrying('yarddirt')) {
+    return {
+      label: 'Replant in depleted soil · lower yield',
+      act: () => { if (g.say(replantSpent(sim, f))) { puffAt(g, f, 'soil', 0.4, 'drop', 0.6); if (canWork(f)) work(g, f); } },
+      alt,
+    };
+  }
   // Loading from your pockets plants by hand too.
   if (plant && room && !f.done && f.left <= 0) return { ...load, label: `Load ${name} · ${keys.filter(k => (f.load[k] ?? 0) < recipe.needs[k]!).map(k => ITEMS[k].name.toLowerCase()).join(', ')} needed` };
   if (f.done || f.left <= 0) return null;
   // Dry soil comes before anything else. A pump or a crew sees to it while the racks have water.
-  if (plant && !(watered(sim, f) && rackWater(sim, f.lot)) && wetness(f) < CRAFT.thirsty) return { label: `Water the plants · ${sim.carrying('water') || rackWater(sim, f.lot) ? left : 'You need water'}`, act: () => water(g, f), alt };
+  const hasWater = sim.carrying('water') || sim.carrying('tapwater') || rackWater(sim, f.lot);
+  if (plant && !(watered(sim, f) && rackWater(sim, f.lot)) && wetness(f) < CRAFT.thirsty) return { label: `Water the plants · ${hasWater ? left : 'You need water'}`, act: () => water(g, f), alt };
   if (canWork(f)) return { label: `${VERB[f.kind]} · ${left}`, act: () => work(g, f), alt };
   // A growing plant always says how it is doing.
   if (plant) return { label: left, act: () => { g.hooks.toast(left); }, alt };

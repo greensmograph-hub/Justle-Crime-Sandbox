@@ -7,6 +7,7 @@ import { COUNTY, inCounty } from './county';
 import { lotOf } from '../world/city';
 import { money } from '../core/money';
 import { hashSeed, Rng } from '../core/rng';
+import { FURN } from './data';
 import { dark } from './lease';
 import { evidence } from './feds';
 import type { Feature } from './features';
@@ -32,6 +33,9 @@ export const GROW = {
   spray: { skip: 8, full: 0.85, burn: 0.2, dry: 0.25, scorch: 0.08, singe: 0.1, mold: 0.1, average: 0.75 },
   /** Lamps in one place that pass for ordinary use. Police notice the rest after some days, and agents later. */ lamps: 8, police: 2, heat: 2, agents: 5,
   /** A farm has at least this many planters. Its plants are worth stealing this near harvest, and thieves try this much harder. */ farm: 3, ripe: 24, keen: 3, /** Plants they can cut down in a night. */ armful: 4,
+  /** Tap water: drains >2x faster (45% soak), toxic (-5% yield, +10% dry weed per pour). */ tapSoak: 0.45, tapHurt: 0.05, tapBurnt: 0.1,
+  /** Free yard dirt from parks/yards: -20% yield and +12% daily mold risk. */ yardDirtHurt: 0.2, yardDirtMold: 0.12,
+  /** Replanting in depleted soil already in the planter: -25% yield and +18 hours longer. */ spentHurt: 0.25, spentHours: 18,
 };
 export interface Grow { /** Places whose light bill went unpaid today. */ unlit: number[]; /** Places where operators may use the spray on the racks. */ racks: number[]; /** Days in a row a place has had too many lamps lit, by place. */ bright: Record<number, number>; /** Whether an old save has been brought over. */ since: boolean }
 
@@ -47,6 +51,49 @@ export const stageOf = (grown: number) => (grown < 0.34 ? 'Seedling' : grown < 0
 export const aired = (sim: Sim, lot: number) => sim.state.furn.filter(f => f.lot === lot && f.kind === 'fan').length * GROW.fan >= lampsAt(sim, lot);
 
 const hurt = (f: Furn, share: number) => { f.hurt = Math.min(GROW.ruined, (f.hurt ?? 0) + share); };
+
+/** Toxicity penalty when watering a planter with tap water: smaller yield and harsher/dryer weed. */
+export function tapWaterPlant(f: Furn) {
+  hurt(f, GROW.tapHurt);
+  f.burnt = Math.min(0.65, (f.burnt ?? 0) + GROW.tapBurnt);
+}
+
+/** Fill empty bottles at an apartment bathroom sink into tap water. */
+export function fillTapWater(sim: Sim, lot: number): { ok: boolean; text: string } {
+  if (dark(sim, lot)) return { ok: false, text: 'The water is shut off. Pay what is owed on this place.' };
+  const have = sim.carrying('empties');
+  if (have < 1) return { ok: false, text: 'You need empty bottles to fill at the sink.' };
+  const room = sim.pocketRoom('tapwater');
+  if (room < 1) return { ok: false, text: 'Your pockets are full of tap water.' };
+  const n = Math.min(have, room);
+  sim.spend('empties', n);
+  sim.state.bag.tapwater += n;
+  return { ok: true, text: `Filled ${n} ${n === 1 ? 'bottle' : 'bottles'} of tap water from the sink.` };
+}
+
+/** Replant a harvested planter straight into its depleted soil (0 fresh soil, needs seeds + water/tapwater). */
+export function replantSpent(sim: Sim, f: Furn): { ok: boolean; text: string } {
+  if (f.kind !== 'planter' || !f.spentSoil || f.done || f.left > 0) return { ok: false, text: 'No spent soil to reuse here.' };
+  if (dark(sim, f.lot)) return { ok: false, text: 'There is no power. Pay what is owed on this place.' };
+  if (sim.carrying('seeds') < 1) return { ok: false, text: 'You need seed packets to replant.' };
+  const hasClean = sim.carrying('water') > 0, hasTap = sim.carrying('tapwater') > 0;
+  if (!hasClean && !hasTap) return { ok: false, text: 'You need water or tap water to replant.' };
+  sim.spend('seeds', 1);
+  if (hasClean) {
+    sim.spend('water', 1);
+    if (sim.pocketRoom('empties') > 0) sim.state.bag.empties++;
+  } else {
+    sim.spend('tapwater', 1);
+  }
+  f.left = FURN.planter.recipe!.hours + GROW.spentHours;
+  sow(f);
+  delete f.spentSoil;
+  delete f.roughSoil;
+  hurt(f, GROW.spentHurt);
+  if (!hasClean) { f.wet = GROW.tapSoak; tapWaterPlant(f); }
+  sim.bump('started'); sim.bump('sown');
+  return { ok: true, text: `Replanted in depleted soil${!hasClean ? ' with tap water' : ''}. Ready in ${Math.ceil(f.left)} hours (lower yield).` };
+}
 
 /** Whether this plant has had its spray today. */
 export const sprayedToday = (sim: Sim, f: Furn) => f.fed === sim.state.day;
@@ -96,11 +143,12 @@ function moldAndPests(sim: Sim, lot: number, plants: Furn[]) {
       for (const f of plants.filter(q => q.mold)) hurt(f, GROW.rot);
       sim.say(`Mold is spreading at ${name}. A fan stops it`, 'bad');
     } else {
-      // Sprayed leaves stay damp, so they catch mold even where nothing is crowded.
-      const damp = plants.filter(f => f.fed !== undefined), odds = Math.max(plants.length >= GROW.crowd ? GROW.mold : 0, damp.length ? GROW.spray.mold : 0);
+      // Sprayed leaves stay damp, so they catch mold even where nothing is crowded; unsterilized yard dirt raises mold risk too.
+      const damp = plants.filter(f => f.fed !== undefined), rough = plants.filter(f => f.roughSoil);
+      const odds = Math.max(plants.length >= GROW.crowd ? GROW.mold : 0, damp.length ? GROW.spray.mold : 0, rough.length ? GROW.yardDirtMold : 0);
       if (odds && rng.chance(odds)) {
-        const f = rng.pick(damp.length ? damp : plants); f.mold = true; hurt(f, GROW.rot);
-        sim.say(`Mold has started on a plant at ${name}. ${damp.length ? 'Sprayed' : 'Crowded'} plants need a fan`, 'bad');
+        const f = rng.pick(rough.length ? rough : damp.length ? damp : plants); f.mold = true; hurt(f, GROW.rot);
+        sim.say(`Mold has started on a plant at ${name}. ${rough.length ? 'Rough yard dirt needs' : damp.length ? 'Sprayed' : 'Crowded'} plants need a fan`, 'bad');
       }
     }
   }

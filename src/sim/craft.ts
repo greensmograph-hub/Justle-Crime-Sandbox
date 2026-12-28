@@ -1,6 +1,6 @@
 import { waters } from './posts';
 import { FURN, type FurnKind, type Item } from './data';
-import { GROW, lampRate } from './grow';
+import { GROW, lampRate, tapWaterPlant } from './grow';
 import { oldRun } from './shine';
 import type { Feature } from './features';
 import type { Furn, Sim } from './sim';
@@ -25,13 +25,16 @@ export const CRAFT = {
 export const wetness = (f: Furn) => f.wet ?? 1;
 /** Someone or something else does the watering: a drip pump in the room, or an operator posted there. */
 export const watered = (s: Sim, f: Furn) => s.has(f.lot, 'pump') || waters(s, f);
-/** Water standing on the racks in this place. */
-export const rackWater = (s: Sim, lot: number) => s.bizAt(lot)?.store.water ?? 0;
-/** Uses one water: off the racks for a pump or a crew, from your pockets or hands first when you pour it yourself. */
-export function drawWater(s: Sim, lot: number, byHand = false) {
-  if (byHand && s.carrying('water') > 0) { s.spend('water', 1); return true; }
-  const b = s.bizAt(lot); if (!b || b.store.water < 1) return false;
-  b.store.water--; return true;
+/** Water standing on the racks in this place (bottled or tap). */
+export const rackWater = (s: Sim, lot: number) => { const b = s.bizAt(lot); return b ? b.store.water + b.store.tapwater : 0; };
+/** Uses one water: bottled first, falling back to tap water. Returns 'clean', 'tap', or null. */
+export function drawWater(s: Sim, lot: number, byHand = false): 'clean' | 'tap' | null {
+  if (byHand && s.carrying('water') > 0) { s.spend('water', 1); if (s.pocketRoom('empties') > 0) s.state.bag.empties++; return 'clean'; }
+  const b = s.bizAt(lot);
+  if (b && b.store.water >= 1) { b.store.water--; return 'clean'; }
+  if (byHand && s.carrying('tapwater') > 0) { s.spend('tapwater', 1); return 'tap'; }
+  if (b && b.store.tapwater >= 1) { b.store.tapwater--; return 'tap'; }
+  return null;
 }
 /** Whether crystal tanks are growing at their best. */
 export const dark = (hour: number) => hour >= 20 || hour < 6;
@@ -44,7 +47,11 @@ export function progress(s: Sim, f: Furn, h: number) {
   let work = 0;
   while (h > 1e-9 && work < f.left - 1e-9) {
     // Once the soil is dry, a pump or a crew pours another water, as long as the racks have some.
-    if (wetness(f) <= 0) { if (!watered(s, f) || !drawWater(s, f.lot)) { if (f.crop) f.parched = (f.parched ?? 0) + h / rate; return work + h * CRAFT.dry; } f.wet = 1; }
+    if (wetness(f) <= 0) {
+      const kind = watered(s, f) ? drawWater(s, f.lot) : null;
+      if (!kind) { if (f.crop) f.parched = (f.parched ?? 0) + h / rate; return work + h * CRAFT.dry; }
+      if (kind === 'tap') { f.wet = GROW.tapSoak; tapWaterPlant(f); } else f.wet = 1;
+    }
     const t = Math.min(h, wetness(f) * soak, f.left - work), wet = wetness(f) - t / soak;
     f.wet = wet < 1e-6 ? 0 : wet; h -= t; work += t;
   }
