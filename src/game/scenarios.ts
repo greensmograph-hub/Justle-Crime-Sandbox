@@ -5,7 +5,7 @@
 import { money } from '../core/money';
 import { dist2 } from '../core/rng';
 import { CURB, lotFrame, lotOf, lotPoint, outwardYaw } from '../world/city';
-import { placeY, planOf, roomsOf } from '../world/interior';
+import { placeY, planOf, replan, roomsOf } from '../world/interior';
 import { tenantOf } from '../world/tenants';
 import { giveWeapon } from '../sim/arms';
 import { add as addBicycle } from '../sim/bicycles';
@@ -84,7 +84,7 @@ export function setUpScenario(sim: Sim, id: string, length?: Length) {
     const origin = lotPoint(sim.city.lots[sim.city.home], 0);
     const fitsGrow = (place: number) => roomsOf(sim.city, place).some(r => (r.u1 - r.u0) >= 3.2 && (r.v1 - r.v0) >= 3.2);
     const allUnits = sim.city.lots.flatMap(l => [...planOf(sim.city, l.id).units.values()])
-      .filter(u => !isHideout(sim, u.place) && u.place !== fieldOffice(sim) && !tenantOf(sim.city, u.place) && !sim.bizAt(u.place) && fitsGrow(u.place));
+      .filter(u => lotOf(u.place) !== sim.city.home && !isHideout(sim, u.place) && u.place !== fieldOffice(sim) && !tenantOf(sim.city, u.place) && !sim.bizAt(u.place) && fitsGrow(u.place));
     const exact = allUnits.filter(u => u.kind === st.homeUnit);
     const pool = exact.length ? exact : allUnits.filter(u => u.kind === 'studio' || u.kind === 'flat');
     pool.sort((a, b) => {
@@ -108,6 +108,8 @@ export function setUpScenario(sim: Sim, id: string, length?: Length) {
         for (const c of sim.state.crates) { c.x = cx; c.y = cy; c.z = cz; }
       }
       sim.removePlace(sim.city.home);
+      const oldLot = sim.city.lots[sim.city.home];
+      if (oldLot && oldLot.biz === 'home') { oldLot.biz = null; oldLot.name = ''; replan(sim.city, sim.city.home); }
     }
   }
 

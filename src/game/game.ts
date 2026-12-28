@@ -28,7 +28,7 @@ import { hitPower, toughness, ENERGY, arrestTerms, restFor, soil, tire, type Res
 import { isMachine, lacking } from '../sim/hardware';
 import { clamp, dist2 } from '../core/rng';
 import { isStation, CURB, groundHeight, lotFrame, onLot, lotOf, lotPoint, nearestCornerId, outwardYaw, shopLevel, skeleton, type City, type Civic } from '../world/city';
-import { levelAt, placeLevel, placeY, planOf } from '../world/interior';
+import { levelAt, placeLevel, placeY, planOf, replan } from '../world/interior';
 import { FURN, ITEMS } from '../sim/data';
 import { pocketCash, pocketRoom } from '../sim/cash';
 import { contraband } from '../sim/laws';
@@ -114,6 +114,10 @@ export class Game {
 
   constructor(readonly sim: Sim, readonly hooks: Hooks) {
     this.city = sim.city; sweep(this.city); this.crowd = new Crowd(this);
+    if (sim.state.x.scenario?.homeUnit !== undefined) {
+      const oldLot = this.city.lots[this.city.home];
+      if (oldLot && oldLot.biz === 'home') { oldLot.biz = null; oldLot.name = ''; replan(this.city, this.city.home); }
+    }
     const homeBuilding = sim.state.x.scenario?.homeUnit !== undefined ? lotOf(sim.state.x.scenario.homeUnit) : this.city.home;
     const l = this.city.lots[homeBuilding], p = lotPoint(l, 1.6), yaw = [Math.PI, 0, -Math.PI / 2, Math.PI / 2][l.face];
     this.home = { ...p, yaw };
