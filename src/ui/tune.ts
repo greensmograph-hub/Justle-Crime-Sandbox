@@ -2,8 +2,14 @@ import type { Sfx } from '../audio';
 import { SPECS } from '../game/carPhysics';
 import type { Game } from '../game/game';
 import type { MiniGame, Outcome } from '../game/minigame';
-import { Spray, Timing, carAt, enterBay, sprayIt, timeIt, tryOn } from '../game/tune';
-import { bare, beat, boltOn, dented, lends, outside } from '../game/gear';
+import { Spray, Timing, carAt, enterBay, freshen, rebuild, sprayIt, timeIt, tryOn } from '../game/tune';
+import { keepRide } from '../game/needs';
+import type { Car } from '../game/traffic';
+import { jobsLeft, needs } from '../sim/carworth';
+import { offerFor } from '../sim/dealing';
+import { FIX, fitted, partsCost, takeParts } from '../sim/fixup';
+import type { Biz } from '../sim/sim';
+import { bare, beat, boltOn, dented, fitGlass, lends, outside } from '../game/gear';
 import { me } from '../sim/needs';
 import { money } from '../sim/sim';
 import { FINISHES, GEAR_KEYS, NEONS, PAINTS, PARTS, PART_KEYS, RIMS, STRIPES, TINTS, TUNE, chopOnly, fitPart, fits, lookPrice, newPaint, partPrice, restyle, tunePrice, tuneStyle, tuneUp, works, type Color, type Look, type Part, type Tune } from '../sim/tune';
@@ -34,7 +40,7 @@ export function openWorkshop(g: Game, panel: Panel, lot: number, says = '') {
     const t = me(sim).ride?.tune ?? {}, cash = sim.state.dirty, cost = lookPrice(sim, b, bike, want), paint = newPaint(t, want), hand = lookPrice(sim, b, bike, want, true);
     const changed = (['paint', 'finish', 'stripe', 'rims', 'tint', 'neon'] as const).some(k => want[k] !== t[k] && !(k === 'finish' && want.paint === undefined));
     const buy = (): Action[] => [
-      { label: cost ? `Have it done · ${money(cost)}` : changed ? 'Take it off' : 'Nothing changed yet', main: true, off: !changed || cash < cost, run: () => { const r = restyle(sim, b, bike, want); if (r.ok) set(lookOf(me(sim).ride!.tune)); return r; } },
+      { label: cost ? `Have it done · ${money(cost)}` : changed ? 'Take it off' : 'Nothing changed yet', main: true, off: !changed || cash < cost, run: () => { keepRide(g); const r = restyle(sim, b, bike, want); freshen(g); if (r.ok) set(lookOf(me(sim).ride!.tune)); return r; } },
       ...(paint ? [{ label: `Spray it yourself · ${money(hand)}`, note: 'You only pay for the paint', off: cash < hand, run: () => { const look = want; panel.close(); sprayIt(g, b, car, look); } }] : []),
     ];
     const rows: Row[] = [
@@ -61,15 +67,34 @@ export function openWorkshop(g: Game, panel: Panel, lot: number, says = '') {
   }, says);
 }
 
+/** Back to talking to whoever lent the tools. */
+const back = (g: Game, p: Parameters<NonNullable<Screen['shop']>>[2]) => () => { const a = g.crowd.list.find(q => q.person === p); if (a && !g.fallen && !g.cuffing) g.hooks.talk(a); };
+/** The jobs that make a car bought used worth more. The hammer is in the rows above. */
+function fixRows(g: Game, b: Biz, c: Car, panel: Panel, reopen: () => void): Row[] {
+  const { sim } = g, ride = me(sim).ride!, left = jobsLeft(ride), parts = partsCost(sim), tune = tunePrice(sim, b, false);
+  const note = parts ? `${FIX.parts} car parts, ${money(parts)} for the ones you are short` : `${FIX.parts} of your car parts`;
+  const start = (go: () => void, extra = 0) => () => {
+    if (sim.state.dirty < parts + extra) return 'Not enough cash.';
+    const r = takeParts(sim); if (!r.ok) return r; sim.state.dirty -= extra; panel.close(); go(); return '';
+  };
+  const rows: Row[] = [{ h: 'Fix it up to sell', tone: 'goal', n: `${money(offerFor(ride, 'private'))} now` }, { p: `Still to do: ${left.join(', ')}.` }];
+  if (needs(ride, 'glass')) rows.push({ label: `New glass and wheels \u00b7 ${money(parts)}`, note: `${note}, then tighten the nuts`, off: sim.state.dirty < parts, run: start(() => fitGlass(g, c, reopen)) });
+  if (needs(ride, 'engine')) rows.push({ label: `Rebuild and tune the engine yourself \u00b7 ${money(parts)}`, note, off: sim.state.dirty < parts, run: start(() => rebuild(g, b, c)) },
+    { label: `Have them rebuild it \u00b7 ${money(parts + tune)}`, note: 'Parts and their tune-up', off: sim.state.dirty < parts + tune, run: () => { if (sim.state.dirty < parts + tune) return 'Not enough cash.'; const r = takeParts(sim); if (!r.ok) return r; sim.state.dirty -= tune; fitted(c, 'engine'); keepRide(g); return 'The engine is rebuilt.'; } });
+  if (needs(ride, 'paint')) rows.push({ tip: 'The rust and the odd panel need a respray: choose a paint under Work on your car.' });
+  return rows;
+}
+
 export const tuneScreen: Screen = {
   shop(g, b, p, panel) {
     const { sim } = g, ride = me(sim).ride, rows: Row[] = [], c = outside(g, b);
     if (c && lends(g, b, c)) {
-      const back = () => { const a = g.crowd.list.find(q => q.person === p); if (a && !g.fallen && !g.cuffing) g.hooks.talk(a); }, pay = (n: number, go: () => void) => () => { if (sim.state.dirty < n) return 'Not enough cash.'; sim.state.dirty -= n; panel.close(); go(); return ''; }, body = dented(c), off = bare(c) >= 0;
+      const reopen = back(g, p), pay = (n: number, go: () => void) => () => { if (sim.state.dirty < n) return 'Not enough cash.'; sim.state.dirty -= n; panel.close(); go(); return ''; }, body = dented(c), off = bare(c) >= 0;
       if (body || off) rows.push({ h: `Fix the ${SPECS[c.kind].name} yourself`, tone: 'you', n: `${Math.round((1 - c.damage) * 100)}% condition` });
-      if (body) rows.push({ label: `Hammer the dents out · ${money(TUNE.filler)}`, note: 'You pay for the filler. A straighter car sells for more', off: sim.state.dirty < TUNE.filler, run: pay(TUNE.filler, () => beat(g, c, back)) });
-      if (off) rows.push({ label: `Put a wheel on · ${money(TUNE.wheel)}`, note: 'Tighten the nuts across from each other', off: sim.state.dirty < TUNE.wheel, run: pay(TUNE.wheel, () => boltOn(g, c, back, true)) });
+      if (body) rows.push({ label: `Hammer the dents out · ${money(TUNE.filler)}`, note: 'You pay for the filler. A straighter car sells for more', off: sim.state.dirty < TUNE.filler, run: pay(TUNE.filler, () => beat(g, c, reopen)) });
+      if (off) rows.push({ label: `Put a wheel on · ${money(TUNE.wheel)}`, note: 'Tighten the nuts across from each other', off: sim.state.dirty < TUNE.wheel, run: pay(TUNE.wheel, () => boltOn(g, c, reopen, true)) });
     }
+    if (c?.bought && ride && c.rough?.todo && lends(g, b, c)) rows.push(...fixRows(g, b, c, panel, back(g, p)));
     if (!ride || !works(sim, b)) return rows;
     const near = !!carAt(g, b), name = SPECS[ride.kind as keyof typeof SPECS].name;
     return [...rows, { h: 'Your car', tone: 'you' }, { icon: 'car', label: `Work on your ${name}`, note: near ? 'Paint, rims, parts, sound, armor and a tune-up' : 'Park it out front first', off: !near, run: () => openWorkshop(g, panel, b.lot) }];

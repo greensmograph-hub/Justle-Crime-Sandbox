@@ -217,14 +217,14 @@ export function squareUp(sim: Sim, beaten: boolean): Result { const m = of(sim).
 export function takePrize(sim: Sim, r: Racer, keep: boolean): Result {
   const x = of(sim), m = x.meet, f = me(sim), was = f.ride; if (!m || x.prize !== r.id) return no(''); x.prize = null;
   const sold = keep ? (was ? { kind: was.kind as CarKind, tune: was.tune, damage: was.damage, paid: was.paid } : null) : { kind: r.kind, tune: r.tune, damage: 0 }, got = sold ? gain(sim, m, resale(sold)) : 0;
-  if (keep) f.ride = { kind: r.kind, color: r.color, damage: 0, x: was?.x ?? 0, z: was?.z ?? 0, yaw: was?.yaw ?? 0, tune: { ...r.tune, parts: { ...r.tune.parts } } };
+  if (keep) f.ride = { kind: r.kind, color: r.color, damage: 0, reg: { none: true }, x: was?.x ?? 0, z: was?.z ?? 0, yaw: was?.yaw ?? 0, tune: { ...r.tune, parts: { ...r.tune.parts } } };
   // They turn up in something plainer next time.
   r.tune = { paint: r.tune.paint, parts: { engine: 1 } }; return ok(keep ? `It's yours${got ? `, and somebody gives you ${money(got)} for the old one` : ''}` : `Sold on the spot for ${money(got)}`);
 }
 /** A car won, driven to one of the player's places instead. */
 export function stowPrize(sim: Sim, r: Racer, place: number): Result {
   const x = of(sim); if (x.prize !== r.id) return no('');
-  const a = putAway(sim, place, { kind: r.kind, color: r.color, damage: 0, tune: r.tune }); if (!a.ok) return a;
+  const a = putAway(sim, place, { kind: r.kind, color: r.color, damage: 0, tune: r.tune, reg: { none: true } }); if (!a.ok) return a;
   x.prize = null; r.tune = { paint: r.tune.paint, parts: { engine: 1 } }; return a;
 }
 

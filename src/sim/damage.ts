@@ -85,8 +85,10 @@ export function harmFor(damage: number, seed: number): Harm {
 /** Damage that is dents and scrapes, not something broken or missing. */
 export const bodywork = (damage: number, h: Harm) => Math.max(0, damage - parts(h));
 /** Hammers the dents out. A perfect job leaves only scrapes. Returns the damage now. */
-export function beatOut(damage: number, h: Harm, score: number): number {
-  const left = 1 - 0.95 * clamp(score, 0, 1); for (const d of h.dents) d.deep *= left; h.dents = h.dents.filter(d => d.deep > 0.02); return parts(h) + bodywork(damage, h) * left;
+export function beatOut(damage: number, h: Harm, score: number, keep = 0): number {
+  const left = 1 - 0.95 * clamp(score, 0, 1); for (const d of h.dents) d.deep *= left; h.dents = h.dents.filter(d => d.deep > 0.02);
+  // `keep` is damage that is paint or engine wear and the like, which a hammer does nothing for.
+  const rest = Math.max(parts(h), keep); return Math.min(damage, rest + Math.max(0, damage - rest) * left);
 }
 /** Puts a wheel back on. One with badly set nuts is loose from the start. Returns the damage now. */
 export function newWheel(damage: number, h: Harm, i: number, score: number): number { h.tires[i] = score > 0.6 ? 0 : 0.75 - score * 0.4; return Math.max(parts(h), damage - SHARE.tire); }
