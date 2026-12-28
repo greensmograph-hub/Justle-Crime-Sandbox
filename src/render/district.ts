@@ -46,9 +46,9 @@ export function dressDistrict(m: MeshBuilder, l: Lot, kind: DistrictKind, plain:
     }
     case 'projects': {
       if (!up) break;
-      // Balconies in stacks and dishes. The painted end walls are graffiti, hung by adverts.ts.
+      // Balconies in stacks, dishes, and a painted wall here and there. Every other one of those is graffiti, hung by adverts.ts.
       const rail = a.tex('steel', [0x5a7a8a, 0x8a6a5a, 0x6a7a60][l.id % 3], 1.2); if (l.id % 3) for (let i = l.id % 2; i < bays; i += 2) for (let k = 1; k < l.floors; k++) { const x = (i + 0.5) * step, y = G + (k - 1) * FLOOR; if (k === 1 && covers(x, 1.2)) continue; if (lite) { a.quad([x - 1.2, y - 0.08, 0], [x + 1.2, y - 0.08, 0], [x + 1.2, y - 0.08, 1], [x - 1.2, y - 0.08, 1], pale); a.face(x - 1.2, y - 0.08, x + 1.2, y + 0.95, 1, rail); continue; } a.box(x - 1.2, y - 0.08, 0, x + 1.2, y + 0.06, 1, pale, pale); a.box(x - 1.2, y + 0.06, 0.94, x + 1.2, y + 0.95, 1, rail, rail, false); if (!lite) { for (const s of [-1.2, 1.14]) a.box(x + s, y + 0.06, 0, x + s + 0.06, y + 0.95, 0.94, rail, rail, false); const r = rng.next(); if (r < 0.25) a.box(x - 0.9, y + 0.5, 1.0, x + 0.1, y + 1.0, 1.02, a.tex('cloth', rng.pick([0xe8e0d0, 0xc85a4a, 0x5a80b8, 0xe0c060]), 1)); else if (r < 0.4) M.disc(a.at(x + 0.8, y + 1.15, 1), 0, 0, 0.16, 0.36, 0, 0, a.flat(0xd8d8d4), 9); } }
-      break;
+      if (l.id % 14 === 10) mural(a.at(w, 0, 0, Math.PI / 2), d, Math.min(H, 13), l.id); break;
     }
     case 'industrial': {
       // Sawtooth roofs, stacks and pipes, and a big painted number.
@@ -64,6 +64,14 @@ export function dressDistrict(m: MeshBuilder, l: Lot, kind: DistrictKind, plain:
       if (!l.biz) { const e = l.slant ? 0 : 1.4; a.box(e - 0.9, 2.62, 0, e + 0.9, 2.74, 0.95, bay); for (const s of [-0.82, 0.82]) a.tube(e + s, 0.15, 0.86, e + s, 2.62, 0.86, 0.05, bay, 0.05, 6); } break;
     }
   }
+}
+
+/** A painted end wall: big plain shapes, different on every building. */
+function mural(a: ReturnType<typeof overLot>, w: number, h: number, n: number) {
+  const C = [[0x2a6a8a, 0xf0b040, 0xe05a4a, 0xf4ecd8], [0x5a2a6a, 0xf08050, 0x40b0a0, 0xf8e070], [0x1f4a3a, 0xe8c050, 0xd84a3a, 0xf0e8d8]][n % 3], x0 = 0.8, x1 = w - 0.8, y0 = 0.6, y1 = h - 1, z = 0.05, X = (k: number) => x0 + (x1 - x0) * k, Y = (k: number) => y0 + (y1 - y0) * k;
+  a.face(x0, y0, x1, y1, z, a.flat(C[0])); M.disc(a, X(0.68), Y(0.7), z + 0.03, Math.min(x1 - x0, y1 - y0) * 0.2, 0, z + 0.03, a.flat(C[1]), 18); for (let i = 0; i < 4; i++) a.quad([X(i * 0.24), y0, z + 0.02 + i * 0.012], [X(i * 0.24 + 0.4), y0, z + 0.02 + i * 0.012], [X(i * 0.24 + 0.2), Y(0.34 + ((i * 7 + n) % 4) * 0.09), z + 0.02 + i * 0.012], [X(i * 0.24 + 0.2), Y(0.34 + ((i * 7 + n) % 4) * 0.09), z + 0.02 + i * 0.012], a.flat(C[2 + (i % 2)]));
+  // A bird over the hills.
+  for (const s of [-1, 1]) a.quad([X(0.32), Y(0.78), z + 0.09], [X(0.32) + s * 1.3, Y(0.78) + 0.9, z + 0.09], [X(0.32) + s * 0.5, Y(0.78) + 0.25, z + 0.09], [X(0.32), Y(0.78) + 0.12, z + 0.09], a.flat(C[3]));
 }
 
 /** A house's pitched roof, over all but the strip at the back where the stairs come out, with a porch and a chimney. */

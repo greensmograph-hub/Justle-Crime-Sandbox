@@ -21,7 +21,7 @@ export interface Cut {
   /** Where the sleeve ends, 0 at the shoulder and 1 at the wrist. */ sleeve: number; ease: number; belly: number; /** Height where the garment hangs to. Above the waist means tucked in. */ hem: number; flare: number; /** Height of the neckline at the front. */ neck: number; collar: number;
   open?: keyof typeof OPEN; close?: keyof typeof CLOSE; mat?: Material; pockets?: keyof typeof POCKETS; /** Colour of the sleeves: the garment's, what is under it, or the trim. */ sleeves?: 'top' | 'under' | 'trim'; /** Ribbed cuffs and waist. */ rib?: boolean; /** A turned-down collar, in the garment's colour or that of the shirt under it. */ fold?: 'top' | 'under'; /** The neckline of what is worn under it, for a shirt and tie. */ shirt?: boolean;
 }
-export const CUT = {
+const standard = {
   tee: { sleeve: 0.36, ease: 0.008, belly: 0.012, hem: 0.86, flare: 0.012, neck: 1.375, collar: 0 }, tank: { sleeve: -0.2, ease: 0.005, belly: 0.006, hem: 0.925, flare: 0.003, neck: 1.31, collar: 0 },
   shirt: { sleeve: 0.97, ease: 0.009, belly: 0.012, hem: 1.02, flare: 0, neck: 1.40, collar: 0.008, close: 'buttons', pockets: 'chest', fold: 'top' }, hoodie: { sleeve: 0.99, ease: 0.019, belly: 0.024, hem: 0.85, flare: 0.016, neck: 1.385, collar: 0.045, pockets: 'pouch', rib: true },
   jacket: { sleeve: 1, ease: 0.017, belly: 0.02, hem: 0.87, flare: 0.014, neck: 1.40, collar: 0.018, open: 'slit', close: 'zip', mat: 'satin' }, puffer: { sleeve: 0.99, ease: 0.036, belly: 0.040, hem: 0.86, flare: 0.026, neck: 1.42, collar: 0.03, close: 'zip', mat: 'puffer' },
@@ -47,17 +47,38 @@ export const CUT = {
   kutteshirt: { sleeve: 0.97, ease: 0.017, belly: 0.021, hem: 0.89, flare: 0.012, neck: 1.40, collar: 0.012, open: 'open', mat: 'leather', sleeves: 'under', fold: 'under' },
   deputy: { sleeve: 0.4, ease: 0.01, belly: 0.012, hem: 1.02, flare: 0, neck: 1.40, collar: 0.008, close: 'buttons', pockets: 'flaps', fold: 'top' },
 } satisfies Record<string, Cut>;
+// Append cuts to preserve the shader's existing garment numbers.
+export const CUT = {
+  ...standard,
+  rugby: { ...standard.polo, sleeve: .99, ease: .019, belly: .026, hem: .81, flare: .024 },
+  tallTee: { ...standard.tee, sleeve: .48, ease: .021, belly: .028, hem: .755, flare: .033 },
+  boxTee: { ...standard.long, sleeve: .4, ease: .014, belly: .022, hem: .815, flare: .025 },
+  widePolo: { ...standard.camp, sleeve: .475, open: 'closed', ease: .02, hem: .805, flare: .027, close: 'placket' },
+  fieldJacket: { ...standard.flannel, ease: .023, hem: .8, pockets: 'flaps' },
+  denimJacket: { ...standard.denim, ease: .023, hem: .84, flare: .023 },
+  looseHoodie: { ...standard.hoodie, ease: .026, belly: .03, hem: .815 },
+  crewneck: { ...standard.sweater, ease: .026, belly: .033, hem: .82 },
+  layeredJersey: { ...standard.jersey, sleeve: .42, neck: 1.4, sleeves: 'under' },
+  courtJersey: { ...standard.jersey, neck: 1.37, sleeve: .017, hem: .77, flare: .03 },
+} satisfies Record<string, Cut>;
 export type Top = keyof typeof CUT;
 export const TOPS = Object.keys(CUT) as Top[];
 
 /** Ease at the hip, knee and ankle, where the leg ends, and what it is made of. */
-export const LEG = {
+const trousers = {
   jeans: [0.006, 0.02, 0.028, 0.07, 'denim'], baggy: [0.012, 0.03, 0.042, 0.055, 'denim'], slacks: [0.008, 0.023, 0.032, 0.065, 'wool'], shorts: [0.01, 0.035, 0.03, 0.53, 'cotton'], skirt: [0.004, 0, 0, 0.93, 'wool'], dress: [0.004, 0, 0, 0.93, 'cotton'], leggings: [0.002, 0.002, 0.002, 0.05, 'satin'],
   chinos: [0.007, 0.019, 0.024, 0.07, 'cotton'], cargo: [0.012, 0.028, 0.03, 0.06, 'cotton'], joggers: [0.011, 0.024, 0.008, 0.085, 'cotton'], trackpants: [0.01, 0.022, 0.026, 0.065, 'satin'], leathers: [0.004, 0.007, 0.012, 0.075, 'leather'], hotpants: [0.005, 0.01, 0.01, 0.74, 'denim'], mini: [0.004, 0, 0, 0.93, 'satin'], longskirt: [0.004, 0, 0, 0.93, 'cotton'], flares: [0.005, 0.01, 0.045, 0.05, 'denim'], work: [0.011, 0.026, 0.032, 0.06, 'cotton'],
+} satisfies Record<string, [number, number, number, number, Material]>;
+export const LEG = {
+  ...trousers,
+  wideJeans: [.014, .034, .032, .086, 'denim'],
+  wideCargo: trousers.cargo,
+  wideTrack: trousers.trackpants,
 } satisfies Record<string, [number, number, number, number, Material]>;
 export type Bottom = keyof typeof LEG;
 /** How far trousers stand from the bone at the knee and at the opening, in metres on a man. What is not here fits the leg. */
 export const WIDTH: Partial<Record<Bottom, [number, number]>> = {
+  wideJeans: [.116, .093], wideCargo: [.11, .089], wideTrack: [.104, .081],
   jeans: [0.086, 0.080], baggy: [0.112, 0.112], slacks: [0.086, 0.078], chinos: [0.086, 0.078], cargo: [0.100, 0.092], work: [0.096, 0.092], trackpants: [0.096, 0.088], joggers: [0.098, 0.062], flares: [0.080, 0.118], leathers: [0.076, 0.070], shorts: [0.118, 0.118],
 };
 /** How a top hangs: 1 falls straight from the chest and shoulder blades, 0 follows the body. */

@@ -14,6 +14,8 @@ export interface Spray {
   layers?: number;
   /** A word and a palette (0 to 5) of the caller's choosing, for when a wall has to say whose it is. */
   word?: string; palette?: number;
+  /** How long it has been out in the weather, 0 to 1. */
+  wear?: number;
 }
 
 /** The lab's settings as they were when it was handed over. */
@@ -24,11 +26,11 @@ const SETTINGS = { soft: 0.65, drips: 0.55, pressure: 0.7, fade: 0.3, autoVary: 
 const FINE = { soft: 0.3, drips: 0.4, fade: 0.1 }, BIG = 320;
 
 /** Paints one piece of work over the whole of a cell, with a clear background. */
-export function spray(g: Pen, w: number, h: number, citySeed: number, { kind, wall, layers = 1, word = '', palette }: Spray) {
+export function spray(g: Pen, w: number, h: number, citySeed: number, { kind, wall, layers = 1, word = '', palette, wear }: Spray) {
   // Tests lay sheets out with no real canvas behind them.
   if (typeof Path2D === 'undefined') return;
   const small = w < BIG, k = small ? BIG / w : 1, c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); const cg = c.getContext('2d', { willReadFrequently: true })!;
-  const { seed } = generateGraffitiCell(cg, c.width, c.height, { citySeed, wallIdx: wall, kind, customWord: word, layers, buffMode: 'auto', subStyle: 'auto', paletteMood: palette === undefined ? 'auto' : String(palette), params: small ? { ...SETTINGS, ...FINE } : SETTINGS });
+  const { seed } = generateGraffitiCell(cg, c.width, c.height, { citySeed, wallIdx: wall, kind, customWord: word, layers, buffMode: 'auto', subStyle: 'auto', paletteMood: palette === undefined ? 'auto' : String(palette), params: { ...SETTINGS, ...(small && FINE), ...(wear !== undefined && { fade: small ? wear * 0.15 : 0.15 + 0.35 * wear }) } });
   // The sign shader has no half-clear paint, so mist and fades become specks that are there or not.
   if (!small) { applyPsxAlphaCutout(cg, w, h, true, seed); g.drawImage(c, 0, 0); return; }
   const d = document.createElement('canvas'); d.width = w; d.height = h; const dg = d.getContext('2d', { willReadFrequently: true })!;

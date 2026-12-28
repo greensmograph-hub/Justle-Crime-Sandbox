@@ -86,9 +86,9 @@ export const letAd: Ad = { key: 'let', kind: 'let', look: { ...plain, board: 0xe
 /** Where something flat hangs: its lower left corner as seen from the front, one metre to its right, and out of its face. */
 export interface Spot { x: number; y: number; z: number; rx: number; rz: number; nx: number; nz: number; w: number; h: number }
 export interface Hung extends Spot { where: 'board' | 'poster' | 'bus'; ad: Ad; district: number; /** 0 is whole, 1 to 3 are torn differently. */ torn: number }
-export type Scrawl = Spot;
-/** Whether a lot's far end wall is one of the big painted ones of the projects. */
-export const paintedEnd = (city: City, l: Lot) => !!city.life && l.id % 7 === 3 && l.floors > 1 && !l.mark && !l.slant && !l.storage && !l.barn && !l.yard && kindOf(city, l) === 'projects';
+export type Scrawl = Spot & { /** How rough the block is, 0 to 1: paint there has had longer to fade. */ wear: number };
+/** Whether a lot's far end wall is one of the big ones of the projects that writers have taken. The rest of the painted walls keep their mural (district.ts). */
+export const paintedEnd = (city: City, l: Lot) => !!city.life && l.id % 14 === 3 && l.floors > 1 && !l.mark && !l.slant && !l.storage && !l.barn && !l.yard && kindOf(city, l) === 'projects';
 export interface Ghost extends Spot { lines: [string, string, string]; /** How much is left of it, 0 to 1. */ left: number; ink: number; logo: Logo }
 export interface Displays { hung: Hung[]; scrawls: Scrawl[]; ghosts: Ghost[]; /** End walls given over to big graffiti, as high as they can be painted. */ painted: Spot[] }
 
@@ -153,7 +153,7 @@ export function displaysOf(city: City): Displays {
           for (let i = 0; i < n; i++) { hung.push({ where: 'poster', ...onSide(l, end, s, CURB + 0.85 + r.range(-0.05, 0.05), POSTER.w, POSTER.h), ad: i % 3 === 1 ? two : one, district: d, torn: r.chance(0.25 + rough * 0.45) ? r.int(1, 3) : 0 }); s += POSTER.w + r.range(0.03, 0.08); }
           s += r.range(0.4, 1.4);
         }
-        while (s < stop - 2 && r.chance(rough * 0.6)) { const w = r.range(1.3, 2.3); if (s + w > stop) break; scrawls.push(onSide(l, end, s, CURB + r.range(0.45, 1), w, w * 0.42)); r.next(); r.next(); s += w + r.range(0.4, 3); }
+        while (s < stop - 2 && r.chance(rough * 0.6)) { const w = r.range(1.3, 2.3); if (s + w > stop) break; scrawls.push({ ...onSide(l, end, s, CURB + r.range(0.45, 1), w, w * 0.42), wear: rough }); r.next(); r.next(); s += w + r.range(0.4, 3); }
       } else if (r.chance(faded)) {
         const base = against(city, l, end) + 1, room = lotHeight(l) - 0.7 - base; if (room < 2.6 || f.d < 7) continue;
         const h = Math.min(room, 4.6), w = Math.min(f.d - 1.6, h * 1.6), [a, b2] = [r.pick(FOUNDERS), r.pick(FOUNDERS)], old = r.pick(products.filter(p => ['cola', 'beer', 'soap', 'sugar', 'paper'].includes(p.id)));

@@ -78,8 +78,13 @@ export class AdvertView {
     const cell = (h: Hung) => { const s = shapeOf(h), k = `${s}|${h.ad.key}|${h.torn}`; let c = known.get(k); if (!c) known.set(k, (c = sheet.cell(s === 'wide' ? WIDE[0] : TALL[0], s === 'wide' ? WIDE[1] : TALL[1], (g, a, b) => paintAd(g, a, b, h.ad, h.torn)))); return c; };
     const put = (c: Cell, s: Spot, lit: number) => p.add(c, [s.x, s.y, s.z], [s.rx * s.w, 0, s.rz * s.w], [0, s.h, 0], lit);
     for (const h of hung) { const c = cell(h); this.usual.push(c); put(c, h, h.where === 'poster' ? 0.6 : 1); }
-    // Every small wall has work of its own, and so do the footways of the bridges. A good few have been at it more than once.
-    for (const [i, s] of [...scrawls, ...walkwayTags(city)].entries()) { const bridge = i >= scrawls.length, kind = bridge ? 'handstyle' : SMALL[i % SMALL.length]; put(sheet.cell(160, 67, (g, w, h) => spray(g, w, h, city.seed, { kind, wall: i, layers: !bridge && i % 4 === 0 ? 2 : 1 })), s, 0.6); }
+    // Every small wall has work of its own, and so do the footways of the bridges. A quarter have been at it more than once.
+    // A stencil is square, and goes up in the middle of its stretch of wall.
+    for (const [i, s] of [...scrawls, ...walkwayTags(city)].entries()) {
+      const bridge = !('wear' in s), kind = bridge ? 'handstyle' : SMALL[i % SMALL.length], square = kind === 'stencil', wear = bridge ? 1 : s.wear as number;
+      const c = sheet.cell(square ? 128 : 160, square ? 128 : 67, (g, w, h) => spray(g, w, h, city.seed, { kind, wall: i, layers: !bridge && i % 4 === 0 ? 2 : 1, wear }));
+      put(c, square ? { ...s, w: 0.9, h: 0.9, x: s.x + (s.rx * (s.w - 0.9)) / 2, z: s.z + (s.rz * (s.w - 0.9)) / 2 } : s, 0.6);
+    }
     // The big end walls: a full piece low down, and on a tall one a name rolled high up. A few of each go round the city.
     const often = (cells: Map<number, Cell>, n: number, make: () => Cell) => { let c = cells.get(n); if (!c) cells.set(n, (c = make())); return c; }, pieces = new Map<number, Cell>(), rollers = new Map<number, Cell>();
     for (const [i, s] of painted.entries()) {

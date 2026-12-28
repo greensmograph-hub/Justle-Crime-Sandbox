@@ -76,7 +76,7 @@ const MODELS: Partial<Record<ExtraKind | `${ExtraKind}${number}` | 'barrier' | '
   barrier: a => { const c = a.tex('panel', 0xb8b4a8, 1.2); a.loft([-0.95, -0.3, 0.95, 0.3], 0, [-0.95, -0.2, 0.95, 0.2], 0.22, c); a.loft([-0.95, -0.2, 0.95, 0.2], 0.22, [-0.93, -0.09, 0.93, 0.09], 0.82, c, c); for (const x of [-0.6, 0.1, 0.55]) a.face(x, 0.4, x + 0.18, 0.62, 0.17, a.flat(x > 0.3 ? 0x2a2a30 : 0xd8a020)); },
 };
 /** The big work that goes up on the walls of a party block and on its shut shop gates, each one a cell of the sheet. */
-const WORK: GraffitiKind[] = ['piece', 'throwup', 'piece', 'roller', 'piece', 'piece', 'throwup', 'piece', 'stencil', 'piece', 'throwup', 'piece'];
+const WORK: GraffitiKind[] = ['piece', 'throwup', 'piece', 'roller', 'piece', 'piece', 'throwup', 'piece', 'throwup', 'piece', 'roller', 'piece'];
 /** A soft round or ringed or note-shaped picture for particles, painted here. */
 function dot(kind: 'puff' | 'ring' | 'note' | 'scrap') {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!;
@@ -114,7 +114,7 @@ export class BlockSceneView {
       const m = new MeshBuilder(), a = new Shape(m, 0, 0, 0, 1, 0, 0, 1), r = new Rng(name.length * 977 + name.charCodeAt(0)); draw!(a, () => r.next());
       const mesh = new THREE.InstancedMesh(m.build(), this.mat, name === 'barrier' ? 160 : name === 'trash' || name === 'chair' || name === 'crate' || name === 'gate' || name === 'padlock' ? 48 : 24); mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false; this.kinds.set(name, mesh); this.group.add(mesh);
     }
-    this.cells = WORK.map((kind, i) => this.sheet.cell(384, 160, (g, w, h) => spray(g, w, h, seed, { kind, wall: 2000 + i, layers: kind === 'roller' ? 1 : 1 + (i % 3) }))); this.art = sheetMaterial(this.sheet.finish());
+    this.cells = WORK.map((kind, i) => this.sheet.cell(384, 160, (g, w, h) => spray(g, w, h, seed, { kind, wall: 2000 + i, layers: kind === 'roller' ? 2 + (i % 2) : 2 + (i % 3) }))); this.art = sheetMaterial(this.sheet.finish());
     this.group.add(this.smoke.points, this.rings.points, this.notes.points, this.scraps.points);
   }
   private put(name: string, x: number, y: number, z: number, yaw: number, k = 1, wide = 1) {
