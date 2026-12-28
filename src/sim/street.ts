@@ -3,6 +3,7 @@ import { clamp } from '../core/rng';
 import { planOf, unitOf } from '../world/interior';
 import { lotOf } from '../world/city';
 import type { BizKind } from '../world/city';
+import { bagBonus } from './needs';
 import type { Feature } from './features';
 import { arrestTerms, charm, jewelryPrice } from './needs';
 import { ITEMS, type Item } from './data';
@@ -54,7 +55,9 @@ export const FINDS: Record<Find, FindSpec> = {
 };
 export const FIND_KEYS = Object.keys(FINDS) as Find[];
 /** Most stolen bits and pieces the player can carry. */
-export const LOOT_ROOM = 30;
+/** Base found-item slots without a backpack (smaller than base Pockets 24); backpacks expand this. */
+export const LOOT_ROOM = 12;
+export const lootCap = (sim: Sim) => LOOT_ROOM + bagBonus(sim).loot;
 /** Days before somebody has anything worth taking on them again. */
 const REFILL = 2;
 /** What each kind of shop takes, and how well it pays. */
@@ -117,7 +120,7 @@ export function keep(sim: Sim, t: Thing, from: Person | null): Result {
   if (t.kind === 'ring' || t.kind === 'necklace' || t.kind === 'watch') { s.bag[`j_${t.kind}`]++; return ok(`${spec.name}`); }
   const inside = t.cash ? ` with ${cash(t.cash)} in it` : '';
   if (!spec.value && !spec.heal && t.kind !== 'keys') return ok(`${spec.name}. Not worth keeping`);
-  if (loot.length >= LOOT_ROOM) return ok(`${spec.name}${inside}. You can't carry any more, so you let it go`);
+  if (loot.length >= lootCap(sim)) return ok(`${spec.name}${inside}. You can't carry any more, so you let it go`);
   loot.push({ kind: t.kind, from: from?.id ?? -1, ...(t.place !== undefined ? { place: t.place } : {}) });
   return ok(`${spec.name}${inside}${t.place !== undefined ? ` for ${sim.lotName(t.place)}` : ''}`);
 }

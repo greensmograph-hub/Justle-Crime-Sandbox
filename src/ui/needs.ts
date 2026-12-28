@@ -12,7 +12,7 @@ import type { Screen } from './features';
 import { flashRows, flashShown } from './flash';
 import type { Action, Row } from './panel';
 
-const SLOT_NAME: Record<Slot, string> = { top: 'Top', shoes: 'Shoes', chain: 'Chain', watch: 'Watch' };
+const SLOT_NAME: Record<Slot, string> = { top: 'Top', shoes: 'Shoes', bag: 'Bag', chain: 'Chain', watch: 'Watch' };
 const pct = (n: number) => `${Math.round((n - 1) * 100)}%`;
 const share = (n: number) => (n === 1 ? 'as usual' : n > 1 ? `${pct(n)} more` : `${pct(2 - n)} less`);
 const name = (kind: string) => { const n = SPECS[kind as CarKind].name; return n[0].toUpperCase() + n.slice(1); };

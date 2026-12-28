@@ -1,5 +1,6 @@
 import { words } from '../dialogue';
 import { memberOf } from './crew';
+import type { BizKind } from '../world/city';
 import { debtorOf } from './gambling';
 import { law } from './laws';
 import { sceneOf } from './scenes';
@@ -116,6 +117,36 @@ const headline: Signal = m => {
   return town(of(1, words('headline', { headline: text }), 'News').map(r => ({ ...r, key: text })));
 };
 
+/** Trade-specific banter lines spoken by shop owners about their own kind of business. */
+const BIZ_BANTER: Partial<Record<BizKind, string[]>> = {
+  corner: ['Half the block lives on coffee and scratchers from this counter.', 'Somebody tried paying for a soda with a Canadian quarter again.', 'Stocking the cooler at six in the morning keeps me honest.'],
+  garden: ['People buy potting soil by the pallet lately. Must be a lot of houseplants.', 'Keep your lamps vented and your soil dry between pours—that is all I say.', 'Never ask a regular what they are growing. Just ring up the dirt.'],
+  print: ['Good paper is getting harder to source without somebody asking why.', 'Toner stains never come out of cuffs. Learned that the hard way.', 'Half my print runs are menus, the other half I do not read too closely.'],
+  gallery: ['People will pay four figures for a blank canvas if the lighting is right.', 'You sell the story first, the frame second.', 'Wine and quiet music—that is how you move art in this town.'],
+  bar: ['Pour heavy for the regulars, pour exact for the strangers.', 'Every deal in this neighborhood gets hashed out in my back booth.', 'I wipe down the taps and mind my own business.'],
+  diner: ['Coffee stays hot till close, pie runs out by nine.', 'You hear the whole city\'s business if you keep the mugs filled.', 'Grease trap needs clearing again, same as every Friday.'],
+  laundry: ['Quarters jam the dryers, lint jams the vents—still beats a boss.', 'People forget more cash in jacket pockets than you would believe.', 'Clean clothes open doors faster than a polite voice.'],
+  pawn: ['Everybody swears their watch is solid gold until I pull out the scale.', 'I give fair money for honest metal and ask no names on the rest.', 'Three days before rent is due, this counter never stops moving.'],
+  garage: ['Half the cars rolling in here are held together with wire and prayers.', 'You can tell how somebody drives just by listening to their brakes.', 'Clean oil, tight belts—simple work if people did not wait till it smoked.'],
+  barber: ['Sit in my chair twenty minutes and you leave looking like money.', 'A sharp line-up buys you respect before you even say hello.', 'I hear everything in this shop, and I repeat about ten percent of it.'],
+  phones: ['Burners move faster than contract plans in this zip code.', 'Half my customers pay cash and never want a receipt.', 'Cracked screens keep the lights on.'],
+  video: ['Nobody rewinds the tapes anymore. Zero manners left in this city.', 'Late fees add up faster than people think.', 'Action shelf is wiped clean every Friday night.'],
+  streetwear: ['Limited drops sell out before the shutters finish rolling up.', 'Fresh kicks change how the whole block looks at you.', 'If it looks cheap on the hanger, nobody wears it twice.'],
+  jewelry: ['Real stones catch the light from across the room.', 'Keep the cases locked and the buzzer under your thumb—rule one.', 'People buy gold when they want the street to know they arrived.'],
+  chop: ['Four bolts, twenty minutes, and a car is just parts on a shelf.', 'I do not ask where the VIN went and you do not ask where the parts go.', 'Hydraulic lift is earning its keep this week.'],
+  clicks: ['Racks run hot, power bill runs higher, clicks keep rolling in.', 'Swap the SIMs before the carriers notice the pattern.', 'Quiet room, humming fans, steady money.'],
+  miner: ['Sounds like a jet engine in the back, heats the whole building for free.', 'Difficulty goes up, electric bill goes up—still beats hauling crates.', 'Keep the rigs cool or you are just smelting silicon.'],
+  render: ['Clients want cinema frames by morning and never want to pay rush rates.', 'One blown drive sets a whole contract back two days.', 'Steady power and cold air—that is the whole business.'],
+  gas: ['Pump three sticks if you do not jiggle the handle.', 'Night shift sees every kind of car this city has to offer.', 'Snacks make more margin than the fuel ever will.'],
+  liquor: ['Top shelf looks pretty, bottom shelf pays the lease.', 'Weekends start on Thursday around here.', 'Glass behind the counter, eyes on the door.'],
+  gym: ['Heavy bag takes a beating every evening. Keeps tempers off the street.', 'Everybody wants to look tough; few want to put in the rounds.', 'Chalk dust and sweat—smells like rent paid on time.'],
+  tattoo: ['Walk-ins always want something huge until the needle buzzes.', 'Good ink costs money; cheap ink costs twice as much to cover.', 'Steady hands and clean tubes, nothing else matters.'],
+  records: ['Original pressings never lose value if you keep them out of the sun.', 'Diggers will spend two hours in the crates for one B-side.', 'CDs are fine, but wax has warmth you cannot fake.'],
+  arcade: ['Cabinets eat quarters all night and never ask for a raise.', 'Joystick on the fighter cabinet takes a beating every weekend.', 'Kids spend their lunch money, night crowd spends their tips.'],
+  cycles: ['True the rims, grease the chain, and a bike will outlast a sedan.', 'Half the city rides bikes because parking is a racket.', 'Lock it with real steel or somebody walks off with it in ten seconds.'],
+  checks: ['Two percent at the window, cash in your hand, no waiting on a bank.', 'Fridays the line goes out to the curb.', 'Keep the safe bolted and the glass thick.'],
+};
+
 const shop: Signal = m => {
   const b = shopOf(m); if (!b) return;
   if (b.faction === 0) return of(1, b.status === 'front' ? words('shop.yours.front') : words('shop.yours'));
@@ -126,6 +157,8 @@ const shop: Signal = m => {
   if (b.protect) out.push(...of(2, words('shop.protected')));
   const short = m.sim.uses(b).find(i => (b.demand[i] ?? 0) > 0);
   if (short) out.push(...of(1, words('shop.short'), 'Wants supplies'));
+  const lines = BIZ_BANTER[m.sim.kind(b)];
+  if (lines?.length) out.push(...of(1, lines));
   return out;
 };
 

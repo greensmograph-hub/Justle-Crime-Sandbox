@@ -17,7 +17,7 @@ import { SCHEDULE, within } from './schedule';
 import type { Person, Result, Sim } from './sim';
 
 export const FLASH = {
-  /** What a top or shoes must be worth before anybody looks twice. */ plain: { top: 10, shoes: 8 } as Record<'top' | 'shoes', number>,
+  /** What a top, shoes or bag must be worth before anybody looks twice. */ plain: { top: 10, shoes: 8, bag: 5 } as Record<'top' | 'shoes' | 'bag', number>,
   /** Jewelry catches the eye more than cloth does. */ shine: 1.5,
   /** What passes without a second look, by day. */ fits: { downtown: 45, suburb: 35, oldtown: 30, rowhouse: 30, projects: 20, industrial: 20 } as Record<DistrictKind, number>,
   /** After dark downtown expects a show, and everywhere else gets meaner. */ night: { downtown: 10, else: -5 },
@@ -31,7 +31,7 @@ export const LEVELS: Level[] = [
   { from: 45, name: 'Flashy', deal: 3, hire: 4, price: 1.03, talks: 1, respect: 2, does: 'Easier deals and hires, better prices, one more conversation at evenings out, respect on your corners' },
   { from: 70, name: 'Loud', deal: 6, hire: 8, price: 1.06, talks: 2, respect: 4, does: 'Much easier deals and hires, the best prices, two more conversations at evenings out, real respect on your corners' },
 ];
-export interface Outfit { top?: PieceId; shoes?: PieceId; chain?: PieceId; watch?: PieceId }
+export interface Outfit { top?: PieceId; shoes?: PieceId; bag?: PieceId; chain?: PieceId; watch?: PieceId }
 export interface Flash {
   /** The page shows once the player has turned a head. */ seen: boolean; /** The level last announced. */ level: number;
   /** The guard walking with the player, or -1. */ escort: number; /** What was on before dressing down. */ saved: Outfit | null; /** The hour police last stopped the player. */ stopped: number;

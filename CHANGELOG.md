@@ -4,6 +4,13 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+## 0.84.5
+
+- Smaller Found inventory & wearable Backpacks: base `Found` capacity is now 12 (smaller than base `Pockets` 24). Added wearable `Bag` clothing pieces sold at Streetwear and Pawn shops — Canvas backpack (+8 Pockets / +6 Found), Street sling pack (+12 / +10), and Designer backpack (+18 / +16) — shown on the Me screen with straps on the character silhouette.
+- Persisted unlocked doors across save reloads: lockpicked, crowbarred, or fob-scanned doors (including basement lockups) now stay unlocked for 3 days in save data instead of relocking on reload.
+- Four new procedural music stations: Velvet 99.5 (Late-90s R&B), Pulse 138 (Warehouse Techno), Coastline 104 (Easy Rock), and Blue Note (Smooth Jazz), tunable on car radios and playing in matching shops across the city.
+- Business-specific shop owner banter: added trade-specific dialogue lines across all 26 business types (garden supply, diner, bar, barber, pawn, garage, chop shop, gym, tattoo, records, arcade, streetwear, jewelry, print, laundry, corner store, liquor, cycles, gallery, phones, video, clicks, miner, render, gas, check cashing).
+
 ## 0.84.4
 
 - Cellar club fixes: NPC clubs and speakeasies now stay closed & locked during daytime hours (no daytime crowd/music) and open in evening/night hours (6 PM–4 AM) with full club ambience, and partitioned cellar club washrooms now have real swinging interior doors.

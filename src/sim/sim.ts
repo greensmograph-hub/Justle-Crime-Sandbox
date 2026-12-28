@@ -46,7 +46,7 @@ import { DEFAULTS, POLICE, RIVALS, type Options } from './options';
 import { looksAfter } from './posts';
 import { dark, lockedOut } from './lease';
 import { asTimePasses, eachDay, eachHour, fillExtras, onClaim, onCrime, onLoss, type Extras, bend, crewRoom, makeReady, onShift, onTurf, refusal, wants, type Ask, type Bend } from './features';
-import { ENERGY, arrestTerms, charm, offence, perk, pocketOldJewelry } from './needs';
+import { ENERGY, arrestTerms, bagBonus, charm, offence, perk, pocketOldJewelry } from './needs';
 import { hooked, type Hardware } from './hardware';
 import { finishRisk, inkFlaw, trackedCar } from './risks';
 import { faultLine, type Harm } from './damage';
@@ -649,7 +649,8 @@ export class Sim {
   /** What you can hand over right now: pockets, the crate in your arms, and what is on the hand truck you push. */
   carrying(k: Item) { return this.state.bag[k] + inTheOpen(this).reduce((n, c) => n + (c.item === k ? c.n : 0), 0); }
   /** How many more of these the pockets take. Jewelry never runs out of room. An older save can start a few over, with no room. */
-  pocketRoom(k: Item) { return isJewelry(k) ? Infinity : Math.max(0, POCKET - this.pocketUsed()); }
+  pocketCap() { return POCKET + bagBonus(this).pocket; }
+  pocketRoom(k: Item) { return isJewelry(k) ? Infinity : Math.max(0, this.pocketCap() - this.pocketUsed()); }
   pocketUsed() { return ITEM_KEYS.reduce((n, k) => n + (isJewelry(k) ? 0 : this.state.bag[k]), 0); }
   /** Says how full, since the limit counts things and not kinds of thing. */
   private pocketsFull(): Result { return no(`Your pockets are full: ${this.pocketUsed()} of ${POCKET} things.`); }

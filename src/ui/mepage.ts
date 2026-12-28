@@ -9,10 +9,10 @@ import { slotOf, WEAPONS, choose, inSlot, weaponsOwned } from '../sim/arms';
 import { contraband } from '../sim/laws';
 import { flash, level, standsOut } from '../sim/flash';
 import { ARRESTS, PIECE_KEYS, TAKEOUT, valetCost, dish, eatTakeout, fatigue, fedOn, me, owns, piece, rank, style, takeout, wear, wearGoods, type PieceId, type Slot } from '../sim/needs';
-import { CASH, ITEMS, ITEM_KEYS, POCKET, type Item } from '../sim/data';
+import { CASH, ITEMS, ITEM_KEYS, type Item } from '../sim/data';
 import { bundle, pocketCash, pocketRoom } from '../sim/cash';
 import { dressDown, dressUp, escort, fits, sendBack } from '../sim/flash';
-import { FINDS, LOOT_ROOM } from '../sim/street';
+import { FINDS, lootCap } from '../sim/street';
 import { money } from '../sim/sim';
 import { SPECS, type CarKind } from '../game/carPhysics';
 import { tagged } from '../sim/packaging';
@@ -24,9 +24,9 @@ import { el, press } from './hubdom';
 import { icon, type Icon } from './icons';
 import type { Action, Panel, Row, Slot as Square } from './panel';
 
-const SLOT_NAME: Record<Slot, string> = { chain: 'Chain', top: 'Top', watch: 'Watch', shoes: 'Shoes' };
+const SLOT_NAME: Record<Slot, string> = { chain: 'Chain', top: 'Top', bag: 'Bag', watch: 'Watch', shoes: 'Shoes' };
 /** Down the body, from the neck to the feet. */
-const DOWN: Slot[] = ['chain', 'top', 'watch', 'shoes'];
+const DOWN: Slot[] = ['chain', 'top', 'bag', 'watch', 'shoes'];
 const level3 = (n: number) => (n < 35 ? 'bad' : n < 60 ? 'bank' : 'cash');
 const img = (k: Icon) => { const i = el('img'); i.src = icon(k); i.alt = ''; return i; };
 const chip = (k: string, v: string, tone = 'plain', note = '') => { const c = el('span', `schip ${tone}`, el('i', '', k), el('b', '', v)); if (note) c.title = note; return c; };
@@ -36,6 +36,7 @@ const bar = (label: string, n: number) => { const fill = el('i'); fill.style.wid
 /** Where each callout sits on the body, and the line to it. The lines run on past the drawing to the columns. */
 const NODES: Record<string, { at: [number, number]; line: string; colour: string }> = {
   chain: { at: [116, 74], line: '116,74 52,74 12,104 -900,104', colour: 'you' }, top: { at: [104, 114], line: '104,114 52,158 -900,158', colour: 'you' },
+  bag: { at: [134, 128], line: '134,128 52,184 -900,184', colour: 'you' },
   watch: { at: [84, 160], line: '84,160 44,212 -900,212', colour: 'you' }, shoes: { at: [104, 322], line: '104,322 52,272 -900,272', colour: 'you' },
   loadout: { at: [154, 154], line: '154,154 190,46 1140,46', colour: 'bad' }, hand: { at: [158, 166], line: '158,166 194,132 1140,132', colour: 'goal' },
   pockets: { at: [136, 196], line: '136,196 190,250 1140,250', colour: 'bank' },
@@ -45,8 +46,9 @@ const svg = (markup: string, box: string, cls: string) => { const d = el('div', 
 /** What is worn, drawn on the body. Each top and pair of shoes gets its own colour. */
 const tint = (id: PieceId) => `hsl(${(PIECE_KEYS.indexOf(id) * 67) % 360} 45% 52% / .65)`;
 function clothes(worn: Partial<Record<Slot, PieceId>>) {
-  const { top, chain, watch, shoes } = worn;
+  const { top, bag, chain, watch, shoes } = worn;
   return `<g class="garb">${top ? `<path data-garb="top" fill="${tint(top)}" d="M108 62 L132 62 L148 76 L160 134 L144 138 L139 108 L138 188 L102 188 L101 108 L96 138 L80 134 L92 76 Z"/>` : ''}${
+    bag ? `<g data-garb="bag" fill="${tint(bag)}"><rect x="103" y="72" width="6" height="58" rx="2"/><rect x="131" y="72" width="6" height="58" rx="2"/><rect x="102" y="106" width="36" height="36" rx="5" opacity="0.45"/></g>` : ''}${
     chain ? '<polyline data-garb="chain" fill="none" stroke="#f0b830" stroke-width="3" points="110,63 120,88 130,63"/>' : ''}${
     watch ? '<rect data-garb="watch" fill="#c8d4e0" x="75" y="152" width="17" height="8"/>' : ''}${
     shoes ? `<g data-garb="shoes" fill="${tint(shoes)}"><rect x="89" y="330" width="27" height="10"/><rect x="124" y="330" width="27" height="10"/></g>` : ''}</g>`;
@@ -108,7 +110,7 @@ export function meView(g: Game, panel: Panel): HTMLElement {
 
   const h = s.hand, hand = h ? points(el('div', 'mebox goal mehand', el('span', '', el('small', '', 'In your hands'), el('b', '', h.item ? tagged(h.item, sim.heldName(h)) : sim.heldName(h))), press(panel, 'drop', () => { g.toss(0.5); }, 'Drop [G]')), 'hand') : null;
 
-  const used = sim.pocketUsed(), strip = el('i'); strip.style.width = `${Math.min(100, (used / POCKET) * 100)}%`;
+  const cap = sim.pocketCap(), fcap = lootCap(sim), used = sim.pocketUsed(), strip = el('i'); strip.style.width = `${Math.min(100, (used / cap) * 100)}%`;
   const pockets = ITEM_KEYS.filter(k => s.bag[k] > 0).map(k => {
     const wearable = PIECE_KEYS.find(id => piece(id).item === k), eat = k === 'snacks', does = eat ? () => chew(g, sim.eat()) : wearable ? () => wear(sim, wearable) : undefined;
     const kids = [...(bad(k) ? [el('em', '', 'HOT')] : []), img(k), el('b', '', `×${s.bag[k]}`), el('small', '', `${tagged(k, ITEMS[k].name)}${eat ? ' · eat' : wearable ? ' · wear' : ''}`)];
@@ -145,7 +147,7 @@ export function meView(g: Game, panel: Panel): HTMLElement {
   // The extras get a column of their own, beside the loadout and pockets, once there is any.
   const extras = [...(cash ? [cash] : []),
     ...(meals.length ? [el('div', 'mebox you', el('h3', '', 'Food to go', el('em', '', `${meals.length} / ${TAKEOUT}`)), el('div', 'pgrid', ...meals))] : []),
-    ...(found.length ? [el('div', 'mebox bad', el('h3', '', 'Found', el('em', '', `${s.x.street.loot.length} / ${LOOT_ROOM}`)), el('div', 'pgrid', ...found))] : []),
+    ...(found.length ? [el('div', 'mebox bad', el('h3', '', 'Found', el('em', '', `${s.x.street.loot.length} / ${fcap}`)), el('div', 'pgrid', ...found))] : []),
     ...(gear.length ? [el('div', 'mebox plain', el('h3', '', 'Gear'), ...gear)] : [])];
   const body = el('div', `mebody${extras.length ? ' wide' : ''}`,
     el('div', 'meleft',
@@ -155,7 +157,7 @@ export function meView(g: Game, panel: Panel): HTMLElement {
     el('div', 'mekit',
       el('div', 'mecol',
         points(el('div', 'mebox bad meload', el('h3', '', 'Loadout'), el('div', 'ggrid', ...weapons)), 'loadout'), ...(hand ? [hand] : []),
-        points(el('div', 'mebox bank grow mepockets', el('h3', '', 'Pockets', el('em', '', `${used} / ${POCKET}`)), el('span', `capstrip${used >= POCKET ? ' full' : ''}`, strip), el('div', 'pgrid', ...pockets, ...empty(Math.max(0, 8 - pockets.length)))), 'pockets')),
+        points(el('div', 'mebox bank grow mepockets', el('h3', '', 'Pockets', el('em', '', `${used} / ${cap}`)), el('span', `capstrip${used >= cap ? ' full' : ''}`, strip), el('div', 'pgrid', ...pockets, ...empty(Math.max(0, 8 - pockets.length)))), 'pockets')),
       ...(extras.length ? [el('div', 'mecol', ...extras)] : [])));
   wrap.append(top, el('div', `mestage${car ? ' withcar' : ''}`, body, ...(car ? [car] : [])));
   requestAnimationFrame(() => aimLines(body));

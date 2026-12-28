@@ -584,7 +584,7 @@ const BEDS = {
   },
 };
 export const LOOPS = Object.keys(BEDS) as (keyof typeof BEDS)[];
-export type Loop = keyof typeof BEDS | 'radio0' | 'radio1' | 'radio2';
+export type Loop = keyof typeof BEDS | 'radio0' | 'radio1' | 'radio2' | 'radio3' | 'radio4' | 'radio5' | 'radio6';
 
 /** Things heard now and then from streets away. day, night and dawn are how likely each one is then. */
 const FAR: { day: number; night: number; dawn: number; level: number; wave: () => Plan }[] = [
@@ -760,6 +760,74 @@ const STATIONS: Station[] = [
     for (const s of odd ? [3, 6, 11] : [0, 3, 10]) for (const n of c.chord) t.organ(t.at(b, s), 0.3, n, 0.085);
     for (const [s, l, n] of odd ? [[2, 3, 0], [7, 2, 12], [10, 4, 7]] : [[0, 3, 0], [6, 3, 0], [11, 4, 12]]) t.bass(t.at(b, s), l * t.beat / 4, c.root + n, 0.42);
     if (b >= 8 && !odd) for (const [s, , n] of c.lead) { t.pluck(t.at(b, s), n, 0.14); t.pluck(t.at(b, s + 3), n, 0.05); }
+  } },
+  // Late-90s R&B: lush electric piano 7th chords, deep bass, and silky gliding lead, in F minor.
+  { name: 'Velvet 99.5 (R&B)', bpm: 84, swing: 0.24, bars: 16, bar(t, b) {
+    const chords = [
+      { root: 41, chord: [53, 56, 60, 63], lead: [[0, 3, 72], [4, 2, 75], [8, 4, 72], [13, 3, 70]] },
+      { root: 37, chord: [49, 53, 56, 60], lead: [[0, 4, 68], [6, 2, 70], [10, 4, 72], [14, 2, 70]] },
+      { root: 34, chord: [46, 49, 53, 56], lead: [[0, 3, 68], [4, 3, 65], [9, 4, 68], [14, 2, 70]] },
+      { root: 36, chord: [48, 52, 55, 58], lead: [[0, 4, 72], [6, 3, 70], [10, 3, 67], [14, 2, 68]] },
+    ];
+    const c = chords[b % 4];
+    t.hit(b, b % 2 ? [0, 7, 10] : [0, 3, 10], kick, 0.72);
+    t.hit(b, [4, 12], clap, 0.44);
+    t.hit(b, [0, 2, 4, 6, 8, 10, 12, 14], HAT.shut, 0.14);
+    t.hit(b, [14], HAT.open, 0.1);
+    for (const n of c.chord) { t.keys(t.at(b, 0), 2.1, n, 0.1); t.keys(t.at(b, 9), 1.0, n, 0.065); }
+    for (const [s, l, n] of [[0, 4, 0], [6, 2, 7], [10, 4, 0], [14, 2, 5]]) t.bass(t.at(b, s), l * t.beat / 4, c.root + n, 0.36);
+    if (b >= 8) {
+      let last = c.lead[0][2] - 2;
+      for (const [s, l, n] of c.lead) { t.whine(t.at(b, s), l * t.beat / 4, last, n, 0.095); last = n; }
+    }
+  } },
+  // Warehouse Techno: relentless four-on-the-floor kick, acid 16th bass, and dark synth stabs, in C minor.
+  { name: 'Pulse 138 (Techno)', bpm: 138, swing: 0, bars: 16, bar(t, b) {
+    const roots = [36, 36, 39, 34], root = roots[(b >> 2) % 4], drop = b === 7 || b === 15;
+    if (!drop) t.hit(b, [0, 4, 8, 12], kick, 0.85);
+    t.hit(b, drop ? [4, 12, 14, 15] : [4, 12], clap, 0.42);
+    t.hit(b, [2, 6, 10, 14], HAT.open, 0.22);
+    t.hit(b, [0, 1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15], HAT.shut, 0.12);
+    const pat = [0, 0, 12, 0, 7, 0, 10, 0, 0, 3, 12, 0, 7, 10, 0, 3];
+    for (let s = 0; s < 16; s++) if (s % 2 === 0 || b >= 4) t.funk(t.at(b, s), t.beat / 4 * 0.72, root + pat[s], 0.36);
+    if (b >= 8 && !drop) for (const s of [0, 6, 11]) for (const n of [root + 24, root + 27, root + 31]) t.organ(t.at(b, s), 0.18, n, 0.065);
+  } },
+  // Easy Rock: warm organ pad, bright plucked guitar arpeggios, and steady backbeat, in G major.
+  { name: 'Coastline 104 (Rock)', bpm: 108, swing: 0.06, bars: 16, bar(t, b) {
+    const prog = [
+      { root: 43, chord: [55, 59, 62, 67], arp: [67, 71, 74, 71, 67, 71, 74, 79] },
+      { root: 38, chord: [50, 54, 57, 62], arp: [62, 66, 69, 66, 62, 66, 69, 74] },
+      { root: 40, chord: [52, 55, 59, 64], arp: [64, 67, 71, 67, 64, 67, 71, 76] },
+      { root: 36, chord: [48, 52, 55, 60], arp: [60, 64, 67, 64, 60, 64, 67, 72] },
+    ];
+    const c = prog[b % 4];
+    t.hit(b, b % 2 ? [0, 8, 10] : [0, 6, 8], kick, 0.72);
+    t.hit(b, [4, 12], snare, 0.56);
+    t.hit(b, [0, 2, 4, 6, 8, 10, 12, 14], HAT.shut, 0.18);
+    if (b % 4 === 3) t.hit(b, [14], HAT.open, 0.14);
+    for (const n of c.chord) t.organ(t.at(b, 0), 1.9, n, 0.05);
+    for (const [s, l, n] of [[0, 4, 0], [4, 2, 7], [6, 2, 0], [8, 4, 0], [12, 2, 7], [14, 2, 5]]) t.bass(t.at(b, s), l * t.beat / 4, c.root + n, 0.34);
+    for (let i = 0; i < 8; i++) t.pluck(t.at(b, i * 2), c.arp[i], b >= 8 ? 0.13 : 0.09);
+  } },
+  // Smooth Jazz: swung ride, walking bass, lush Rhodes chords, and cool melodic phrases, in Eb major.
+  { name: 'Blue Note (Smooth Jazz)', bpm: 96, swing: 0.34, bars: 16, bar(t, b) {
+    const jazz = [
+      { root: 39, walk: [0, 4, 7, 10], chord: [51, 55, 58, 62], solo: [[2, 3, 70], [7, 2, 74], [11, 3, 75]] },
+      { root: 36, walk: [0, 3, 7, 10], chord: [48, 51, 55, 58], solo: [[0, 3, 72], [6, 2, 70], [10, 4, 67]] },
+      { root: 41, walk: [0, 3, 7, 5], chord: [53, 56, 60, 63], solo: [[2, 2, 68], [6, 3, 72], [12, 3, 70]] },
+      { root: 34, walk: [0, 4, 7, 9], chord: [46, 50, 53, 56], solo: [[0, 4, 74], [8, 2, 72], [12, 3, 70]] },
+    ];
+    const c = jazz[b % 4];
+    t.hit(b, [0, 10], kick, 0.48);
+    t.hit(b, [4, 12], snare, 0.22);
+    t.hit(b, [0, 4, 7, 8, 12, 15], HAT.shut, 0.16);
+    t.hit(b, [6, 14], HAT.open, 0.08);
+    for (let q = 0; q < 4; q++) t.bass(t.at(b, q * 4), t.beat * 0.92, c.root + c.walk[q], 0.32);
+    for (const n of c.chord) { t.keys(t.at(b, 0), 1.6, n, 0.095); t.keys(t.at(b, 10), 0.7, n, 0.06); }
+    if (b >= 4) for (const [s, l, n] of c.solo) {
+      if (b >= 12) t.whine(t.at(b, s), l * t.beat / 4, n - 2, n, 0.085);
+      else t.pluck(t.at(b, s), n, 0.11);
+    }
   } },
 ];
 // ---- The title screen. A 90s boom bap loop of the game's own, in C minor, with nothing sampled. ----

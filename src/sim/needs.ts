@@ -11,7 +11,7 @@ import type { Biz, Person, Result, Sim } from './sim';
 
 /** The player's own state: how tired they are, what they wear, and what an arrest costs them. Rules and numbers only, no rendering. */
 export type ArrestLevel = 'easy' | 'medium' | 'hard';
-export type Slot = 'top' | 'shoes' | 'chain' | 'watch';
+export type Slot = 'top' | 'shoes' | 'chain' | 'watch' | 'bag';
 export interface Self {
   /** 0 worn out, 100 rested. */ energy: number; /** Coffees and meals since the last sleep. Each one helps less than the last. */ cups: number;
   worn: Partial<Record<Slot, PieceId>>; closet: PieceId[]; /** 0 filthy, 1 fresh from the laundromat. */ clean: number; /** A haircut looks sharp until this day. */ cut: number;
@@ -75,12 +75,15 @@ export const fatigueOf = (energy: number): Fatigue => (energy <= ENERGY.spent ? 
 export const steady = (energy: number) => 0.6 + 0.4 * clamp(energy / ENERGY.tired, 0, 1);
 
 // ---------- style ----------
-export interface Piece { name: string; slot: Slot; style: number; cost: number; /** Kinds of shop that sell it. */ at: ('streetwear' | 'jewelry' | 'pawn')[]; color: number; /** Your own goods that can be worn instead of sold. */ from?: Item; /** Jewelry is a thing you can hold: this is what it is in your pocket or on a rack. */ item?: Item }
-const pc = (name: string, slot: Slot, style: number, cost: number, at: Piece['at'], color: number, from?: Item, item?: Item): Piece => ({ name, slot, style, cost, at, color, from, item });
+export interface Piece { name: string; slot: Slot; style: number; cost: number; /** Kinds of shop that sell it. */ at: ('streetwear' | 'jewelry' | 'pawn')[]; color: number; /** Your own goods that can be worn instead of sold. */ from?: Item; /** Jewelry is a thing you can hold: this is what it is in your pocket or on a rack. */ item?: Item; /** Extra pocket / found capacity when worn (backpacks). */ pocket?: number; loot?: number }
+const pc = (name: string, slot: Slot, style: number, cost: number, at: Piece['at'], color: number, from?: Item, item?: Item, pocket?: number, loot?: number): Piece => ({ name, slot, style, cost, at, color, from, item, pocket, loot });
 export const PIECES = {
   tee: pc('Plain tee', 'top', 10, 0, [], 0x54555c), knockoff: pc('Bootleg t-shirt', 'top', 14, 0, [], 0xe05a7a, 'knockoffs'), hoodie: pc('Heavy hoodie', 'top', 15, 60, ['streetwear'], 0x3b5238), track: pc('Tracksuit', 'top', 19, 160, ['streetwear'], 0x2c425f),
   leather: pc('Leather jacket', 'top', 23, 380, ['streetwear', 'pawn'], 0x2a211d), puffer: pc('Designer puffer', 'top', 28, 850, ['streetwear'], 0xb0402a), suit: pc('Tailored suit', 'top', 34, 1800, ['streetwear'], 0x24262c),
   worn: pc('Worn trainers', 'shoes', 8, 0, [], 0xb09468), trainers: pc('Fresh trainers', 'shoes', 12, 90, ['streetwear'], 0xe2ded6), limited: pc('Limited trainers', 'shoes', 17, 320, ['streetwear'], 0xd03a34), loafers: pc('Italian loafers', 'shoes', 21, 750, ['streetwear'], 0x3a2218),
+  daypack: pc('Canvas backpack', 'bag', 3, 55, ['streetwear', 'pawn'], 0x5c6858, undefined, undefined, 8, 6),
+  slingbag: pc('Street sling pack', 'bag', 7, 140, ['streetwear'], 0x2a2e38, undefined, undefined, 12, 10),
+  duffelbag: pc('Designer backpack', 'bag', 12, 420, ['streetwear'], 0x6b3c2c, undefined, undefined, 18, 16),
   fake: pc('Fake chain', 'chain', 7, 0, [], 0xe8c860, 'chains', 'j_fake'), silver: pc('Silver chain', 'chain', 9, 350, ['jewelry', 'pawn'], 0xc8ccd4, undefined, 'j_silver'), gold: pc('Gold chain', 'chain', 14, 1500, ['jewelry'], 0xf0b830, undefined, 'j_gold'), diamond: pc('Diamond chain', 'chain', 20, 5200, ['jewelry'], 0xd8f0ff, undefined, 'j_diamond'),
   necklace: pc('Found necklace', 'chain', 8, 0, [], 0xf0d060, undefined, 'j_necklace'),
   digital: pc('Digital watch', 'watch', 4, 60, ['jewelry', 'pawn'], 0x303438, undefined, 'j_digital'), steel: pc('Steel watch', 'watch', 8, 700, ['jewelry'], 0xb8bcc4, undefined, 'j_steel'), goldwatch: pc('Gold watch', 'watch', 12, 2800, ['jewelry'], 0xf0b830, undefined, 'j_goldwatch'), iced: pc('Iced out watch', 'watch', 16, 7500, ['jewelry'], 0xd8f0ff, undefined, 'j_iced'),
@@ -89,7 +92,13 @@ export const PIECES = {
 export type PieceId = keyof typeof PIECES;
 export const PIECE_KEYS = Object.keys(PIECES) as PieceId[];
 export const piece = (id: PieceId): Piece => PIECES[id];
-export const SLOTS: Slot[] = ['top', 'shoes', 'chain', 'watch'];
+export const SLOTS: Slot[] = ['top', 'shoes', 'bag', 'chain', 'watch'];
+/** Extra pocket & found-item capacity granted by a worn backpack. */
+export function bagBonus(sim: Sim): { pocket: number; loot: number } {
+  const id = sim.state.x.needs?.worn?.bag;
+  const p = id ? PIECES[id] : undefined;
+  return { pocket: p?.pocket ?? 0, loot: p?.loot ?? 0 };
+}
 
 /** What a car says about whoever steps out of it. A stolen one says a little less, and dents say something else. */
 export const CAR_STYLE: Record<string, number> = { limo: 25, coupe: 18, vintage: 15, offroad: 12, cruiser: 10, pickup: 7, sedan: 6, wagon: 4, hatch: 3, van: 1, taxi: 1, roadster: 8, sportbike: 16, steambike: 14, gt: 22, luxsuv: 18, lowrider: 16, compact: 10, trail: 8, hearse: 5, minivan: 3, armored: 4, tow: 2, ambulance: 2, boxtruck: 1 };

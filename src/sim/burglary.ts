@@ -7,7 +7,7 @@ import type { Feature } from './features';
 import { HOURS, clock, within } from './schedule';
 import type { Biz, Person, Sim } from './sim';
 import { collecting, seize, valuables } from './seize';
-import { FINDS, LOOT_ROOM, keep, type Find, type Thing } from './street';
+import { FINDS, keep, lootCap, type Find, type Thing } from './street';
 
 /**
  * After hours. How well each kind of business is locked up, and the loose things lying around inside
@@ -33,8 +33,10 @@ export const securityText = (t: Tier) => ['a heavy deadbolt', 'a heavy deadbolt 
 
 /** Days before what was taken from a room is replaced. */
 export const RESTOCK = 6;
-export interface Burglary { /** What has gone from each place, and since when. */ taken: Record<number, { day: number; ids: number[] }>; /** Alarms switched off or already rung, and the hour of the game until which that holds. */ quiet: Record<number, number> }
+export interface Burglary { /** What has gone from each place, and since when. */ taken: Record<number, { day: number; ids: number[] }>; /** Alarms switched off or already rung, and the hour of the game until which that holds. */ quiet: Record<number, number>; /** Locks picked/forced open, persisted across reloads (`lockId -> dayUntil`). */ open?: Record<number, number> }
 export const burglary = { fresh: (): Burglary => ({ taken: {}, quiet: {} }) } satisfies Feature<Burglary>;
+export function persistOpen(sim: Sim, lockId: number, days = 3) { (sim.state.x.burglary.open ??= {})[lockId] = sim.state.day + days; }
+export const isPersistedOpen = (sim: Sim, lockId: number) => (sim.state.x.burglary.open?.[lockId] ?? -1) >= sim.state.day;
 
 const LYING: Partial<Record<BizKind, Find[]>> = {
   corner: ['bills', 'coins', 'smokes', 'lighter', 'candy', 'gum'], diner: ['bills', 'coins', 'wallet', 'purse', 'pen'], bar: ['bills', 'wallet', 'lighter', 'smokes', 'shades', 'watch'],
@@ -122,7 +124,7 @@ export function pocketWare(sim: Sim, place: number, unit: Unit): { ok: boolean; 
     if (sim.pocketRoom(ware as Item) < 1) return { ok: false, text: 'Your pockets are full.' };
     sim.state.bag[ware as Item]++;
   } else {
-    if (sim.state.x.street.loot.length >= LOOT_ROOM) return { ok: false, text: "You can't carry any more small things." };
+    if (sim.state.x.street.loot.length >= lootCap(sim)) return { ok: false, text: "You can't carry any more small things." };
     keep(sim, { kind: ware as Find, cash: 0 }, null);
   }
   markTaken(sim, place, unit.id); return { ok: true, text: `Took ${name} off the shelf` };

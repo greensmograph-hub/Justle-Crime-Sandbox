@@ -1,3 +1,4 @@
+import { isPersistedOpen, persistOpen } from '../sim/burglary';
 import { shuttered } from '../sim/rundown';
 import { emptyFlat, flatAt, onView } from '../sim/landlord';
 import { jobAt } from '../sim/reno';
@@ -63,9 +64,9 @@ function buildingOpen(g: Game, lot: number): boolean {
 /** Doors and their locks: what the player can do with one, who gets through it, and breaking in. */
 export function isLocked(g: Game, d: Door): boolean {
   const k = d.lock; if (k?.kind === 'fob') return readerLocked(g, d);
-  if (k?.kind === 'entry' || k?.kind === 'entryFob') return !g.unlocked.has(k.id) && !buildingOpen(g, d.lot);
+  if (k?.kind === 'entry' || k?.kind === 'entryFob') return !g.unlocked.has(k.id) && !isPersistedOpen(g.sim, k.id) && !buildingOpen(g, d.lot);
   if (k?.kind === 'unit') { if (chained(g.sim, k.place)) return !inside(g, k.place); }
-  if (!k || g.unlocked.has(k.id) || expected(g, k) || stashOpen(g, k) || cartelOpen(g, k) || brokerOpen(g, k)) return false;
+  if (!k || g.unlocked.has(k.id) || isPersistedOpen(g.sim, k.id) || expected(g, k) || stashOpen(g, k) || cartelOpen(g, k) || brokerOpen(g, k)) return false;
   const b = g.sim.bizAt(k.place), bank = bankLocked(g, d); if (bank !== null) return bank;
   // Behind a gate there is no lock to get at.
   if (k.kind === 'shop' && b && shuttered(g.sim, b) && !inside(g, k.place)) return true;
@@ -155,7 +156,7 @@ export function pryDoor(g: Game, d: Door) {
 /** `quiet` for somebody who has the key: nobody in the hall thinks twice. */
 function breakIn(g: Game, door: Door, quiet = false) {
   const k = door.lock!; if (bankDoor(g, door, true) || k.kind === 'vault' || k.kind === 'fob' || k.kind === 'entryFob') return;
-  g.unlocked.add(k.id); g.doors.set(door, true, g.player); g.sfx('latch');
+  g.unlocked.add(k.id); persistOpen(g.sim, k.id); g.doors.set(door, true, g.player); g.sfx('latch');
   if (k.kind === 'entry') { g.hooks.toast("You're in.", 'good'); if (!quiet) g.commit(6); return; }
   const b = k.kind === 'shop' ? g.sim.bizAt(k.place) : undefined;
   // Nobody sleeps in a storage unit. The cameras and the guard are what catch you, see game/storage.ts.
@@ -198,7 +199,7 @@ export function doorTargets(g: Game, near: Near, out: Target[]) {
         scanFob(g, 0.55, o => {
           if (o === 'lost') { g.hooks.toast('The scanner lost the signal', 'bad'); g.commit(4); }
           if (o !== 'won') return;
-          g.unlocked.add(k.id); g.doors.set(d, true, p); g.sfx('latch'); g.hooks.toast('Copied the fob signal. The door clicked open', 'good'); g.commit(5);
+          g.unlocked.add(k.id); persistOpen(g.sim, k.id); g.doors.set(d, true, p); g.sfx('latch'); g.hooks.toast('Copied the fob signal. The door clicked open', 'good'); g.commit(5);
         });
       } });
       continue;

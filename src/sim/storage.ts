@@ -8,7 +8,7 @@ import { pushed, loadOf } from './dolly';
 import type { Feature } from './features';
 import { inPlace } from './lease';
 import { newcomer } from './missions';
-import { FINDS, LOOT_ROOM, type Find } from './street';
+import { FINDS, lootCap, type Find } from './street';
 import type { Person, Result, Sim } from './sim';
 
 /**
@@ -155,7 +155,7 @@ export function winUnit(sim: Sim, place: number, price: number): Result {
 // ---------- taking things ----------
 /** Why it can't be taken up now, or null. */
 export function refuses(sim: Sim, t: Thing): string | null {
-  if (t.find && sim.state.x.street.loot.length >= LOOT_ROOM) return 'Your pockets are full of odds and ends already.';
+  if (t.find && sim.state.x.street.loot.length >= lootCap(sim)) return 'Your pockets are full of odds and ends already.';
   if ((t.item || t.furn) && sim.state.hand && !pushed(sim)) return 'Your hands are full.';
   const truck = pushed(sim); if ((t.item || t.furn) && truck && loadOf(sim, truck).reduce((n, c) => n + (c.furn ? 2 : 1), t.furn ? 2 : 1) > 4) return 'The hand truck is full.';
   return null;

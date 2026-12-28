@@ -33,14 +33,15 @@ const FAINT = 0.0009;
 interface Tone { loop: Loop; level: number; rate?: number; reach?: number; /** 'open' only during opening hours. */ when?: 'open' | 'night' | 'day' | 'evening' | 'club' }
 /** What shops sound like. */
 const SHOPS: Partial<Record<BizKind, Tone[]>> = {
-  corner: [{ loop: 'fridge', level: 0.06 }, { loop: 'tube', level: 0.012 }], diner: [{ loop: 'murmur', level: 0.17, when: 'open' }, { loop: 'fridge', level: 0.05 }, { loop: 'radio0', level: 0.05, when: 'open' }],
+  corner: [{ loop: 'fridge', level: 0.06 }, { loop: 'tube', level: 0.012 }], diner: [{ loop: 'murmur', level: 0.17, when: 'open' }, { loop: 'fridge', level: 0.05 }, { loop: 'radio5', level: 0.055, when: 'open' }],
   bar: [{ loop: 'murmur', level: 0.24, reach: 26, when: 'open' }, { loop: 'radio0', level: 0.18, reach: 30, when: 'open' }], laundry: [{ loop: 'washer', level: 0.13, reach: 20 }, { loop: 'tube', level: 0.012 }],
-  garage: [{ loop: 'radio0', level: 0.07, rate: 1, when: 'open' }, { loop: 'filter', level: 0.05, rate: 1.4, when: 'open' }], chop: [{ loop: 'radio0', level: 0.07, when: 'open' }], barber: [{ loop: 'radio0', level: 0.05, when: 'open' }],
+  garage: [{ loop: 'radio5', level: 0.07, rate: 1, when: 'open' }, { loop: 'filter', level: 0.05, rate: 1.4, when: 'open' }], chop: [{ loop: 'radio4', level: 0.07, when: 'open' }], barber: [{ loop: 'radio3', level: 0.06, when: 'open' }],
   video: [{ loop: 'tv', level: 0.06, when: 'open' }, { loop: 'tube', level: 0.01 }], phones: [{ loop: 'tv', level: 0.03, when: 'open' }, { loop: 'tube', level: 0.012 }], print: [{ loop: 'printer', level: 0.06, when: 'open' }, { loop: 'tube', level: 0.01 }],
-  streetwear: [{ loop: 'club', level: 0.07, when: 'open' }], miner: [{ loop: 'fans', level: 0.17, rate: 1.1, reach: 24 }], render: [{ loop: 'fans', level: 0.12, reach: 20 }], clicks: [{ loop: 'fans', level: 0.07, rate: 1.05 }],
-  garden: [{ loop: 'filter', level: 0.09, rate: 1.1 }], bank: [{ loop: 'murmur', level: 0.025, when: 'open' }], jewelry: [{ loop: 'clock', level: 0.02 }], pawn: [{ loop: 'clock', level: 0.03 }], checks: [{ loop: 'tube', level: 0.018 }], home: [{ loop: 'fridge', level: 0.03 }],
-  gas: [{ loop: 'fridge', level: 0.07 }, { loop: 'tube', level: 0.014 }], liquor: [{ loop: 'fridge', level: 0.06 }, { loop: 'radio0', level: 0.03, when: 'open' }], gym: [{ loop: 'club', level: 0.05, when: 'open' }, { loop: 'fans', level: 0.03 }],
-  cycles: [{ loop: 'radio0', level: 0.07, when: 'open' }], tattoo: [{ loop: 'radio0', level: 0.06, when: 'open' }], records: [{ loop: 'radio0', level: 0.13, reach: 22, when: 'open' }], arcade: [{ loop: 'club', level: 0.06, when: 'open' }, { loop: 'tv', level: 0.07, reach: 18, when: 'open' }],
+  streetwear: [{ loop: 'radio3', level: 0.075, when: 'open' }], miner: [{ loop: 'fans', level: 0.17, rate: 1.1, reach: 24 }], render: [{ loop: 'fans', level: 0.12, reach: 20 }], clicks: [{ loop: 'fans', level: 0.07, rate: 1.05 }],
+  garden: [{ loop: 'filter', level: 0.09, rate: 1.1 }], bank: [{ loop: 'murmur', level: 0.025, when: 'open' }], jewelry: [{ loop: 'radio6', level: 0.04, when: 'open' }, { loop: 'clock', level: 0.02 }], pawn: [{ loop: 'clock', level: 0.03 }], checks: [{ loop: 'tube', level: 0.018 }], home: [{ loop: 'fridge', level: 0.03 }],
+  gas: [{ loop: 'fridge', level: 0.07 }, { loop: 'tube', level: 0.014 }], liquor: [{ loop: 'fridge', level: 0.06 }, { loop: 'radio1', level: 0.035, when: 'open' }], gym: [{ loop: 'radio4', level: 0.06, when: 'open' }, { loop: 'fans', level: 0.03 }],
+  cycles: [{ loop: 'radio5', level: 0.07, when: 'open' }], tattoo: [{ loop: 'radio4', level: 0.065, when: 'open' }], records: [{ loop: 'radio6', level: 0.13, reach: 22, when: 'open' }], arcade: [{ loop: 'radio4', level: 0.065, when: 'open' }, { loop: 'tv', level: 0.07, reach: 18, when: 'open' }],
+  gallery: [{ loop: 'radio6', level: 0.055, when: 'open' }],
 };
 /** And the other rooms of a building. */
 const ROOMS: Partial<Record<RoomKind, Tone[]>> = {
