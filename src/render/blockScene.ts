@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { spray, type GraffitiKind } from './graffiti';
 import { Rng } from '../core/rng';
 import { dressed, lookedAt } from '../game/blockScene';
 import type { Game } from '../game/game';
@@ -11,7 +12,7 @@ import type { FumesView } from './fumes';
 import { MeshBuilder } from './mesh';
 import * as M from './models';
 import { Shape } from './shape';
-import { Panels, Sheet, sheetMaterial, type Pen } from './signkit';
+import { Panels, Sheet, sheetMaterial } from './signkit';
 import { addFoodTruckPanels, buildFoodTruckAtlas } from './foodTrucks';
 import { sceneOf } from '../sim/scenes';
 
@@ -74,23 +75,8 @@ const MODELS: Partial<Record<ExtraKind | `${ExtraKind}${number}` | 'barrier' | '
   padlock: a => { a.box(-0.09, 0.1, 0.03, 0.09, 0.26, 0.09, a.flat(0xc8a040)); for (const x of [-0.05, 0.05]) a.tube(x, 0.26, 0.06, x, 0.36, 0.06, 0.015, a.flat(0xc0c4c8), 0.015, 5); a.tube(-0.05, 0.36, 0.06, 0.05, 0.36, 0.06, 0.015, a.flat(0xc0c4c8), 0.015, 5); },
   barrier: a => { const c = a.tex('panel', 0xb8b4a8, 1.2); a.loft([-0.95, -0.3, 0.95, 0.3], 0, [-0.95, -0.2, 0.95, 0.2], 0.22, c); a.loft([-0.95, -0.2, 0.95, 0.2], 0.22, [-0.93, -0.09, 0.93, 0.09], 0.82, c, c); for (const x of [-0.6, 0.1, 0.55]) a.face(x, 0.4, x + 0.18, 0.62, 0.17, a.flat(x > 0.3 ? 0x2a2a30 : 0xd8a020)); },
 };
-/** Pieces of made-up graffiti: a word, its two colours and what goes round it. */
-const TAGS: [string, string, string, string][] = [['ZEPHYR', '#ff3f98', '#ffd040', '#2b1050'], ['KOLT 9', '#30d8ff', '#e8f8ff', '#102850'], ['RUZE', '#7cff50', '#ffe030', '#10381c'], ['MELLO', '#ff7a20', '#ffe8a0', '#501808'], ['VOLTA', '#b060ff', '#ff90e0', '#1c0838'], ['NIGHTSHIFT', '#ffffff', '#60b0ff', '#101018'], ['UPTOWN!', '#ff4040', '#ffd8d0', '#300808'], ['BOOM', '#ffe830', '#ff6030', '#181008']];
-function paintTag(g: Pen, w: number, h: number, [word, one, two, edge]: (typeof TAGS)[number], seed: number) {
-  const r = new Rng(seed); g.clearRect(-4, -4, w + 8, h + 8);
-  // A cloud of color behind, then fat leaning letters with a drop shadow, a fade, a keyline, sparks and drips.
-  g.fillStyle = two; g.globalAlpha = 1; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(w * (0.14 + 0.09 * i) + r.range(-8, 8), h * 0.5 + r.range(-10, 10), h * r.range(0.2, 0.34), 0, TAU); g.fill(); }
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  const size = Math.min(h * 0.64, (w * 1.45) / word.length); g.font = `900 ${Math.round(size)}px Impact, "Arial Black", sans-serif`;
-  const step = (w * 0.86) / word.length;
-  for (let i = 0; i < word.length; i++) {
-    const x = w * 0.07 + step * (i + 0.5), y = h * 0.5 + r.range(-6, 6); g.save(); g.translate(x, y); g.rotate(r.range(-0.16, 0.16)); g.transform(1, 0, -0.18, 1, 0, 0);
-    g.fillStyle = edge; g.fillText(word[i], 7, 8); g.strokeStyle = edge; g.lineWidth = 12; g.strokeText(word[i], 0, 0); g.strokeStyle = '#f8f8f0'; g.lineWidth = 5; g.strokeText(word[i], 0, 0);
-    const f = g.createLinearGradient(0, -size / 2, 0, size / 2); f.addColorStop(0, two); f.addColorStop(0.55, one); g.fillStyle = f; g.fillText(word[i], 0, 0); g.restore();
-  }
-  g.fillStyle = one; for (let i = 0; i < 6; i++) { const x = r.range(w * 0.1, w * 0.9), len = r.range(8, h * 0.22); g.fillRect(x, h * 0.76, 3, len); g.beginPath(); g.arc(x + 1.5, h * 0.76 + len, 3, 0, TAU); g.fill(); }
-  g.strokeStyle = '#ffffff'; g.lineWidth = 3; for (let i = 0; i < 5; i++) { const x = r.range(12, w - 12), y = r.range(10, h * 0.35), s = r.range(5, 11); g.beginPath(); g.moveTo(x - s, y); g.lineTo(x + s, y); g.moveTo(x, y - s); g.lineTo(x, y + s); g.stroke(); }
-}
+/** The big work that goes up on the walls of a party block and on its shut shop gates, each one a cell of the sheet. */
+const WORK: GraffitiKind[] = ['piece', 'throwup', 'piece', 'roller', 'piece', 'piece', 'throwup', 'piece', 'stencil', 'piece', 'throwup', 'piece'];
 /** A soft round or ringed or note-shaped picture for particles, painted here. */
 function dot(kind: 'puff' | 'ring' | 'note' | 'scrap') {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!;
@@ -123,12 +109,12 @@ export class BlockSceneView {
   private truckAtlas = buildFoodTruckAtlas(); private truckPanels: THREE.Mesh | null = null;
   private smoke = new Puffs(dot('puff'), 160, false); private rings = new Puffs(dot('ring'), 64, true); private notes = new Puffs(dot('note'), 96, true); private scraps = new Puffs(dot('scrap'), 60, false);
   private fronts: { x: number; z: number; yaw: number; w: number; rx: number; rz: number; nx: number; nz: number }[] = []; private floors: Extra[] = []; private cooking: Extra[] = []; private boxes: Extra[] = []; private oils: Extra[] = []; private trash: Extra[] = []; private people: { x: number; z: number; kind: string }[] = [];
-  constructor(private mat: THREE.Material, private city: THREE.Group, private fumes: FumesView) {
+  constructor(private mat: THREE.Material, private city: THREE.Group, private fumes: FumesView, seed: number) {
     for (const [name, draw] of Object.entries(MODELS)) {
       const m = new MeshBuilder(), a = new Shape(m, 0, 0, 0, 1, 0, 0, 1), r = new Rng(name.length * 977 + name.charCodeAt(0)); draw!(a, () => r.next());
       const mesh = new THREE.InstancedMesh(m.build(), this.mat, name === 'barrier' ? 160 : name === 'trash' || name === 'chair' || name === 'crate' || name === 'gate' || name === 'padlock' ? 48 : 24); mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false; this.kinds.set(name, mesh); this.group.add(mesh);
     }
-    this.cells = TAGS.map((t, i) => this.sheet.cell(384, 160, (g, w, h) => paintTag(g, w, h, t, 31 + i))); this.art = sheetMaterial(this.sheet.finish());
+    this.cells = WORK.map((kind, i) => this.sheet.cell(384, 160, (g, w, h) => spray(g, w, h, seed, { kind, wall: 2000 + i, layers: kind === 'roller' ? 1 : 1 + (i % 3) }))); this.art = sheetMaterial(this.sheet.finish());
     this.group.add(this.smoke.points, this.rings.points, this.notes.points, this.scraps.points);
   }
   private put(name: string, x: number, y: number, z: number, yaw: number, k = 1, wide = 1) {

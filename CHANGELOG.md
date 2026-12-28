@@ -4,6 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- New graffiti, sprayed by code: quick tags, bubble-letter throw-ups, full pieces, stencils and roller names, with drips, flares, older work showing underneath and patches painted over it. Every small wall has its own. The big painted end walls of the projects now carry pieces and rolled names instead of the hills and sun.
 - Grassy banks now join hilltop homes to the wooded slopes outside town. Signed guardrails mark road ends.
 - People have far more to say: about 900 new lines for hellos, their temper and friends, the time of day, and what is going on around town.
 - Scenarios are now plain files, one each, with a guide (SCENARIOS.md) so new ones can be made without writing code. The Debt, New Blood and War For The City play as before. A scenario can have timed events that change prices, police, shop hours, laws and more for a while.

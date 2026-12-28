@@ -8,7 +8,7 @@ import type { Item } from '../sim/data';
 import { addressOf } from './address';
 import { BRANDS } from './brands';
 import { brandingOf, chainLook, firmLook, kindOf, legible, type Look } from './branding';
-import { CURB, lotFrame, lotHeight, lotPoint, onLot, wealthOf, type City, type Facing, type Lot, type Wealth } from './city';
+import { CURB, FLOOR, GROUND_FLOOR, lotFrame, lotHeight, lotPoint, onLot, wealthOf, type City, type Facing, type Lot, type Wealth } from './city';
 import { corporationOf } from './tenants';
 import { facadeOf } from './facade';
 import type { Logo } from './logos';
@@ -86,9 +86,11 @@ export const letAd: Ad = { key: 'let', kind: 'let', look: { ...plain, board: 0xe
 /** Where something flat hangs: its lower left corner as seen from the front, one metre to its right, and out of its face. */
 export interface Spot { x: number; y: number; z: number; rx: number; rz: number; nx: number; nz: number; w: number; h: number }
 export interface Hung extends Spot { where: 'board' | 'poster' | 'bus'; ad: Ad; district: number; /** 0 is whole, 1 to 3 are torn differently. */ torn: number }
-export interface Scrawl extends Spot { /** Which of the tags, and in which colour. */ tag: number; hue: number }
+export type Scrawl = Spot;
+/** Whether a lot's far end wall is one of the big painted ones of the projects. */
+export const paintedEnd = (city: City, l: Lot) => !!city.life && l.id % 7 === 3 && l.floors > 1 && !l.mark && !l.slant && !l.storage && !l.barn && !l.yard && kindOf(city, l) === 'projects';
 export interface Ghost extends Spot { lines: [string, string, string]; /** How much is left of it, 0 to 1. */ left: number; ink: number; logo: Logo }
-export interface Displays { hung: Hung[]; scrawls: Scrawl[]; ghosts: Ghost[]; tags: string[] }
+export interface Displays { hung: Hung[]; scrawls: Scrawl[]; ghosts: Ghost[]; /** End walls given over to big graffiti, as high as they can be painted. */ painted: Spot[] }
 
 const OUT: Record<Facing, [number, number]> = { 0: [0, -1], 1: [0, 1], 2: [-1, 0], 3: [1, 0] };
 const open = new WeakMap<City, Map<number, boolean>>();
@@ -151,7 +153,7 @@ export function displaysOf(city: City): Displays {
           for (let i = 0; i < n; i++) { hung.push({ where: 'poster', ...onSide(l, end, s, CURB + 0.85 + r.range(-0.05, 0.05), POSTER.w, POSTER.h), ad: i % 3 === 1 ? two : one, district: d, torn: r.chance(0.25 + rough * 0.45) ? r.int(1, 3) : 0 }); s += POSTER.w + r.range(0.03, 0.08); }
           s += r.range(0.4, 1.4);
         }
-        while (s < stop - 2 && r.chance(rough * 0.6)) { const w = r.range(1.3, 2.3); if (s + w > stop) break; scrawls.push({ ...onSide(l, end, s, CURB + r.range(0.45, 1), w, w * 0.42), tag: r.int(0, 9), hue: r.int(0, 3) }); s += w + r.range(0.4, 3); }
+        while (s < stop - 2 && r.chance(rough * 0.6)) { const w = r.range(1.3, 2.3); if (s + w > stop) break; scrawls.push(onSide(l, end, s, CURB + r.range(0.45, 1), w, w * 0.42)); r.next(); r.next(); s += w + r.range(0.4, 3); }
       } else if (r.chance(faded)) {
         const base = against(city, l, end) + 1, room = lotHeight(l) - 0.7 - base; if (room < 2.6 || f.d < 7) continue;
         const h = Math.min(room, 4.6), w = Math.min(f.d - 1.6, h * 1.6), [a, b2] = [r.pick(FOUNDERS), r.pick(FOUNDERS)], old = r.pick(products.filter(p => ['cola', 'beer', 'soap', 'sugar', 'paper'].includes(p.id)));
@@ -161,6 +163,6 @@ export function displaysOf(city: City): Displays {
       }
     }
   }
-  const tags = Array.from({ length: 10 }, () => r.pick(['ZO', 'KRU', 'VEX', 'MO', 'DRE', 'SKA', 'BLO', 'TUK', 'RAZ', 'OKI', 'FEN', 'WUZ']) + r.pick(['RK', 'NE', 'TOO', 'LO', '7', 'ZY', 'MA', 'BA', 'NO', 'X']));
-  shown.set(city, (all = { hung, scrawls, ghosts, tags })); return all;
+  const painted = lots.filter(l => paintedEnd(city, l)).map(l => onSide(l, 1, 0.8, CURB + 0.5, lotFrame(l).d - 1.6, Math.min(GROUND_FLOOR + (l.floors - 1) * FLOOR, 13) - 1.5));
+  shown.set(city, (all = { hung, scrawls, ghosts, painted })); return all;
 }
