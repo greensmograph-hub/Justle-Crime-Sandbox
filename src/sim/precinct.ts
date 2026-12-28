@@ -1,7 +1,7 @@
 import { money } from '../core/money';
 import { Rng, clamp } from '../core/rng';
 import { makeNamer } from '../world/names';
-import type { Lot } from '../world/city';
+import { isStation, type Lot } from '../world/city';
 import { acquit, heldIn, inJail, memberOf } from './crew';
 import { evidence } from './feds';
 import type { Feature } from './features';
@@ -65,6 +65,18 @@ export function streetPosts(sim: Sim, district: number): Lot[] {
     return out;
   }));
   return all[district];
+}
+
+/**
+ * Where a district's sergeant works: the station house nearest to it, its own if it has one. A city with no station house
+ * keeps them out on the pavement. `slot` sets apart the sergeants who share one.
+ */
+export function sergeantPost(sim: Sim, district: number): { lot: Lot; inside: boolean; slot: number } {
+  const { city } = sim, houses = city.lots.filter(isStation);
+  if (!houses.length) return { lot: streetPosts(sim, district)[0], inside: false, slot: 0 };
+  const nearest = (d: number) => { const own = houses.find(l => city.corners[l.corner].district === d), at = city.districts[d], far = (l: Lot) => Math.hypot(l.x0 - at.x, l.z0 - at.z); return own ?? houses.reduce((a, l) => (far(l) < far(a) ? l : a)); };
+  const lot = nearest(district);
+  return { lot, inside: true, slot: city.districts.slice(0, district).filter((_, d) => nearest(d) === lot).length };
 }
 
 // ---------- what the rest of the game asks ----------
@@ -133,10 +145,10 @@ export function loseCase(sim: Sim, district: number, p: Person): Result {
 }
 /** Rival shops here that a raid could hit. */
 export const targetsIn = (sim: Sim, district: number) => sim.state.biz.filter(b => b.faction > 0 && b.status === 'gang' && !sim.offline(b) && sim.district(b.lot) === district);
-export function raidRival(sim: Sim, district: number): Result {
-  const o = officerOf(sim, district), R = PRECINCT.raid, s = sim.state, all = targetsIn(sim, district); if (!paidOff(sim, district)) return no('Not without a deal.');
-  if (!all.length) return no('No rival has a shop open here.'); if (o.favors < R.favors) return no(`That is worth ${R.favors} favors.`);
-  o.favors -= R.favors; const b = sim.rng.pick(all), f = b.faction as Gang, name = sim.lotName(b.lot); b.closedUntil = sim.now() + R.shut; s.gangCash[f] = Math.max(0, s.gangCash[f] - R.cash); s.hostility[f] = clamp(s.hostility[f] + R.anger, 0, 100);
+export function raidRival(sim: Sim, district: number, /** A detective taking up a clean owner's complaint: no deal and no favors needed. */ complaint = false): Result {
+  const o = officerOf(sim, district), R = PRECINCT.raid, s = sim.state, all = targetsIn(sim, district); if (!complaint && !paidOff(sim, district)) return no('Not without a deal.');
+  if (!all.length) return no('No rival has a shop open here.'); if (!complaint && o.favors < R.favors) return no(`That is worth ${R.favors} favors.`);
+  if (!complaint) o.favors -= R.favors; const b = sim.rng.pick(all), f = b.faction as Gang, name = sim.lotName(b.lot); b.closedUntil = sim.now() + R.shut; s.gangCash[f] = Math.max(0, s.gangCash[f] - R.cash); s.hostility[f] = clamp(s.hostility[f] + R.anger, 0, 100);
   const free = sim.rng.chance(R.frees); if (free) { b.faction = -1; b.status = 'free'; s.influence[sim.lot(b).corner][f] *= 0.3; }
   const held = pinch(sim, f); sim.report(`Police raided ${name}`); remember(sim, f, 'police'); addCase(sim, f, WAYS.raid); return ok(`Officers kick in the door of ${name}. ${free ? `The ${sim.factionName(f)} have lost it for good.` : 'It stays shut for two days.'}${held ? ` ${held} goes to a cell for three.` : ''}`);
 }

@@ -202,3 +202,14 @@ Who was that by the cars just now?
 # A spectator letting slip that trouble is coming (fixed).
 [race.sign.fixed]
 Funny odds on the next one.
+
+# Somebody at a firm's office when you walk in with no business there.
+[office.walkin]
+Can I help you?
+Do you have an appointment?
+You can’t just wander in here.
+Excuse me. Who let you in?
+Are you lost?
+This is a private office.
+Reception is not a suggestion.
+We weren’t expecting anybody.

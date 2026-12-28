@@ -1,3 +1,4 @@
+import { noteTheft } from './detective';
 import { money } from '../core/money';
 import { hashSeed, Rng } from '../core/rng';
 import { lotOf } from '../world/city';
@@ -104,6 +105,7 @@ function daily(sim: Sim) {
     }
     if (g.pieces.length && rng.chance(theftRisk(sim, lot))) {
       const p = g.pieces.reduce((a, q) => (q.value > a.value ? q : a)); g.pieces = g.pieces.filter(q => q !== p);
+      noteTheft(sim, lot, Math.round(p.value / 2));
       sim.say(`${pieceName(p)} was stolen from ${name}. Cameras and a guard would make that far less likely.`, 'bad'); sim.report(`Thieves took a painting from ${name}`);
     }
   }
