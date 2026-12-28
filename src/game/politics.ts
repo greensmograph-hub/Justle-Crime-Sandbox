@@ -1,7 +1,7 @@
 import { dist2 } from '../core/rng';
 import { officeOf } from '../sim/council';
 import { ELECTION, canAct, cityHall, findDirt, homeOf, nameOf, postersLeft, putPoster, rallyAt, rallyOn, running, shakeHand, standOf, wards } from '../sim/politics';
-import { officerOf, rankName, streetPosts } from '../sim/precinct';
+import { officerOf, rankName, sergeantPost } from '../sim/precinct';
 import type { Sim } from '../sim/sim';
 import { CURB, core, lotFrame, lotOf, outwardYaw, type City, type Lot } from '../world/city';
 import { mainRoom, placeLevel, placeY, planOf } from '../world/interior';
@@ -37,7 +37,10 @@ export function spots(sim: Sim, x: number, z: number, loaded: (lot: number, n: n
     if (loaded(lot, n) && dist2(px, pz, x, z) < NEAR * NEAR) out.push({ key, post, x: px, z: pz, yaw: outwardYaw(l), y: placeY(sim.city, place), nest: `${lot}:${n}`, office: place });
   };
   all.forEach((w, d) => {
-    if (within(h, JOBS.sergeant)) add(streetPosts(sim, d)[0], `s${d}`, { kind: 'sergeant', district: d, i: 0 });
+    const desk = sergeantPost(sim, d), post: Post = { kind: 'sergeant', district: d, i: 0 };
+    if (!desk.inside) { if (within(h, JOBS.sergeant)) add(desk.lot, `s${d}`, post); }
+    // In the front room of the station house, at any hour, either side of the way through.
+    else if (loaded(desk.lot.id, 0)) { const f = lotFrame(desk.lot), [px, pz] = f.at(f.w / 2 + (desk.slot % 2 ? 1.5 : -1.5), 1.6 + Math.floor(desk.slot / 2) * 1.2); if (dist2(px, pz, x, z) < NEAR * NEAR) out.push({ key: `s${d}`, post, x: px, z: pz, yaw: outwardYaw(desk.lot), y: CURB, nest: `${desk.lot.id}:0` }); }
     const rally = rallyOn(sim, d), stage = rallyAt(sim, d);
     if (within(h, JOBS.candidate)) w.field.forEach((_, i) => {
       if (!up && i) return;
