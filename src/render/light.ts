@@ -13,6 +13,8 @@ export const lightUniforms = {
   uZenith: { value: new THREE.Color(0.3, 0.4, 0.5) },
   /** Daylight without direction, for signs and other flat things. */
   uDay: { value: new THREE.Color(1, 1, 1) },
+  /** 0 to 1, how much of the sky the weather has closed over. */
+  uCloud: { value: 0 },
   uShade: { value: null as THREE.DepthTexture | null }, uShadeM: { value: new THREE.Matrix4() }, uShadeOn: { value: 0 },
   /** The street lamp nearest to each spot, seen from above, and the area the picture covers: x, z, 1 / width, 1 / depth. */
   uLamps: { value: null as THREE.DataTexture | null }, uLampArea: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -86,7 +88,7 @@ const RISE = 6, SET = 19.2, a = new THREE.Color(), b = new THREE.Color();
 export function daylight(h: number, fog: THREE.Color, ambient: THREE.Color): number {
   let i = 0; while (KEYS[i + 1][0] < h && i < KEYS.length - 2) i++;
   const p = KEYS[i], q = KEYS[i + 1], t = (h - p[0]) / (q[0] - p[0]), u = lightUniforms, mix = (c: THREE.Color, k: 1 | 2 | 3 | 4) => c.copy(a.setHex(p[k])).lerp(b.setHex(q[k]), t);
-  mix(fog, 1); mix(ambient, 2); mix(u.uZenith.value, 3); mix(u.uSunCol.value, 4);
+  u.uCloud.value = 0; mix(fog, 1); mix(ambient, 2); mix(u.uZenith.value, 3); mix(u.uSunCol.value, 4);
   // The sun moves in small steps, so that shadows need not be redrawn all the time. It stays off the horizon, where they would never end.
   const way = (Math.round(THREE.MathUtils.clamp(h, RISE, SET) * 20) / 20 - RISE) / (SET - RISE) * Math.PI;
   u.uSun.value.set(Math.cos(way), 0.28 + Math.sin(way) * 0.95, 0.42).normalize();

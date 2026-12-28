@@ -1,3 +1,4 @@
+import { skyName, weatherNow } from '../sim/weather';
 import { tagged } from '../sim/packaging';
 import { rideKeys } from '../game/taxi';
 import { runOf } from '../tour/scenarios';
@@ -27,7 +28,7 @@ export class Hud {
   /** Refreshed ten times a second. */
   update(g: Game) {
     const s = g.sim.state, c = g.corner(), f = g.sim.control(c.id), h = Math.floor(s.hour), min = Math.floor((s.hour % 1) * 6) * 10, date = new Date(Date.UTC(1999, 9, 7 + s.day));
-    this.set('clock', `${date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}, ${h % 12 || 12}:${String(min).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`);
+    this.set('clock', `${date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}, ${h % 12 || 12}:${String(min).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'} · ${skyName(weatherNow(g.sim))}`);
     const here = buildingAt(g.city, g.player.x, g.player.z); this.set('place', `${here ? addressOf(g.city, here.id).text : c.name}, ${g.city.districts[c.district].name}`); this.set('turf', f === 0 ? 'Your corner' : f < 0 ? 'Open turf' : `${g.sim.factionName(f)} turf`); this.tone('turf', sideTone(f));
     this.set('dirty', money(s.dirty));
     if (this.had !== null && s.dirty > this.had) { const b = $('dirty'); b.classList.remove('gain'); void b.offsetWidth; b.classList.add('gain'); }

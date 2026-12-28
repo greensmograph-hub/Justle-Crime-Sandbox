@@ -1,3 +1,4 @@
+import { roadGrip, weatherNow } from '../sim/weather';
 import type { Place } from '../sim/carlots';
 import type { Rough } from '../sim/carworth';
 import { outOfTown, roadsAt } from '../world/country';
@@ -275,7 +276,7 @@ export class Traffic {
   }
   /** One frame of the player's car. */
   drive(c: Car, pedals: Pedals, dt: number) {
-    const g = this.g, s = c.bicycle ? cycleSpec(c) : specWith(c.kind, c.tune), n = Math.max(1, Math.ceil((Math.hypot(c.vx, c.vz) * dt) / 0.4));
+    const g = this.g, dry = c.bicycle ? cycleSpec(c) : specWith(c.kind, c.tune), wet = roadGrip(weatherNow(g.sim)), s = wet < 1 ? { ...dry, grip: dry.grip * wet, stop: dry.stop && dry.stop * wet } : dry, n = Math.max(1, Math.ceil((Math.hypot(c.vx, c.vz) * dt) / 0.4));
     let hit = 0, at = { o: 0, nx: 0, nz: 0 }; const others = new Map<Car, { hit: number; o: number; nx: number; nz: number }>();
     this.wheels(c);
     const going = { vx: c.vx, vz: c.vz };

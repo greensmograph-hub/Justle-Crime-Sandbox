@@ -15,6 +15,7 @@ import { WEAPONS, type WeaponId } from '../sim/arms';
 import { away, memberOf, wound } from '../sim/crew';
 import { gait } from '../sim/wellbeing';
 import { bustle, outHours, within, working } from '../sim/schedule';
+import { turnout, visibility, weatherNow } from '../sim/weather';
 import { atPeace, crossed, fell, outfitOf, postedAt } from '../sim/rivals';
 import { watching } from '../sim/pressure';
 import type { Faction, Gang, Person } from '../sim/sim';
@@ -249,7 +250,7 @@ export class Crowd {
       });
     }
     const civs = this.list.filter(a => a.kind === 'civ' && a.kept !== 'life').length, cops = this.list.filter(a => a.kind === 'cop' && !a.role).length;
-    for (let i = civs, most = Math.round((outOfTown(city, p.x) ? 9 : 28) * bustle(sim.state.hour)); i < most && i < civs + 4; i++) this.spawnWalker('civ', 24, 90);
+    for (let i = civs, most = Math.round((outOfTown(city, p.x) ? 9 : 28) * bustle(sim.state.hour) * turnout(weatherNow(sim))); i < most && i < civs + 4; i++) this.spawnWalker('civ', 24, 90);
     if (cops < 1 + (this.g.localHeat() > 40 ? 1 : 0) + (this.g.petty ? 0 : this.g.wanted * 2) + (policed(this.g.city, this.g.corner().district) ? POLICING.officers : 0) + (watched(this.g.sim, this.g.corner().district) ? 1 : 0) + extraCops(this.g.sim, this.g.corner().district)) this.spawnWalker('cop', this.g.wanted ? 36 : 40, this.g.wanted ? 70 : 90);
   }
 
@@ -340,7 +341,7 @@ export class Crowd {
   /** Whether an officer sees the player: far ahead, less far to the sides and behind. Checked a few times a second. */
   private spot(a: Actor, d: number, dt: number) {
     if ((a.glimpse -= dt) > 0) return a.sees; a.glimpse = 0.12;
-    const g = this.g, p = g.player; if (d > SIGHT || Math.abs(a.y - p.y) > 1.9) return (a.sees = false);
+    const g = this.g, p = g.player; if (d > SIGHT * visibility(weatherNow(g.sim)) || Math.abs(a.y - p.y) > 1.9) return (a.sees = false);
     const ahead = ((p.x - a.x) * -Math.sin(a.yaw) + (p.z - a.z) * -Math.cos(a.yaw)) / (d || 1);
     return (a.sees = (d < AROUND || ahead > 0.2) && g.walls.clear(a.x, a.z, p.x, p.z, a.y));
   }
