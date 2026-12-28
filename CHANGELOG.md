@@ -2,7 +2,7 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.82.0
 
 - There is a city detective now, in plain clothes, with one of four motives: on the take, a crusader, a climber after headlines, or one who runs their own crew. They come to meet you, and come round after a break-in.
 - Run clean and the detective traces stolen money, takes up complaints about gangs, warns you, and pays for what you know. Make trouble and they warn you, then watch one of your places and ask around, then make their move.
