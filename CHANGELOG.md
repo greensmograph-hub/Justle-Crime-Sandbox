@@ -1,7 +1,7 @@
 # Changelog
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
-## Unreleased
+## 0.81.0
 
 - Each gang has a new street look in its own colors, built from the new outfits, with its signature piece on every member.
 - Women around town can wear 16 new street outfits, and every new outfit, men's and women's, comes in four color sets.
