@@ -44,6 +44,7 @@ import { Interiors } from './game/interiors';
 import { rideCamera } from './game/taxi';
 import { plainLens, walkCamera } from './game/move';
 import { AdvertView } from './render/adverts';
+import { Signals } from './render/signals';
 import { husksOf } from './render/cars';
 import { bundles } from './game/stash';
 import { WildView } from './render/wilds';
@@ -162,7 +163,7 @@ class Session {
   private scene = new THREE.Scene(); private people = new PeopleView(); private self: Body = { x: 0, y: 0, z: 0, yaw: 0, look: 4, kind: 'guard', walk: 0, swing: 0, down: 0 }; private tossed: Body = { ...this.self }; private cars = new CarView(carModels); private rooms = new RoomView(material); private ghostRoom: RoomView;
   private chatter = new ChatterView($('chatter'));
   private trades = new TradesView(material); private crates = new CrateView(material); private dollies = new DollyView(material); private storage = new StorageView(material); private bicycles = new BicycleView(material); private corners = new CornerView(material); private exporter = new ExporterView(material); private security = new SecurityView(material); private envelopes = new EnvelopeView(material); private art = new ArtView(material); private stash = new StashView(material); private markers = new MarkerView(); private sitdown = new SitdownView(material); private meeting = new MeetingView(material); private board = new BoardView(material); private campaign = new CampaignView(material); private hands = new HandsView(material); private boat = new BoatView(material); private creatures = new CreatureView(material); private cab = new CabView(material); private dust = new DustView(); private dirt = new DirtView(); private wipes = new CleanView(); private banks = new BankView(material); private juice = new JuiceView(); private damage = new DamageView(); private reno = new RenoView(material); private carLots = new CarLotView(material, carModels); private tracers = new TracerView(() => [this.city, this.interiors.group]); private myDrone = droneMesh(material, false); private copDrone = droneMesh(material, true);
-  private blocks!: BlockSceneView; private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private doors: Doors; private bodies: Body[] = []; private hud: Hud; private hudAt = 0; private faded = 0; private saveAt = 30; private city: THREE.Group; private adverts: AdvertView; readonly shadows: SunShadows; private fumes: FumesView; private wilds: WildView;
+  private blocks!: BlockSceneView; private ghostMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }); private interiors: Interiors; private doors: Doors; private bodies: Body[] = []; private hud: Hud; private hudAt = 0; private faded = 0; private saveAt = 30; private city: THREE.Group; private adverts: AdvertView; private signals: Signals; readonly shadows: SunShadows; private fumes: FumesView; private wilds: WildView;
   constructor(sim: Sim) {
     this.panel = new Panel($('panel'), () => { leaveBay(this.game); grab(); }, ok => audio.play(ok ? 'pickup' : 'deny'), () => audio.play('click'));
     nameGangs(sim.city.gangs); racesPanel(this.panel);
@@ -183,7 +184,7 @@ class Session {
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
     });
     this.ambience = new Ambience(this.game, (n, v, on, at) => audio.play(n, v, on, this.ambience.hear(at, carry(n))));
-    const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass); this.adverts = new AdvertView(this.game.city); this.cars.husks = husksOf(this.game.city.props); this.cars.garages = garagesOf(this.game.city);
+    const glass = new Glass(3000); this.city = buildCity(this.game.city, material, this.game.walls, glass); this.adverts = new AdvertView(this.game.city); this.signals = new Signals(this.game.city); this.cars.husks = husksOf(this.game.city.props); this.cars.garages = garagesOf(this.game.city);
     this.fumes = new FumesView(this.game.city); this.wilds = new WildView(this.game.city, this.city.userData.hills); this.blocks = new BlockSceneView(material, this.city, this.fumes);
     const doors = this.doors = new Doors(this.game.city, material, this.game.walls, glass);
     this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned' || emptyFlat(this.game.sim, p), tidy: p => tidy(this.game.sim, p), swept: l => swept(this.game.sim, l), worn: p => wornAt(this.game.sim, p), coat: (p, side) => coatOf(this.game.sim, p, side), coatKey: p => coatKey(this.game.sim, p), hurt: l => hurtIn(this.game.sim, l), hurtKey: l => hurtKey(this.game.sim, l), wreck: q => stageOf(this.game.sim, q.site, q.id, q.i), arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
@@ -194,7 +195,7 @@ class Session {
     this.ghostRoom = new RoomView(this.ghostMat);
     this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows;
     camera.clear(); camera.add(this.hands.group);
-    this.scene.add(this.city, this.adverts.mesh, this.interiors.group, doors.group, this.people.group, this.trades.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.dollies.group, this.storage.group, this.bicycles.group, this.campaign.mesh, this.corners.mesh, this.blocks.group, this.exporter.mesh, this.envelopes.group, this.art.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.meeting.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.juice.group, this.damage.mesh, this.reno.mesh, this.dirt.mesh, this.wipes.group, this.tracers.group, this.fumes.mesh, this.carLots.group, this.wilds.mesh, this.cab.mesh, this.dust.points, camera);
+    this.scene.add(this.city, this.adverts.mesh, this.signals.group, this.interiors.group, doors.group, this.people.group, this.trades.group, this.cars.group, this.rooms.mesh, this.crates.mesh, this.dollies.group, this.storage.group, this.bicycles.group, this.campaign.mesh, this.corners.mesh, this.blocks.group, this.exporter.mesh, this.envelopes.group, this.art.group, this.stash.mesh, this.markers.group, this.sitdown.mesh, this.meeting.mesh, this.board.mesh, this.ghostRoom.mesh, this.security.group, this.myDrone, this.copDrone, this.boat.mesh, this.creatures.group, this.banks.group, this.juice.group, this.damage.mesh, this.reno.mesh, this.dirt.mesh, this.wipes.group, this.tracers.group, this.fumes.mesh, this.carLots.group, this.wilds.mesh, this.cab.mesh, this.dust.points, camera);
   }
   /** A race in its own window, drawn before the city in the same frame. Made the first time there is one. */
   private strip: StripView | null = null;
@@ -268,7 +269,7 @@ class Session {
     // Blocks past the fog are skipped before three.js looks at them.
     const far = uniforms.uFogFar.value * 1.05, eye = camera.position;
     const away = outOfTown(g.city, eye.x); if (away) this.shadows.grow(visitCounty(this.city));
-    cullCity(this.city, eye, far); for (const q of this.city.userData.blocks as THREE.Object3D[]) q.visible = g.wanted > 0; useLamps(away); paintShops(this.city, l => coatKey(g.sim, l), (l, side) => coatOf(g.sim, l, side)); this.adverts.update(g.sim); this.doors.cull(camera, far);
+    cullCity(this.city, eye, far); for (const q of this.city.userData.blocks as THREE.Object3D[]) q.visible = g.wanted > 0; useLamps(away); paintShops(this.city, l => coatKey(g.sim, l), (l, side) => coatOf(g.sim, l, side)); this.adverts.update(g.sim); this.signals.update(g.traffic.clock); this.doors.cull(camera, far);
     this.wilds.update(eye, away, away ? [...s.crates.filter(c => c.furn === null && c.on === undefined), ...bundles(g)] : []);
     const bodies = this.bodies; bodies.length = 0;
     for (const a of g.crowd.list) {

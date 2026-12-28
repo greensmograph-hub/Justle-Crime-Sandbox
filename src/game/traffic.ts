@@ -11,6 +11,7 @@ import { PEDALED } from '../render/vehicles';
 import { KINDS, RIM, SPECS, specWith, bounce, driveCar, road, sway, type CarKind, type Motion, type Pedals } from './carPhysics';
 import { outNow, TAXI } from '../sim/taxi';
 import { laneOf } from './lanes';
+import { stopAhead } from '../world/signals';
 import { spareDrivers } from './taxi';
 import { swing, trunk, turnHinges, type Hinge } from './carDoors';
 import { joltCargo, loseCargo } from './cargo';
@@ -179,6 +180,8 @@ export class Traffic {
       const s = SPECS[c.kind]; let want = s.pedal ? 5.5 : c.leg ? 8.5 : 5;
       const close = dist2(c.x, c.z, p.x, p.z) < 90 * 90; if (close && this.blocked(c)) want = 0; else if (close && !s.pedal) want = this.behind(c, want);
       c.stuck = want ? 0 : c.stuck + dt; if (c.stuck > 6) want = 3;
+      // Red lights, and whoever is already waiting at them. Nobody loses patience with either.
+      const held = Math.min(this.atLights(c), this.queued(c)); if (held < want) { want = held; if (held < 0.5) c.stuck = 0; }
       const was = c.speed, turn = wrapAngle(Math.atan2(-dx, -dz) - c.yaw) * Math.min(1, dt * 4);
       c.speed += (want - c.speed) * Math.min(1, dt * (want < c.speed ? 5 : 1.5)); c.braking = want < c.speed - 0.5;
       c.yaw += turn; c.spin = turn / Math.max(dt, 1e-3);
@@ -205,11 +208,27 @@ export class Traffic {
     const blocked = (x: number, z: number, half: number) => { const rx = x - c.x, rz = z - c.z, f = rx * fx + rz * fz; return f > 0.5 && f < 6 && Math.abs(rx * fz - rz * fx) < half; };
     if (c.cab ? this.blocked(c) : blocked(p.x, p.z, 1.4) || this.cars.some(o => o !== c && o.mode !== 'parked' && blocked(o.x, o.z, 1.4))) want = 0;
     c.stuck = want ? 0 : c.stuck + dt; if (c.stuck > 3) want = 3; // they don't wait long
+    if (c.cab) { const held = this.atLights(c); if (held < want) { want = held; if (!held) c.stuck = 0; } } // taxis stop at red lights; somebody running from something doesn't
     const was = c.speed, turn = wrapAngle(Math.atan2(-dx, -dz) - c.yaw) * Math.min(1, dt * 6), m = Math.min(d, c.speed * dt);
     c.speed += (want - c.speed) * Math.min(1, dt * (want < c.speed ? 5 : 1.8)); c.braking = want < was - 0.5;
     c.yaw += turn; c.spin = turn / Math.max(dt, 1e-3);
     c.vx = (dx / (d || 1)) * c.speed; c.vz = (dz / (d || 1)) * c.speed; c.x += (dx / (d || 1)) * m; c.z += (dz / (d || 1)) * m; c.y = groundHeight(this.g.city, c.x, c.z);
     c.turnF += (c.speed / s.wheel) * dt; c.turnR = c.turnF;
+  }
+  /** The most this car may be doing with the lights as they are. */
+  private atLights(c: Car) {
+    const rest = stopAhead(this.g.city, c.x, c.z, -Math.sin(c.yaw), -Math.cos(c.yaw), SPECS[c.kind].front, c.speed, this.clock);
+    return rest === null ? Infinity : rest < 0.3 ? 0 : Math.max(1, Math.sqrt(7 * rest));
+  }
+  /** The same for the car in front on this stretch, so that a line forms at a red light even out of sight. */
+  private queued(c: Car) {
+    const A = this.g.city.corners[c.from], B = this.g.city.corners[c.to], l = Math.hypot(B.x - A.x, B.z - A.z), ux = (B.x - A.x) / l, uz = (B.z - A.z) / l, at = (c.x - A.x) * ux + (c.z - A.z) * uz; let most = Infinity;
+    for (const o of this.cars) {
+      if (o === c || o.from !== c.from || o.to !== c.to || o.mode !== 'traffic' || o.knocked || SPECS[o.kind].pedal) continue;
+      const gap = (o.x - A.x) * ux + (o.z - A.z) * uz - at; if (gap <= 0 || gap > 20) continue;
+      most = Math.min(most, Math.max(o.speed, Math.sqrt(6 * Math.max(0, gap - SPECS[c.kind].front - SPECS[o.kind].back - 1.2))));
+    }
+    return most;
   }
   /** Drivers stay behind a bicycle, at its pace. */
   private behind(c: Car, want: number) {
