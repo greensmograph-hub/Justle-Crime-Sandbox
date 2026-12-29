@@ -2,6 +2,14 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.86.3
+
+- **City Detective ↔ Rival Gang Integration** ([detective.ts](file:///c:/Games/Justle-Gemini/src/sim/detective.ts), [ui/detective.ts](file:///c:/Games/Justle-Gemini/src/ui/detective.ts)):
+  - **Climber & Crusader Arrests**: Giving a Climber or Crusader detective real intel (a gang's safehouse lair or active rackets) via `Tell them about...` now triggers an actual **arrest** of that gang's Boss or operations leader—directly kicking off the **Acting Boss → Principle Shift → Exiled Boss** loop.
+  - **Snitch Stings**: You can now **Hand over your flipped informant** inside a rival gang to a Crusader or Climber detective to trigger a major sting (locking up their Boss + ops staff, spiking their Fed file, and clearing detective pressure on you).
+  - **Crusader Beat Focus**: Crusader & Climber detectives split their attention toward loud hard-drug gangs or outfits with police snitches—easing pressure on you while actively pinching rival members.
+  - **Crooked Detectives on Gang Payroll**: Rich `Clean fronts` and `Old-school` gangs can put `On the take` / `Runs their own crew` detectives on payroll. Hitting that gang causes their detective to lean harder on you, and you can **Outbid the gang (\$600)** to break their protection and gain hard proof.
+
 ## 0.86.2
 
 - **Personality-Driven Gang Dialogue Flavor** ([gangflavor.ts](file:///c:/Games/Justle-Gemini/src/sim/gangflavor.ts)):

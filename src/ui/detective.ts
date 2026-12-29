@@ -1,8 +1,11 @@
 /** Talking to a detective, and what the phone and the City Hall clerk say about them. */
 import { sleuthIdOf, whereIs } from '../game/detective';
 import type { Game } from '../game/game';
-import { CASE, MOTIVES, askAbout, canExpose, clean, complain, enemies, expose, hitOdds, nameOfSleuth, partners, payOff, recover, refuse, sellWord, sendAfter, setAgainst, setCount, sleuth, sleuths, sore, takeJob, thefts, wanted, type Sleuth } from '../sim/detective';
+import { CASE, MOTIVES, askAbout, canExpose, clean, complain, enemies, expose, handOverSnitch, hitOdds, nameOfSleuth, outbidGang, partners, payOff, recover, refuse, sellWord, sendAfter, setAgainst, setCount, sleuth, sleuths, sore, takeJob, thefts, wanted, type Sleuth } from '../sim/detective';
 import type { Gang } from '../sim/data';
+import { filesOf } from '../sim/nemesis';
+import { knowsGangOps } from '../sim/gangops';
+import { outfitOf } from '../sim/rivals';
 import { crewsFor, handsFor, wont } from '../sim/scores';
 import { money } from '../sim/sim';
 import { knownGang } from '../sim/unlocks';
@@ -25,18 +28,32 @@ function offer(g: Game, d: Sleuth): Row[] {
 function view(g: Game, d: Sleuth): View {
   const { sim } = g, M = MOTIVES[d.motive], ok = clean(sim), lost = thefts(sim).reduce((n, t) => n + t.cash, 0), angry = sore(sim).length, gangs = ([...new Set(sim.state.biz.filter(b => b.faction > 0).map(b => b.faction))] as Gang[]).filter(f => knownGang(sim, f));
   d.met = true; d.visit = null;
-  const rows: Row[] = [...offer(g, d), { p: d.known ? `${M.label}. ${M.note}.` : 'You do not know what drives them yet. Ask around: a shopkeeper who trusts you will have heard.' }, { p: `${mood(d)}.${sides(g, d) ? ` ${sides(g, d)}.` : ''}` },
+  const gangLines: Row[] = [
+    ...(d.focusGang ? [{ p: `Currently investigating the ${sim.factionName(d.focusGang)}, taking some heat off you.` }] : []),
+    ...(d.known && d.backedBy ? [
+      { p: `Word is the ${sim.factionName(d.backedBy)} have ${d.last} on their payroll.` },
+      { label: `Outbid the ${sim.factionName(d.backedBy)} ($600)`, note: 'Gets them off the gang\'s payroll and gives you hard proof', off: sim.state.dirty < 600, run: () => outbidGang(sim, d.id) },
+    ] : []),
+  ];
+  const snitchGangs = !M.crooked ? gangs.filter(f => filesOf(sim, f).some(q => q.snitch === 'player')) : [];
+  const rows: Row[] = [...offer(g, d), { p: d.known ? `${M.label}. ${M.note}.` : 'You do not know what drives them yet. Ask around: a shopkeeper who trusts you will have heard.' }, { p: `${mood(d)}.${sides(g, d) ? ` ${sides(g, d)}.` : ''}` }, ...gangLines,
     { h: 'Police help', tone: 'goal' }, { p: ok ? 'Your name is clean, so they will take your side.' : 'Keep heat low and stay out of trouble for three days, and they will help with thefts and gangs.' },
     { label: 'Report a theft', note: lost ? `${money(lost)} missing` : 'Nothing of yours is missing', off: !ok || !lost, run: () => recover(sim, d.id) },
     { label: 'Complain about a gang', note: angry ? 'They raid one of its shops' : 'No gang is bothering you', off: !ok || !angry, run: () => complain(sim, d.id) },
-    ...gangs.map((f): Row => ({ label: `Tell them about the ${sim.factionName(f)}`, note: 'They pay for it, and the gang will not like it', run: () => sellWord(sim, d.id, f) }))];
+    ...gangs.map((f): Row => {
+      const strongTip = !M.crooked && (outfitOf(sim, f).found || knowsGangOps(sim, f));
+      return { label: `Tell them about the ${sim.factionName(f)}`, note: strongTip ? 'You have real intel — they will arrest a key leader' : 'They pay for it, and the gang will not like it', run: () => sellWord(sim, d.id, f) };
+    }),
+    ...snitchGangs.map((f): Row => ({ label: `Hand over your informant in ${sim.factionName(f)}`, main: true, note: 'Triggers a major sting: arrests their Boss + ops staff and clears heat on you', run: () => handOverSnitch(sim, d.id, f) }))];
   const others = sleuths(sim).filter(o => o !== d);
   if (others.length) rows.push({ h: 'The others', tone: 'net' }, ...others.map((o): Row => ({ label: `Tell them something about ${o.last}`, note: d.known && o.known ? (partners(sim, d).includes(o) ? 'Partners. Money you gave one could split them' : 'Rivals. They can call the other off') : 'You do not know how they stand', run: () => setAgainst(sim, d.id, o.id) })));
   return { title: nameOfSleuth(d), tone: 'bad', sub: `${d.first} ${d.last} · city detective · trust ${signed(d.rel)}`, rows };
 }
 /** The rows for one on the City page: where they are, and the ways to be rid of them. */
 function phoneRows(g: Game, d: Sleuth): Row[] {
-  const { sim } = g, lot = whereIs(g, d), rows: Row[] = [{ label: `${nameOfSleuth(d)}${d.known ? `, ${MOTIVES[d.motive].label.toLowerCase()}` : ''}`, note: `${mood(d)}${sides(g, d) ? ` · ${sides(g, d)}` : ''} · ${lot === null ? 'Off the street until 11 AM' : 'Mark on the map'}`, off: lot === null, run: () => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot!)], -1), label: nameOfSleuth(d) }; return `${nameOfSleuth(d)} is marked on your map.`; } }];
+  const { sim } = g, lot = whereIs(g, d);
+  const gangNote = d.focusGang ? ` · Hunting ${sim.factionName(d.focusGang)}` : d.known && d.backedBy ? ` · Paid by ${sim.factionName(d.backedBy)}` : '';
+  const rows: Row[] = [{ label: `${nameOfSleuth(d)}${d.known ? `, ${MOTIVES[d.motive].label.toLowerCase()}` : ''}`, note: `${mood(d)}${gangNote}${sides(g, d) ? ` · ${sides(g, d)}` : ''} · ${lot === null ? 'Off the street until 11 AM' : 'Mark on the map'}`, off: lot === null, run: () => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot!)], -1), label: nameOfSleuth(d) }; return `${nameOfSleuth(d)} is marked on your map.`; } }];
   if (MOTIVES[d.motive].crooked && d.proof.length) rows.push({ label: 'Take it to the papers', note: `${Math.min(CASE.proof, d.proof.length)} of ${CASE.proof} things against ${d.last} · Ends their career, without a shot`, off: !canExpose(d), run: () => expose(sim, d.id) });
   if (d.hit) rows.push({ p: `Your people are on their way to ${d.last}.` });
   else {

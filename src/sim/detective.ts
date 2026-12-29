@@ -3,10 +3,13 @@ import { Rng, clamp, hashSeed } from '../core/rng';
 import { makeNamer } from '../world/names';
 import { loseCash } from './cash';
 import { arrest, wound } from './crew';
-import { ITEMS, ITEM_KEYS, type Gang } from './data';
-import { evidence, stageOf } from './feds';
+import { ITEMS, ITEM_KEYS, GANGS, type Gang } from './data';
+import { bumpGangFed, evidence, gangFedFile, stageOf } from './feds';
 import type { Feature } from './features';
+import { activePrinciple, gangOpsOf, knowsGangOps } from './gangops';
+import { RACKETS, filesOf, working } from './nemesis';
 import { officers, paidOff, raidRival, targetsIn } from './precinct';
+import { bossOf, low, outfitOf, person, shopsOf } from './rivals';
 import { handsFor, crewsFor, wont } from './scores';
 import type { Person, Result, Sim } from './sim';
 import { knownGang } from './unlocks';
@@ -50,6 +53,8 @@ export interface Sleuth {
   /** Waiting outside a place to talk. */ visit: { lot: number; until: number; why: 'hello' | 'theft' | 'warn' } | null;
   /** What has been gathered against them: who said something, and `paid` for money that changed hands. */ proof: string[];
   /** The player's people are on their way. */ hit: { at: number; corner: number; who: number[] } | null;
+  /** Rival gang currently paying off this crooked detective (take / crew). */ backedBy?: Gang | 0;
+  /** Loud / hard-drug gang this straight detective (crusader / climber) is actively investigating. */ focusGang?: Gang | 0;
 }
 export interface Theft { lot: number; cash: number; at: number }
 export interface Cases {
@@ -137,12 +142,81 @@ export function complain(sim: Sim, id: number): Result {
   const x = of(sim), where = sore(sim)[0]; if (!sleuth(sim, id)) return no('Gone.'); if (!clean(sim)) return no('"Clean up your own end first."'); if (where === undefined) return no('No gang is bothering you.');
   if (sim.state.day - x.complained < CASE.rest) return no('"I am still writing up the last one."'); x.complained = sim.state.day; return raidRival(sim, where, true);
 }
+/** Arrests a key member of gang `g` (Boss if lair is known, else Operator/Runner/Right Hand). Triggers Acting Boss when Boss is locked up! */
+function pinchLeader(sim: Sim, d: Sleuth, g: Gang, hours = 72, preferBoss = false): string | null {
+  const o = outfitOf(sim, g);
+  if (o.gone) return null;
+  const now = sim.now();
+  const boss = bossOf(o);
+  const pick = (preferBoss && boss && boss.cell <= now ? boss : null)
+    ?? working(sim, g, 'operator')
+    ?? working(sim, g, 'runner')
+    ?? working(sim, g, 'right')
+    ?? o.members.find(m => !m.boss && m.cell <= now)
+    ?? (boss && boss.cell <= now ? boss : null);
+  if (!pick) return null;
+  pick.cell = now + hours;
+  const name = sim.name(person(sim, pick));
+  sim.report(`${nameOfSleuth(d)} arrested ${name} of ${low(sim, g)}${pick.boss ? ' — their underboss is stepping in' : ''}`);
+  return `${name}${pick.boss ? ' (Boss)' : ''}`;
+}
+
 export function sellWord(sim: Sim, id: number, g: Gang): Result {
   const d = sleuth(sim, id), x = of(sim), s = sim.state; if (!d) return no('Gone.'); if (!knownGang(sim, g)) return no('You know nothing about them.');
+  if (d.backedBy === g) return no(`${nameOfSleuth(d)} waves you off. "I don't want to hear anything about the ${sim.factionName(g)}."`);
   if (s.day - (x.told[g] ?? -99) < CASE.again) return no('"Tell me something I did not hear this week."'); x.told[g] = s.day;
   const pay = Math.round((CASE.info * PAYS[d.motive]) / 10) * 10; s.dirty += pay; d.rel = clamp(d.rel + 3, -50, 50); d.lean = Math.max(0, d.lean - 20); s.hostility[g] = clamp(s.hostility[g] + CASE.anger, 0, 100);
-  if (d.move?.kind === 'name') { d.move = null; d.lean = 0; d.stage = 0; return ok(`${money(pay)}, and a bigger name than yours. ${nameOfSleuth(d)} has what they wanted.`); }
-  return ok(`${money(pay)} for what you know about the ${sim.factionName(g)}.`);
+  // Climber & Crusader detectives act on real intel (known lair or rackets) to arrest a key leader!
+  const o = outfitOf(sim, g);
+  let bustNote = '';
+  if ((d.motive === 'climber' || d.motive === 'crusader') && !o.gone && (o.found || knowsGangOps(sim, g))) {
+    const nabbed = pinchLeader(sim, d, g, o.found ? 96 : 72, o.found);
+    if (nabbed) { d.focusGang = g; bumpGangFed(sim, g, 8); bustNote = ` ${nameOfSleuth(d)} moved on your tip and locked up ${nabbed}.`; }
+  }
+  if (d.move?.kind === 'name') { d.move = null; d.lean = 0; d.stage = 0; return ok(`${money(pay)}, and a bigger name than yours. ${nameOfSleuth(d)} has what they wanted.${bustNote}`); }
+  return ok(`${money(pay)} for what you know about the ${sim.factionName(g)}.${bustNote}`);
+}
+
+/** Hands over your flipped informant inside gang `g` to a Climber or Crusader detective for a major sting. */
+export function handOverSnitch(sim: Sim, id: number, g: Gang): Result {
+  const d = sleuth(sim, id), o = outfitOf(sim, g);
+  if (!d) return no('Gone.');
+  if (o.gone) return no('There is nobody left in that outfit.');
+  if (d.backedBy === g) return no(`${nameOfSleuth(d)} is on the ${sim.factionName(g)}'s payroll—they would bury that witness.`);
+  if (MOTIVES[d.motive].crooked) return no(`${nameOfSleuth(d)} doesn't want a real case—only a Crusader or Climber will run a sting.`);
+  const ratFile = filesOf(sim, g).find(f => f.snitch === 'player');
+  if (!ratFile) return no(`You don't have a flipped informant inside the ${sim.factionName(g)}.`);
+  ratFile.snitch = 'cops';
+  const nabbed: string[] = [];
+  const first = pinchLeader(sim, d, g, 96, true); if (first) nabbed.push(first);
+  const second = pinchLeader(sim, d, g, 72, false); if (second) nabbed.push(second);
+  bumpGangFed(sim, g, 18);
+  d.focusGang = g;
+  d.move = null; d.lean = 0; d.stage = 0; d.rel = clamp(d.rel + 8, -50, 50);
+  sim.state.hostility[g] = clamp(sim.state.hostility[g] + 20, 0, 100);
+  return ok(`${nameOfSleuth(d)} ran a sting off your informant${nabbed.length ? `, locking up ${nabbed.join(' and ')}` : ''}. The detective is off your back.`);
+}
+
+/** Outbids a rival gang that has a crooked detective on payroll ($600), clearing their protection and gaining hard proof. */
+export function outbidGang(sim: Sim, id: number): Result {
+  const d = sleuth(sim, id);
+  if (!d || !d.backedBy) return no('No gang has them on payroll.');
+  const cost = 600;
+  if (sim.state.dirty < cost) return no(`Outbidding the ${sim.factionName(d.backedBy)} takes ${money(cost)}.`);
+  const was = d.backedBy;
+  sim.state.dirty -= cost;
+  d.backedBy = 0;
+  d.lean = Math.max(0, d.lean - 25);
+  d.rel = clamp(d.rel + 5, -50, 50);
+  if (!d.proof.includes('paid')) d.proof.push('paid');
+  return ok(`"Money talks louder than loyalty." ${nameOfSleuth(d)} dropped the ${sim.factionName(was)}'s envelope.`);
+}
+
+/** Called when the player strikes a gang: if a crooked detective is on that gang's payroll, they lean harder on you. */
+export function noteGangBackedRetaliation(sim: Sim, g: Gang) {
+  for (const d of sleuths(sim)) {
+    if (d.backedBy === g) d.lean = clamp(d.lean + 12, 0, 100);
+  }
 }
 export const priceOf = (sim: Sim, d: Sleuth) => Math.round(((CASE.price + CASE.place * places(sim).length) * (1 + CASE.rise * d.refused) * sim.bend('bribe')) / 10) * 10;
 /** Buys them off. Partners hear of it and ease up too. */
@@ -290,7 +364,46 @@ export const detective = {
   day(sim) {
     const x = of(sim), s = sim.state; staff(sim);
     const hot = s.heat.some(h => h >= CASE.hot), quiet = clean(sim);
+    const rngDay = new Rng(hashSeed(`sleuth-gangs ${s.seed} ${s.day}`));
     sleuths(sim).forEach((d, i) => {
+      // Clear stale gang links if that gang is gone.
+      if (d.backedBy && outfitOf(sim, d.backedBy).gone) d.backedBy = 0;
+      if (d.focusGang && outfitOf(sim, d.focusGang).gone) d.focusGang = 0;
+
+      // Crooked detectives (take / crew) can be put on payroll by rich Clean-Fronts or Old-School gangs.
+      if (MOTIVES[d.motive].crooked && !d.backedBy && rngDay.chance(0.22)) {
+        const sponsor = GANGS.find(g => !outfitOf(sim, g).gone && s.gangCash[g] >= 1600 && (activePrinciple(sim, g) === 'whitecollar' || activePrinciple(sim, g) === 'oldschool') && shopsOf(sim, g).length > 0);
+        if (sponsor) {
+          s.gangCash[sponsor] -= 350;
+          d.backedBy = sponsor;
+        }
+      }
+
+      // Straight detectives (crusader / climber) split attention toward loud hard-drug gangs or gangs with police snitches!
+      if (!MOTIVES[d.motive].crooked) {
+        const loudGang = GANGS.filter(g => !outfitOf(sim, g).gone).sort((a, b) => {
+          const score = (g: Gang) => {
+            const hard = gangOpsOf(sim, g).rackets.some(r => RACKETS[r].hard) ? 25 : 0;
+            const snitch = filesOf(sim, g).some(f => f.snitch === 'cops') ? 30 : 0;
+            return hard + snitch + gangFedFile(sim, g);
+          };
+          return score(b) - score(a);
+        })[0];
+        const hasSnitch = loudGang ? filesOf(sim, loudGang).some(f => f.snitch === 'cops') : false;
+        const isHard = loudGang ? gangOpsOf(sim, loudGang).rackets.some(r => RACKETS[r].hard) : false;
+        if (loudGang && (hasSnitch || isHard || gangFedFile(sim, loudGang) >= 45)) {
+          d.focusGang = loudGang;
+          // Investigating a loud rival gang pulls heat off the player.
+          d.lean = Math.max(0, d.lean - 5);
+          if (rngDay.chance(hasSnitch ? 0.25 : 0.1)) {
+            const nabbed = pinchLeader(sim, d, loudGang, 72, hasSnitch && rngDay.chance(0.45));
+            if (nabbed) bumpGangFed(sim, loudGang, 4);
+          }
+        } else {
+          d.focusGang = 0;
+        }
+      }
+
       d.lean = clamp(d.lean + (hot ? CASE.daily * EYE[d.motive] : quiet ? -CASE.cool * 2 : -CASE.cool), 0, 100);
       // The first call, spread over several days so they do not turn up on day one or all together.
       if (!d.met && !d.visit && !d.move && s.day >= CASE.hello + i * 4) call(sim, d, 'hello', doorstep(sim, d));

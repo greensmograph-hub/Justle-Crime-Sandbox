@@ -2,6 +2,7 @@ import { hangoutAt } from './hangouts';
 import { money } from '../core/money';
 import { BOSS, fear, mindOf, remember, vassal } from './bosses';
 import { quiet } from './leverage';
+import { noteGangBackedRetaliation } from './detective';
 import { noteGangCrime } from './infra';
 import { eventRaidModifiers } from './scenarioEvents';
 import { RIVALS as MOOD } from './options';
@@ -202,7 +203,7 @@ export function breakDeals(sim: Sim, g: Gang, why: string, kinds: Deal[] = ['tur
 function revolt(sim: Sim, g: Gang) { if (!vassal(sim, g)) return; mindOf(sim, g).works = 0; startWar(sim, g, `You turned on your own. ${the(sim, g)} don't work for you any more`); }
 /** The player laid hands on one of them. */
 export function crossed(sim: Sim, g: Gang, n: number) {
-  const r = of(sim), o = outfitOf(sim, g); anger(sim, g, n); chill(sim, g); revolt(sim, g);
+  const r = of(sim), o = outfitOf(sim, g); anger(sim, g, n); chill(sim, g); revolt(sim, g); noteGangBackedRetaliation(sim, g);
   if (r.talk?.gang === g && sim.now() >= r.talk.at) { r.talk = null; o.treaties = []; r.word = Math.max(0, r.word - RIVALS.broke); startWar(sim, g, `You drew blood at a sit-down. ${the(sim, g)} want you dead, and nobody trusts your word`); }
   else breakDeals(sim, g, 'you attacked their people', ['peace', 'pact']);
 }
@@ -230,7 +231,7 @@ export function fell(sim: Sim, who: number, street = false): boolean {
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** A shop became the player's: taken from a gang, or opened close to one. */
 function claimed(sim: Sim, b: Biz, from: Faction | -1) {
-  if (from > 0) { const g = from as Gang, o = outfitOf(sim, g); o.score += 14; revolt(sim, g); breakDeals(sim, g, `you took ${sim.lotName(b.lot)}`); posts(sim, o); remember(sim, g, 'shop'); }
+  if (from > 0) { const g = from as Gang, o = outfitOf(sim, g); o.score += 14; revolt(sim, g); noteGangBackedRetaliation(sim, g); breakDeals(sim, g, `you took ${sim.lotName(b.lot)}`); posts(sim, o); remember(sim, g, 'shop'); }
   if (b.lot > 999) return;
   for (const o of of(sim).outfits) if (o.gang !== from && dealWith(sim, o.gang, 'turf') && borders(sim, sim.lot(b).corner, o.gang)) breakDeals(sim, o.gang, `you opened ${sim.lotName(b.lot)} beside them`);
 }
