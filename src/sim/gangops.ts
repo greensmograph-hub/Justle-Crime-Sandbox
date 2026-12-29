@@ -240,7 +240,7 @@ export function sellOutExile(sim: Sim, g: Gang): Result {
   c.exiled = null;
   sim.state.hostility[g] = Math.max(0, sim.state.hostility[g] - 25);
   remember(sim, g, 'gift');
-  const msg = sellOutReply(sim.name(p), sim.factionName(g), o.temper, money(pay));
+  const msg = sellOutReply(sim.name(p), sim.factionName(g), activePrinciple(sim, g), o.temper, money(pay));
   sim.report(`${sim.name(p)} was quietly eliminated after their location leaked`);
   return ok(msg);
 }
