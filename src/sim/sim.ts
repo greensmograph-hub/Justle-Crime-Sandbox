@@ -297,10 +297,13 @@ export class Sim {
   // ---------- setup ----------
   private populate(seed: number): State {
     const { city, rng } = this, names = makeNamer(rng), people: Person[] = [], biz: Biz[] = [];
-    let family = -1, left = 0, last = '';
+    let family = -1, left = 0, last = '', familyOwners = 0;
     const person = (job: Person['job'], lot: number): Person => {
-      if (left <= 0) { family++; left = rng.int(2, 5); last = names.surname(); }
+      // Keep related shop owners fairly rare (~18% chance for a family to run a second shop, max 2).
+      const splitOwner = job === 'owner' && familyOwners > 0 && (familyOwners >= 2 || !rng.chance(0.18));
+      if (left <= 0 || splitOwner) { family++; left = rng.int(2, 4); last = names.surname(); familyOwners = 0; }
       left--;
+      if (job === 'owner') familyOwners++;
       const p: Person = { id: people.length, first: names.first(), last, family, job, lot, rel: 0, favors: 0, progress: 0, links: [], memory: [], met: false, chatDay: -1, leanDay: -9, look: rng.int(0, 1e6), crew: null, post: -1 };
       people.push(p);
       return p;

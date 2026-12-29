@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateCity, lotFrame, lotPoint } from '../src/world/city';
 import { Sim, type State } from '../src/sim/sim';
-import { DEPOSIT_CAP } from '../src/sim/data';
+import { DEPOSIT_CAP, GROW_HOURS } from '../src/sim/data';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => i * 7919 + 1);
 
@@ -27,6 +27,16 @@ describe('city generation', () => {
         expect(a.x0 < b.x1 - 0.01 && b.x0 < a.x1 - 0.01 && a.z0 < b.z1 - 0.01 && b.z0 < a.z1 - 0.01).toBe(false);
     }
   });
+  it('keeps related shop owners rare while preserving street family ties', () => {
+    const s = new Sim(21);
+    const owners = s.state.people.filter(p => p.job === 'owner');
+    const byFamily = new Map<number, number>();
+    for (const p of owners) byFamily.set(p.family, (byFamily.get(p.family) ?? 0) + 1);
+    const maxPerFamily = Math.max(...byFamily.values());
+    const relatedOwners = owners.filter(p => (byFamily.get(p.family) ?? 0) > 1).length;
+    expect(maxPerFamily).toBeLessThanOrEqual(2);
+    expect(relatedOwners / owners.length).toBeLessThan(0.35);
+  });
 });
 
 const cousinBar = (s: Sim) => s.state.biz.find(b => b.owner >= 0 && s.state.people[b.owner].rel === 20)!;
@@ -34,7 +44,7 @@ const cousinBar = (s: Sim) => s.state.biz.find(b => b.owner >= 0 && s.state.peop
 describe('rooms and crates', () => {
   it('runs a grow by hand: pick up, load, water, collect, sell', () => {
     const s = new Sim(21), at = { x: 0, y: 0, z: 0 }, planter = s.state.furn.find(f => f.kind === 'planter')!;
-    expect(planter.left).toBe(36); planter.left = 0; delete planter.crop; // a new game's plant is half grown
+    expect(planter.left).toBe(GROW_HOURS / 2); planter.left = 0; delete planter.crop; // a new game's plant is half grown
     expect(s.pickUp(s.state.crates[0].id).ok).toBe(true);
     expect(s.pickUp(999).ok).toBe(false);
     expect(s.load(planter).ok).toBe(true);
