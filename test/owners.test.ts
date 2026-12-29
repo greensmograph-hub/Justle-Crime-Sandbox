@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { Repair, STAGES } from '../src/game/handyRules';
 import {
   BRIDGE_TRUST,
+  OWNER_PERSONAS,
   buyTool,
   completeFixJob,
   hasTool,
+  ownerChat,
+  ownerGift,
   ownerTodayLot,
   owners,
   ownersOf,
+  personaOf,
   repairGearMods,
   sendRepairCrew,
   takeOwnerWork,
@@ -88,9 +92,10 @@ describe('property owners, repair mini-games & handyman gear', () => {
     if (b && b.owner >= 0) expect(s.state.people[b.owner].rel).toBeGreaterThanOrEqual(tenantBefore + 2);
   });
 
-  it('unlocks all 5 discreet high-tier bridges at the required trust thresholds', () => {
+  it('unlocks all 5 discreet high-tier bridges and respects personality refusals, gifts, and dialogue', () => {
     const s = new Sim(11);
     const o = ownersOf(s).list[0], p = s.state.people[o.who];
+    o.persona = 'developer';
 
     expect(useOwnerBridge(s, o, 'property').ok).toBe(false);
     p.rel = BRIDGE_TRUST.backchannel + 10;
@@ -100,5 +105,21 @@ describe('property owners, repair mini-games & handyman gear', () => {
       const r = useOwnerBridge(s, o, kind);
       expect(r.ok, kind).toBe(true);
     }
+
+    // Slumlord refuses hotel intros on principle, while Block Steward refuses broker intros.
+    o.persona = 'slumlord';
+    s.state.day += 5;
+    expect(useOwnerBridge(s, o, 'hotel').ok).toBe(false);
+
+    o.persona = 'neighborhood';
+    s.state.day += 5;
+    expect(useOwnerBridge(s, o, 'broker').ok).toBe(false);
+
+    // Tailored chat and gift work with personality flavor.
+    s.state.dirty = 500;
+    s.state.day += 1;
+    expect(ownerChat(s, o).ok).toBe(true);
+    expect(ownerGift(s, o).ok).toBe(true);
+    expect(OWNER_PERSONAS[personaOf(o)].label).toBe('Block steward');
   });
 });

@@ -62,6 +62,85 @@ export const TOOL_KEYS: ToolId[] = ['toolbelt', 'multimeter', 'driver'];
 
 export type BridgeKind = 'broker' | 'hotel' | 'politics' | 'property' | 'backchannel';
 
+export type OwnerPersona = 'old_money' | 'slumlord' | 'neighborhood' | 'developer';
+
+export interface PersonaSpec {
+  id: OwnerPersona;
+  label: string;
+  tagline: string;
+  giftLabel: string;
+  giftCost: number;
+  giftTrust: number;
+  chatLines: string[];
+  /** Bridges this owner refuses on principle (or lacks access to), with an in-character reason. */
+  refuses: Partial<Record<BridgeKind, string>>;
+  /** Custom trust thresholds for bridges this owner excels at. */
+  trustMod: Partial<Record<BridgeKind, number>>;
+}
+
+export const OWNER_PERSONAS: Record<OwnerPersona, PersonaSpec> = {
+  old_money: {
+    id: 'old_money',
+    label: 'Old-money landlord',
+    tagline: 'Measured, image-conscious, respects clean style & spotless work',
+    giftLabel: 'Bring a bottle of vintage wine',
+    giftCost: 150,
+    giftTrust: 6,
+    chatLines: [
+      '"Presentation is half the lease. Keep your coat pressed and your work quiet."',
+      '"My family has held these deeds since the sixties. Good help is rare."',
+      '"Clean craftsmanship opens doors money alone never will."',
+    ],
+    refuses: {},
+    trustMod: { hotel: 12, politics: 14, broker: 16 },
+  },
+  slumlord: {
+    id: 'slumlord',
+    label: 'Cut-rate slumlord',
+    tagline: 'Cynical, tight-fisted, wired into crooked cops & distressed leases',
+    giftLabel: 'Slide cash under the table',
+    giftCost: 100,
+    giftTrust: 6,
+    chatLines: [
+      '"Paint over it, tighten the pipe, and don’t ask me for receipts."',
+      '"City inspectors? I’ve got three sergeants on speed dial."',
+      '"Tenants complain, roofs leak, rent’s still due on the first."',
+    ],
+    refuses: { hotel: '"Do I look like I drink at uptown hotels? Ask somebody in a tuxedo."' },
+    trustMod: { backchannel: 15, property: 10, broker: 16 },
+  },
+  neighborhood: {
+    id: 'neighborhood',
+    label: 'Block steward',
+    tagline: 'Old-school local owner, loyal to tenants & protective of the block',
+    giftLabel: 'Chip in for the block',
+    giftCost: 80,
+    giftTrust: 5,
+    chatLines: [
+      '"My father laid the brick on this corner. Look after the shops here and I’ll look after you."',
+      '"Good tenants keep a street alive. I remember who treats them right."',
+      '"Honest hands are worth more than flash around here."',
+    ],
+    refuses: { broker: '"I don’t mix with information brokers. Keep it between neighbors."' },
+    trustMod: { property: 10, politics: 14 },
+  },
+  developer: {
+    id: 'developer',
+    label: 'Shark developer',
+    tagline: 'Fast-talking 90s speculator, respects bankroll, speed & City Hall pull',
+    giftLabel: 'Pick up the power-lunch tab',
+    giftCost: 200,
+    giftTrust: 7,
+    chatLines: [
+      '"Time is equity, kid. Turn the unit around before the inspector blinks."',
+      '"You want real scale? Stop thinking in storefronts and start thinking in blocks."',
+      '"Everything in this city is for sale if you know which room to walk into."',
+    ],
+    refuses: {},
+    trustMod: { broker: 15, politics: 14, property: 10 },
+  },
+};
+
 export interface PropertyOwner {
   who: number;
   district: number;
@@ -69,6 +148,10 @@ export interface PropertyOwner {
   lots: number[];
   /** High-society uptown owner vs rough/slumlord district owner. */
   uptown: boolean;
+  /** Personality & principle archetype governing dialogue, gifts, and bridges. */
+  persona?: OwnerPersona;
+  /** Last day the player gave them a gift. */
+  giftDay?: number;
   /** Last day a bridge favor was called in with this owner. */
   bridgeDay?: number;
   /** Bridges already unlocked/used with this owner. */
@@ -146,10 +229,22 @@ export const severityLabel = (sev: 1 | 2 | 3 = 1) => (sev === 3 ? 'Severe' : sev
 
 // ---------- Property Owner spawning & daily rotation ----------
 
+export const personaOf = (o: PropertyOwner): OwnerPersona =>
+  o.persona ?? (o.uptown ? (o.district % 2 === 0 ? 'old_money' : 'developer') : (o.district % 2 === 0 ? 'slumlord' : 'neighborhood'));
+
+export const bridgeNeed = (o: PropertyOwner, kind: BridgeKind): number =>
+  OWNER_PERSONAS[personaOf(o)].trustMod[kind] ?? BRIDGE_TRUST[kind];
+
 function ensureOwners(sim: Sim) {
   const O = ownersOf(sim);
-  if (O.list.length > 0) return;
+  if (O.list.length > 0) {
+    // Backfill persona for saves created before 0.90.12.
+    for (const o of O.list) o.persona ??= personaOf(o);
+    return;
+  }
   const rng = new Rng(hashSeed(`owners:${sim.state.seed}`));
+  const uptownPool: OwnerPersona[] = ['old_money', 'developer'];
+  const localPool: OwnerPersona[] = ['slumlord', 'neighborhood', 'developer'];
   for (const d of sim.city.districts) {
     const lots = sim.city.lots
       .filter(l => l.id !== sim.city.home && l.biz && l.biz !== 'bank' && l.biz !== 'home' && sim.district(l.id) === d.id)
@@ -168,8 +263,54 @@ function ensureOwners(sim: Sim) {
       }
     }
     const uptown = (sim.state.wealth[d.id] ?? 1) >= 1.02;
-    O.list.push({ who: p.id, district: d.id, lots: owned, uptown });
+    const persona = rng.pick(uptown ? uptownPool : localPool);
+    O.list.push({ who: p.id, district: d.id, lots: owned, uptown, persona });
   }
+}
+
+/** Personality-driven daily catch-up with a Property Owner. */
+export function ownerChat(sim: Sim, o: PropertyOwner): Result {
+  const p = sim.state.people[o.who];
+  const r = sim.chat(p);
+  if (!r.ok) return r;
+  const kind = personaOf(o);
+  const spec = OWNER_PERSONAS[kind];
+  const line = spec.chatLines[(sim.state.day + o.who) % spec.chatLines.length];
+  let extra = '';
+  if (kind === 'developer' && sim.state.bank >= 5000) {
+    sim.feel(p, 1, 'Respected your bankroll');
+    extra = ' (+1 bonus trust — respects your bank balance)';
+  } else if (kind === 'neighborhood') {
+    const tLot = o.lots[(sim.state.day + 1) % o.lots.length];
+    const b = sim.bizAt(tLot);
+    if (b && b.owner >= 0) {
+      sim.feel(sim.state.people[b.owner], 1, `${p.first} spoke well of you`);
+      extra = ` (${p.first} put in a good word at ${sim.lotName(tLot)})`;
+    }
+  } else if (kind === 'old_money' && (sim.state.x.needs?.clean ?? 1) >= 0.85) {
+    sim.feel(p, 1, 'Appreciated your presentation');
+    extra = ' (+1 bonus trust — clean presentation)';
+  }
+  return ok(`${line}${extra}`);
+}
+
+/** Personality-tailored gift / respect gesture for a Property Owner (once per day). */
+export function ownerGift(sim: Sim, o: PropertyOwner): Result {
+  const p = sim.state.people[o.who], kind = personaOf(o), spec = OWNER_PERSONAS[kind];
+  if (o.giftDay === sim.state.day) return no(`You already did that for ${p.first} today.`);
+  if (kind === 'old_money' && (sim.state.x.needs?.clean ?? 1) < 0.7) {
+    return no('"Wash up first. I don’t take gifts from someone covered in street dust."');
+  }
+  if (sim.state.dirty < spec.giftCost) return no(`You need ${money(spec.giftCost)} in cash.`);
+  sim.state.dirty -= spec.giftCost;
+  o.giftDay = sim.state.day;
+  sim.feel(p, spec.giftTrust, spec.giftLabel);
+  return ok(
+    kind === 'slumlord' ? `"Now you’re speaking my language." (+${spec.giftTrust} trust)`
+      : kind === 'developer' ? `"Smart investment in the right handshake." (+${spec.giftTrust} trust)`
+        : kind === 'neighborhood' ? `"The block appreciates it, kid." (+${spec.giftTrust} trust)`
+          : `"Thoughtful. I’ll remember the courtesy." (+${spec.giftTrust} trust)`,
+  );
 }
 
 export const ownerByPerson = (sim: Sim, personId: number): PropertyOwner | undefined =>
@@ -193,7 +334,8 @@ export function completeFixJob(sim: Sim, j: Job, score: number, byCrew?: Person)
   const owner = ownerByPerson(sim, j.giver);
   const sev = j.sev ?? 1;
   const qualityPay = byCrew ? Math.max(25, j.pay - 15) : Math.round(j.pay * (0.85 + 0.25 * clamp(score, 0, 1)));
-  const trustGain = byCrew ? 4 : (sev === 3 ? 12 : sev === 2 ? 10 : 8);
+  const craftBonus = !byCrew && owner && personaOf(owner) === 'old_money' && score >= 0.85 ? 3 : 0;
+  const trustGain = (byCrew ? 4 : (sev === 3 ? 12 : sev === 2 ? 10 : 8)) + craftBonus;
 
   j.done = true;
   sim.state.dirty += qualityPay;
@@ -291,7 +433,10 @@ export interface BridgeResult extends Result {
 
 export function useOwnerBridge(sim: Sim, o: PropertyOwner, kind: BridgeKind): BridgeResult {
   const p = sim.state.people[o.who];
-  const need = BRIDGE_TRUST[kind];
+  const persona = personaOf(o), spec = OWNER_PERSONAS[persona];
+  const refusal = spec.refuses[kind];
+  if (refusal) return no(refusal);
+  const need = bridgeNeed(o, kind);
   if (p.rel < need) return no(`Needs ${need} trust with ${p.first}.`);
   if (o.bridgeDay === sim.state.day) return no(`${p.first} already pulled a string for you today. Ask tomorrow.`);
   o.used ??= {};
@@ -356,20 +501,21 @@ export function useOwnerBridge(sim: Sim, o: PropertyOwner, kind: BridgeKind): Br
     const pol = sim.state.x.politics;
     const ward = pol.wards[d];
     sim.state.x.brokers.pollTip = Math.max(sim.state.x.brokers.pollTip ?? 0, sim.state.day + 5);
+    const boost = persona === 'developer' ? 8 : 6;
     const backed = ward && ward.back >= 0 && ward.polls[ward.back] !== undefined;
-    if (backed) ward.polls[ward.back] = clamp(ward.polls[ward.back] + 6, 0, 100);
+    if (backed) ward.polls[ward.back] = clamp(ward.polls[ward.back] + boost, 0, 100);
     o.bridgeDay = sim.state.day;
     o.used[kind] = sim.state.day;
     const dName = sim.city.districts[d].name;
     return ok(
       backed
-        ? `${p.first} worked the phones in ${dName}: ward polls unlocked and your candidate gained +6% support.`
+        ? `${p.first} worked the phones in ${dName}: ward polls unlocked and your candidate gained +${boost}% support.`
         : `${p.first} shared private ${dName} ward polling with you (visible on City Hall for 5 days).`,
     );
   }
 
   if (kind === 'broker') {
-    const wantTier = o.uptown && p.rel >= 26 ? 3 : 2;
+    const wantTier = (o.uptown || persona === 'developer') && p.rel >= 26 ? 3 : 2;
     const b = brokerOf(sim, wantTier) ?? brokerOf(sim, 2) ?? brokerOf(sim, 1);
     if (!b || (b.deadUntil !== undefined && sim.state.day < b.deadUntil)) return no('That broker is out of reach right now.');
     b.known = true;
@@ -388,23 +534,24 @@ export function useOwnerBridge(sim: Sim, o: PropertyOwner, kind: BridgeKind): Br
   const d = o.district, dName = sim.city.districts[d].name;
   o.bridgeDay = sim.state.day;
   o.used[kind] = sim.state.day;
-  if (!o.uptown) {
+  if (persona === 'slumlord' || (!o.uptown && persona !== 'old_money')) {
     const off = officers(sim)[d];
     seeCop(sim, d, false);
     if (off) {
       off.met = true;
-      off.rel += 8;
+      off.rel += persona === 'slumlord' ? 10 : 8;
       const post = sergeantPost(sim, d);
       return {
         ok: true,
-        text: `${p.first} introduced you quietly to ${dName}'s precinct sergeant (${off.first} ${off.last}, +8 trust).`,
+        text: `${p.first} introduced you quietly to ${dName}'s precinct sergeant (${off.first} ${off.last}, +${persona === 'slumlord' ? 10 : 8} trust).`,
         markLot: post.lot.id,
         markLabel: `${dName} precinct`,
       };
     }
   }
-  sim.state.heat[d] = Math.max(0, sim.state.heat[d] - 12);
-  return ok(`${p.first} vouched for your standing with the ${dName} business association (district heat -12).`);
+  const cool = persona === 'old_money' ? 15 : 12;
+  sim.state.heat[d] = Math.max(0, sim.state.heat[d] - cool);
+  return ok(`${p.first} vouched for your standing with the ${dName} business association (district heat -${cool}).`);
 }
 
 // ---------- Feature hooks ----------

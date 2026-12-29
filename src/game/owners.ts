@@ -1,10 +1,12 @@
 import { dist2, hashSeed } from '../core/rng';
 import { dexterity } from '../sim/needs';
 import {
+  OWNER_PERSONAS,
   completeFixJob,
   ownerTodayLot,
   ownerVisitingNow,
   ownersOf,
+  personaOf,
   repairGearMods,
   severityLabel,
 } from '../sim/owners';
@@ -70,10 +72,15 @@ export const ownersPlay: Play = {
       a.kept = key;
       a.role = 'owner';
       a.lot = lot;
-      a.title = o.uptown ? 'property owner' : 'landlord';
-      a.wears = o.uptown
-        ? { top: 'suit', topColor: 0x262c38, bottom: 'slacks', bottomColor: 0x20242e, shoe: 'loafer', shoes: 0x2a1c14, watch: 0xd8b048 }
-        : { top: 'leather', topColor: 0x3c2e26, bottom: 'slacks', bottomColor: 0x2e3038, shoe: 'loafer', shoes: 0x201c1a };
+      const persona = personaOf(o);
+      a.title = OWNER_PERSONAS[persona].label.toLowerCase();
+      a.wears = persona === 'old_money'
+        ? { top: 'suit', topColor: 0x202838, bottom: 'slacks', bottomColor: 0x1a202c, shoe: 'loafer', shoes: 0x2a1810, watch: 0xe0b848 }
+        : persona === 'developer'
+          ? { top: 'suit', topColor: 0x3a3e4c, bottom: 'slacks', bottomColor: 0x2e3240, shoe: 'loafer', shoes: 0x1a1818, watch: 0xd8d8e0, shades: 0x141418 }
+          : persona === 'neighborhood'
+            ? { top: 'hoodie', topColor: 0x3a5248, bottom: 'jeans', bottomColor: 0x2c3a50, shoe: 'sneaker', shoes: 0x383430 }
+            : { top: 'leather', topColor: 0x423228, bottom: 'slacks', bottomColor: 0x302e2c, shoe: 'loafer', shoes: 0x221c18 };
       a.pose = { clip: 'wait' };
     }
   },

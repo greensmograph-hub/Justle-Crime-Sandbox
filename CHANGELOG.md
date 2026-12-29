@@ -2,6 +2,15 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.90.12
+
+- **Property Owner Personalities & Principle Archetypes** ([owners.ts](file:///c:/Games/Justle-Gemini/src/sim/owners.ts), [game/owners.ts](file:///c:/Games/Justle-Gemini/src/game/owners.ts), [ui/owners.ts](file:///c:/Games/Justle-Gemini/src/ui/owners.ts)):
+  - Added 4 distinct Property Owner archetypes with unique 3D attire, dialogue voices, daily catch-up bonuses, tailored gifts, and principle-driven bridge rules:
+    - **Old-money landlord**: Measured & image-conscious—rewards clean clothes (`+1` chat bonus) and spotless 3-star repairs (`+3` craft bonus), requires clean clothes for wine gifts (\$150), excels at hotels/politics/high-roller brokers & clean-front heat cooling (`-15`).
+    - **Cut-rate slumlord**: Cynical & tight-fisted—accepts cheap under-the-table cash (\$100), refuses uptown hotel intros, excels at crooked precinct sergeant intros (`15+` trust, `+10` sergeant trust) and distressed property deals.
+    - **Block steward**: Old-school local owner—nudges tenant trust (`+1`) on daily chats, modest block gifts (\$80), refuses information broker intros, excels at tenant vouches (`10+` trust) and ward politics.
+    - **Shark developer**: Fast-talking 90s speculator—respects bankroll (`+1` chat bonus at \$5k+ banked), power-lunch gifts (\$200), excels at Tier 2/3 brokers (`15+` trust) and ward campaigns (`+8%` poll boost).
+
 ## 0.90.11
 
 - **Property Owners, Expanded Repair Mini-Games, Tool Buff Gear & Crew Repair Dispatch** ([owners.ts](file:///c:/Games/Justle-Gemini/src/sim/owners.ts), [game/owners.ts](file:///c:/Games/Justle-Gemini/src/game/owners.ts), [ui/owners.ts](file:///c:/Games/Justle-Gemini/src/ui/owners.ts), [handyRules.ts](file:///c:/Games/Justle-Gemini/src/game/handyRules.ts), [handy.ts](file:///c:/Games/Justle-Gemini/src/ui/handy.ts), [pests.ts](file:///c:/Games/Justle-Gemini/src/sim/pests.ts), [sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts)):

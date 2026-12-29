@@ -4,14 +4,18 @@ import { REPAIR_NAMES } from '../game/handyRules';
 import { startFixJob } from '../game/owners';
 import { meet } from '../sim/needs';
 import {
-  BRIDGE_TRUST,
   HANDY_TOOLS,
+  OWNER_PERSONAS,
   TOOL_KEYS,
+  bridgeNeed,
   buyTool,
   hasTool,
   ownerByPerson,
+  ownerChat,
+  ownerGift,
   ownerTodayLot,
   ownersOf,
+  personaOf,
   repairCrewBusy,
   sendRepairCrew,
   severityLabel,
@@ -60,10 +64,13 @@ function dispatchRows(g: Game, j: Job): Row[] {
 function ownerView(g: Game, panel: Panel | undefined, p: Person, o: PropertyOwner): View {
   const { sim } = g, s = sim.state;
   const dName = g.city.districts[o.district]?.name ?? 'the district';
+  const persona = personaOf(o), spec = OWNER_PERSONAS[persona];
   const mine = sim.jobFrom(p);
   const rows: Row[] = [
-    { h: 'Talk' },
-    { label: 'Catch up', note: 'Trust +2', off: Math.abs(p.chatDay) === s.day, run: () => sim.chat(p) },
+    { p: spec.tagline },
+    { h: 'Talk & trust' },
+    { label: 'Catch up', note: persona === 'old_money' ? 'Trust +2 (+1 if clean clothes)' : persona === 'developer' ? 'Trust +2 (+1 if $5k+ banked)' : persona === 'neighborhood' ? 'Trust +2 (+1 with a local tenant)' : 'Trust +2', off: Math.abs(p.chatDay) === s.day, run: () => ownerChat(sim, o) },
+    { label: `${spec.giftLabel} · ${money(spec.giftCost)}`, note: `Trust +${spec.giftTrust}${persona === 'old_money' ? ' · requires clean clothes' : ''}`, off: o.giftDay === s.day || s.dirty < spec.giftCost, run: () => { const r = ownerGift(sim, o); if (r.ok) g.sfx('cash'); return r; } },
     { h: 'Honest work', tone: 'goal' },
   ];
 
@@ -105,10 +112,12 @@ function ownerView(g: Game, panel: Panel | undefined, p: Person, o: PropertyOwne
     }
   }
 
-  // The 5 high-tier & discreet bridges
+  // The 5 high-tier & discreet bridges (filtered/tuned by the owner's personality & principles)
   rows.push({ h: 'Connections & introductions', tone: 'bank' });
   for (const kind of ['property', 'hotel', 'politics', 'broker', 'backchannel'] as BridgeKind[]) {
-    const need = BRIDGE_TRUST[kind];
+    const refused = spec.refuses[kind];
+    if (refused) continue;
+    const need = bridgeNeed(o, kind);
     const meta = BRIDGE_LABELS[kind];
     const cooled = (o.used?.[kind] ?? -99) > s.day - 4;
     const locked = p.rel < need;
@@ -138,7 +147,7 @@ function ownerView(g: Game, panel: Panel | undefined, p: Person, o: PropertyOwne
   return {
     title: sim.name(p),
     tone: 'bank',
-    sub: `${o.uptown ? 'Uptown property owner' : 'District landlord'} (${dName}) · ${sim.trustWord(p.rel)} (${signed(p.rel)})`,
+    sub: `${spec.label} (${dName}) · ${sim.trustWord(p.rel)} (${signed(p.rel)})`,
     rows,
   };
 }
@@ -201,7 +210,7 @@ export const ownersScreen: Screen = {
           const p = sim.state.people[o.who], lot = ownerTodayLot(sim, o), dName = g.city.districts[o.district]?.name ?? '';
           return {
             label: sim.name(p),
-            note: `${o.uptown ? 'Uptown' : dName} · ${sim.trustWord(p.rel)} (${signed(p.rel)}) · visiting ${sim.lotName(lot)} (9 AM–6 PM)`,
+            note: `${OWNER_PERSONAS[personaOf(o)].label} (${dName}) · ${sim.trustWord(p.rel)} (${signed(p.rel)}) · visiting ${sim.lotName(lot)} (9 AM–6 PM)`,
             run: () => { mark(g, lot, sim.name(p)); return 'Marked on your map.'; },
           };
         }),
