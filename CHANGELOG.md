@@ -2,6 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.15
+
+- **Private Car Buyers Moved Into the Social Web** ([dealing.ts](file:///c:/Games/Justle-Gemini/src/ui/dealing.ts)):
+  - Removed the `A private buyer` shortcut button from the phone's `Empire` menu.
+  - Added **Private car buyer** dialogue topics directly to **body shop / garage owners** (at `0+` trust, via their local cash buyer list) and **trusted shopkeepers & street contacts** (`12+` trust, word-of-mouth neighborhood buyers), awarding `+2` trust on a completed private sale.
+
 ## 0.91.14
 
 - **Call Taxi Pathfinding Recalibration, Reliable Spawning & Map Cancel Button** ([taxi.ts](file:///c:/Games/Justle-Gemini/src/game/taxi.ts), [taxi.ts (UI)](file:///c:/Games/Justle-Gemini/src/ui/taxi.ts)):

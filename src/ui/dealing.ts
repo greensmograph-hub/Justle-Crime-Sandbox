@@ -9,7 +9,7 @@ import { condition, jobsLeft } from '../sim/carworth';
 import { DEAL, buyIn, costOf, dropOffs, fit, hire, holdBack, inLimit, level, lotName, nightOdds, noSale, noStep, offerFor, of, priced, putUp, sellCar, setPrice, step, wash, washRoom, type Buyer, type Gear, type Staff } from '../sim/dealing';
 import { asking } from '../sim/carlots';
 import { me } from '../sim/needs';
-import type { Result } from '../sim/sim';
+import type { Person, Result } from '../sim/sim';
 import type { Screen } from './features';
 import type { Row, View } from './panel';
 
@@ -20,11 +20,12 @@ const STAFF: Record<Staff, [string, string]> = { salesman: ['A salesman', 'Sells
 const money_ = (g: Game, run: () => Result) => () => { const was = g.sim.state.dirty + g.sim.state.bank, r = run(); if (r.ok) paid(g, g.sim.state.dirty + g.sim.state.bank - was); return r; };
 
 /** Selling the car in hand, and those put away, to a lot or to a private buyer. */
-export function sellRows(g: Game, to: Buyer, bank: boolean): Row[] {
+export function sellRows(g: Game, to: Buyer, bank: boolean, onSold?: () => void): Row[] {
   const { sim } = g, ride = me(sim).ride, why = noSale(sim, to), rows: Row[] = [];
+  const finish = (run: () => Result) => () => { const r = run(); if (r.ok) onSold?.(); return r; };
   const row = (c: { kind: string; damage: number; paid?: number; bad?: number }, label: string, run: () => Result) => {
     const full = offerFor(c, to), got = c.paid === undefined ? full : inLimit(sim, full, costOf(c)), gain = c.paid === undefined ? '' : got > c.paid ? `${money(got - c.paid)} more than you paid` : `${money(c.paid - got)} less than you paid`;
-    rows.push({ label: `${label} \u00b7 ${money(got)}`, note: why || (got < full ? `Buyers are slow today. Tomorrow it fetches ${money(full)}` : gain) || (bank ? 'Into the bank' : 'Cash'), off: !!why, run: money_(g, run) });
+    rows.push({ label: `${label} \u00b7 ${money(got)}`, note: why || (got < full ? `Buyers are slow today. Tomorrow it fetches ${money(full)}` : gain) || (bank ? 'Into the bank' : 'Cash'), off: !!why, run: money_(g, finish(run)) });
   };
   if (ride) row(ride, `Sell your ${carName(ride)}`, () => sellRide(g, to, bank));
   for (const c of sim.state.x.carstore.cars) row(c, `Sell the ${carName(c)} at ${sim.lotName(c.place)}`, () => sellCar(sim, to, bank, c.id));
@@ -76,8 +77,29 @@ export function unitView(g: Game, id: number): View {
 function phone(g: Game): Row[] {
   const { sim } = g, x = of(sim), rows: Row[] = [];
   if (x.level) rows.push({ h: 'Your car lot', tone: 'goal', n: `${x.cars.length} of ${level(sim).room}` }, { label: lotName(sim), note: 'Marked on your map. Run it from the office there', run: () => drop(g) });
-  const sell = sellRows(g, 'private', false);
-  if (sell.length && sim.state.stats.carsBought) rows.push({ h: 'A private buyer', tone: 'cash' }, ...sell);
   return rows;
 }
-export const dealingScreen: Screen = { page: { Empire: phone } };
+
+/** Private car sales live through the social web: body shop/garage mechanics (any neutral+ trust) and trusted street/shop contacts (12+ trust). */
+function privateBuyerRows(g: Game, p: Person, garage: boolean): Row[] {
+  const { sim } = g;
+  if (p.crew || p.job === 'gang' || p.job === 'gone') return [];
+  if (garage ? p.rel < 0 : p.rel < 12) return [];
+  const sell = sellRows(g, 'private', false, () => sim.feel(p, 2, garage ? 'Moved a clean car through their buyer list' : 'Sold a car privately through them'));
+  if (!sell.length) return [];
+  return [
+    { h: 'Private car buyer', tone: 'cash' },
+    { p: garage ? `${p.first} keeps a list of local cash buyers looking for clean rides.` : `${p.first} knows folks around the neighborhood looking to buy a car cash.` },
+    ...sell,
+  ];
+}
+
+export const dealingScreen: Screen = {
+  page: { Empire: phone },
+  shop: (g, b, p) => {
+    if (b.faction > 0 || b.status === 'shut') return [];
+    const kind = g.sim.kind(b);
+    return privateBuyerRows(g, p, kind === 'garage' || kind === 'chop');
+  },
+  talk: (g, p) => privateBuyerRows(g, p, false),
+};
