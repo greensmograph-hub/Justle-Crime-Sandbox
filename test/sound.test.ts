@@ -121,3 +121,36 @@ describe('the sound system', () => {
     audio.ambience({ ...still, sources: [] }); expect(audio.load.loops).toBe(0);
   }, 60000);
 });
+
+it('rotates four records on the same clock in the car and at a nearby speaker', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('document', { hidden: false, addEventListener() {} });
+  try {
+    const { ctx, live } = fakeContext(), audio = createAudio(() => ctx as unknown as AudioContext);
+    audio.unlock();
+    const speaker: Source = { id: 'radio', loop: 'radio0', level: 0.1, heard: { gain: 1, wet: 0, hz: 900, pan: 0, lag: 0 } };
+    const tune = (now: number) => {
+      ctx.currentTime = now;
+      audio.ambience({ speed: 0, night: 0, drone: false, driving: true, radio: 1, sources: [speaker] });
+      const records = [...live].map(node => (node as AudioBufferSourceNode).buffer).filter(b => b && b.duration > 30);
+      expect(records).toHaveLength(2);
+      expect(records[0]).toBe(records[1]);
+      return records[0]!;
+    };
+    audio.ambience({ speed: 0, night: 0, drone: false, driving: true, radio: 1 });
+    vi.advanceTimersByTime(10000);
+    const first = tune(1), duration = first.duration, heard = new Set([first]);
+    for (let i = 1; i <= 4; i++) {
+      const outgoing = tune(i * duration - 4);
+      vi.advanceTimersByTime(10000);
+      expect(tune(i * duration - 1)).toBe(outgoing);
+      const next = tune(i * duration + 0.1);
+      expect(next).not.toBe(outgoing);
+      if (i < 4) heard.add(next);
+    }
+    expect(heard.size).toBe(4);
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+}, 60000);
