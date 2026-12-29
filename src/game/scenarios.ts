@@ -98,7 +98,8 @@ export function setUpScenario(sim: Sim, id: string, length?: Length) {
       const oldFurn = sim.state.furn.filter(f => f.lot === sim.city.home).sort((a, b) => (a.kind === 'planter' ? -1 : b.kind === 'planter' ? 1 : 0));
       sim.state.furn = sim.state.furn.filter(f => f.lot !== sim.city.home);
       for (const old of oldFurn) {
-        const placed = furnish(sim, homePlace, old.kind);
+        const kind = old.kind === 'bed' ? 'twinbed' : old.kind;
+        const placed = furnish(sim, homePlace, kind);
         if (placed && old.kind === 'planter') Object.assign(placed, { crop: old.crop, wet: old.wet, left: old.left, done: old.done });
       }
       const room = roomsOf(sim.city, homePlace)[0];

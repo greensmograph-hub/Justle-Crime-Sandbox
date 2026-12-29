@@ -87,7 +87,7 @@ export const resting = (sim: Sim, p: Person) => bodyOf(sim, p).off > sim.now();
 
 /** Whether there is a bed or sofa where they work for them to use. Each one is enough for one person, and the bed at home is the player's. */
 export function hasCot(sim: Sim, p: Person): boolean {
-  const n = sim.state.furn.filter(f => f.lot === p.post && (f.kind === 'sofa' || (f.kind === 'bed' && f.lot !== sim.city.home))).length;
+  const n = sim.state.furn.filter(f => f.lot === p.post && (f.kind === 'sofa' || f.kind === 'railsofa' || f.kind === 'railchair' || f.kind === 'chsofa' || f.kind === 'chchair' || f.kind === 'denimsofa' || f.kind === 'recliner' || ((f.kind === 'bed' || f.kind === 'twinbed') && f.lot !== sim.city.home))).length;
   return n > 0 && sim.crew().filter(q => q.post === p.post && q.id < p.id && q.crew !== 'idle' && shiftOf(sim, q) === 'all').length < n;
 }
 /** Whether somewhere sells coffee and food to take away. */
