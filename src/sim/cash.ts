@@ -1,6 +1,6 @@
 import { onLot, lotFrame, lotOf } from '../world/city';
 import { floorFree, levelAt, mainRoom, placeLevel, placeY, roomsOf } from '../world/interior';
-import { CASH, FURN, ITEMS, ITEM_KEYS, TRUST_TO_WASH, isJewelry, type Item } from './data';
+import { CASH, FURN, ITEMS, ITEM_KEYS, TRUST_TO_WASH, isGear, isJewelry, type Item } from './data';
 import type { Feature } from './features';
 import { isStraight } from './straight';
 import { money } from '../core/money';
@@ -152,7 +152,7 @@ export function lockGoods(sim: Sim, lot: number): Result {
   if (h?.item === 'cash') return stashHeld(sim, lot);
   const put = (k: Item, want: number) => { const a = Math.max(0, Math.min(want, safeGoodsRoom(sim, lot))); if (a) { const g = safeAt(sim, lot).goods; g[k] = (g[k] ?? 0) + a; n += a; } return a; };
   if (h?.item && h.item !== 'parcel') { h.n -= put(h.item, h.n); if (!h.n) s.hand = null; }
-  else if (!h) for (const k of ITEM_KEYS) if ((ITEMS[k].illegal || isJewelry(k)) && ITEMS[k].price > 0) s.bag[k] -= put(k, s.bag[k]);
+  else if (!h) for (const k of ITEM_KEYS) if ((ITEMS[k].illegal || isJewelry(k) || isGear(k)) && ITEMS[k].price > 0) s.bag[k] -= put(k, s.bag[k]);
   return n ? ok(`Locked away ${n}.`) : no(safeGoodsRoom(sim, lot) ? 'Nothing to lock away.' : 'The safe is full.');
 }
 export function unlockGoods(sim: Sim, lot: number, k: Item, at: { x: number; y: number; z: number }): Result {

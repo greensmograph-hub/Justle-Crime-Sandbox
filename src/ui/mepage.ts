@@ -90,7 +90,7 @@ export function meView(g: Game, panel: Panel): HTMLElement {
   const points = <T extends HTMLElement>(e: T, node: string) => { e.onpointerenter = () => lit(node, true); e.onpointerleave = () => lit(node, false); return e; };
   // What is worn. Jewelry comes off in one press, and an empty place offers the best piece to hand.
   const spare = (slot: Slot): PieceId | undefined => PIECE_KEYS.filter(id => piece(id).slot === slot && owns(sim, id) && self.worn[slot] !== id).sort((a, b) => piece(b).style - piece(a).style)[0];
-  const worn = DOWN.filter(slot => self.worn[slot] || spare(slot) || s.x.unlocks.all).map(slot => {
+  const worn = DOWN.filter(slot => self.worn[slot] || spare(slot) || (s.x.unlocks.all && slot !== 'mask' && slot !== 'armor' && slot !== 'gloves')).map(slot => {
     const id = self.worn[slot], removable = slot === 'chain' || slot === 'watch' || slot === 'mask' || slot === 'bag' || slot === 'armor' || slot === 'gloves', other = id ? undefined : spare(slot);
     const kids = [img(slot), el('span', '', el('b', '', id ? piece(id).name : other ? `Put on ${piece(other).name.toLowerCase()}` : `No ${SLOT_NAME[slot].toLowerCase()}`), el('small', '', id ? `${SLOT_NAME[slot]} · ${piece(id).perk ?? `+${piece(id).style}`}${removable ? ' · take off' : ''}` : SLOT_NAME[slot]))];
     const use = id ? (removable ? id : undefined) : other;

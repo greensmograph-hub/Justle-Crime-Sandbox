@@ -77,9 +77,9 @@ export const steady = (energy: number) => 0.6 + 0.4 * clamp(energy / ENERGY.tire
 // ---------- style ----------
 export interface Piece { name: string; slot: Slot; style: number; cost: number; /** Kinds of shop that sell it on the public rack. */ at: ('streetwear' | 'jewelry' | 'pawn' | 'garden' | 'corner')[]; color: number; /** Your own goods that can be worn instead of sold. */ from?: Item; /** Jewelry is a thing you can hold: this is what it is in your pocket or on a rack. */ item?: Item; /** Extra pocket / found capacity when worn (backpacks). */ pocket?: number; loot?: number; /** Multiplier extending police alarm / witness call response & camera spotting (facemasks). */ alertDelay?: number; /** Prevents cameras from identifying you to shop owners. */ hideId?: boolean; /** Heat multiplier on alarms/bust-ups while worn. */ heatMult?: number; /** Incoming attack damage multiplier while worn (bulletproof vests). */ armorDmg?: number; /** Prevents leaving fingerprint evidence. */ noPrints?: boolean; /** Mini-game steadiness multiplier (tactical gloves). */ steadyBonus?: number; /** Minimum trust required to buy under the counter at a pawn shop (not sold on normal racks). */ shadyTrust?: number; /** Short perk note shown in shops and on the Me screen. */ perk?: string }
 const pc = (name: string, slot: Slot, style: number, cost: number, at: Piece['at'], color: number, from?: Item, item?: Item, pocket?: number, loot?: number): Piece => ({ name, slot, style, cost, at, color, from, item, pocket, loot });
-const maskPc = (name: string, cost: number, at: Piece['at'], color: number, alertDelay: number, hideId: boolean, heatMult: number, perk: string, shadyTrust?: number): Piece => ({ name, slot: 'mask', style: 0, cost, at, color, alertDelay, hideId, heatMult, perk, shadyTrust });
-const armorPc = (name: string, cost: number, color: number, armorDmg: number, shadyTrust: number, perk: string): Piece => ({ name, slot: 'armor', style: 0, cost, at: [], color, armorDmg, shadyTrust, perk });
-const glovesPc = (name: string, cost: number, at: Piece['at'], color: number, steadyBonus: number, perk: string, shadyTrust?: number): Piece => ({ name, slot: 'gloves', style: 0, cost, at, color, noPrints: true, steadyBonus, perk, shadyTrust });
+const maskPc = (name: string, cost: number, at: Piece['at'], color: number, item: Item, alertDelay: number, hideId: boolean, heatMult: number, perk: string, shadyTrust?: number): Piece => ({ name, slot: 'mask', style: 0, cost, at, color, item, alertDelay, hideId, heatMult, perk, shadyTrust });
+const armorPc = (name: string, cost: number, color: number, item: Item, armorDmg: number, shadyTrust: number, perk: string): Piece => ({ name, slot: 'armor', style: 0, cost, at: [], color, item, armorDmg, shadyTrust, perk });
+const glovesPc = (name: string, cost: number, at: Piece['at'], color: number, item: Item, steadyBonus: number, perk: string, shadyTrust?: number): Piece => ({ name, slot: 'gloves', style: 0, cost, at, color, item, noPrints: true, steadyBonus, perk, shadyTrust });
 export const PIECES = {
   tee: pc('Plain tee', 'top', 10, 0, [], 0x54555c), knockoff: pc('Bootleg t-shirt', 'top', 14, 0, [], 0xe05a7a, 'knockoffs'), hoodie: pc('Heavy hoodie', 'top', 15, 60, ['streetwear'], 0x3b5238), track: pc('Tracksuit', 'top', 19, 160, ['streetwear'], 0x2c425f),
   leather: pc('Leather jacket', 'top', 23, 380, ['streetwear', 'pawn'], 0x2a211d), puffer: pc('Designer puffer', 'top', 28, 850, ['streetwear'], 0xb0402a), suit: pc('Tailored suit', 'top', 34, 1800, ['streetwear'], 0x24262c),
@@ -87,13 +87,13 @@ export const PIECES = {
   daypack: pc('Canvas backpack', 'bag', 3, 55, ['streetwear', 'pawn'], 0x5c6858, undefined, undefined, 8, 6),
   slingbag: pc('Street sling pack', 'bag', 7, 140, ['streetwear'], 0x2a2e38, undefined, undefined, 12, 10),
   duffelbag: pc('Designer backpack', 'bag', 12, 420, ['streetwear'], 0x6b3c2c, undefined, undefined, 18, 16),
-  bandana: maskPc('Bandana', 35, ['streetwear', 'pawn'], 0x2a2e38, 1.25, false, 1.0, '+25% police alert & alarm delay'),
-  skimask: maskPc('Ski mask', 95, [], 0x1c2026, 1.45, true, 0.9, '+45% police alert delay · hides ID from cameras', 5),
-  balaclava: maskPc('Tactical balaclava', 240, [], 0x14181e, 1.65, true, 0.75, '+65% police alert delay · hides ID · -25% alarm heat', 12),
-  kevlar: armorPc('Concealed vest', 420, 0x262c34, 0.72, 5, '-28% attack & gunshot damage'),
-  platevest: armorPc('Heavy tactical vest', 980, 0x161a20, 0.52, 15, '-48% attack & gunshot damage'),
-  workgloves: glovesPc('Work gloves', 25, ['corner', 'garden'], 0x8a6c44, 1.0, 'Prevents fingerprints on locks & scenes'),
-  tacgloves: glovesPc('Tactical gloves', 120, [], 0x1e2228, 1.15, 'Prevents fingerprints · +15% steadier bypass & lockpick', 5),
+  bandana: maskPc('Bandana', 35, ['streetwear', 'pawn'], 0x2a2e38, 'g_bandana', 1.25, false, 1.0, '+25% police alert & alarm delay'),
+  skimask: maskPc('Ski mask', 95, [], 0x1c2026, 'g_skimask', 1.45, true, 0.9, '+45% police alert delay · hides ID from cameras', 5),
+  balaclava: maskPc('Tactical balaclava', 240, [], 0x14181e, 'g_balaclava', 1.65, true, 0.75, '+65% police alert delay · hides ID · -25% alarm heat', 12),
+  kevlar: armorPc('Concealed vest', 420, 0x262c34, 'g_kevlar', 0.72, 5, '-28% attack & gunshot damage'),
+  platevest: armorPc('Heavy tactical vest', 980, 0x161a20, 'g_platevest', 0.52, 15, '-48% attack & gunshot damage'),
+  workgloves: glovesPc('Work gloves', 25, ['corner', 'garden'], 0x8a6c44, 'g_workgloves', 1.0, 'Prevents fingerprints on locks & scenes'),
+  tacgloves: glovesPc('Tactical gloves', 120, [], 0x1e2228, 'g_tacgloves', 1.15, 'Prevents fingerprints · +15% steadier bypass & lockpick', 5),
   fake: pc('Fake chain', 'chain', 7, 0, [], 0xe8c860, 'chains', 'j_fake'), silver: pc('Silver chain', 'chain', 9, 350, ['jewelry', 'pawn'], 0xc8ccd4, undefined, 'j_silver'), gold: pc('Gold chain', 'chain', 14, 1500, ['jewelry'], 0xf0b830, undefined, 'j_gold'), diamond: pc('Diamond chain', 'chain', 20, 5200, ['jewelry'], 0xd8f0ff, undefined, 'j_diamond'),
   necklace: pc('Found necklace', 'chain', 8, 0, [], 0xf0d060, undefined, 'j_necklace'),
   digital: pc('Digital watch', 'watch', 4, 60, ['jewelry', 'pawn'], 0x303438, undefined, 'j_digital'), steel: pc('Steel watch', 'watch', 8, 700, ['jewelry'], 0xb8bcc4, undefined, 'j_steel'), goldwatch: pc('Gold watch', 'watch', 12, 2800, ['jewelry'], 0xf0b830, undefined, 'j_goldwatch'), iced: pc('Iced out watch', 'watch', 16, 7500, ['jewelry'], 0xd8f0ff, undefined, 'j_iced'),
@@ -265,7 +265,7 @@ export const owns = (sim: Sim, id: PieceId) => me(sim).worn[piece(id).slot] === 
 export function wear(sim: Sim, id: PieceId): Result {
   const f = me(sim), { slot, name, item } = piece(id), was = f.worn[slot];
   if (was === id) {
-    if (slot === 'mask' || slot === 'bag' || slot === 'armor' || slot === 'gloves') { delete f.worn[slot]; f.closet.push(id); return ok(`Took off the ${name.toLowerCase()}.`); }
+    if (slot === 'bag') { delete f.worn[slot]; f.closet.push(id); return ok(`Took off the ${name.toLowerCase()}.`); }
     if (!item) return no("You can't go without.");
     delete f.worn[slot]; sim.state.bag[item]++; return ok(`${name} in your pocket. You can stash it on a rack or in a safe.`);
   }

@@ -8,6 +8,7 @@ export type Item =
   | 'lumber' | 'bricks' | 'pipes' | 'sheet' // building materials, for upgrades: see upgrades.ts
   | 'weed' | 'jars' | 'edibles' | 'vapes' | 'hooch' | 'topshelf' | 'sheets' | 'ids' | 'bootlegs' | 'hot' | 'parts' | 'burners' | 'knockoffs' | 'gold' | 'chains' | 'carparts' | 'denim' | 'bags' // product: 'knockoffs' are the bootleg t-shirts, under the name saves know
   | 'j_fake' | 'j_silver' | 'j_gold' | 'j_diamond' | 'j_digital' | 'j_steel' | 'j_goldwatch' | 'j_iced' | 'j_ring' | 'j_necklace' | 'j_watch' // jewelry off your body
+  | 'g_bandana' | 'g_skimask' | 'g_balaclava' | 'g_kevlar' | 'g_platevest' | 'g_workgloves' | 'g_tacgloves' // wearable stealth & armor gear off your body
   | 'brick' | 'shimmer' | 'sparkle' // Brick and Sparkle, both made up, with what they are made from
   | 'parcel' | 'ride' // never sold: a job's parcel, and a stolen car waiting on a lift
   | 'cash' // a duffel bag of bills, where the count is dollars: see cash.ts
@@ -45,6 +46,9 @@ export const ITEMS: Record<Item, ItemSpec> = {
   j_fake: it('Fake chain (to wear)', 58, false, 12, true, 0xe8c860), j_silver: it('Silver chain', 350, false, 8, true, 0xc8ccd4), j_gold: it('Gold chain', 1500, false, 8, true, 0xf0b830), j_diamond: it('Diamond chain', 5200, false, 8, true, 0xd8f0ff),
   j_digital: it('Digital watch', 60, false, 8, true, 0x808890), j_steel: it('Steel watch', 700, false, 8, true, 0xb8bcc4), j_goldwatch: it('Gold watch', 2800, false, 8, true, 0xf0b830), j_iced: it('Iced out watch', 7500, false, 8, true, 0xd8f0ff),
   j_ring: it('Found ring', 42, false, 20, true, 0xf0c848), j_necklace: it('Found necklace', 30, false, 20, true, 0xf0d060), j_watch: it('Found watch', 34, false, 20, true, 0xc8b070),
+  g_bandana: it('Bandana', 35, false, 6, true, 0x2a2e38), g_skimask: it('Ski mask', 95, false, 6, true, 0x1c2026), g_balaclava: it('Tactical balaclava', 240, false, 6, true, 0x14181e),
+  g_kevlar: it('Concealed vest', 420, false, 4, true, 0x262c34), g_platevest: it('Heavy tactical vest', 980, false, 4, true, 0x161a20),
+  g_workgloves: it('Work gloves', 25, false, 6, true, 0x8a6c44), g_tacgloves: it('Tactical gloves', 120, false, 6, true, 0x1e2228),
   whisky: it('Imported whisky', 46, true, 12, false, 0xb8702a), cigars: it('Smuggled cigars', 34, true, 16, true, 0x9a6438), watches: it('Smuggled watches', 84, true, 10, true, 0xd8c890), guns: it('Handguns', 160, true, 6, false, 0x7c8698),
   neon: it('Glint salts', 40, false, 12, false, 0x9ad0e8), inhaler: it('Blank inhalers', 1, false, 48, true, 0x8c98a8),
   lumber: it('Lumber', 12, false, 10, false, 0xc89058), bricks: it('Bricks', 8, false, 12, false, 0xb0604a), pipes: it('Pipes', 14, false, 8, false, 0x8fa8b8), sheet: it('Sheet metal', 16, false, 8, false, 0xa8b0bc),
@@ -84,6 +88,7 @@ export const ITEM_KEYS = Object.keys(ITEMS) as Item[];
 export const isSalvage = (k: Item | null | undefined) => k === 'oldgoods' || k === 'oldtools' || k === 'oldrecords';
 /** Jewelry that is not on the player's body. It is small enough not to take up room in the pockets. */
 export const isJewelry = (k: Item) => k.startsWith('j_');
+export const isGear = (k: Item) => k.startsWith('g_');
 export const JEWELRY = ITEM_KEYS.filter(isJewelry);
 /** Imports that nobody can make and no shop stocks. Only the player gets them, from the longshoremen's hall: see rare.ts. */
 /* Ships bring them three at a time, in this order. */
