@@ -1,22 +1,28 @@
 import { words } from '../dialogue';
 import { galleryAt, myGalleries } from './art';
+import { knowsFeds } from './brokers';
 import { OUTFITS, type Outfit } from './county';
-import { stageOf } from './feds';
+import { gangFedFile, stageOf } from './feds';
 import { retainerActive as financeRetainer } from './finance';
 import { flatAt, flatName, landOf, rentalOf } from './landlord';
 import { LAWS, law, LAW_KEYS } from './laws';
 import { legalRetainerActive } from './legal';
 import { ownerTodayLot, ownerVisitingNow, ownersOf } from './owners';
 import { PARTIES, partyOn, partyWhen } from './parties';
+import { quirksOf, type Quirk } from './persona';
 import { dayOf, ELECTION, nameOf, running } from './politics';
 import { meetText, RACING, wouldKnow } from './racing';
 import { daysLeft as rareDaysLeft } from './rare';
 import { pestsAt } from './pests';
+import { atPeace, crewAt, crewName } from './rivals';
 import { clock, HOURS, hoursOf, outHours, shiftOf, until } from './schedule';
 import { weekend } from './shine';
 import { seasonOf } from './smuggling';
+import { isTied } from './tied';
+import { knownCrew, knownGang } from './unlocks';
 import { weatherAt } from './weather';
 import { hasCot } from './wellbeing';
+import type { Gang } from './data';
 import type { Remark, Signal } from './banter';
 
 /** What is going on around town and in their lives beyond the shop: tenants, votes, parties, races, building, the county, the war. */
@@ -318,4 +324,91 @@ const reputationTalk: Signal = m => {
   return out;
 };
 
-export const CITY: Signal[] = [tenant, recentJobs, weatherTalk, heistAndCrime, economyTalk, portAndSeasons, reputationTalk, election, party, racing, tables, changes, county, war, council, federal, wages, routine, where, neighbors, raided, gripes, drinking, docks];
+/** Ped reactions to recent sales, buying, exclusive deals, and product quality. */
+const tradeReactions: Signal = m => {
+  const { sim, p } = m;
+  if (!p || m.kind === 'cop' || m.kind === 'goon') return;
+  const out: Remark[] = [];
+  if (m.kind === 'owner' && isTied(sim, p.lot)) {
+    out.push(...of(2, ['I’m turning other suppliers away for you—keep my shelves stocked.', 'Exclusive deal’s holding steady. Customers are asking for your stuff.'], 'Exclusive'));
+  }
+  const recent = p.memory.filter(mem => sim.state.day - mem.day <= 4);
+  for (const mem of recent.slice(0, 3)) {
+    const t = mem.text.toLowerCase();
+    if (t.includes('rough')) {
+      out.push(...of(3, ['Half my regulars complained about that rough liquor—pour off the first jar next time!', 'That last batch tasted like paint thinner. Clean it up before bringing more.'], 'Complaint'));
+    } else if (mem.delta > 0 && (t.includes('sold') || t.includes('bought') || t.includes('hotel order') || t.includes('barrel') || t.includes('exclusive'))) {
+      out.push(...of(2, ['That last batch moved off the shelf before sunset—bring more when you can.', 'Regulars keep asking where I got that last run. Keep my counter supplied.'], 'Trade'));
+    }
+  }
+  if (m.kind === 'street' && (sim.state.stats.sales ?? 0) >= 8 && p.rel >= 6) {
+    out.push(...town(of(1, ['Word on the block is you’ve got the cleanest product moving right now.', 'Everybody’s talking about the stuff you’ve been supplying around here.'])));
+  }
+  return out;
+};
+
+/** Fog-of-war-safe gang & corner crew chatter (never names undiscovered gangs or crews). */
+const gangAndCrewTalk: Signal = m => {
+  const { sim } = m;
+  if (m.kind === 'cop' || m.kind === 'goon') return;
+  const out: Remark[] = [];
+  if (m.corner !== undefined) {
+    const ctrl = sim.control(m.corner);
+    if (ctrl > 0) {
+      const g = ctrl as Gang;
+      if (knownGang(sim, g)) {
+        const name = sim.factionName(g);
+        if (atPeace(sim, g)) {
+          out.push(...town(of(1, [`Heard you and the ${name} worked out an understanding—keeps the shooting down.`])));
+        } else {
+          out.push(...town(of(1, [`The ${name} have been leaning hard on the shops along this street.`, `Careful on this block—${name} lookouts watch every doorway.`])));
+        }
+        if (knowsFeds(sim) && gangFedFile(sim, g) >= 50) {
+          out.push(...town(of(2, [`Word is federal agents are building a heavy case on the ${name}.`], 'Heads up')));
+        }
+      } else {
+        // Fog-of-war safe: hints at gang presence without leaking the gang's name!
+        out.push(...town(of(1, ['Somebody’s running muscle on this block—nobody’s saying their name out loud.', 'Seen tough guys collecting envelopes up the avenue, don’t know which outfit.'])));
+      }
+    } else {
+      const crew = crewAt(sim, m.corner);
+      if (crew && crew.state === 'here' && !crew.hustle) {
+        if (knownCrew(sim, crew.corner)) {
+          const cName = crewName(sim, crew);
+          const backed = sim.state.x.rise?.crews?.[crew.corner]?.standing === 'with';
+          out.push(...town(of(1, backed
+            ? [`${cName} have been keeping this corner steady since you started backing them.`]
+            : [`${cName} have been holding this corner all week—not tied to the big outfits.`])));
+        } else {
+          out.push(...town(of(1, ['Some independent street crew’s been holding this corner all week.', 'Small crew hanging on the corner lately—keeping to themselves so far.'])));
+        }
+      }
+    }
+  }
+  return out;
+};
+
+/** Misc personality-tag banter so each ped's traits shine through in casual conversation. */
+const QUIRK_MISC: Record<Quirk, string[]> = {
+  greedy: ['Everybody’s got their hand out in this city—I just charge what things are worth.', 'Cash talks, favors walk. Simple math.'],
+  generous: ['If a neighbor’s short a few bucks, I let it slide till Friday.', 'Goodwill comes back around twice as strong on this street.'],
+  brave: ['Let the tough guys talk—nobody’s running me off my own block.', 'You back down once in this town and everybody notices.'],
+  timid: ['I lock the deadbolt before dark and mind my own business.', 'I don’t look twice at anything that isn’t mine. Safer that way.'],
+  hothead: ['One more guy blocks my doorway and I’m losing my mind today.', 'Half the people on this avenue have no patience and less sense.'],
+  calm: ['People rush around this city like it’s on fire. Take a breath, it all sorts itself out.', 'Stay level-headed and you’ll outlast every loudmouth on the block.'],
+  crooked: ['Rules are for people who don’t know who to grease.', 'Everything in this city has a back door if you know where to knock.'],
+  upright: ['An honest day’s work lets you sleep at night—no sirens in your dreams.', 'Keep your books clean and you never have to look over your shoulder.'],
+  discreet: ['I see plenty from this spot, and I repeat none of it.', 'Quiet ears last longest in this neighborhood.'],
+  loudmouth: ['Wait till I tell you what I heard down at the corner—you didn’t hear it from me, though!', 'Nothing stays a secret for twenty minutes on this avenue.'],
+  loyal: ['You look out for me once, I’ve got your back for good.', 'Loyalty’s worth more than cash when things get rough.'],
+  grudge: ['I forgive slow and I forget never.', 'Cross me once and I’ll still remember it next winter.'],
+  grafter: ['Up at six, home at ten—that’s how you build something real.', 'Idle hands don’t pay the lease around here.'],
+  idler: ['Why break a sweat today when tomorrow’s got twenty-four fresh hours?', 'Take it easy—the city’ll still be here after lunch.'],
+};
+
+const personaQuirkTalk: Signal = m => {
+  if (!m.p || m.kind === 'cop' || m.kind === 'goon') return;
+  return quirksOf(m.p).flatMap(q => of(0, QUIRK_MISC[q]));
+};
+
+export const CITY: Signal[] = [tenant, recentJobs, tradeReactions, gangAndCrewTalk, weatherTalk, heistAndCrime, economyTalk, portAndSeasons, reputationTalk, personaQuirkTalk, election, party, racing, tables, changes, county, war, council, federal, wages, routine, where, neighbors, raided, gripes, drinking, docks];

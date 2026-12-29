@@ -56,4 +56,34 @@ describe('0.91.9 simulation-aware & job-reaction banter', () => {
     expect(list.some(r => /Wholesale|wholesaler/i.test(r.text))).toBe(true);
     expect(list.some(r => /Coin spiked|expert on Coin/i.test(r.text))).toBe(true);
   });
+
+  it('adds trade reactions, fog-of-war-safe gang/crew chatter, and personality-tag banter', () => {
+    const s = new Sim(11);
+    const b = s.state.biz.find(q => q.lot < 1000 && q.owner >= 0 && q.faction === -1)!;
+    const owner = s.state.people[b.owner];
+    const d = s.district(b.lot);
+
+    // 1. Recent sale & rough liquor complaint
+    owner.memory = [{ day: s.state.day, text: 'Sold them goods', delta: 4, held: 4 }];
+    let list = remarks({ sim: s, p: owner, kind: 'owner', district: d });
+    expect(list.some(r => r.tag === 'Trade' && /batch moved|Regulars keep asking/i.test(r.text))).toBe(true);
+
+    owner.memory = [{ day: s.state.day, text: 'Rough batch of liquor', delta: -5, held: -5 }];
+    list = remarks({ sim: s, p: owner, kind: 'owner', district: d });
+    expect(list.some(r => r.tag === 'Complaint' && /rough liquor|paint thinner/i.test(r.text))).toBe(true);
+
+    // 2. Fog-of-war-safe gang chatter: unknown gang is NOT named!
+    const gangCorner = s.city.corners.find(c => s.control(c.id) > 0)!;
+    const g = s.control(gangCorner.id) as 1;
+    const gName = s.factionName(g);
+    s.state.x.unlocks.gangs = [];
+    const hidden = remarks({ sim: s, p: owner, kind: 'owner', district: gangCorner.district, corner: gangCorner.id });
+    expect(hidden.some(r => /running muscle|don’t know which outfit/i.test(r.text))).toBe(true);
+    expect(hidden.some(r => r.text.includes(gName) && /leaning hard|lookouts/i.test(r.text))).toBe(false);
+
+    // Once gang is known, peds name them
+    s.state.x.unlocks.gangs = [g];
+    const revealed = remarks({ sim: s, p: owner, kind: 'owner', district: gangCorner.district, corner: gangCorner.id });
+    expect(revealed.some(r => r.text.includes(gName))).toBe(true);
+  });
 });

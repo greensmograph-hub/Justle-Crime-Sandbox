@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.10
+
+- **Trade, Fog-Safe Gang/Crew & Personality-Tag Banter** ([talkcity.ts](file:///c:/Games/Justle-Gemini/src/sim/talkcity.ts)):
+  - **Recent Sales & Buying Reactions**: Shopkeepers react to recent batches you sold them, active exclusive (`tied`) deals, rough moonshine complaints, and street-level sales buzz.
+  - **Fog-of-War-Safe Gang & Corner Crew Chatter**: Peds comment on gang turf and corner crews without ever leaking undiscovered names (hinting *"somebody’s running muscle on this block"* until discovered, then naming known gangs, truces, backed crews, and Federal gang pressure once uncovered).
+  - **Personality-Tag Misc Banter**: Added distinctive casual lines across all 14 ped personality quirks (`greedy`, `generous`, `brave`, `timid`, `hothead`, `calm`, `crooked`, `upright`, `discreet`, `loudmouth`, `loyal`, `grudge`, `grafter`, `idler`).
+
 ## 0.91.9
 
 - **Simulation-Aware & Job-Reaction Ped Banter** ([talkcity.ts](file:///c:/Games/Justle-Gemini/src/sim/talkcity.ts)):
