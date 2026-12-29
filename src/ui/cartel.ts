@@ -1,14 +1,18 @@
 import type { Game } from '../game/game';
-import { CARTELS, accept, accountOf, favorText, inLine, limitOf, meetLot, order, payDebt, priceOf, refuse, shut, whereIs, type CartelId } from '../sim/cartel';
+import { CARTEL_GIFT, CARTEL_INTEL_TRUST, CARTELS, accept, accountOf, cartelChat, cartelGift, cartelIntel, favorText, inLine, limitOf, meetLot, order, payDebt, priceOf, refuse, shut, whereIs, type CartelId } from '../sim/cartel';
+import { meet } from '../sim/needs';
 import { hideText, takeShipment } from '../sim/shipments';
 import { money } from '../sim/sim';
+import { memoryText } from '../sim/trust';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
-import type { Row } from './panel';
+import { favorRows, jobRows } from './missions';
+import type { Panel, Row } from './panel';
 
 const IDS = Object.keys(CARTELS) as CartelId[];
 const HEADS: Record<CartelId, { h: string; tone: 'you' | 'bad'; contact: string }> = { sparkle: { h: 'Sparkle', tone: 'you', contact: 'Your salt contact' }, brick: { h: 'Brick', tone: 'bad', contact: 'Your Brick supplier' } };
 const mark = (g: Game, lot: number) => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot)], 0), label: g.sim.lotName(lot) }; return 'Marked on your map.'; };
+const signed = (n: number) => (n > 0 ? '+' : '') + n;
 
 /** What can be done about an offer of a favor, or a debt. */
 function business(g: Game, id: CartelId): Row[] {
@@ -18,20 +22,33 @@ function business(g: Game, id: CartelId): Row[] {
   return rows;
 }
 
-/** Talking to the contact. */
-function counter(g: Game, id: CartelId): Row[] {
-  const { sim } = g, x = accountOf(sim, id), c = CARTELS[id], why = shut(sim, id), each = priceOf(sim, id), most = limitOf(sim, id), rows: Row[] = business(g, id);
+/** Talking to the contact: supply orders + full social trust, intel, jobs, favors, and memory. */
+function counter(g: Game, panel: Panel | undefined, id: CartelId): Row[] {
+  const { sim } = g, x = accountOf(sim, id), c = CARTELS[id], p = sim.state.people[x.who], lot = meetLot(sim, id), d = sim.district(lot);
+  const why = shut(sim, id), each = priceOf(sim, id), most = limitOf(sim, id), rows: Row[] = business(g, id);
   if (x.debt) rows.push({ label: `Pay ${money(x.debt.amount)}`, say: 'Here’s what I owe you.', main: true, off: sim.state.dirty < x.debt.amount, run: () => { const r = payDebt(sim, id); if (r.ok) g.sfx('cash'); return r; } });
   rows.push({ h: c.goods, tone: 'goal', n: `${money(each)} each` });
-  if (why) return [...rows, { p: why }];
-  for (let n = c.min; n <= most; n += c.min) rows.push({ row: [
-    { label: `${n} · ${money(n * each)}`, say: `${n}. Cash now.`, off: sim.state.dirty < n * each, run: () => { const r = order(sim, id, n, false); if (r.ok) g.sfx('cash'); return r; } },
-    { label: `${n} on credit`, say: `${n}, on credit.`, note: `due in ${c.credit / 24} days`, run: () => order(sim, id, n, true) }] });
-  return [...rows, { p: `One order every ${c.every / 24} days. Paying for more of them gets a better price and bigger loads.` }];
+  if (why) rows.push({ p: why });
+  else {
+    for (let n = c.min; n <= most; n += c.min) rows.push({ row: [
+      { label: `${n} · ${money(n * each)}`, say: `${n}. Cash now.`, off: sim.state.dirty < n * each, run: () => { const r = order(sim, id, n, false); if (r.ok) g.sfx('cash'); return r; } },
+      { label: `${n} on credit`, say: `${n}, on credit.`, note: `due in ${c.credit / 24} days`, run: () => order(sim, id, n, true) }] });
+    rows.push({ p: `One order every ${c.every / 24} days. Paid orders and high trust (15+ discount, 25+ bigger loads) improve your terms.` });
+  }
+  rows.push(
+    { h: 'Talk & trust', tone: 'you' },
+    { label: 'Catch up', note: 'Trust +2', off: Math.abs(p.chatDay) === sim.state.day, run: () => cartelChat(sim, id) },
+    { label: `Show respect · ${money(CARTEL_GIFT)}`, note: x.sour > 0 || x.short > 0 ? 'Trust +6 · eases bad blood' : 'Trust +6', off: x.giftDay === sim.state.day || sim.state.dirty < CARTEL_GIFT, run: () => { const r = cartelGift(sim, id); if (r.ok) g.sfx('cash'); return r; } },
+    { label: 'Ask for word on the street', note: p.rel < CARTEL_INTEL_TRUST ? `Needs ${CARTEL_INTEL_TRUST} trust` : id === 'sparkle' ? 'Market demand, wealth & Sparkle prices' : 'Precinct heat & Brick chip prices', off: p.rel < CARTEL_INTEL_TRUST || x.intelDay === sim.state.day, run: () => cartelIntel(sim, id) },
+    ...(panel ? jobRows(g, panel, p, lot) : []),
+    ...(panel ? favorRows(g, panel, p, d) : []),
+  );
+  if (p.memory.length) rows.push({ h: 'What they remember', tone: 'you' }, ...p.memory.slice(0, 4).map(m => ({ mem: [signed(m.delta), memoryText(sim, p, m)] as [string, string] })));
+  return rows;
 }
 
 export const cartelScreen: Screen = {
-  meet(g, a) {
+  meet(g, a, panel) {
     const { sim } = g;
     if (!a.person || a.role !== 'contact') return null;
     const desk = accountOf(sim, 'sparkle').desk;
@@ -42,7 +59,8 @@ export const cartelScreen: Screen = {
         : [{ p: 'Nothing has been left for you.' }] };
     }
     const id = IDS.find(k => accountOf(sim, k).who === a.person!.id); if (!id) return null;
-    return { title: sim.name(a.person), sub: `Sells ${id === 'brick' ? 'Brick' : 'glint salts'} · You have ${money(sim.state.dirty)} cash`, tone: 'goal', rows: counter(g, id) };
+    meet(sim, a.person);
+    return { title: sim.name(a.person), sub: `Sells ${id === 'brick' ? 'Brick' : 'glint salts'} · ${sim.trustWord(a.person.rel)} (${signed(a.person.rel)}) · You have ${money(sim.state.dirty)} cash`, tone: 'goal', rows: counter(g, panel, id) };
   },
   page: {
     Empire(g) {

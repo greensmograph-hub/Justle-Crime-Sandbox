@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.90.10
+
+- **Batch 3 — Cartel Contact Social Depth & New Ped Job Types** ([cartel.ts](file:///c:/Games/Justle-Gemini/src/sim/cartel.ts), [ui/cartel.ts](file:///c:/Games/Justle-Gemini/src/ui/cartel.ts), [sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts), [ui/missions.ts](file:///c:/Games/Justle-Gemini/src/ui/missions.ts), [markers.ts](file:///c:/Games/Justle-Gemini/src/game/markers.ts), [screens.ts](file:///c:/Games/Justle-Gemini/src/ui/screens.ts)):
+  - **Cartel Supplier Gating Bugfix**: Fixed `inLine()` in [cartel.ts](file:///c:/Games/Justle-Gemini/src/sim/cartel.ts) matching rival gang safehouse `cutting`/`dome` machines in `s.furn`, which had been bypassing the Day 10+/14+ cartel supplier gates on Day 1.
+  - **Brick & Glint (Sparkle) Contact Social Menus**: Both cartel contacts now display trust & memories and offer daily **Catch up** (`+2` trust with distinct Glint vs Brick dialogue), **Show respect** (`$150` cash, `+6` trust & eases bad blood), **Ask for word on the street** (`8+` trust: reveals unknown district market demand/wealth or precinct heat plus best Sparkle/Brick prices), plus full **Ask for work**, **Bigger jobs**, and **Favors** menus. High trust also unlocks loyalty discounts (`15+` trust) and larger load limits (`25+` trust).
+  - **4 New Ped Job Types**: Expanded street/shopkeeper jobs from 3 to 7 by adding **Errand** (pick up a parcel from another shop and bring it back), **Tab** (front `$60–$120` to cover a contact's tab for reimbursement + `$80` profit & goodwill), **Warn** (deliver a street warning to a rival shopkeeper for `$130`), and **Scout** (size up a target shop and report back for `$105`), with full 3D markers and Empire map tracking.
+
 ## 0.90.9
 
 - **Batch 2 Visual & Club Interior Polish** ([life.ts](file:///c:/Games/Justle-Gemini/src/game/life.ts), [creatures.ts](file:///c:/Games/Justle-Gemini/src/render/creatures.ts), [interior.ts](file:///c:/Games/Justle-Gemini/src/world/interior.ts), [clubrooms.ts](file:///c:/Games/Justle-Gemini/src/interiors/rooms/clubrooms.ts), [clublayout.ts](file:///c:/Games/Justle-Gemini/src/interiors/rooms/clublayout.ts)):

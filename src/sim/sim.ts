@@ -122,7 +122,7 @@ export interface Biz {
 }
 /** A shopkeeper's small job: the hours to do it in, and the trust it costs to let it slide. */
 export const JOB = { hours: 26, missed: 6 };
-export interface Job { id: number; giver: number; kind: 'deliver' | 'fetch' | 'collect'; target: number; item: Item; n: number; pay: number; due: number; done: boolean; /** Value set aside toward a debt, see seize.ts. */ got?: number; /** Extra pay, inside `pay`, for a collection on a gang's corner. */ risk?: number; /** How asking has gone, see collect.ts. */ push?: Push; /** It took more than asking. */ loud?: Manner; /** Their people have already been told. */ rang?: boolean }
+export interface Job { id: number; giver: number; kind: 'deliver' | 'fetch' | 'collect' | 'errand' | 'tab' | 'warn' | 'scout'; target: number; item: Item; n: number; pay: number; due: number; done: boolean; /** Value set aside toward a debt (collect), or 1 once picked up/scouted (errand/scout). */ got?: number; /** Extra pay, inside `pay`, for a collection on a gang's corner. */ risk?: number; /** How asking has gone, see collect.ts. */ push?: Push; /** It took more than asking. */ loud?: Manner; /** Their people have already been told. */ rang?: boolean }
 export interface Raid { biz: number; gang: Gang; eta: number; active: boolean }
 export interface State {
   version: 4; online: Online; seed: number; rng: number; day: number; hour: number; dirty: number; bank: number; deposited: number; bag: Bag;
@@ -950,8 +950,10 @@ export class Sim {
     if (this.state.jobs.length >= 5) return 'Finish what you started first.';
         // Seeded by who is asked and the day, so that turning a job down is no way to shop for a better one.
     const rng = new Rng(Math.imul(this.state.seed ^ Math.imul(p.id + 5, 0x9e3779b1), 31) + this.state.day * 7919 + this.state.nextJob * 977);
-    // Somebody who keeps it clean only sends for things that are legal to carry.
-    const clean = keepsClean(this, p), kind = clean ? 'fetch' : rng.weighted<Job['kind']>([['deliver', 5], ['collect', needsCollector(this, p) ? 8 : 3], ['fetch', 3]]);
+    // Somebody who keeps it clean only asks for legal jobs (fetch, errand, tab, scout).
+    const clean = keepsClean(this, p), kind = clean
+      ? rng.weighted<Job['kind']>([['fetch', 4], ['errand', 3], ['tab', 2], ['scout', 2]])
+      : rng.weighted<Job['kind']>([['deliver', 4], ['collect', needsCollector(this, p) ? 7 : 3], ['fetch', 3], ['errand', 3], ['tab', 2], ['warn', 3], ['scout', 3]]);
     // A debt can be taken out of a place that has gone under; everything else needs somebody there.
     const others = this.state.biz.filter(b => b.faction === -1 && b.owner >= 0 && b.owner !== p.id && (b.status !== 'shut' || kind === 'collect') && this.kind(b) !== 'bank' && this.kind(b) !== 'home');
     const here = lotPoint(this.city.lots[lotOf(p.lot)], 0);
@@ -962,8 +964,22 @@ export class Sim {
     if (!near.length) return `${p.first} has nothing for you.`;
     const target = rng.pick(near);
     const item = rng.pick((['soil', 'snacks', 'paper', 'weed', 'discs', 'sugar'] as Item[]).filter(k => !clean || !ITEMS[k].illegal)), n = item === 'soil' || item === 'paper' ? 2 : 8;
-    const j: Job = { id: this.state.nextJob, giver: p.id, kind, target: kind === 'fetch' ? p.lot : target.lot, item: kind === 'deliver' ? 'parcel' : item, n: kind === 'deliver' ? 1 : n, pay: 0, due: this.now() + JOB.hours, done: false };
-    j.pay = Math.round((kind === 'fetch' ? n * ITEMS[item].price + 60 : kind === 'collect' ? 110 : 80) * this.bend('job', p, p.lot));
+    const tabAmt = kind === 'tab' ? rng.pick([60, 80, 100, 120]) : 0;
+    const j: Job = {
+      id: this.state.nextJob, giver: p.id, kind,
+      target: kind === 'fetch' ? p.lot : target.lot,
+      item: kind === 'deliver' || kind === 'errand' ? 'parcel' : item,
+      n: kind === 'deliver' || kind === 'errand' ? 1 : kind === 'tab' ? tabAmt : kind === 'warn' || kind === 'scout' ? 0 : n,
+      pay: 0, due: this.now() + JOB.hours, done: false,
+    };
+    const basePay = kind === 'fetch' ? n * ITEMS[item].price + 60
+      : kind === 'collect' ? 110
+      : kind === 'deliver' ? 80
+      : kind === 'errand' ? 95
+      : kind === 'tab' ? tabAmt + 80
+      : kind === 'warn' ? 130
+      : 105; // scout
+    j.pay = Math.round(basePay * this.bend('job', p, p.lot));
     if (kind === 'collect') riskPay(this, j);
     return j;
   }
@@ -976,7 +992,13 @@ export class Sim {
   }
   jobText(j: Job) {
     const g = this.state.people[j.giver], at = this.directions(j.target), name = this.lotName(j.target), where = addressOf(this.city, lotOf(j.target)).text;
-    return j.kind === 'deliver' ? `Take a parcel to ${at}` : j.kind === 'collect' ? `Collect the ${money(owedOf(j))} ${name} owes ${g.first}${name.includes(where) ? '' : `, at ${where}`}${this.bizAt(j.target)?.status === 'shut' ? '. It has closed down, so take it out in valuables' : ''}${cornerNote(this, j)}` : `Bring ${j.n} ${ITEMS[j.item].name.toLowerCase()} to ${g.first}`;
+    if (j.kind === 'deliver') return `Take a parcel to ${at}`;
+    if (j.kind === 'collect') return `Collect the ${money(owedOf(j))} ${name} owes ${g.first}${name.includes(where) ? '' : `, at ${where}`}${this.bizAt(j.target)?.status === 'shut' ? '. It has closed down, so take it out in valuables' : ''}${cornerNote(this, j)}`;
+    if (j.kind === 'errand') return j.got ? `Bring the parcel back to ${g.first}` : `Pick up ${g.first}'s parcel from ${at}`;
+    if (j.kind === 'tab') return `Cover ${g.first}'s ${money(j.n)} tab at ${at}`;
+    if (j.kind === 'warn') return `Deliver a warning for ${g.first} at ${at}`;
+    if (j.kind === 'scout') return j.got ? `Report back to ${g.first} about ${name}` : `Size up ${at} for ${g.first}`;
+    return `Bring ${j.n} ${ITEMS[j.item].name.toLowerCase()} to ${g.first}`;
   }
   /** Load what you're holding into the car you last drove. */
   toTrunk(): Result {
@@ -991,11 +1013,42 @@ export class Sim {
     this.state.trunk.splice(i, 1); this.state.hand = c; settleHand(this);
     return ok(this.heldName(c));
   }
+  /** Midpoint step for two-leg jobs: picking up a parcel (errand) or sizing up a shop (scout). */
+  stepJob(j: Job): Result {
+    if (j.done || j.got) return no('Already handled.');
+    const g = this.state.people[j.giver];
+    if (j.kind === 'errand') {
+      j.got = 1;
+      this.state.bag.parcel++;
+      return ok(`Picked up ${g.first}'s parcel. Bring it back to ${this.lotName(g.lot)}.`);
+    }
+    if (j.kind === 'scout') {
+      j.got = 1;
+      return ok(`You sized up ${this.lotName(j.target)}. Head back to ${g.first} for your pay.`);
+    }
+    return no('Nothing to do here.');
+  }
   finishJob(j: Job): Result {
     const g = this.state.people[j.giver];
-    if (j.kind !== 'collect' && this.carrying(j.item) < j.n) return no(`You need ${j.n} ${ITEMS[j.item].name.toLowerCase()}.`);
-    if (j.kind !== 'collect') this.spend(j.item, j.n);
-    else {
+    if (j.kind === 'deliver' || j.kind === 'fetch') {
+      if (this.carrying(j.item) < j.n) return no(`You need ${j.n} ${ITEMS[j.item].name.toLowerCase()}.`);
+      this.spend(j.item, j.n);
+    } else if (j.kind === 'errand') {
+      if (!j.got) return no(`Pick up the parcel at ${this.lotName(j.target)} first.`);
+      if (this.carrying('parcel') < 1) return no("You don't have the parcel.");
+      this.spend('parcel', 1);
+    } else if (j.kind === 'scout') {
+      if (!j.got) return no(`Check out ${this.lotName(j.target)} first.`);
+    } else if (j.kind === 'tab') {
+      if (this.state.dirty < j.n) return no(`You need ${money(j.n)} in cash to cover the tab.`);
+      this.state.dirty -= j.n;
+      const b = this.bizAt(j.target);
+      if (b && b.owner >= 0) this.feel(this.state.people[b.owner], 3, `You settled ${g.first}'s tab`);
+    } else if (j.kind === 'warn') {
+      const b = this.bizAt(j.target);
+      if (b && b.owner >= 0) this.feel(this.state.people[b.owner], -5, `You delivered a warning from ${g.first}`);
+      this.crime(this.district(j.target), 2);
+    } else if (j.kind === 'collect') {
       const b = this.bizAt(j.target), inGoods = covered(j);
       if (!inGoods && b?.status === 'shut') return no('Nobody is here to pay. Take valuables from the place instead.');
       // Goods were already answered for when they were taken.
@@ -1006,7 +1059,7 @@ export class Sim {
     j.done = true; this.state.dirty += j.pay; this.bump('jobs'); if (j.kind === 'collect') collected(this, j);
     this.feel(g, 8, 'You did a job for them');
     this.state.jobs = this.state.jobs.filter(x => x !== j);
-    return ok(`Job done. ${money(j.pay)} from ${g.first}.`);
+    return ok(j.kind === 'tab' ? `Tab covered. ${g.first} sends ${money(j.pay)} (${money(j.pay - j.n)} profit).` : `Job done. ${money(j.pay)} from ${g.first}.`);
   }
 
   // ---------- crew ----------

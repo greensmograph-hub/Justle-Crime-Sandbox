@@ -11,6 +11,7 @@ import type { Feature } from './features';
 import { newcomer } from './missions';
 import { building, hideText, ship, venueAt, venueLot, type Hide, type Shipment } from './shipments';
 import type { Person, Result, Sim } from './sim';
+import { HEAT_TIP_DAYS, knowsHeat, knowsMarket, noteMarket, seeDistrict } from './unlocks';
 
 export interface CartelSpec {
   item: Item; /** Goods that show the player is already in this line. */ line: Item[]; /** Machines that do. */ machines: string[];
@@ -43,6 +44,7 @@ export interface Account {
   /** Orders not all picked up yet, and how the last one was hidden. */ ship?: Shipment[]; last?: Hide;
   /** The concierge who keeps bags for the salt contact, and their building. */ desk?: { who: number; lot: number };
   /** Until this hour they will not deal, after trouble with their guards. */ cold?: number;
+  /** Last day the player slipped them a gift or asked for street intel. */ giftDay?: number; intelDay?: number;
 }
 export type Cartels = Record<CartelId, Account>;
 
@@ -69,7 +71,7 @@ export function contactOf(sim: Sim, id: CartelId): Person {
 /** Whether the player already has stock or machines of this line, as in a save from before the cartel. */
 export function inLine(sim: Sim, id: CartelId) {
   const c = CARTELS[id], s = sim.state;
-  return (id === 'brick' && !!s.x.brick?.homemade) || c.line.some(k => s.bag[k as Item] > 0 || s.biz.some(b => b.faction === 0 && b.store[k as Item] > 0)) || s.furn.some(f => (c.machines as string[]).includes(f.kind));
+  return (id === 'brick' && !!s.x.brick?.homemade) || c.line.some(k => s.bag[k as Item] > 0 || s.biz.some(b => b.faction === 0 && b.store[k as Item] > 0)) || s.furn.some(f => sim.bizAt(f.lot)?.faction === 0 && (c.machines as string[]).includes(f.kind));
 }
 /** Whether the player is worth their while: real turf, crew, days in the game, and serious earnings. */
 function big(sim: Sim, id: CartelId) {
@@ -90,8 +92,16 @@ export function approach(sim: Sim, id: CartelId) {
   sim.say(`${CARTELS[id].word}. Look for them ${whereIs(sim, id)}`, 'good');
 }
 
-export const priceOf = (sim: Sim, id: CartelId) => { const c = CARTELS[id], x = accountOf(sim, id); return Math.max(c.floor, c.price - x.orders * c.step) + x.sour; };
-export const limitOf = (sim: Sim, id: CartelId) => { const c = CARTELS[id], x = accountOf(sim, id); return Math.max(c.min, Math.min(c.most, c.cap + c.grows * x.orders) - x.short); };
+export const priceOf = (sim: Sim, id: CartelId) => {
+  const c = CARTELS[id], x = accountOf(sim, id), p = x.who >= 0 ? sim.state.people[x.who] : undefined;
+  const trustCut = p && p.rel >= 15 ? (id === 'brick' ? 4 : 2) : 0;
+  return Math.max(c.floor - trustCut, c.price - x.orders * c.step - trustCut) + x.sour;
+};
+export const limitOf = (sim: Sim, id: CartelId) => {
+  const c = CARTELS[id], x = accountOf(sim, id), p = x.who >= 0 ? sim.state.people[x.who] : undefined;
+  const trustBonus = p && p.rel >= 25 ? c.grows : 0;
+  return Math.max(c.min, Math.min(c.most + trustBonus, c.cap + c.grows * x.orders + trustBonus) - x.short);
+};
 /** Why they will not take an order now, or an empty string. */
 export function shut(sim: Sim, id: CartelId): string {
   const x = accountOf(sim, id);
@@ -104,7 +114,7 @@ export function order(sim: Sim, id: CartelId, n: number, credit: boolean): Resul
   if (why) return no(why);
   if (n < c.min || n > limitOf(sim, id)) return no(`Between ${c.min} and ${limitOf(sim, id)} at a time.`);
   const cost = n * priceOf(sim, id);
-  if (!credit) { if (sim.state.dirty < cost) return no(`You need ${money(cost)} in cash.`); sim.state.dirty -= cost; sim.bump('paidSupplies', cost); x.orders++; }
+  if (!credit) { if (sim.state.dirty < cost) return no(`You need ${money(cost)} in cash.`); sim.state.dirty -= cost; sim.bump('paidSupplies', cost); x.orders++; sim.feel(contactOf(sim, id), 3, 'Paid cash on the barrel'); }
   else x.debt = { amount: cost, by: sim.now() + c.credit, missed: 0 };
   x.next = sim.now() + c.every; sim.bump('cartelOrders');
   const q = ship(sim, id, n);
@@ -113,7 +123,7 @@ export function order(sim: Sim, id: CartelId, n: number, credit: boolean): Resul
 export function payDebt(sim: Sim, id: CartelId): Result {
   const x = accountOf(sim, id), d = x.debt; if (!d) return no('You owe nothing.');
   if (sim.state.dirty < d.amount) return no(`You need ${money(d.amount)} in cash.`);
-  sim.state.dirty -= d.amount; sim.bump('paidSupplies', d.amount); x.debt = null; if (!d.missed) x.orders++;
+  sim.state.dirty -= d.amount; sim.bump('paidSupplies', d.amount); x.debt = null; if (!d.missed) { x.orders++; sim.feel(contactOf(sim, id), 3, 'Paid your tab on time'); }
   return ok(`Paid ${money(d.amount)}.${d.missed ? '' : ' They like that.'}`);
 }
 /** A missed date: a warning, then they take goods, then somebody on the payroll, then they come for the player. */
@@ -198,6 +208,67 @@ function searched(sim: Sim, id: CartelId) {
   x.favor = null; x.debt = { amount: CARTEL.store.lost + (x.debt?.amount ?? 0), by: sim.now() + CARTELS[id].credit, missed: 0 };
   sim.crime(d, 30);
   sim.say(`Police found the package at ${sim.lotName(f.lot)}. Your ${CARTELS[id].who} says you owe ${money(CARTEL.store.lost)} for it`, 'bad');
+}
+
+/** Daily social catch-up with a cartel contact, with distinct Glint vs Brick personality. */
+export function cartelChat(sim: Sim, id: CartelId): Result {
+  const p = contactOf(sim, id), r = sim.chat(p);
+  if (!r.ok) return r;
+  return ok(id === 'sparkle'
+    ? 'A quiet drink and a few measured words. They like someone who doesn’t rush.'
+    : 'A loud laugh and a slap on the shoulder. They respect somebody who shows face.');
+}
+
+/** High-roller gift ($150) to build trust and soften bad blood once a day. */
+export const CARTEL_GIFT = 150;
+export function cartelGift(sim: Sim, id: CartelId): Result {
+  const x = accountOf(sim, id), p = contactOf(sim, id);
+  if (x.giftDay === sim.state.day) return no('You already showed your respect today.');
+  if (sim.state.dirty < CARTEL_GIFT) return no(`You need ${money(CARTEL_GIFT)} in cash.`);
+  sim.state.dirty -= CARTEL_GIFT;
+  x.giftDay = sim.state.day;
+  sim.feel(p, 6, 'Showed proper respect');
+  const softened = x.sour > 0 || x.short > 0;
+  if (softened) warm(sim, id);
+  return ok(id === 'sparkle'
+    ? `They pocket the envelope without looking.${softened ? ' Old friction eases.' : ' Trust up.'}`
+    : `"Now that’s how you walk into my office."${softened ? ' They ease off on the markup.' : ' Trust up.'}`);
+}
+
+/** Street/market/heat intel from a trusted cartel contact (needs 8+ trust, once a day). */
+export const CARTEL_INTEL_TRUST = 8;
+export function cartelIntel(sim: Sim, id: CartelId): Result {
+  const x = accountOf(sim, id), p = contactOf(sim, id), s = sim.state;
+  if (p.rel < CARTEL_INTEL_TRUST) return no(`Needs ${CARTEL_INTEL_TRUST} trust first.`);
+  if (x.intelDay === s.day) return no('That’s all the word they have today.');
+  x.intelDay = s.day;
+  const dists = sim.city.districts;
+  const keyItem: Item = id === 'sparkle' ? 'sparkle' : 'chip';
+  const best = [...dists].sort((a, b) => (s.market[b.id][keyItem] ?? 1) - (s.market[a.id][keyItem] ?? 1))[0];
+  const bestPrice = money(Math.round(ITEMS[keyItem].price * (s.market[best.id][keyItem] ?? 1)));
+
+  if (id === 'sparkle') {
+    const unknownMkt = dists.find(d => !knowsMarket(sim, d.id));
+    if (unknownMkt) {
+      noteMarket(sim, unknownMkt.id);
+      seeDistrict(sim, unknownMkt.id);
+      return ok(`"${unknownMkt.name} is where the money’s moving — check your map. And ${best.name} is paying top dollar for Sparkle (${bestPrice})."`);
+    }
+  }
+  const unknownHeat = dists.find(d => !knowsHeat(sim, d.id));
+  if (unknownHeat) {
+    (s.x.unlocks.heatTip ??= {})[unknownHeat.id] = s.day + HEAT_TIP_DAYS;
+    return ok(id === 'brick'
+      ? `"Word from the street: ${unknownHeat.name} heat is sitting at ${Math.round(s.heat[unknownHeat.id])}. Push Brick chips in ${best.name} (${bestPrice}) while it’s hot."`
+      : `"Keep your eye on ${unknownHeat.name} — precinct heat is ${Math.round(s.heat[unknownHeat.id])}. ${best.name} is paying ${bestPrice} for Sparkle right now."`);
+  }
+  const unknownMkt = dists.find(d => !knowsMarket(sim, d.id));
+  if (unknownMkt) {
+    noteMarket(sim, unknownMkt.id);
+    seeDistrict(sim, unknownMkt.id);
+    return ok(`"I’ve got eyes in ${unknownMkt.name} — marked their market for you. Best ${id === 'brick' ? 'Brick chip' : 'Sparkle'} price is ${best.name} (${bestPrice})."`);
+  }
+  return ok(`"${best.name} is paying best for ${id === 'brick' ? 'Brick chips' : 'Sparkle'} today — around ${bestPrice} a unit."`);
 }
 
 export const cartel = {

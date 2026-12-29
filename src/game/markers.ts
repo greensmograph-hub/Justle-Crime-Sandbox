@@ -32,7 +32,9 @@ export function tasks(g: Game): Marker[] {
   // Small jobs: where to take it or collect, and back to whoever asked once you have what they want.
   for (const j of s.jobs) {
     if (j.done) continue;
-    if (j.kind !== 'fetch') add(counter(g, j.target), j.kind === 'collect' ? 'pickup' : 'drop'); else if (sim.carrying(j.item) >= j.n) add(counter(g, j.target), 'drop');
+    if (j.kind === 'fetch') { if (sim.carrying(j.item) >= j.n) add(counter(g, j.target), 'drop'); }
+    else if (j.kind === 'errand' || j.kind === 'scout') add(counter(g, j.got ? s.people[j.giver].lot : j.target), j.got ? 'drop' : 'pickup');
+    else add(counter(g, j.target), j.kind === 'collect' || j.kind === 'warn' ? 'pickup' : 'drop');
   }
   // Bigger jobs that end with whoever asked. Parcels are marked in stash.ts.
   for (const j of x.missions.jobs) {

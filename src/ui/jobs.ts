@@ -39,7 +39,12 @@ export function entries(g: Game, going: ReadonlySet<string> = new Set()): Entry[
   const add = (id: string, emoji: string, title: string, stage: Stage, [level, status]: [Level, string], work: Work, at?: Spot) => out.push({ id, emoji, title, stage, level, status, work, at });
   /** Red when time is nearly up, otherwise what was asked for. */
   const clock = (hours: number, level: Level, word: string): [Level, string] => (hours < SOON ? ['bad', 'Expiring soon'] : [level, word]);
-  for (const j of s.jobs) add(`j${j.id}`, '📦', sim.jobText(j), 'underway', clock(left(g, j.due), 'you', 'In progress'), { kind: 'errand', job: j }, lotSpot(g, j.target));
+  for (const j of s.jobs) {
+    const dest = (j.kind === 'errand' || j.kind === 'scout') && j.got ? s.people[j.giver].lot : j.target;
+    const icon = j.kind === 'collect' || j.kind === 'tab' ? '💵' : j.kind === 'warn' ? '⚠️' : j.kind === 'scout' ? '👁️' : '📦';
+    const ready = (j.kind === 'errand' || j.kind === 'scout') && !!j.got;
+    add(`j${j.id}`, icon, sim.jobText(j), ready ? 'done' : 'underway', ready ? ['cash', 'Ready to turn in'] : clock(left(g, j.due), 'you', 'In progress'), { kind: 'errand', job: j }, lotSpot(g, dest));
+  }
   for (const j of s.x.bust.jobs) {
     const id = `b${j.id}`, hours = bustHours(sim, j), out_ = !!crewOn(g, j), stage: Stage = j.done ? 'done' : out_ || going.has(id) ? 'underway' : 'plan';
     add(id, '🔨', j.done ? bustText(sim, j) : `Bust up ${sim.lotName(j.lot)}`, stage, j.done ? ['cash', 'Ready to collect'] : clock(hours, stage === 'plan' ? 'bank' : 'you', stage === 'plan' ? 'Choose how to hit' : out_ ? 'Crew is out' : 'In progress'), { kind: 'bust', bust: j }, lotSpot(g, j.done ? s.people[j.giver].lot : j.lot));
