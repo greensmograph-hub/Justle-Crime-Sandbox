@@ -33,7 +33,7 @@ import { seeCrew } from './unlocks';
  * Arrested Boss -> Acting Boss -> Exiled Boss / Underboss splinter crews, and rival snitches.
  */
 export type OpsStatus = 'running' | 'halved' | 'no_operator' | 'no_runner' | 'idle';
-export type GangPosture = 'normal' | 'low' | 'heist';
+export type GangPosture = 'normal' | 'low' | 'heist' | 'rebuild';
 export type HeistKind = 'bank' | 'dock' | 'safehouse';
 
 export interface GangHeist {
@@ -167,10 +167,13 @@ export function revealGangOps(sim: Sim, g: Gang): void {
 
 /** True while a gang is laying low due to high Federal heat (pauses raids & border clashes). */
 export const layingLow = (sim: Sim, g: Gang): boolean => gangOpsOf(sim, g).posture === 'low';
+/** True while a gang is rebuilding lost leadership/ops staff (pauses raids, boosts hiring & rearming). */
+export const rebuilding = (sim: Sim, g: Gang): boolean => gangOpsOf(sim, g).posture === 'rebuild';
 
 /** Human-readable posture label for the Murder Board & Rivals UI. */
 export function postureText(c: GangChain): string {
   if (c.posture === 'low') return 'Laying low (cooling Fed heat)';
+  if (c.posture === 'rebuild') return 'Rebuilding & rearming';
   if (c.heist) return `Planning a ${c.heist.kind} score (day ${c.heist.day})`;
   return 'Operating normally';
 }
@@ -267,6 +270,26 @@ function stepPostureAndHeist(sim: Sim, g: Gang, c: GangChain): void {
     c.posture = 'low';
     if (knowsGangOps(sim, g)) sim.say(`${the(sim, g)} are laying low and laundering cash to cool off the Feds.`, 'info');
     return;
+  }
+
+  // 1b. Rebuilding & Rearming posture when key officers (Enforcer / Operator / Runner) are down or headcount is thin.
+  const needsRebuild = !working(sim, g, 'enforcer') || !working(sim, g, 'operator') || !working(sim, g, 'runner') || o.members.length <= 3;
+  if (needsRebuild && !c.heist) {
+    c.posture = 'rebuild';
+    // Rearm unarmed members if they have cash.
+    const unarmed = o.members.find(m => !m.gun || m.gun === 'bat' || m.gun === 'blade');
+    if (unarmed && s.gangCash[g] >= 350) {
+      s.gangCash[g] -= 220;
+      unarmed.gun = 'pistol';
+    }
+    // Proactively seek a temporary peace sit-down if hostile/at war and not already asking.
+    if (!o.wants && !s.x.rivals.talk && (o.war || s.hostility[g] >= 45) && rng.chance(0.25)) {
+      o.wants = { kind: 'peace', against: 0, until: sim.now() + 72 };
+      sim.say(`${the(sim, g)} are hurting and want a peace sit-down. Check Rivals on your phone.`, 'info');
+    }
+    return;
+  } else if (c.posture === 'rebuild') {
+    c.posture = 'normal';
   }
 
   // 2. Active Heist execution on heist.day.

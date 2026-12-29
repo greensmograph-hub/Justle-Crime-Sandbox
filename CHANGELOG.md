@@ -2,6 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.89.0
+
+- **Dynasty Goals — Corner Crew Satellites & Gang Rebuilding Posture** ([rivals.ts](file:///c:/Games/Justle-Gemini/src/sim/rivals.ts), [gangops.ts](file:///c:/Games/Justle-Gemini/src/sim/gangops.ts), [ui/rivals.ts](file:///c:/Games/Justle-Gemini/src/ui/rivals.ts), [worldpage.ts](file:///c:/Games/Justle-Gemini/src/ui/worldpage.ts)):
+  - **Vassalizing Corner Crews**: Instead of only ousting bordering corner crews, rival gangs can now take independent corner crews under their wing as **satellite crews** (`patron`), receiving daily tribute (`+$75/day`) and corner influence. You can **Poach them away (\$450 + 10 trust)** when talking to their boss on the street.
+  - **Rebuilding & Rearming Posture**: When a gang loses key leadership (`Enforcer`, `Operator`, or `Runner`) or drops to `<= 3` members, it shifts into **Rebuilding & rearming**—pausing offensive raids and border clashes, boosting recruitment (`2.2x`), buying pistols for unarmed members, and proactively offering peace sit-downs if hurting.
+
 ## 0.88.1
 
 - **Signature Detective & Gang Leader Outfits (PR 281)**:

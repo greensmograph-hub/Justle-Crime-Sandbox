@@ -20,7 +20,7 @@ import { roomAt } from './hall';
 import { wholesaleAt } from './wholesale';
 import { isTied } from './tied';
 import { buried, crowned, fileOf, heir, livesOn, working } from './nemesis';
-import { gangLootItems, layingLow } from './gangops';
+import { activePrinciple, gangLootItems, layingLow, rebuilding } from './gangops';
 import { chill } from './chain';
 import { listener } from './outreach';
 import type { Biz, Faction, Person, Result, Sim } from './sim';
@@ -59,7 +59,7 @@ export interface Outfit {
 }
 export interface Talk extends Meet { gang: Gang; at: number; until: number; theirs: { kind: Deal; against: Gang | 0 } | null; told: boolean; /** The player turned up. */ met: boolean;
   /** They mean to jump the player, and who the player is bringing, see outreach.ts. */ trap?: boolean; backup?: number }
-export interface CornerCrew { corner: number; /** The shop they hang around in front of. */ lot: number; boss: number; /** Set on a hustle crew, and what they go by online. They hold no corner: `corner` only says whose district they are in, see hangouts.ts. */ hustle?: string; taste: 'fists' | 'money'; /** The player may sell on their corner. */ paid: boolean; /** They leave the shopkeepers alone. */ calm: boolean; lead: number; /** Where they keep their things. */ stash: number; /** Up to 0.40 a hit they were paid for was kept here. It is in rough.ts now. */ hit?: Gang | 0; state: 'here' | 'beaten' | 'gone' }
+export interface CornerCrew { corner: number; /** The shop they hang around in front of. */ lot: number; boss: number; /** Set on a hustle crew, and what they go by online. They hold no corner: `corner` only says whose district they are in, see hangouts.ts. */ hustle?: string; taste: 'fists' | 'money'; /** The player may sell on their corner. */ paid: boolean; /** They leave the shopkeepers alone. */ calm: boolean; lead: number; /** Where they keep their things. */ stash: number; /** Up to 0.40 a hit they were paid for was kept here. It is in rough.ts now. */ hit?: Gang | 0; /** Rival gang that vassalized/backed this corner crew as a street satellite, or 0. */ patron?: Gang | 0; state: 'here' | 'beaten' | 'gone' }
 export interface Rivals {
   outfits: Outfit[]; crews: CornerCrew[]; /** What the player's word is worth, 0 to 100. */ word: number; talk: Talk | null;
   /** The day two gangs last fought, by "1-2". */ feuds: Record<string, number>; /** What is in each strongbox not opened yet. */ boxes: number[];
@@ -140,7 +140,7 @@ export function spawnSplinterCrew(sim: Sim, who: number): number {
   const r = of(sim), { state: s, city, rng } = sim, p = s.people[who];
   if (!p) return -1;
   const taken = new Set(r.crews.filter(c => c.state === 'here').map(c => c.corner));
-  const candidates = city.corners.filter(c => !c.roads && !taken.has(c.id) && s.biz.some(b => sim.lot(b).corner === c.id && b.status !== 'shut'));
+  const candidates = city.corners.filter(c => !c.roads && !taken.has(c.id) && s.biz.some(b => sim.lot(b).corner === c.id && b.status !== 'shut') && s.biz.every(b => b.lot >= 1000 || sim.lot(b).corner !== c.id || b.faction <= 0));
   if (!candidates.length) return -1;
   const corner = rng.pick(candidates);
   const lot = s.biz.find(b => sim.lot(b).corner === corner.id && b.status !== 'shut')!.lot;
@@ -347,6 +347,21 @@ export function sendOff(sim: Sim, c: CornerCrew): Result {
   const p = sim.state.people[c.boss]; if (p.favors < 1) return no(`${p.first} doesn't owe you a favor yet.`); if (sim.state.dirty < RIVALS.leave) return no(`You need ${money(RIVALS.leave)}.`);
   sim.state.dirty -= RIVALS.leave; p.favors--; c.state = 'gone'; sim.report(`${sim.name(p)} left the corner to open a boxing gym upstate`, [p]); return ok(`"A gym, huh? I always wanted a gym." The corner is open.`);
 }
+/** Poaches a corner crew away from a rival gang that vassalized them ($450 + 10 trust). */
+export function poachPatronCrew(sim: Sim, c: CornerCrew): Result {
+  const old = c.patron;
+  if (!old) return no('No gang is backing this crew.');
+  const p = sim.state.people[c.boss], cost = 450;
+  if (p.rel < 10) return no(`${p.first} needs at least 10 trust before breaking with the ${sim.factionName(old)}.`);
+  if (sim.state.dirty < cost) return no(`Buying them out from the ${sim.factionName(old)} takes ${money(cost)}.`);
+  sim.state.dirty -= cost;
+  c.patron = 0;
+  sim.feel(p, 5, 'You bought them out from a gang');
+  anger(sim, old, 15);
+  remember(sim, old, 'poached');
+  sim.report(`${cap(called(sim, c))} broke ties with ${low(sim, old)}`);
+  return ok(`"${the(sim, old)} never paid like this." ${p.first}'s crew cut ties with them.`);
+}
 /** What a beaten crew left behind. Like any break-in it is only there once. */
 export function emptyStash(sim: Sim, c: CornerCrew): { cash: number; goods: { item: Item; n: number }[]; gun: WeaponId | null } {
   const { rng } = sim, cash = rng.int(180, 460); if (c.state === 'here') { sim.feel(sim.state.people[c.boss], -20, 'You robbed their stash'); c.paid = false; }
@@ -366,12 +381,22 @@ function grow(sim: Sim, o: Outfit) {
     const open = s.biz.filter(b => { const c = b.lot < 1000 ? sim.lot(b).corner : -1; return b.faction === -1 && b.status === 'free' && sim.kind(b) !== 'bank' && s.people[b.owner].rel < 15 && !isTied(sim, b.lot) && turf.has(c) && !crewAt(sim, c) && !(dealWith(sim, g, 'turf') && borders(sim, c, 0)); });
     if (open.length) { const b = rng.pick(open); b.status = 'gang'; b.faction = g; b.protect = false; s.gangCash[g] -= RIVALS.growCost; sim.report(`${the(sim, g)} moved in on ${sim.lotName(b.lot)}`, [s.people[b.owner]]); }
   }
-  if (o.members.length < RIVALS.most && s.gangCash[g] > RIVALS.hireCost * 2 && rng.chance(RIVALS.hire * pushOf(sim) * (working(sim, g, 'hirer') ? 1 : NEMESIS.slow))) { s.gangCash[g] -= RIVALS.hireCost; const p = join(sim, rng, o); if (!working(sim, g, 'armorer')) o.members[o.members.length - 1].gun = p.look % 2 ? 'bat' : 'blade'; }
-  const crew = crewsHere(sim).find(c => !c.hustle && sim.city.corners[c.corner].adj.some(n => turf.has(n)));
-  if (crew && rng.chance(RIVALS.oust)) if (riseOf(sim, crew)?.standing === 'with') attacked(sim, crew, g); else { crew.state = 'gone'; noteGangCrime(sim, g, crew.lot, 'violence', 3, false); sim.report(`${the(sim, g)} ran ${crewName(sim, crew)} off their corner`, [s.people[crew.boss]]); }
+  const hireBoost = rebuilding(sim, g) ? 2.2 : 1;
+  if (o.members.length < RIVALS.most && s.gangCash[g] > RIVALS.hireCost * (rebuilding(sim, g) ? 1.2 : 2) && rng.chance(RIVALS.hire * pushOf(sim) * hireBoost * (working(sim, g, 'hirer') ? 1 : NEMESIS.slow))) { s.gangCash[g] -= RIVALS.hireCost; const p = join(sim, rng, o); if (!working(sim, g, 'armorer')) o.members[o.members.length - 1].gun = p.look % 2 ? 'bat' : 'blade'; }
+  const crew = crewsHere(sim).find(c => !c.hustle && !c.patron && sim.city.corners[c.corner].adj.some(n => turf.has(n)));
+  if (crew && rng.chance(RIVALS.oust * 1.4)) {
+    if (riseOf(sim, crew)?.standing === 'with') attacked(sim, crew, g);
+    else if (s.gangCash[g] >= 400 && (activePrinciple(sim, g) !== 'hustler' || rng.chance(0.5))) {
+      s.gangCash[g] -= 250;
+      crew.patron = g;
+      sim.report(`${the(sim, g)} took ${crewName(sim, crew)} under their wing as a satellite crew`, [s.people[crew.boss]]);
+    } else {
+      crew.state = 'gone'; noteGangCrime(sim, g, crew.lot, 'violence', 3, false); sim.report(`${the(sim, g)} ran ${crewName(sim, crew)} off their corner`, [s.people[crew.boss]]);
+    }
+  }
   // Where two gangs meet, the richer one pushes. A pact with the player makes it a real war.
-  // A gang laying low from Fed heat pauses expansion clashes.
-  if (layingLow(sim, g)) return;
+  // A gang laying low from Fed heat or rebuilding its leadership pauses offensive border clashes.
+  if (layingLow(sim, g) || rebuilding(sim, g)) return;
   const pact = dealWith(sim, g, 'pact');
   for (const q of r.outfits) {
     if (q === o || q.gone) continue; const joint = pact?.against === q.gang, prey = shopsOf(sim, q.gang).filter(b => joint || s.influence[sim.lot(b).corner][g] > 1);
@@ -397,7 +422,7 @@ function mood(sim: Sim, o: Outfit) {
     if (!listener(sim)) sim.say(`${sim.name(person(sim, boss))} of ${low(sim, g)} wants a sit-down. Answer on your phone, under Rivals`, 'good'); }
 }
 function raids(sim: Sim) {
-  const s = sim.state, able = of(sim).outfits.filter(o => !o.gone && !atPeace(sim, o.gang) && !quiet(sim, o.gang) && !layingLow(sim, o.gang) && !eventRaidModifiers(sim, o.gang).paused).sort((a, b) => s.hostility[b.gang] - s.hostility[a.gang])[0]; if (s.raid || s.day < MOOD[sim.options.rivals].raidDay || !able) return;
+  const s = sim.state, able = of(sim).outfits.filter(o => !o.gone && !atPeace(sim, o.gang) && !quiet(sim, o.gang) && !layingLow(sim, o.gang) && !rebuilding(sim, o.gang) && !eventRaidModifiers(sim, o.gang).paused).sort((a, b) => s.hostility[b.gang] - s.hostility[a.gang])[0]; if (s.raid || s.day < MOOD[sim.options.rivals].raidDay || !able) return;
   const mod = eventRaidModifiers(sim, able.gang);
   if (mod.paused) return;
   const targets = sim.owned().filter(b => sim.kind(b) !== 'home' && !sim.isClosed(b)); if (targets.length && sim.rng.chance((able.war ? RIVALS.warRaid : (s.hostility[able.gang] - 25) / 140) * pushOf(sim) * mod.mult * (working(sim, able.gang, 'enforcer') ? 1 : NEMESIS.tame))) sim.callRaid(able.gang, sim.rng.pick(targets));
@@ -405,6 +430,13 @@ function raids(sim: Sim) {
 function crewsMorning(sim: Sim) {
   const s = sim.state;
   for (const c of crewsHere(sim)) {
+    if (c.patron) {
+      if (outfitOf(sim, c.patron).gone) c.patron = 0;
+      else {
+        s.gangCash[c.patron] += 75;
+        s.influence[c.corner][c.patron] = Math.min(10, (s.influence[c.corner][c.patron] ?? 0) + 0.8);
+      }
+    }
     if (c.hustle) continue;
     if (!c.calm) for (const b of s.biz) if (b.owner >= 0 && b.status !== 'shut' && sim.lot(b).corner === c.corner) b.till -= 12;
   }

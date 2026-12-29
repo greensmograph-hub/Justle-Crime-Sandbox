@@ -141,7 +141,7 @@ function rivals(g: Game, panel: Panel): Folder {
         { k: 'Code', v: `${bp.label} ("${bp.motto}")` },
         { k: 'Rackets', v: ops.rackets.map(q => RACKETS[q].label).join(', ') },
         ...(ops.status !== 'running' ? [{ k: 'Ops', v: opsStatusText(ops), level: 'cash' as const }] : []),
-        ...(ops.posture === 'low' ? [{ k: 'Posture', v: 'Laying low (cooling Feds)', level: 'cash' as const }] : []),
+        ...(ops.posture === 'low' ? [{ k: 'Posture', v: 'Laying low (cooling Feds)', level: 'cash' as const }] : ops.posture === 'rebuild' ? [{ k: 'Posture', v: 'Rebuilding & rearming', level: 'bank' as const }] : []),
         ...(ops.heist?.known ? [{ k: 'Heist', v: heistLabel(sim, ops.heist), level: 'bad' as const }] : []),
         ...(fric >= 40 ? [{ k: 'Friction', v: frictionLabel(fric), level: (fric >= 70 ? 'bad' : 'bank') as Level }] : []),
       ] : []),
