@@ -2,6 +2,11 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.18
+
+- **Ped Cellphone Hand Placement & Angle Fix** ([peopleBody.ts](file:///c:/Games/Justle-Gemini/src/render/peopleBody.ts)):
+  - Re-seated the ped cellphone handset squarely inside the right palm instead of floating past the fingertips, angled it naturally ear-to-mouth along the cheek during calls, and added a classic late-1990s stubby top antenna using the second prop box.
+
 ## 0.91.17
 
 - **Rarer Related Shop Owners** ([sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts)):

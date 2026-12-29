@@ -34,7 +34,8 @@ export const hairId = (h: Hair) => HAIRS.indexOf(h), hatId = (h: Hat) => HATS.in
 export const KIND = { body: 0, eyeL: 1, eyeR: 2, hem: 3, drape: 4, peak: 5, glasses: 6, prop: 7, crown: 8, neck: 9, bag: 10, stick: 11, ear: 12, cuff: 13, leg: 14 } as const;
 const HEM = { cols: 16, rows: 4 }, DRAPE = { cols: 11, rows: 6 }, PEAK = { cols: 8, rows: 2 }, CROWN = { cols: 16, rows: 7 }, NECK = { cols: 14, rows: 4 }, BAG = { cols: 6, rows: 5, n: 3 }, CUFF = { cols: 12, rows: 2, n: 4 }, LEGEND = { cols: 16, rows: 2, n: 2 };
 export const BODY = HEAD.verts, BONES = NAMES.length, POINTS = BONES + HEAD.points.length;
-const HEM0 = BODY, DRAPE0 = HEM0 + HEM.cols * HEM.rows, PEAK0 = DRAPE0 + DRAPE.cols * DRAPE.rows, GLASS0 = PEAK0 + PEAK.cols * PEAK.rows, PROP0 = GLASS0 + 16, CROWN0 = PROP0 + 16, NECK0 = CROWN0 + CROWN.cols * CROWN.rows, BAG0 = NECK0 + NECK.cols * NECK.rows, STICK0 = BAG0 + BAG.cols * BAG.rows * BAG.n, EAR0 = STICK0 + 8, CUFF0 = EAR0 + 12, LEGEND0 = CUFF0 + CUFF.cols * CUFF.rows * CUFF.n;
+export const PROP0 = BODY + HEM.cols * HEM.rows + DRAPE.cols * DRAPE.rows + PEAK.cols * PEAK.rows + 16;
+const HEM0 = BODY, DRAPE0 = HEM0 + HEM.cols * HEM.rows, PEAK0 = DRAPE0 + DRAPE.cols * DRAPE.rows, GLASS0 = PEAK0 + PEAK.cols * PEAK.rows, CROWN0 = PROP0 + 16, NECK0 = CROWN0 + CROWN.cols * CROWN.rows, BAG0 = NECK0 + NECK.cols * NECK.rows, STICK0 = BAG0 + BAG.cols * BAG.rows * BAG.n, EAR0 = STICK0 + 8, CUFF0 = EAR0 + 12, LEGEND0 = CUFF0 + CUFF.cols * CUFF.rows * CUFF.n;
 /** Where the vertices of each part begin and end, for the checks in test/people.test.ts. */
 export const PARTS = { hem: [HEM0, DRAPE0], drape: [DRAPE0, PEAK0], crown: [CROWN0, NECK0], neck: [NECK0, BAG0], bag: [BAG0, STICK0], cuff: [CUFF0, CUFF0 + CUFF.cols * CUFF.rows * CUFF.n] } as const;
 export const VERTS = LEGEND0 + LEGEND.cols * LEGEND.rows * LEGEND.n, WIDE = 64, HIGH = Math.ceil(VERTS / WIDE);
@@ -400,7 +401,33 @@ export function dress(k: Look, out: Float32Array): { points: Float32Array; tall:
   // Boxes in the hand's own frame: along the fingers, toward the little finger, and out of the palm.
   const box = (at: number, c: number[], h: number[]) => { for (let q = 0; q < 8; q++) { const a = c[0] + (q & 1 ? h[0] : -h[0]), b = c[1] + (q & 2 ? h[1] : -h[1]), d = c[2] + (q & 4 ? h[2] : -h[2]); set3(at + q, ...([0, 1, 2].map(j => palm[j] + f[j] * a + s[j] * b + n[j] * d) as [number, number, number])); } };
   // A bat is gripped across the palm and sticks out past the first finger: the barrel, then the handle.
-  if (k.prop === 'bat') { box(PROP0, [0.045, -0.4, 0.02], [0.028, 0.24, 0.028]); box(PROP0 + 8, [0.045, -0.04, 0.02], [0.015, 0.13, 0.015]); } else if (k.prop === 'phone') { box(PROP0, [0.05, 0, 0.026], [0.065, 0.03, 0.007]); box(PROP0 + 8, [0, 0, 0], [0, 0, 0]); } else { box(PROP0, [0.09, -0.045, 0.02], [0.09, 0.016, 0.012]); box(PROP0 + 8, [0.035, 0.0, 0.02], [0.02, 0.05, 0.011]); }
+  if (k.prop === 'bat') { box(PROP0, [0.045, -0.4, 0.02], [0.028, 0.24, 0.028]); box(PROP0 + 8, [0.045, -0.04, 0.02], [0.015, 0.13, 0.015]); }
+  else if (k.prop === 'phone') {
+    // Late-90s brick handset nestled in the palm and angled ear-to-mouth along the cheek, with a stubby top antenna.
+    const mix = (a: number, b: number, c: number) => {
+      const v = [0, 1, 2].map(j => f[j] * a + s[j] * b + n[j] * c), l = Math.hypot(...v) || 1;
+      return v.map(q => q / l);
+    };
+    const uL = mix(0.6, -0.55, -0.58); // bottom -> top (mouth -> ear)
+    const rawT = mix(-0.7, 0.19, -0.7), dotLT = uL[0] * rawT[0] + uL[1] * rawT[1] + uL[2] * rawT[2];
+    const t0 = [0, 1, 2].map(j => rawT[j] - uL[j] * dotLT), tLen = Math.hypot(...t0) || 1, uT = t0.map(q => q / tLen); // cheek -> outward
+    const uW = [uL[1] * uT[2] - uL[2] * uT[1], uL[2] * uT[0] - uL[0] * uT[2], uL[0] * uT[1] - uL[1] * uT[0]]; // handset width
+    const obox = (at: number, c: number[], half: number[]) => {
+      const org = [0, 1, 2].map(j => palm[j] + f[j] * c[0] + s[j] * c[1] + n[j] * c[2]);
+      for (let q = 0; q < 8; q++) {
+        const a = q & 1 ? half[0] : -half[0], b = q & 2 ? half[1] : -half[1], d = q & 4 ? half[2] : -half[2];
+        set3(at + q, ...([0, 1, 2].map(j => org[j] + uL[j] * a + uW[j] * b + uT[j] * d) as [number, number, number]));
+      }
+    };
+    const c0 = [0.008, 0.005, 0.018];
+    obox(PROP0, c0, [0.06, 0.022, 0.01]);
+    // Stubby 90s antenna on the top-back corner of the handset.
+    const antOff = [0, 1, 2].map(j => f[j] * c0[0] + s[j] * c0[1] + n[j] * c0[2] + uL[j] * 0.082 + uW[j] * 0.013);
+    for (let q = 0; q < 8; q++) {
+      const a = q & 1 ? 0.026 : -0.026, b = q & 2 ? 0.0035 : -0.0035, d = q & 4 ? 0.0035 : -0.0035;
+      set3(PROP0 + 8 + q, ...([0, 1, 2].map(j => palm[j] + antOff[j] + uL[j] * a + uW[j] * b + uT[j] * d) as [number, number, number]));
+    }
+  } else { box(PROP0, [0.09, -0.045, 0.02], [0.09, 0.016, 0.012]); box(PROP0 + 8, [0.035, 0.0, 0.02], [0.02, 0.05, 0.011]); }
 
   // ---------- smooth normals over the finished figure, packed two to a float
   for (let v = 0; v < VERTS; v++) { Q[v * 3] = X[v * 4]; Q[v * 3 + 1] = X[v * 4 + 1]; Q[v * 3 + 2] = X[v * 4 + 2]; }

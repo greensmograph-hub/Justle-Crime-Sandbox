@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { DETAIL, MAX, MIDDLE, NEAR, PeopleView, type Body } from '../src/render/people';
-import { BODY, BONES, FIXED, LEGR, LODS, PARTS, VERTS, bone, dress, point } from '../src/render/peopleBody';
+import { BODY, BONES, FIXED, LEGR, LODS, PARTS, PROP0, VERTS, bone, dress, point } from '../src/render/peopleBody';
 import { lookFor, riderLook, settle, wear } from '../src/render/peopleLooks';
 import { BOTTOMS, HAIRS, HATS, SHOES, TOPS, type Look } from '../src/render/peopleWear';
 import { STREETWEAR, STREETWEAR_WOMEN } from '../src/render/streetwear';
@@ -328,5 +328,35 @@ describe('people', () => {
     const t: number[] = []; for (let f = 0; f < 60; f++) { crowd.forEach(b => { b.z += 0.02; }); const s = performance.now(); view.update(crowd, cam, 1 / 60); t.push(performance.now() - s); }
     t.sort((a, b) => a - b); console.log(`72 people: ${t[30].toFixed(2)} ms a frame, ${view.triangles} triangles`);
     expect(t[30]).toBeLessThan(3); expect(view.triangles).toBeLessThan(150000);
+  });
+  it('holds the cellphone squarely in the palm and angled along the face', () => {
+    const k = lookFor({ seed: 10, kind: 'civ' });
+    expect(k.prop).toBe('phone');
+    const out = new Float32Array(VERTS * 4);
+    const { points } = dress(k, out);
+    const p = pose('idle', 0);
+    p.phone = 1;
+    const M = new Float32Array(BONES * 12);
+    solve(p, points, k.tall, 0, 0, 0, 0, M, 0);
+    const xform = (b: number, v: [number, number, number]): [number, number, number] => [
+      M[b * 12] * v[0] + M[b * 12 + 1] * v[1] + M[b * 12 + 2] * v[2] + M[b * 12 + 3],
+      M[b * 12 + 4] * v[0] + M[b * 12 + 5] * v[1] + M[b * 12 + 6] * v[2] + M[b * 12 + 7],
+      M[b * 12 + 8] * v[0] + M[b * 12 + 9] * v[1] + M[b * 12 + 10] * v[2] + M[b * 12 + 11],
+    ];
+    const hB = bone('handR');
+    const J = (n: number): [number, number, number] => [points[n * 3], points[n * 3 + 1], points[n * 3 + 2]];
+    const h0 = J(bone('handR')), f0 = J(bone('fingR'));
+    const palmW = xform(hB, [(h0[0] + f0[0]) / 2, (h0[1] + f0[1]) / 2, (h0[2] + f0[2]) / 2]);
+    const vAt = (idx: number): [number, number, number] => xform(hB, [out[idx * 4], out[idx * 4 + 1], out[idx * 4 + 2]]);
+    const avg = (from: number, count: number): [number, number, number] => {
+      const s: [number, number, number] = [0, 0, 0];
+      for (let i = 0; i < count; i++) { const v = vAt(from + i); s[0] += v[0]; s[1] += v[1]; s[2] += v[2]; }
+      return [s[0] / count, s[1] / count, s[2] / count];
+    };
+    const phoneW = avg(PROP0, 8), antW = avg(PROP0 + 8, 8);
+    // Phone sits squarely in the palm (< 3.5 cm from palm center) and antenna extends upward above handset.
+    expect(Math.hypot(phoneW[0] - palmW[0], phoneW[1] - palmW[1], phoneW[2] - palmW[2])).toBeLessThan(0.035);
+    expect(antW[1]).toBeGreaterThan(phoneW[1] + 0.04);
+    expect(antW[2]).toBeGreaterThan(phoneW[2] + 0.04);
   });
 });
