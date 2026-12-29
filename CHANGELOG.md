@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Crusaders clip a brass shield to their belt. Climbers and detectives who run a crew wear theirs on a chain. Detectives on the take conceal their badge and wear darker clothes.
+
 ## 0.90.11
 
 - **Property Owners, Expanded Repair Mini-Games, Tool Buff Gear & Crew Repair Dispatch** ([owners.ts](file:///c:/Games/Justle-Gemini/src/sim/owners.ts), [game/owners.ts](file:///c:/Games/Justle-Gemini/src/game/owners.ts), [ui/owners.ts](file:///c:/Games/Justle-Gemini/src/ui/owners.ts), [handyRules.ts](file:///c:/Games/Justle-Gemini/src/game/handyRules.ts), [handy.ts](file:///c:/Games/Justle-Gemini/src/ui/handy.ts), [pests.ts](file:///c:/Games/Justle-Gemini/src/sim/pests.ts), [sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts)):

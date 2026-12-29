@@ -130,6 +130,8 @@ export interface Look {
   top: Top; topColor: number; /** What shows beneath the top. */ under: number; /** Sleeves, stripes, lettering. */ trim: number; print: Print; /** Letters on the front or back, up to eight, or a jersey number. */ word: string;
   bottom: Bottom; bottomColor: number; legPrint: Print; shoe: Shoe; shoes: number;
   hairKind: Hair; hat: Hat; hatColor: number; /** How far round a cap is turned: 0 forward, 1 backward. A bucket hat at 1 is checkered. */ turn: number; shades: number;
+  /** Shield worn over the clothes, independent of ties and the sidearm. */
+  badge?: 'belt' | 'chain';
   neckwear: Neckwear; neckColor: number; bag: Bag; bagColor: number; /** Colour, or 0 for none. */ gloves: number; watch: number; earrings: 0 | 1 | 2; jewel: number; mouth: 'none' | 'cigar' | 'cigarette' | 'toothpick'; /** A cloth over the nose and mouth, or 0. */ mask: number;
   prop: 'none' | 'pistol' | 'phone' | 'bat';
 }
