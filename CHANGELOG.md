@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Detailed the county airfield with runway lights and markings, a control tower gallery, a pitched hangar roof, clearer terminal signs and a departures board.
+
 ## 0.91.6
 
 - **Updated Detective Looks (PR #282)**: Crusaders clip a brass shield to their belt. Climbers and detectives who run a crew wear theirs on a chain. Detectives on the take conceal their badge and wear darker clothes.

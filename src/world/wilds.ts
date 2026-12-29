@@ -1,5 +1,5 @@
 import { Rng } from '../core/rng';
-import { inStrip, type Airport } from './airport';
+import { airportPaving, inStrip, type Airport } from './airport';
 import { footing, frontStep } from './backdoors';
 import { CURB, ROAD_HALF, frontDoors, type Block, type City, type Strip } from './city';
 import { BANK_OUT, BORE, crossingOf, inLake } from './country';
@@ -63,7 +63,7 @@ export function wilds(city: City): Plant[] {
   const field: Airport | undefined = c.airport;
   if (field) {
     const b = city.blocks[field.block];
-    for (const s of [field.freight, field.runway, field.terminal, field.tower, field.hangar, field.gate]) bare.add(grow(s, 1));
+    for (const s of [...airportPaving(field, b), field.terminal, field.tower, field.hangar, field.gate]) bare.add(grow(s, 1));
     bare.add({ x0: field.terminal.x0 - 4.5, x1: field.gate.x1 + 3.5, z0: b.z0, z1: field.airside.z0 + 1 }); bare.add({ x0: field.hangar.x0 - 4.5, x1: field.hangar.x1 + 2.5, z0: field.hangar.z0 - 8.5, z1: field.hangar.z1 + 1 });
     for (const p of Object.values(field.spots)) bare.add({ x0: p.x - 1.5, x1: p.x + 1.5, z0: p.z - 1.5, z1: p.z + 1.5 });
   }
