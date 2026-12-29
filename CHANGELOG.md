@@ -4,6 +4,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## 0.86.4
 
+- **Tiered Equipment 3D Models (PR 280)**:
+  - Circuit Shack and SupplyNet 98 equipment now looks distinct at each tier, from patched budget machines with analog gauges and salvaged switches to sleek industrial cabinets. Computers progress from bulky CRTs to flat panels and curved silver workstations.
 - **City Detective Personality Dialogue Voices** ([detectiveflavor.ts](file:///c:/Games/Justle-Gemini/src/sim/detectiveflavor.ts), [detective.ts](file:///c:/Games/Justle-Gemini/src/sim/detective.ts), [ui/detective.ts](file:///c:/Games/Justle-Gemini/src/ui/detective.ts)):
   - **On the take**: Alonzo (*Training Day*) — charismatic, street-smart, sinister cop with a smooth smile and violence underneath.
   - **Crusader**: Clean-cut, college-educated, lawful-good Captain America — articulate, principled, strictly by the book.
