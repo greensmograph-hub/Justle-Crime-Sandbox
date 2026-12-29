@@ -1,4 +1,5 @@
 import { money } from '../core/money';
+import { ARRIVAL_CONF, ARRIVAL_KINDS, arrivalContact, arrivalDaysLeft, arrivalHereToday } from './arrivals';
 import { CARTELS, accountOf, type CartelId } from './cartel';
 import { sleuths } from './detective';
 import { FINANCE_CONF, contactOf as financeContact, type FinanceRole } from './finance';
@@ -521,7 +522,24 @@ export function collectSimAlerts(sim: Sim): SimAlert[] {
     }
   }
 
-  // 22. Key met specialist trust cooling off (max 2 cards so it never spams)
+  // 22. Known Airport Arrivals contacts (Stone Contact / Arms Contact) currently in town
+  if (sim.city.country?.airport) {
+    for (const kind of ARRIVAL_KINDS) {
+      const c = arrivalContact(sim, kind);
+      if (c.known && arrivalHereToday(sim, kind)) {
+        const left = arrivalDaysLeft(day, kind);
+        out.push({
+          emoji: kind === 'stone' ? '💎' : '🔫',
+          head: `${c.name} (${ARRIVAL_CONF[kind].label}) in town`,
+          why: `At County Airfield Arrivals · ${left} ${left === 1 ? 'day' : 'days'} left (8 AM–10 PM)`,
+          tone: 'goal',
+          tab: 'People',
+        });
+      }
+    }
+  }
+
+  // 23. Key met specialist trust cooling off (max 2 cards so it never spams)
   const keyPeople: Person[] = [];
   for (const o of ownersOf(sim)?.list ?? []) {
     const p = s.people[o.who];

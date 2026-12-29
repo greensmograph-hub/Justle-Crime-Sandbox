@@ -7,6 +7,7 @@ import { contraband } from './laws';
 import { noteSold, OWN } from './tally';
 import { eventSellPriceMult } from './scenarioEvents';
 import { handlerFee } from './socialweb';
+import { notifyArrivals, type ArrivalsState } from './arrivals';
 import type { Result, Sim } from './sim';
 
 /**
@@ -23,6 +24,7 @@ export const AIRPORT = {
 export interface AirportState {
   /** Guns held at the gate. */ locker: { pistol: boolean; own: WeaponId[] } | null;
   /** The last day the handler was paid, goods went out and a car went abroad. */ handler: number; sent: { day: number; n: number }; shipped: number;
+  /** Flying-in Stone Contact & Arms Contact at `spots.arrivals`. */ arrivals?: ArrivalsState;
 }
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
 
@@ -93,5 +95,6 @@ export function shipCar(sim: Sim, car: CarSale): Result {
 
 export const airport = {
   fresh: (): AirportState => ({ locker: null, handler: 0, sent: { day: 0, n: 0 }, shipped: 0 }),
+  day: notifyArrivals,
   busted: sim => { const x = sim.state.x.airport; if (!x?.locker) return; x.locker = null; return 'What you left at the airfield gate stays with the agents.'; },
 } satisfies Feature<AirportState>;

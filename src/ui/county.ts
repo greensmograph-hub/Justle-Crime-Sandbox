@@ -3,6 +3,7 @@ import { outfitOf } from '../game/county';
 import type { Game } from '../game/game';
 import { WEAPONS, hasWeapon, slotOf } from '../sim/arms';
 import { BIKER_ARMS, BIKER_CRATE, COUNTY, OUTFITS, buyBikerAmmo, buyBikerArm, buyBikerGunsCrate, covered, local, offer, outfits, payDues, room, sellTo, sore, wanted, type Outfit } from '../sim/county';
+import { arrivalContact, unlockArrival } from '../sim/arrivals';
 import { countyChat, countyGift, countyIntel, countyReferOwner, countyRepOf, webOf } from '../sim/socialweb';
 import { lotOf, lotPoint } from '../world/city';
 import { ITEMS } from '../sim/data';
@@ -34,6 +35,7 @@ function meet(g: Game, o: Outfit): View {
       { label: 'Buy a round for the outfit · $100', note: 'Standing +7', off: W.giftDay[key] === sim.state.day || sim.state.dirty < 100, run: () => { const r = countyGift(sim, o); if (r.ok) g.sfx('cash'); return r; } },
       ...(rep >= 10 ? [{ label: o === 'bikers' ? 'Ask for highway & street word' : 'Ask about weekend liquor demand', note: W.intelDay[key] === sim.state.day ? 'Asked today' : 'County intel', off: W.intelDay[key] === sim.state.day, run: () => countyIntel(sim, o) }] : []),
       ...(rep >= refNeed && !W.referred.includes(`county:${o}:owner`) ? [{ label: o === 'bikers' ? 'Ask who rents cheap city lockups' : 'Ask about their old city estate buyers', note: o === 'bikers' ? 'Introduces you to a Cut-rate slumlord (+6 trust)' : 'Velvet-rope intro to an Old-money billionaire (+6 trust)', run: () => { const r = countyReferOwner(sim, o); if (r.ok && r.markLot !== undefined) g.waypoint = { ...lotPoint(g.city.lots[lotOf(r.markLot)], 0), label: r.markLabel ?? 'Property owner' }; return r; } }] : []),
+      ...(o === 'bikers' && rep >= 14 && !arrivalContact(sim, 'arms').known ? [{ label: 'Ask who flies in the heavy hardware', note: 'Introduces you to the Arms Contact at County Airfield Arrivals', run: () => unlockArrival(sim, 'arms', 6, who.boss) }] : []),
     );
   }
   return { title: who.boss, sub: who.gang, tone: 'goal', rows };

@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.5
+
+- **Airport Arrivals: Stone Contact & Arms Contact** ([arrivals.ts](file:///c:/Games/Justle-Gemini/src/sim/arrivals.ts), [airport.ts](file:///c:/Games/Justle-Gemini/src/sim/airport.ts), [game/airport.ts](file:///c:/Games/Justle-Gemini/src/game/airport.ts), [ui/airport.ts](file:///c:/Games/Justle-Gemini/src/ui/airport.ts), [owners.ts](file:///c:/Games/Justle-Gemini/src/sim/owners.ts), [county.ts](file:///c:/Games/Justle-Gemini/src/ui/county.ts), [alerts.ts](file:///c:/Games/Justle-Gemini/src/sim/alerts.ts)):
+  - Filled the reserved `spots.arrivals` lounge at the County Airfield Terminal with two alternating flying-in specialists (2-day stays on a 4-day cycle, 8 AM–10 PM), hidden behind fog of war until introduced and announced via morning toasts + live `PHONE · ALERTS` cards when in town:
+    - **Stone Contact *(Diamond & Bullion Broker)***: Unlocked via **Old Money** (`jeweler` bridge) or **Airport Baggage Handler** (`14+` trust). Sells bulk uncut `stones` crates (`30%` below city shops), buys **Bank-Heist Gold Bars** (`+35%`, paid in clean bank or cash), `gold`, `chains`, and `emeralds` at `+25–35%` premiums, offers gem market intel, and can vouch you into **Old Money** (`16+` trust).
+    - **Arms Contact *(International Black-Market Arms Broker)***: Unlocked via **County Bikers** (`14+` standing) or **Airport Baggage Handler** (`14+` trust). Sells restricted heavy weapons (**Sawn-off Shotgun**, **SMG**, **Hunting Rifle**, **Assault Carbine** — `-15%` at `16+` trust), bulk `guns` crates, and 120-round ammo packs. Paying the **Airport Baggage Handler** for the day shields airfield arms buys from Federal trace.
+
 ## 0.91.4
 
 - **Social Web Expansion: Specialist Social Depth, Network Buffs & Cross-Web Ripple Debuffs** ([socialweb.ts](file:///c:/Games/Justle-Gemini/src/sim/socialweb.ts), [storage.ts](file:///c:/Games/Justle-Gemini/src/ui/storage.ts), [wholesale.ts](file:///c:/Games/Justle-Gemini/src/ui/wholesale.ts), [hall.ts](file:///c:/Games/Justle-Gemini/src/ui/hall.ts), [exporter.ts](file:///c:/Games/Justle-Gemini/src/ui/exporter.ts), [county.ts](file:///c:/Games/Justle-Gemini/src/ui/county.ts), [airport.ts](file:///c:/Games/Justle-Gemini/src/ui/airport.ts)):

@@ -2,6 +2,7 @@ import { dist2 } from '../core/rng';
 import type { Clip } from '../render/peopleMotion';
 import type { RackName } from '../render/wardrobe';
 import { checkGuns, filmed, returnGuns, screen } from '../sim/airport';
+import { ARRIVAL_CONF, ARRIVAL_KINDS, arrivalContact, arrivalHereToday, arrivalHoursNow, type ArrivalKind } from '../sim/arrivals';
 import { inStrip, type Airport } from '../world/airport';
 import { CURB } from '../world/city';
 import type { Actor } from './actors';
@@ -11,6 +12,8 @@ import { unseen } from './schedule';
 
 /** The airfield in the world: who stands where, and what happens at the fence. */
 export type Staff = 'clerk' | 'security' | 'handler' | 'freight' | 'pilot' | 'ground';
+const arrivalsMap = new WeakMap<Actor, ArrivalKind>();
+export const arrivalOf = (a: Actor) => arrivalsMap.get(a) ?? null;
 /** What each of them is called and wears, which way they face, and whether they are inside the terminal. */
 const STAFF: Record<Staff, { title: string; dress: RackName; yaw: number; inside?: boolean }> = {
   clerk: { title: 'the ticket clerk', dress: 'airdesk', yaw: Math.PI, inside: true }, security: { title: 'airport security', dress: 'airsecurity', yaw: Math.PI / 2, inside: true },
@@ -32,7 +35,7 @@ const CREW: { u: number; v: number; dress: RackName; yaw: number; clip?: Clip; w
 ];
 const NEAR = 70;
 interface Hand { a: Actor; i: number; back: boolean; wait: number }
-interface Live { airside: boolean | null; at: { x: number; z: number }; clock: number; people: Map<Staff, Actor>; crew: Hand[] }
+interface Live { airside: boolean | null; at: { x: number; z: number }; clock: number; people: Map<Staff, Actor>; crew: Hand[]; visitor?: { kind: ArrivalKind; a: Actor } | null }
 const games = new WeakMap<Game, Live>(), posts = new WeakMap<Actor, Staff>();
 export const staffOf = (a: Actor) => posts.get(a) ?? null;
 export const airfieldOf = (g: Game): Airport | undefined => g.city.country?.airport;
@@ -56,6 +59,23 @@ function fill(g: Game, s: Live, a: Airport) {
     Object.assign(who, { yaw: info.yaw, rest: info.yaw, title: info.title }); if (info.inside) who.y = who.floor = CURB;
     posts.set(who, k); s.people.set(k, who);
   });
+  // Spawn the active known flying-in specialist (Stone Contact or Arms Contact) at `spots.arrivals`.
+  const activeKind = ARRIVAL_KINDS.find(k => arrivalContact(g.sim, k).known && arrivalHereToday(g.sim, k) && arrivalHoursNow(g.sim)) ?? null;
+  const aq = a.spots.arrivals;
+  if (s.visitor && (gone(s.visitor.a) || s.visitor.kind !== activeKind || (!near(aq) && unseen(g, s.visitor.a)))) {
+    if (!gone(s.visitor.a)) drop(s.visitor.a);
+    s.visitor = null;
+  }
+  if (activeKind && !s.visitor && near(aq)) {
+    const c = arrivalContact(g.sim, activeKind);
+    const who = g.crowd.make('civ', aq.x, aq.z, null);
+    Object.assign(who, { look: c.look, yaw: Math.PI / 2, rest: Math.PI / 2, y: CURB, floor: CURB, kept: 'airport', title: ARRIVAL_CONF[activeKind].label.toLowerCase() });
+    who.wears = activeKind === 'stone'
+      ? { top: 'suit', topColor: 0x2a2434, bottom: 'slacks', bottomColor: 0x1e1a26, shoe: 'loafer', shoes: 0x241812, watch: 0xf0d060 }
+      : { top: 'coat', topColor: 0x222624, bottom: 'slacks', bottomColor: 0x181a18, shoe: 'boot', shoes: 0x161412, shades: 0x121216 };
+    arrivalsMap.set(who, activeKind);
+    s.visitor = { kind: activeKind, a: who };
+  }
   const b = g.city.blocks[a.block];
   s.crew = s.crew.filter(h => !gone(h.a) && (near(h.a) || !unseen(g, h.a) || (drop(h.a), false)));
   CREW.forEach((c, i) => {

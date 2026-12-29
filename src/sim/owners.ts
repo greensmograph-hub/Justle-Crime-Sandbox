@@ -5,6 +5,7 @@ import { REPAIR_NAMES } from '../game/handyRules';
 import { lotOf, lotPoint, type BizKind } from '../world/city';
 import { planOf } from '../world/interior';
 import { brokerName, brokerOf, brokerPlace } from './brokers';
+import { unlockArrival } from './arrivals';
 import { accountOf } from './cartel';
 import { away } from './crew';
 import { sleuths } from './detective';
@@ -693,19 +694,24 @@ export function useOwnerBridge(sim: Sim, o: PropertyOwner, kind: BridgeKind): Br
   }
 
   if (kind === 'jeweler') {
-    // Old Money -> Downtown Jewelry Store (+12 trust for gold bars & Stone setting; future hook for Airport Stone Contact).
+    // Old Money -> Downtown Jewelry Store (+12 trust) AND unlocks the flying-in Stone Contact at County Airfield Arrivals!
     const jShop = sim.state.biz.find(b => b.lot < 1000 && b.owner >= 0 && sim.kind(b) === 'jewelry' && b.faction <= 0);
-    if (!jShop) return no('No independent jewelry store in this city right now.');
-    const jeweler = sim.state.people[jShop.owner];
-    jeweler.met = true;
-    sim.feel(jeweler, 12, `${p.first} vouched for you`);
+    const notes: string[] = [];
+    let markLot: number | undefined;
+    let markLabel: string | undefined;
+    if (jShop) {
+      const jeweler = sim.state.people[jShop.owner];
+      jeweler.met = true;
+      sim.feel(jeweler, 12, `${p.first} vouched for you`);
+      markLot = jShop.lot;
+      markLabel = sim.lotName(jShop.lot);
+      notes.push(`vouched for you with ${sim.name(jeweler)} at ${sim.lotName(jShop.lot)} (+12 trust)`);
+    }
+    const stoneRes = unlockArrival(sim, 'stone', 6, p.first);
+    if (stoneRes.ok) notes.push(`introduced you to the Stone Contact at County Airfield Arrivals`);
+    if (!notes.length) return no('No jewelry or stone contacts available right now.');
     markDone();
-    return {
-      ok: true,
-      text: `${p.first} vouched for you with ${sim.name(jeweler)} at ${sim.lotName(jShop.lot)} (+12 trust for gold bars, stones & Stone setting).`,
-      markLot: jShop.lot,
-      markLabel: sim.lotName(jShop.lot),
-    };
+    return { ok: true, text: `${p.first} ${notes.join(' and ')}.`, markLot, markLabel };
   }
 
   if (kind === 'county') {
