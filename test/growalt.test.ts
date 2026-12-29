@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { GROW_HOURS } from '../src/sim/data';
 import { Sim } from '../src/sim/sim';
 import { drawWater } from '../src/sim/craft';
 import { GROW, fillTapWater, replantSpent, tapWaterPlant } from '../src/sim/grow';
@@ -52,6 +53,6 @@ describe('early-game grow alternatives: tap water, yard dirt, and spent soil', (
     expect(r.ok).toBe(true);
     expect(planter.spentSoil).toBeUndefined();
     expect(planter.hurt).toBeCloseTo(GROW.spentHurt);
-    expect(planter.left).toBeGreaterThan(72); // base 72h + spentHours
+    expect(planter.left).toBeGreaterThan(GROW_HOURS); // base GROW_HOURS + spentHours
   });
 });

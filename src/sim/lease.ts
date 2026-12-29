@@ -134,7 +134,7 @@ function bill(sim: Sim, b: Biz) {
 
 export const lease = {
   fresh: (): Leases => ({ places: {} }),
-  day: sim => { for (const b of [...sim.state.biz]) if (b.faction === 0 && b.lot !== sim.city.home && unitOf(sim.city, b.lot)) bill(sim, b); },
+  day: sim => { const home = sim.home()?.lot ?? sim.city.home; for (const b of [...sim.state.biz]) if (b.faction === 0 && b.lot !== home && unitOf(sim.city, b.lot)) bill(sim, b); },
   hour: sim => {
     for (const { place, account: a } of accounts(sim)) if (a.out !== undefined && sim.now() >= a.out) {
       const name = sim.lotName(place), lost = !isEmpty(sim, place), back = a.rent === undefined ? Math.max(0, Math.round(sim.unitCost(place) * LEASE.back) - a.owed) : 0;

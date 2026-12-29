@@ -6,6 +6,32 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 - Reworked cellar clubs around the bar and show floor, with grouped booths, illuminated dance panels and balcony marquees.
 
+## 0.91.12
+
+- **In-Building Fix Jobs & Faster Weed Growth** ([owners.ts](file:///c:/Games/Justle-Gemini/src/game/owners.ts), [markers.ts](file:///c:/Games/Justle-Gemini/src/game/markers.ts), [missions.ts](file:///c:/Games/Justle-Gemini/src/ui/missions.ts), [owners.ts](file:///c:/Games/Justle-Gemini/src/ui/owners.ts), [data.ts](file:///c:/Games/Justle-Gemini/src/sim/data.ts)):
+  - **Physical In-Building Repair Spots**: Fix jobs (from both shopkeepers and Property Owners) no longer launch the repair mini-game directly from the ped's dialogue window. Instead, walking inside the target building highlights the faulty fixture (fuse box on the back wall, leaky pipe in the back corner, front door lock, HVAC/compressor in the back, or cash register by the counter) with a floating marker so you can walk up and press `E` to run the repair mini-game right on site.
+  - **Slightly Faster Weed Growth Baseline**: Lowered `GROW_HOURS` from `72` hours (3 days) to `60` hours (2.5 days).
+
+## 0.91.11
+
+- **City Map Turf & Fog-of-War Fix** ([sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts), [scenarios.ts](file:///c:/Games/Justle-Gemini/src/game/scenarios.ts), [lease.ts](file:///c:/Games/Justle-Gemini/src/sim/lease.ts), [map.ts](file:///c:/Games/Justle-Gemini/src/ui/map.ts), [bigmap.ts](file:///c:/Games/Justle-Gemini/src/ui/bigmap.ts)):
+  - **Player Home Turf Persistence (`homeUnit`, `buyFlat` & `lease`)**: Fixed a bug in studio/flat start scenarios (*New Blood*, *The Debt*, *War for the City*) where moving home into an apartment unit removed the default safehouse without transferring corner influence (causing player turf to vanish on Days 2–4) and left the starter unit subject to daily upkeep cutoffs (`lease.ts` only exempted `city.home`, not `homeUnit`). `buyFlat` now immediately seeds corner influence, `setUpScenario` clears ghost turf from the removed safehouse, `lease.ts` exempts the active starter home unit, and existing affected saves automatically recover their home turf on load.
+  - **Owned Unit Map Markers**: Upstairs studios, flats, lofts, and warehouses you own now show a blue `yours` marker on the full city map even when the ground floor is another business or residential building.
+  - **Corner Crew Turf Fog-of-War**: Gated grey `CREW_TURF` shading, sidebar counts, and map hover tooltips behind `knownCrew()` so undiscovered corner crews no longer leak onto the city map before you encounter them.
+
+## 0.91.10
+
+- **Trade, Fog-Safe Gang/Crew & Personality-Tag Banter** ([talkcity.ts](file:///c:/Games/Justle-Gemini/src/sim/talkcity.ts)):
+  - **Recent Sales & Buying Reactions**: Shopkeepers react to recent batches you sold them, active exclusive (`tied`) deals, rough moonshine complaints, and street-level sales buzz.
+  - **Fog-of-War-Safe Gang & Corner Crew Chatter**: Peds comment on gang turf and corner crews without ever leaking undiscovered names (hinting *"somebody’s running muscle on this block"* until discovered, then naming known gangs, truces, backed crews, and Federal gang pressure once uncovered).
+  - **Personality-Tag Misc Banter**: Added distinctive casual lines across all 14 ped personality quirks (`greedy`, `generous`, `brave`, `timid`, `hothead`, `calm`, `crooked`, `upright`, `discreet`, `loudmouth`, `loyal`, `grudge`, `grafter`, `idler`).
+
+## 0.91.9
+
+- **Simulation-Aware & Job-Reaction Ped Banter** ([talkcity.ts](file:///c:/Games/Justle-Gemini/src/sim/talkcity.ts)):
+  - **Recent Job Reactions**: Peds now react specifically to recent jobs you completed for (or against) them—distinct lines for repairs/fixer-uppers, crew repair dispatches, pest clearing, dynamic Size Up recon reports, settled tabs, deliveries, and negative friction (getting caught checking locks, delivering warnings, debt collection).
+  - **Live City & World Reactions**: Added simulation-aware banter signals for **weather** (downpours, rain, fog), **bank heist manhunts**, **recent local shop robberies**, **hot Sparkle batches**, **wholesale shortages**, **overnight Crypto Coin crashes/spikes**, **weekend bar surges**, **smuggling seasons & fresh rare ships**, **landlord rounds hints** (tenants mentioning their Property Owner visiting today), **contractor/mogul reputation**, **art gallery buzz**, and **clean downtown partner standing**.
+
 ## 0.91.8
 
 - **Hotfixes & Polish** ([names.ts](file:///c:/Games/Justle-Gemini/src/world/names.ts), [banter.ts](file:///c:/Games/Justle-Gemini/src/sim/banter.ts), [tiers.ts](file:///c:/Games/Justle-Gemini/src/sim/tiers.ts), [catalog.ts](file:///c:/Games/Justle-Gemini/src/ui/catalog.ts), [macrocenter.ts](file:///c:/Games/Justle-Gemini/src/ui/macrocenter.ts), [sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts), [missions.ts](file:///c:/Games/Justle-Gemini/src/ui/missions.ts)):

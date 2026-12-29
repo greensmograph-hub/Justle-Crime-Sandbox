@@ -2,7 +2,7 @@ import type { Game } from '../game/game';
 import { BUST, bustFrom, bustText, bustWhy, claimBust, hoursFor as bustHours, offerBust, takeBust } from '../sim/bust';
 import { carOutside, takeCar } from '../game/missions';
 import { REPAIR_NAMES } from '../game/handyRules';
-import { startFixJob } from '../game/owners';
+import { fixSpotHint } from '../game/owners';
 import { severityLabel } from '../sim/owners';
 import { ITEMS } from '../sim/data';
 import { GEAR, askEvents, askGear, askShop, askTables, askTrade, askUnit, askWorker, askable, gearFrom, goodWord, mutual, type Found } from '../sim/favors';
@@ -66,7 +66,7 @@ export function jobRows(g: Game, panel: Panel, p: Person, lot: number): Row[] {
     );
     else if (j.kind === 'tab') rows.push({ label: `Cover ${giver}'s ${money(j.n)} tab`, note: `Pays ${money(j.pay)} (${money(j.pay - j.n)} profit)`, off: sim.state.dirty < j.n, run: () => { const r = sim.finishJob(j); if (r.ok) g.sfx('cash'); return r; } });
     else if (j.kind === 'warn') rows.push({ label: `Deliver ${giver}'s warning`, note: `${money(j.pay)} · they won't like it`, tone: 'bad', run: () => { const r = sim.finishJob(j); if (r.ok) g.sfx('cash'); return r; } });
-    else if (j.kind === 'fix') rows.push({ label: `Fix ${REPAIR_NAMES[j.fault ?? 'fuses'].toLowerCase()}`, note: `${severityLabel(j.sev ?? 1)} · ${money(j.pay)} · zero heat`, tone: 'goal', run: () => { panel.close(); startFixJob(g, j); } });
+    else if (j.kind === 'fix') rows.push({ label: `Fix ${REPAIR_NAMES[j.fault ?? 'fuses'].toLowerCase()}`, note: `Head to the ${fixSpotHint(j.fault ?? 'fuses')} inside & press E · ${severityLabel(j.sev ?? 1)} · ${money(j.pay)}`, off: true, run: () => {} });
   }
   if (drop) rows.push({ label: `Hand over ${sim.state.people[drop.giver].first}'s parcel`, note: `${drop.stops.length} to go · ${hoursLeft(sim, drop)}h left`, tone: 'goal', run: () => { const r = dropOff(sim, drop, lot); if (r.ok) markJob(g, drop); return r; } });
   if (mine) {

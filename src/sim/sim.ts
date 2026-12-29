@@ -229,6 +229,14 @@ export class Sim {
     makeReady(this);
     mountOnWalls(this);
     giveHomePc(this);
+    // Recover player turf for saves started in an apartment homeUnit before buyFlat/setUpScenario seeded corner influence.
+    if (this.state.x.scenario?.homeUnit !== undefined) {
+      const h = this.home();
+      if (h && h.faction === 0 && !this.offline(h)) {
+        const c = this.lot(h).corner;
+        if (!this.city.corners[c].roads && this.control(c) < 0 && this.state.influence[c][0] < 2.5) this.state.influence[c][0] = 3;
+      }
+    }
   }
   /** What every feature together makes of a number, 1 being ordinary. See Bend in features.ts. */
   bend(what: Bend, p?: Person, lot?: number) { return bend(this, what, p, lot); }
@@ -936,6 +944,8 @@ export class Sim {
     this.state.bank -= cost;
     const b: Biz = { lot, owner: -1, status: 'owned', faction: 0, since: this.state.day, demand: {}, tier: 'standard', tierUntil: 0, goodwillDay: -1, goodwill: 0, dealDay: -1, chopDay: -1, protect: false, store: emptyBag(), stock: {}, till: 0, wash: 0, closedUntil: 0 };
     this.state.biz.push(b); this.bizByLot.set(lot, b);
+    const c = this.lot(b).corner;
+    if (!this.city.corners[c].roads) this.state.influence[c][0] = Math.max(this.state.influence[c][0], 3);
     return ok('The keys are yours. Fill it however you like.');
   }
   /** A rented place going back to its landlord, see lease.ts. */

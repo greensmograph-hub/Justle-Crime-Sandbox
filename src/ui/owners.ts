@@ -1,7 +1,7 @@
 import { money } from '../core/money';
 import type { Game } from '../game/game';
 import { REPAIR_NAMES } from '../game/handyRules';
-import { startFixJob } from '../game/owners';
+import { fixSpotHint } from '../game/owners';
 import { meet } from '../sim/needs';
 import {
   HANDY_TOOLS,
@@ -164,15 +164,16 @@ function ownerView(g: Game, panel: Panel | undefined, p: Person, o: PropertyOwne
 
   if (mine) {
     if (mine.kind === 'fix') {
-      const label = REPAIR_NAMES[mine.fault ?? 'fuses'];
+      const fault = mine.fault ?? 'fuses';
       const sev = severityLabel(mine.sev ?? 1);
+      const hint = fixSpotHint(fault);
       rows.push(
-        { p: `${sim.jobText(mine)} (${sev} damage · ${money(mine.pay)}).` },
+        { p: `${sim.jobText(mine)} (${sev} damage · ${money(mine.pay)}). Go inside to the ${hint} and press E to repair it yourself, or dispatch a crew member.` },
         {
-          label: `Fix the ${label.toLowerCase()} yourself`,
+          label: `Mark ${sim.lotName(mine.target)}`,
           main: true,
-          note: `${sev} · full pay & +${mine.sev === 3 ? 12 : mine.sev === 2 ? 10 : 8} trust`,
-          run: () => { panel?.close(); startFixJob(g, mine); },
+          note: `${sev} · find the ${hint} inside · +${mine.sev === 3 ? 12 : mine.sev === 2 ? 10 : 8} trust`,
+          run: () => { mark(g, mine.target); return `Marked ${sim.lotName(mine.target)}. Head inside to the ${hint} and press E.`; },
         },
         ...dispatchRows(g, mine),
       );
