@@ -6,6 +6,14 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 - Reworked cellar clubs around the bar and show floor, with grouped booths, illuminated dance panels and balcony marquees.
 
+## 0.91.8
+
+- **Hotfixes & Polish** ([names.ts](file:///c:/Games/Justle-Gemini/src/world/names.ts), [banter.ts](file:///c:/Games/Justle-Gemini/src/sim/banter.ts), [tiers.ts](file:///c:/Games/Justle-Gemini/src/sim/tiers.ts), [catalog.ts](file:///c:/Games/Justle-Gemini/src/ui/catalog.ts), [macrocenter.ts](file:///c:/Games/Justle-Gemini/src/ui/macrocenter.ts), [sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts), [missions.ts](file:///c:/Games/Justle-Gemini/src/ui/missions.ts)):
+  - **Expanded Ped Name Pools**: Tripled the city name pools to **140 first names** and **120 last names** for much richer NPC variety.
+  - **Heat-Aware Ped Conversations**: Peds now react naturally to all 4 levels of local police heat (quiet, light patrols, heavy sweeps, lockdown) during conversations, naming the specific district.
+  - **Temporary Online Out-of-Stock Rotations**: Non-essential SupplyNet 98 and Circuit Shack SKUs now have a deterministic daily chance (`~12%`, rotating every 1–2 days) to be temporarily out of stock (showing a back-in-stock day; starter essentials and at least one brand tier always remain available).
+  - **Dynamic "Size Up" (`scout`) Jobs**: Replaced the single generic button with 3 tactical recon approaches at the target shop—**Chat casually & inspect the counter** (safe cover, `+1` target trust), **Check back door, cameras & locks** (`+\$35` bonus & `+3` giver trust, small suspicion risk if hot), and **Time foot traffic, turf & patrols** (`+\$15` bonus, `+\$25` with a pocket camera)—with tailored turn-in reports.
+
 ## 0.91.7
 
 - **Seated Information Brokers in Venues** ([brokers.ts](file:///c:/Games/Justle-Gemini/src/game/brokers.ts), [interiors.ts](file:///c:/Games/Justle-Gemini/src/game/interiors.ts)):

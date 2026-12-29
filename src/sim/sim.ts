@@ -29,7 +29,7 @@ import { noteMarket } from './unlocks';
 import { GROW, sow, tapWaterPlant } from './grow';
 import { tenantOf } from '../world/tenants';
 import { money } from '../core/money';
-import { isTieredTech, techLabel, tierCapacity, tierOutput, tierPrice, type TechTier } from './tiers';
+import { isTieredTech, onlineOutOfStock, techLabel, tierCapacity, tierOutput, tierPrice, type TechTier } from './tiers';
 import { Rng, clamp, dist2, hashSeed } from '../core/rng';
 import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City, vacant } from '../world/city';
 import { nameShops } from '../world/shopnames';
@@ -126,7 +126,7 @@ export interface Biz {
 }
 /** A shopkeeper's small job: the hours to do it in, and the trust it costs to let it slide. */
 export const JOB = { hours: 26, missed: 6 };
-export interface Job { id: number; giver: number; kind: 'deliver' | 'fetch' | 'collect' | 'errand' | 'tab' | 'warn' | 'scout' | 'pest' | 'fix'; target: number; item: Item; n: number; pay: number; due: number; done: boolean; /** Repair fault kind & damage severity (1-3) for 'fix' jobs. */ fault?: RepairKind; sev?: 1 | 2 | 3; /** Value set aside toward a debt (collect), or 1 once picked up/scouted (errand/scout). */ got?: number; /** Extra pay, inside `pay`, for a collection on a gang's corner. */ risk?: number; /** How asking has gone, see collect.ts. */ push?: Push; /** It took more than asking. */ loud?: Manner; /** Their people have already been told. */ rang?: boolean }
+export interface Job { id: number; giver: number; kind: 'deliver' | 'fetch' | 'collect' | 'errand' | 'tab' | 'warn' | 'scout' | 'pest' | 'fix'; target: number; item: Item; n: number; pay: number; due: number; done: boolean; /** Repair fault kind & damage severity (1-3) for 'fix' jobs. */ fault?: RepairKind; sev?: 1 | 2 | 3; /** Dynamic 'scout' (size up) approach & intel summary. */ scoutMethod?: 'chat' | 'locks' | 'traffic'; scoutBonus?: number; scoutNote?: string; /** Value set aside toward a debt (collect), or 1 once picked up/scouted (errand/scout). */ got?: number; /** Extra pay, inside `pay`, for a collection on a gang's corner. */ risk?: number; /** How asking has gone, see collect.ts. */ push?: Push; /** It took more than asking. */ loud?: Manner; /** Their people have already been told. */ rang?: boolean }
 export interface Raid { biz: number; gang: Gang; eta: number; active: boolean }
 export interface State {
   version: 4; online: Online; seed: number; rng: number; day: number; hour: number; dirty: number; bank: number; deposited: number; bag: Bag;
@@ -913,6 +913,8 @@ export class Sim {
   order(furn: FurnKind, lot: number, tier?: TechTier): Result {
     if (lockedOut(this, lot)) return no('That place is chained up.');
     const t = isTieredTech(furn) && tier && tier !== 2 ? tier : undefined;
+    const stock = onlineOutOfStock(this.state.seed, this.state.day, furn, t);
+    if (stock.out) return no(`${techLabel(furn, t)} is temporarily out of stock online (back day ${stock.backDay}).`);
     const cost = tierPrice(furn, t);
     if (this.state.bank < cost) return no(`You need ${money(cost)} in the bank.`);
     if (this.state.orders.length >= 4) return no('Four deliveries are already on the way.');
@@ -1027,8 +1029,8 @@ export class Sim {
     this.state.trunk.splice(i, 1); this.state.hand = c; settleHand(this);
     return ok(this.heldName(c));
   }
-  /** Midpoint step for two-leg jobs: picking up a parcel (errand) or sizing up a shop (scout). */
-  stepJob(j: Job): Result {
+  /** Midpoint step for two-leg jobs: picking up a parcel (errand) or dynamically sizing up a shop (scout). */
+  stepJob(j: Job, scoutMethod: 'chat' | 'locks' | 'traffic' = 'chat'): Result {
     if (j.done || j.got) return no('Already handled.');
     const g = this.state.people[j.giver];
     if (j.kind === 'errand') {
@@ -1037,8 +1039,34 @@ export class Sim {
       return ok(`Picked up ${g.first}'s parcel. Bring it back to ${this.lotName(g.lot)}.`);
     }
     if (j.kind === 'scout') {
+      const b = this.bizAt(j.target), d = this.district(j.target), heat = Math.round(this.state.heat[d] ?? 0);
+      const cams = this.state.furn.filter(f => f.lot === j.target && f.kind === 'camera').length;
+      const guards = b ? this.guards(b).length : 0;
+      const owner = b && b.owner >= 0 ? this.state.people[b.owner] : null;
       j.got = 1;
-      return ok(`You sized up ${this.lotName(j.target)}. Head back to ${g.first} for your pay.`);
+      j.scoutMethod = scoutMethod;
+      if (scoutMethod === 'locks') {
+        const spotted = heat >= 30 && new Rng(hashSeed(`scout:${this.state.seed}:${j.id}:${this.state.day}`)).chance(0.25);
+        j.scoutBonus = 35;
+        j.scoutNote = `${cams ? `${cams} camera(s)` : 'no cameras'}, ${guards ? `${guards} guard(s)` : 'unguarded'} & back-door lock checked`;
+        if (spotted && owner) {
+          this.feel(owner, -2, 'Caught you checking their locks');
+          return ok(`Scoped the back door & locks (${j.scoutNote}), though ${owner.first} gave you a suspicious look (-2 trust). Head back to ${g.first} (+${money(35)} bonus).`);
+        }
+        return ok(`Scoped the back door & locks cleanly (${j.scoutNote}). Report back to ${g.first} for +${money(35)} bonus pay.`);
+      }
+      if (scoutMethod === 'traffic') {
+        const hasCam = (this.state.x.street?.loot ?? []).some(x => x.kind === 'camera');
+        j.scoutBonus = hasCam ? 25 : 15;
+        const turf = b && b.faction > 0 ? `controlled by ${this.factionName(b.faction)}` : b?.protect ? 'paying protection' : 'independent';
+        j.scoutNote = `${turf}, district heat ${heat}`;
+        return ok(`Timed foot traffic & patrols${hasCam ? ' (snapped a discreet photo)' : ''}: ${j.scoutNote}. Report back to ${g.first} (+${money(j.scoutBonus)} bonus).`);
+      }
+      // 'chat' — smooth casual cover
+      j.scoutBonus = 0;
+      j.scoutNote = `${cams ? 'has cameras' : 'no cameras'}, counter layout mapped`;
+      if (owner) this.feel(owner, 1, 'Friendly chat at the counter');
+      return ok(`Chatted casually at ${this.lotName(j.target)} (${j.scoutNote}${owner ? `, +1 trust with ${owner.first}` : ''}). Report back to ${g.first}.`);
     }
     return no('Nothing to do here.');
   }
@@ -1070,9 +1098,14 @@ export class Sim {
       if (!inGoods) this.crime(this.district(j.target), 3);
     }
     if (j.kind === 'collect') noteCollection(this, g);
-    j.done = true; this.state.dirty += j.pay; this.bump('jobs'); if (j.kind === 'collect') collected(this, j);
-    this.feel(g, 8, 'You did a job for them');
+    const scoutBonus = j.kind === 'scout' ? (j.scoutBonus ?? 0) : 0;
+    const totalPay = j.pay + scoutBonus;
+    j.done = true; this.state.dirty += totalPay; this.bump('jobs'); if (j.kind === 'collect') collected(this, j);
+    this.feel(g, 8 + (j.kind === 'scout' && j.scoutMethod === 'locks' ? 3 : 0), j.kind === 'scout' && j.scoutNote ? `Detailed recon (${j.scoutNote})` : 'You did a job for them');
     this.state.jobs = this.state.jobs.filter(x => x !== j);
+    if (j.kind === 'scout' && j.scoutNote) {
+      return ok(`Reported to ${g.first}: "${j.scoutNote}." Paid ${money(totalPay)}${scoutBonus ? ` (includes ${money(scoutBonus)} intel bonus)` : ''}.`);
+    }
     return ok(j.kind === 'tab' ? `Tab covered. ${g.first} sends ${money(j.pay)} (${money(j.pay - j.n)} profit).` : `Job done. ${money(j.pay)} from ${g.first}.`);
   }
 
