@@ -20,7 +20,7 @@ import { roomAt } from './hall';
 import { wholesaleAt } from './wholesale';
 import { isTied } from './tied';
 import { buried, crowned, fileOf, heir, livesOn, working } from './nemesis';
-import { activePrinciple, gangLootItems, layingLow, rebuilding } from './gangops';
+import { activePrinciple, gangLootItems, layingLow, principleWeapon, rebuilding } from './gangops';
 import { chill } from './chain';
 import { listener } from './outreach';
 import type { Biz, Faction, Person, Result, Sim } from './sim';
@@ -306,7 +306,7 @@ export function emptyLair(sim: Sim, o: Outfit): { boxes: number; goods: { item: 
     const rng2 = new Rng(s.seed ^ (s.day * 7919 + o.gang)); o.score += 25; o.found = false; const left = o.lair; o.lair = -1; const next = hideout(sim, rng2, shopsOf(sim, o.gang)[0]?.lot ?? left, true); o.lair = next >= 0 ? next : left; for (const m of o.members) person(sim, m).lot = o.lair;
     if (!breakDeals(sim, o.gang, 'you robbed their safehouse')) startWar(sim, o.gang, `${the(sim, o.gang)} want blood for their safehouse`); anger(sim, o.gang, 40); revolt(sim, o.gang); remember(sim, o.gang, 'robbed');
   }
-  return { boxes, goods, gun: rng.chance(0.6) ? rng.pick(['shotgun', 'smg', 'rifle', 'snub'] as const) : null };
+  return { boxes, goods, gun: rng.chance(0.6) ? rng.pick(['shotgun', 'smg', 'carbine', 'magnum', 'rifle', 'snub'] as const) : null };
 }
 /** With nobody left and nothing to come back to, their shops go free. */
 function scatter(sim: Sim, o: Outfit) {
@@ -382,7 +382,7 @@ function grow(sim: Sim, o: Outfit) {
     if (open.length) { const b = rng.pick(open); b.status = 'gang'; b.faction = g; b.protect = false; s.gangCash[g] -= RIVALS.growCost; sim.report(`${the(sim, g)} moved in on ${sim.lotName(b.lot)}`, [s.people[b.owner]]); }
   }
   const hireBoost = rebuilding(sim, g) ? 2.2 : 1;
-  if (o.members.length < RIVALS.most && s.gangCash[g] > RIVALS.hireCost * (rebuilding(sim, g) ? 1.2 : 2) && rng.chance(RIVALS.hire * pushOf(sim) * hireBoost * (working(sim, g, 'hirer') ? 1 : NEMESIS.slow))) { s.gangCash[g] -= RIVALS.hireCost; const p = join(sim, rng, o); if (!working(sim, g, 'armorer')) o.members[o.members.length - 1].gun = p.look % 2 ? 'bat' : 'blade'; }
+  if (o.members.length < RIVALS.most && s.gangCash[g] > RIVALS.hireCost * (rebuilding(sim, g) ? 1.2 : 2) && rng.chance(RIVALS.hire * pushOf(sim) * hireBoost * (working(sim, g, 'hirer') ? 1 : NEMESIS.slow))) { s.gangCash[g] -= RIVALS.hireCost; const p = join(sim, rng, o); o.members[o.members.length - 1].gun = working(sim, g, 'armorer') ? principleWeapon(sim, g, rng) : (['bat', 'crowbar', 'blade', 'machete'] as WeaponId[])[p.look % 4]; }
   const crew = crewsHere(sim).find(c => !c.hustle && !c.patron && sim.city.corners[c.corner].adj.some(n => turf.has(n)));
   if (crew && rng.chance(RIVALS.oust * 1.4)) {
     if (riseOf(sim, crew)?.standing === 'with') attacked(sim, crew, g);

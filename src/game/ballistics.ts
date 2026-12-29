@@ -16,9 +16,11 @@ export interface Ballistic { speed: number; zero: number; fov: number; sight: nu
 export const BALLISTICS: Partial<Record<WeaponId, Ballistic>> = {
   pistol: { speed: 130, zero: 25, fov: 52, sight: 0.087 },
   snub: { speed: 105, zero: 15, fov: 56, sight: 0.077 },
+  magnum: { speed: 175, zero: 30, fov: 50, sight: 0.085 },
   shotgun: { speed: 95, zero: 12, fov: 60, sight: 0.092 },
   smg: { speed: 140, zero: 25, fov: 52, sight: 0.102 },
   rifle: { speed: 240, zero: 60, fov: 26, sight: 0.112, scope: true },
+  carbine: { speed: 220, zero: 45, fov: 46, sight: 0.11 },
 };
 export const ballistic = (id: WeaponId | null): Ballistic => (id && BALLISTICS[id]) || BALLISTICS.pistol!;
 /** Aiming: how much of a gun's own stray is left, what shooting from the hip adds (and adds again on the move), and how fast you walk. */
@@ -173,7 +175,8 @@ export function fireAtPlayer(g: Game, a: Actor, gun: WeaponId, onTarget: boolean
   // Where their hands hold the gun out, which is where the flash and the streak start.
   const off: Round['off'] = [-Math.sin(yaw) * MUZZLE.ahead, MUZZLE.up - 1.35, -Math.cos(yaw) * MUZZLE.ahead];
   const spec = WEAPONS[gun];
-  queue(g.shots, { x: a.x + off[0], y: y + off[1], z: a.z + off[2], yaw, pitch, mine: false, casing: gun === 'pistol' || gun === 'smg' });
+  queue(g.shots, { x: a.x + off[0], y: y + off[1], z: a.z + off[2], yaw, pitch, mine: false, casing: gun === 'pistol' || gun === 'smg' || gun === 'carbine' || gun === 'rifle' || gun === 'shotgun' });
   g.rounds.push(round(a.x, y, a.z, yaw, pitch, b, { reach: spec.reach * 1.2, atPlayer: true, damage: onTarget ? damage : 0, head: 0, off, bite: spec.damage }));
-  for (let i = 1; i < Math.min(5, spec.pellets); i++) g.rounds.push(round(a.x, y, a.z, yaw + (Math.random() - 0.5) * 0.12, pitch + (Math.random() - 0.5) * 0.08, b, { reach: spec.reach, atPlayer: true, damage: 0, head: 0, off, bite: spec.damage }));
+  const pelletDmg = onTarget && spec.pellets > 1 ? Math.max(2, Math.round(damage * 0.3)) : 0;
+  for (let i = 1; i < Math.min(5, spec.pellets); i++) g.rounds.push(round(a.x, y, a.z, yaw + (Math.random() - 0.5) * 0.14, pitch + (Math.random() - 0.5) * 0.09, b, { reach: spec.reach, atPlayer: true, damage: pelletDmg, head: 0, off, bite: spec.damage }));
 }

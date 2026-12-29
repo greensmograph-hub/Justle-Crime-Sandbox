@@ -3,6 +3,7 @@ import { Rng, clamp } from '../core/rng';
 import { lotOf } from '../world/city';
 import { makeNamer } from '../world/names';
 import { outOfTown } from '../world/country';
+import { WEAPONS, giveWeapon, hasWeapon, type WeaponId } from './arms';
 import { ITEMS, ITEM_KEYS, RISK, type Item } from './data';
 import { POLICE } from './options';
 import { noteSold, OWN } from './tally';
@@ -82,6 +83,43 @@ export function sellTo(sim: Sim, o: Outfit, k: Item): Result {
   const total = offer(o, k, n); sim.spend(k, n); d.bought += n; sim.state.dirty += total; noteSold(sim, OWN, k, n, total); dealt(sim, k, n); sim.bump('sales'); sim.bump('earned', total);
   return ok(`Sold ${n} for ${money(total)}.`);
 }
+/** Heavy war hardware sold by the county biker club once you're paid up. */
+export const BIKER_ARMS: { id: WeaponId; price: number }[] = [
+  { id: 'machete', price: 190 },
+  { id: 'magnum', price: 820 },
+  { id: 'shotgun', price: 950 },
+  { id: 'smg', price: 1450 },
+  { id: 'carbine', price: 1850 },
+];
+export const BIKER_CRATE = { guns: 4, price: 1100, ammo: 36, ammoPrice: 80 };
+
+export function buyBikerArm(sim: Sim, id: WeaponId): Result {
+  if (sore(sim, 'bikers')) return no('Not to you, not this week.');
+  if (!covered(sim, 'bikers')) return no('Pay your weekly dues to the club first.');
+  const offerItem = BIKER_ARMS.find(a => a.id === id);
+  if (!offerItem) return no('They do not carry that.');
+  if (hasWeapon(sim, id)) return no(`You already have a ${WEAPONS[id].name.toLowerCase()}.`);
+  if (sim.state.dirty < offerItem.price) return no(`You need ${money(offerItem.price)}.`);
+  sim.state.dirty -= offerItem.price;
+  return giveWeapon(sim, id, WEAPONS[id].slot === 'gun' ? 18 : 0);
+}
+
+export function buyBikerAmmo(sim: Sim): Result {
+  if (sore(sim, 'bikers') || !covered(sim, 'bikers')) return no('Pay your weekly dues to the club first.');
+  if (sim.state.dirty < BIKER_CRATE.ammoPrice) return no(`You need ${money(BIKER_CRATE.ammoPrice)}.`);
+  sim.state.dirty -= BIKER_CRATE.ammoPrice;
+  sim.state.weapons.ammo += BIKER_CRATE.ammo;
+  return ok(`${BIKER_CRATE.ammo} rounds, no serials.`);
+}
+
+export function buyBikerGunsCrate(sim: Sim, at: { x: number; y: number; z: number }): Result {
+  if (sore(sim, 'bikers') || !covered(sim, 'bikers')) return no('Pay your weekly dues to the club first.');
+  if (sim.state.dirty < BIKER_CRATE.price) return no(`You need ${money(BIKER_CRATE.price)}.`);
+  sim.state.dirty -= BIKER_CRATE.price;
+  sim.give({ item: 'guns', furn: null, n: BIKER_CRATE.guns }, at);
+  return ok(`Crate of ${BIKER_CRATE.guns} handguns. Keep it covered on the way back into town.`);
+}
+
 /** Laying a hand on one of them ends any arrangement. */
 export function crossed(sim: Sim, o: Outfit) {
   const d = sim.state.x.county.deals[o]; if (!sore(sim, o)) sim.say(`${outfits(sim)[o].gang} will not forget that`, 'bad');

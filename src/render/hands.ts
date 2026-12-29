@@ -30,7 +30,7 @@ const GUARD: Pose = [0.2, -0.24, -0.34, 0.5, 0.28, -0.75], CARRY: Pose = [0.262,
 const LENGTH = [0.42, 0.52, 0.3], JAB_FROM = 0.33, JAB_SPEED = 1.6, CALM = 5, SKIN = 0xb4815e;
 
 /** How far ahead of the grip the left hand holds a long gun. */
-const FORE: Partial<Record<WeaponId, number>> = { shotgun: 0.2, smg: 0.13, rifle: 0.24 };
+const FORE: Partial<Record<WeaponId, number>> = { shotgun: 0.2, smg: 0.13, rifle: 0.24, carbine: 0.22 };
 const TURN = new THREE.Euler(0, 0, 0, 'YXZ'), LEAN = new THREE.Quaternion(), OFF = new THREE.Vector3(), AXIS = new THREE.Vector3(), UP = new THREE.Vector3(), SIDE = new THREE.Vector3(), BASIS = new THREE.Matrix4();
 /** The pack's grip was made for a thin knife. Ours has to go round a handle. */
 const slack = newArm();

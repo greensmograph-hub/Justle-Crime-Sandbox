@@ -566,28 +566,35 @@ export class Crowd {
       this.face(a, dt);
       if ((a.windup -= dt) <= 0) {
         a.windup = 0;
-        const bat = !!a.arms && !shoots(a);
-        if (d < (bat ? 2.4 : 2.1) && Math.abs(a.y - p.y) < 1.6 && !g.driving && g.walls.clear(a.x, a.z, p.x, p.z, a.y)) { this.shove(p, a, bat ? 0.34 : 0.22); g.body.kick(bat ? 0.07 : 0.045); g.hurtPlayer(cop ? 12 : a.arms === 'bat' ? BAT.hurt : bat ? 11 : 8); }
+        const meleeSpec = a.arms && !shoots(a) ? WEAPONS[a.arms] : null;
+        const reach = meleeSpec ? Math.max(2.1, meleeSpec.reach + 0.35) : 2.1;
+        const dmg = cop ? 12 : meleeSpec ? Math.max(9, Math.round(meleeSpec.damage * 0.52)) : 8;
+        if (d < reach && Math.abs(a.y - p.y) < 1.6 && !g.driving && g.walls.clear(a.x, a.z, p.x, p.z, a.y)) { this.shove(p, a, meleeSpec ? 0.34 : 0.22); g.body.kick(meleeSpec ? 0.07 : 0.045); g.hurtPlayer(dmg); }
       }
       return false;
     }
     a.hold -= dt; const level = Math.abs(a.y - p.y) < 1.6, sees = this.spot(a, d, dt), k = this.known;
     if (cop && sees) { g.seen(); a.hunt = null; }
-    const raiding = a.raider && d > 14, sure = !cop || this.clock - k.at < TRACK, gun = a.arms && WEAPONS[a.arms].slot === 'gun' ? WEAPONS[a.arms] : null, armed = cop ? g.wanted >= 3 : a.raider || !!gun;
-    a.armed = armed && (sees || (sure && d < 30));
+    const copGun: WeaponId = a.role === 'agent' ? (a.look % 2 ? 'carbine' : 'smg') : g.wanted >= 4 ? (a.look % 2 ? 'shotgun' : 'carbine') : 'pistol';
+    const raiding = a.raider && d > 14, sure = !cop || this.clock - k.at < TRACK, gun = cop ? WEAPONS[copGun] : a.arms && WEAPONS[a.arms].slot === 'gun' ? WEAPONS[a.arms] : null, armed = cop ? g.wanted >= 3 || a.role === 'agent' : a.raider || !!gun;
+    a.armed = armed && (sees || (sure && d < 32));
+    const activeGunId: WeaponId = cop ? copGun : gun ? (a.arms as WeaponId) : 'pistol';
+    const maxRange = activeGunId === 'rifle' || activeGunId === 'carbine' ? 36 : activeGunId === 'shotgun' ? 18 : 24;
     // The salt contact's men shoot at any range, see game/cartel.ts.
-    if (armed && sees && level && d > (a.role === 'saltguard' ? 0 : 4) && d < 22 && a.hold <= 0 && !raiding) {
-      a.hold = (gun?.auto ? 0.45 : gun && gun.pause > 0.8 ? 1.9 : 1.3) + Math.random() * (gun?.auto ? 0.5 : 1); a.swing = 2; g.sfx('shot', 0.6, a);
+    if (armed && sees && level && d > (a.role === 'saltguard' ? 0 : 4) && d < maxRange && a.hold <= 0 && !raiding) {
+      a.hold = (gun?.auto ? 0.42 : gun && gun.pause > 0.8 ? 1.8 : 1.25) + Math.random() * (gun?.auto ? 0.45 : 0.9); a.swing = 2; g.sfx('shot', 0.6, a);
       if (!cop) attacked(g, a, true);
-      const onTarget = Math.random() < (g.driving ? 0.2 : 0.42) - d * 0.008 + (a.aim ?? 0);
-      fireAtPlayer(g, a, !cop && gun ? a.arms as WeaponId : 'pistol', onTarget, cop ? 9 : gun?.auto ? 4 : gun && gun.pellets > 1 && d < 10 ? 13 : 7);
+      const onTarget = Math.random() < (g.driving ? 0.2 : 0.42) - d * 0.007 + (a.aim ?? 0);
+      const shotDmg = activeGunId === 'rifle' ? 16 : activeGunId === 'magnum' ? 12 : activeGunId === 'carbine' ? 8 : activeGunId === 'shotgun' ? (d < 11 ? 11 : 6) : gun?.auto ? 5 : cop ? 9 : 7;
+      fireAtPlayer(g, a, activeGunId, onTarget, shotDmg);
     }
     // Near enough to touch, with no wall or window between. An officer can also pull somebody out of a car that has stopped.
     const car = g.driving, slow = !!car && cop && g.wanted < 3 && Math.hypot(car.vx, car.vz) < 2;
-    if (d < (slow ? 2.7 : a.arms && !gun ? BAT.reach : 1.7) && level && !raiding && (!car || slow) && g.walls.clear(a.x, a.z, p.x, p.z, a.y) && g.walls.clear(a.x, a.z, p.x, p.z, a.y, 'gate')) {
+    const meleeSpec = a.arms && !shoots(a) ? WEAPONS[a.arms] : null;
+    if (d < (slow ? 2.7 : meleeSpec ? Math.max(1.9, meleeSpec.reach) : 1.7) && level && !raiding && (!car || slow) && g.walls.clear(a.x, a.z, p.x, p.z, a.y) && g.walls.clear(a.x, a.z, p.x, p.z, a.y, 'gate')) {
       a.yaw = Math.atan2(-(p.x - a.x), -(p.z - a.z)); a.via = null;
       if (cop && g.wanted < 3) { g.cuff(dt); return false; }
-      if (a.hold <= 0) { a.hold = 0.9; a.swing = 2; a.windup = WINDUP; g.sfx('punch', 0.7, a); if (!cop) attacked(g, a, false); }
+      if (a.hold <= 0) { a.hold = meleeSpec ? Math.max(0.55, meleeSpec.pause * 1.45) : 0.9; a.swing = 2; a.windup = WINDUP; g.sfx('punch', 0.7, a); if (!cop) attacked(g, a, false); }
       return false;
     }
     if (raiding) { const q = lotPoint(g.city.lots[lotOf(a.lot)], -0.5); return dist2(a.x, a.z, q.x, q.z) < 2 ? false : this.chase(a, q.x, q.z, 4.2, dt); }

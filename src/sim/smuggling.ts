@@ -206,7 +206,7 @@ function clear(sim: Sim, h: Shipment) {
 
 // ---------- the armory ----------
 /** Guns the railway police keep, that no pawn shop sells, and one everybody can use. */
-export const ARMORY: WeaponId[] = ['shotgun', 'smg', 'rifle', 'pistol'];
+export const ARMORY: WeaponId[] = ['shotgun', 'smg', 'carbine', 'rifle', 'magnum', 'pistol'];
 export type Rack = { gun: WeaponId } | { rounds: number } | { guns: number };
 /** The five lockers: guns you don't have yet first, then cases of guns to sell on, then rounds. */
 export function racks(sim: Sim): Rack[] {

@@ -1,5 +1,6 @@
 import { money } from '../core/money';
 import { Rng, clamp } from '../core/rng';
+import { type WeaponId } from './arms';
 import { remember } from './bosses';
 import { GANGS, ITEMS, type FurnKind, type Gang, type Item } from './data';
 import { noteForensics, noteGangBackedRetaliation } from './detective';
@@ -89,7 +90,16 @@ export interface GangChain {
   lastHeistDay?: number;
 }
 
-/** Physical 3D production machine spawned in a gang's safehouse for each active racket. */
+/** Signature weapon pool for each Boss Principle (used when arming gang members & rearming). */
+export const PRINCIPLE_ARMS: Record<Principle, readonly WeaponId[]> = {
+  oldschool: ['snub', 'shotgun', 'pistol', 'smg', 'bat'],
+  hustler: ['smg', 'carbine', 'pistol', 'magnum'],
+  whitecollar: ['pistol', 'snub', 'blade', 'magnum'],
+  neighborhood: ['bat', 'crowbar', 'machete', 'shotgun', 'pistol'],
+};
+export function principleWeapon(sim: Sim, g: Gang, rng: Rng): WeaponId {
+  return rng.pick(PRINCIPLE_ARMS[activePrinciple(sim, g)]);
+}
 export const RACKET_MACHINE: Record<Racket, FurnKind> = {
   weed: 'planter',
   moonshine: 'still',
@@ -276,11 +286,12 @@ function stepPostureAndHeist(sim: Sim, g: Gang, c: GangChain): void {
   const needsRebuild = !working(sim, g, 'enforcer') || !working(sim, g, 'operator') || !working(sim, g, 'runner') || o.members.length <= 3;
   if (needsRebuild && !c.heist) {
     c.posture = 'rebuild';
-    // Rearm unarmed members if they have cash.
-    const unarmed = o.members.find(m => !m.gun || m.gun === 'bat' || m.gun === 'blade');
+    // Rearm unarmed members using the gang's Principle arsenal if they have cash.
+    const unarmed = o.members.find(m => !m.gun || m.gun === 'bat' || m.gun === 'blade' || m.gun === 'crowbar');
     if (unarmed && s.gangCash[g] >= 350) {
       s.gangCash[g] -= 220;
-      unarmed.gun = 'pistol';
+      const guns = PRINCIPLE_ARMS[activePrinciple(sim, g)].filter(w => w !== 'bat' && w !== 'crowbar' && w !== 'blade' && w !== 'machete');
+      unarmed.gun = guns.length ? rng.pick(guns) : 'pistol';
     }
     // Proactively seek a temporary peace sit-down if hostile/at war and not already asking.
     if (!o.wants && !s.x.rivals.talk && (o.war || s.hostility[g] >= 45) && rng.chance(0.25)) {

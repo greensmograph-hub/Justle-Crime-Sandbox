@@ -124,14 +124,17 @@ const ART: Record<Icon, string> = {
   armor: '42232 a2232 34a92 45873 56641 4c811',
   gloves: '44242 63252 83252 a4242 47862 59633 5c621',
   blade: '1a622 29513 6a122 78324 96324 b4224 d3114 88112',
+  machete: '1b323 2a322 48422 66421 84421 a2321',
   baton: 'c2223 a4223 86222 68222 4a222 2c222 1e121 88321',
   snub: '35843 35812 47513 b5122 88342 89413 9b241 67221 5a111',
+  magnum: '25943 25912 37513 b5122 88342 89413 9b241 67221 5a111',
   shotgun: '05b22 05b13 07b22 07b11 a6432 b8332 ca241 77221',
   smg: '25a43 25a12 06212 c5321 88242 57342 5a241 47111 89113',
   rifle: '08b12 07b13 89732 b8332 da222 55513 56321 78111',
+  carbine: '06c22 05c13 48232 88232 b7332 d8222 57221',
   ...(Object.fromEntries(FIND_KEYS.map(k => [k, FINDS[k].art])) as Record<Find, string>),
 };
-const OTHER: Record<Exclude<Icon, Item | Find>, number> = { boxed: 0xc89050, fist: 0xe0a070, bat: 0xd08a48, pistol: 0x9aa8bc, crowbar: 0xc04848, cutters: 0xd8483a, shovel: 0x9aa4ac, blade: 0xb8c4d0, baton: 0x586478, snub: 0xb0a898, shotgun: 0xb08050, smg: 0x788498, rifle: 0xa86a3c, top: 0x5a86c8, shoes: 0xe0523c, bag: 0x6b8468, mask: 0x3a4250, armor: 0x2c3848, gloves: 0x8a6c44, chain: 0xf0b830, car: 0x3d7ac8 };
+const OTHER: Record<Exclude<Icon, Item | Find>, number> = { boxed: 0xc89050, fist: 0xe0a070, bat: 0xd08a48, pistol: 0x9aa8bc, crowbar: 0xc04848, cutters: 0xd8483a, shovel: 0x9aa4ac, blade: 0xb8c4d0, machete: 0x9aa8b4, baton: 0x586478, snub: 0xb0a898, magnum: 0xc8c0b0, shotgun: 0xb08050, smg: 0x788498, rifle: 0xa86a3c, carbine: 0x545e6a, top: 0x5a86c8, shoes: 0xe0523c, bag: 0x6b8468, mask: 0x3a4250, armor: 0x2c3848, gloves: 0x8a6c44, chain: 0xf0b830, car: 0x3d7ac8 };
 /** Dark, middle and light steps of one colour, pushed bolder than the goods look in the city. */
 function shades(k: Icon) {
   const c = k in ITEMS ? ITEMS[k as Item].color : k in FINDS ? FINDS[k as Find].color : OTHER[k as keyof typeof OTHER], rgb = [c >> 16, (c >> 8) & 255, c & 255], mid = (rgb[0] + rgb[1] + rgb[2]) / 3;

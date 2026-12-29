@@ -5,7 +5,7 @@ import type { MeshBuilder } from './mesh';
 import { Shape } from './shape';
 
 /** Where each gun's barrel ends, up from the grip and ahead of it (ahead is negative z), as drawn below. */
-export const MUZZLES: Partial<Record<WeaponId, [number, number, number]>> = { pistol: [0, 0.062, -0.167], snub: [0, 0.061, -0.131], shotgun: [0, 0.062, -0.441], smg: [0, 0.064, -0.301], rifle: [0, 0.066, -0.721] };
+export const MUZZLES: Partial<Record<WeaponId, [number, number, number]>> = { pistol: [0, 0.062, -0.167], snub: [0, 0.061, -0.131], magnum: [0, 0.064, -0.221], shotgun: [0, 0.062, -0.441], smg: [0, 0.064, -0.301], rifle: [0, 0.066, -0.721], carbine: [0, 0.066, -0.541] };
 /**
  * What the player holds, as shapes. The hands in hands.ts carry and move them.
  * A weapon is built around the point the right hand grips: x is right, y is up and -z points ahead. The fingers wrap
@@ -77,6 +77,20 @@ export function weaponShape(m: MeshBuilder, weapon: WeaponId | null) {
     a.block(-0.015, -0.08, -0.016, 0.015, 0.035, 0.024, dark, undefined, 0.006); a.block(-0.02, 0.03, -0.21, 0.02, 0.09, 0.09, dark, steel, 0.006); barrel(0, 0.064, -0.3, -0.2, 0.0095); a.tube(0, 0.064, -0.245, 0, 0.064, -0.2, 0.014, dark, 0.014, 8);
     a.block(-0.0125, -0.13, -0.142, 0.0125, 0.032, -0.108, steel, undefined, 0.003); a.box(0.02, 0.066, -0.12, 0.023, 0.078, -0.03, steel); a.box(-0.003, 0.09, -0.2, 0.003, 0.102, -0.192, steel); a.box(-0.008, 0.09, 0.05, 0.008, 0.1, 0.058, steel);
     for (const s of [-1, 1]) a.tube(s * 0.014, 0.05, 0.09, s * 0.014, 0.04, 0.2, 0.004, steel, 0.004, 5); a.box(-0.018, 0.0, 0.196, 0.018, 0.06, 0.206, dark); trigger(-0.045);
+  }
+  if (weapon === 'machete') {
+    const handle = a.flat(0x281e18, 0), edge = a.flat(0xc8d0d8, 0.05), spine = a.flat(0x6e757e, 0);
+    a.block(-0.011, -0.085, -0.015, 0.011, 0.065, 0.015, handle, steel, 0.005); a.box(-0.014, 0.06, -0.022, 0.014, 0.069, 0.022, dark);
+    for (const s of [-1, 1]) { const x = s * 0.0022, q = (p: number[][], c: typeof edge) => { const v = p.map(([y, z]) => [x, y, z]); if (s < 0) v.reverse(); a.quad(v[0], v[1], v[2], v[3], c); }; q([[0.069, 0.014], [0.069, -0.006], [0.34, -0.008], [0.37, 0.018]], spine); q([[0.069, -0.006], [0.069, -0.02], [0.33, -0.028], [0.34, -0.008]], edge); q([[0.34, -0.008], [0.33, -0.028], [0.41, -0.004], [0.37, 0.018]], edge); }
+  }
+  if (weapon === 'magnum') {
+    a.block(-0.016, -0.075, -0.014, 0.016, 0.032, 0.028, wood, undefined, 0.009); a.block(-0.012, 0.026, -0.095, 0.012, 0.078, 0.032, steel, undefined, 0.005);
+    a.tube(0, 0.052, -0.072, 0, 0.052, -0.024, 0.022, dark, 0.022, 8, true); barrel(0, 0.064, -0.22, -0.085, 0.011); a.box(-0.0025, 0.074, -0.215, 0.0025, 0.084, -0.202, dark); trigger(-0.042);
+  }
+  if (weapon === 'carbine') {
+    a.block(-0.015, -0.08, -0.014, 0.015, 0.035, 0.024, dark, undefined, 0.006); a.block(-0.02, 0.028, -0.28, 0.02, 0.088, 0.07, dark, steel, 0.006);
+    a.block(-0.016, -0.045, 0.06, 0.016, 0.052, 0.24, dark, undefined, 0.008); barrel(0, 0.066, -0.54, -0.26, 0.0105);
+    a.block(-0.013, -0.14, -0.15, 0.013, 0.03, -0.105, dark, steel, 0.004); a.box(-0.004, 0.088, -0.26, 0.004, 0.11, -0.245, dark); a.box(-0.009, 0.088, 0.03, 0.009, 0.106, 0.045, dark); trigger(-0.045);
   }
   if (weapon === 'rifle') { // bolt action, with a scope
     a.block(-0.016, -0.07, -0.008, 0.016, 0.035, 0.034, wood, undefined, 0.01); a.block(-0.018, 0.02, -0.4, 0.018, 0.056, 0.05, wood, undefined, 0.008); a.block(-0.017, -0.055, 0.03, 0.017, 0.045, 0.26, wood, undefined, 0.01); a.box(-0.018, -0.057, 0.26, 0.018, 0.047, 0.272, dark);

@@ -2,6 +2,14 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.90.0
+
+- **Weapons & War Tactics — Part 1: Expanded Arsenal, True NPC Weapon Physics & County Hardware** ([arms.ts](file:///c:/Games/Justle-Gemini/src/sim/arms.ts), [held.ts](file:///c:/Games/Justle-Gemini/src/render/held.ts), [ballistics.ts](file:///c:/Games/Justle-Gemini/src/game/ballistics.ts), [actors.ts](file:///c:/Games/Justle-Gemini/src/game/actors.ts), [county.ts](file:///c:/Games/Justle-Gemini/src/sim/county.ts)):
+  - **New Weapons**: Added **Machete** (fast, heavy street blade), **.357 Magnum** (high-impact revolver), and **Assault Carbine** (automatic war rifle) with 3D first-person viewmodels, HUD icons, and ballistics profiles.
+  - **True NPC Weapon Combat & Police/Fed Escalation**: NPCs now fight with their real weapon speed, reach, range, and damage—shotguns fire damaging multi-pellet spreads at close range, rifles/carbines reach out to 36 m, patrol cops escalate to shotguns/carbines at Wanted 4+, and Federal agents deploy with carbines/SMGs.
+  - **Principle-Based Gang Arsenals**: Rival gangs arm recruits and rearm according to their Boss's Principle (`Old-school`, `Money talks`, `Clean fronts`, `Keep the block`), falling back to street melee (`bat`, `crowbar`, `blade`, `machete`) when their Armorer is down.
+  - **County Biker Hardware**: Paying weekly dues to the county biker club now unlocks heavy weapons (`machete`, `magnum`, `shotgun`, `smg`, `carbine`), ammo boxes, and bulk **handgun crates**.
+
 ## 0.89.0
 
 - **Dynasty Goals — Corner Crew Satellites & Gang Rebuilding Posture** ([rivals.ts](file:///c:/Games/Justle-Gemini/src/sim/rivals.ts), [gangops.ts](file:///c:/Games/Justle-Gemini/src/sim/gangops.ts), [ui/rivals.ts](file:///c:/Games/Justle-Gemini/src/ui/rivals.ts), [worldpage.ts](file:///c:/Games/Justle-Gemini/src/ui/worldpage.ts)):
