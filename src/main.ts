@@ -631,9 +631,17 @@ resize();
 await loading(0.4, 'Getting the people ready. The first time can take half a minute.');
 // The bar creeps while the graphics card works, which gives no word of how far along it is. Should it never answer, the game starts anyway.
 void loading(0.95, $('loadText').textContent!, 20);
-await Promise.race([session.prepare(), new Promise(r => setTimeout(r, 90_000))]);
+try {
+  await Promise.race([session.prepare(), new Promise(r => setTimeout(r, 90_000))]);
+} catch (err) {
+  console.error('Shader warm-up failed; continuing anyway:', err);
+}
 // One picture behind the bar, which builds whatever is left.
-session.draw(0, menuT);
+try {
+  session.draw(0, menuT);
+} catch (err) {
+  console.error('Initial menu frame failed; continuing anyway:', err);
+}
 await loading(1, 'Ready');
 ready = true; $('menu').classList.remove('loading'); $('menuBody').querySelector<HTMLElement>('[data-first]')?.focus(); last = performance.now(); requestAnimationFrame(frame);
 // For automated play-tests.

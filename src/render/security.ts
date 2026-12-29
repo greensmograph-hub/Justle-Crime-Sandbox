@@ -92,7 +92,8 @@ export class SecurityView {
     const want = new Set(near.filter(n => n.s.camera).map(n => n.s.biz.lot));
     for (const [lot, h] of this.heads) if (!want.has(lot)) { this.group.remove(h); this.heads.delete(lot); }
     for (const { s, on } of near) {
-      const c = s.camera!; let h = this.heads.get(s.biz.lot);
+      const c = s.camera; if (!c) continue;
+      let h = this.heads.get(s.biz.lot);
       if (!h) {
         h = new THREE.Group(); const body = new THREE.Mesh(this.head, this.mat), wedge = new THREE.Mesh(this.cone, this.wedge); wedge.position.y = s.floor + 0.05 - c.y; h.add(body, wedge);
         h.position.set(c.x, c.y, c.z); this.heads.set(s.biz.lot, h); this.group.add(h);

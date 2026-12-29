@@ -2,6 +2,14 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.90.8
+
+- **Hotfix & Batch 1 Polish** ([security.ts](file:///c:/Games/Justle-Gemini/src/render/security.ts), [main.ts](file:///c:/Games/Justle-Gemini/src/main.ts), [needs.ts](file:///c:/Games/Justle-Gemini/src/sim/needs.ts), [mepage.ts](file:///c:/Games/Justle-Gemini/src/ui/mepage.ts), [infra.ts](file:///c:/Games/Justle-Gemini/src/sim/infra.ts), [map.ts](file:///c:/Games/Justle-Gemini/src/ui/map.ts), [bigmap.ts](file:///c:/Games/Justle-Gemini/src/ui/bigmap.ts), [hud.ts](file:///c:/Games/Justle-Gemini/src/ui/hud.ts)):
+  - **Shop Camera Destroy Crash & 95% Load Hang Fix**: Fixed a null dereference in `SecurityView.update` when a shop's security camera was destroyed (`s.camera === null`), which crashed on smash and also hung the loading screen at 95% when reloading a save near a smashed camera. Wrapped initial startup `prepare()` / `draw()` in error guards so a render exception can never stall the loader.
+  - **No Free "Call Your Car" Repairs**: Calling your car from the Me / You menu now delivers it as-is for the flat valet fee instead of repairing damage—preserving body shops and garages.
+  - **District Names on Forensic Notices**: Overnight police forensic notifications (prints, blood/casings, security tapes) now name the specific district(s) involved.
+  - **Corner Crew Territory Color**: Added a distinct greyish turf color & hatch (`#9ea4ad`) on the minimap, full map, turf legend, lot hover cards, and HUD for blocks held by corner crews.
+
 ## 0.90.7
 
 - **Multi-Slot, Crash-Resilient Save System** ([saves.ts](file:///c:/Games/Justle-Gemini/src/sim/saves.ts), [main.ts](file:///c:/Games/Justle-Gemini/src/main.ts), [menu.ts](file:///c:/Games/Justle-Gemini/src/ui/menu.ts), [screens.ts](file:///c:/Games/Justle-Gemini/src/ui/screens.ts), [main.cjs](file:///c:/Games/Justle-Gemini/desktop/main.cjs), [preload.cjs](file:///c:/Games/Justle-Gemini/desktop/preload.cjs)):

@@ -150,7 +150,7 @@ export function meView(g: Game, panel: Panel): HTMLElement {
       ...s.trunk.map(c => el('div', `pslot${bad(c.item) ? ' hot' : ''}`, ...(bad(c.item) ? [el('em', '', 'HOT')] : []), img(c.item ?? 'boxed'), el('b', '', c.furn ? '' : `×${c.n}`), el('small', '', c.item ? tagged(c.item, sim.heldName(c)) : sim.heldName(c)))),
       ...stowedArms.map(k => el('div', `pslot${isLongGun(k) ? ' hot' : ''}`, ...(isLongGun(k) ? [el('em', '', 'LONG')] : []), img(k), el('small', '', WEAPONS[k].name))),
       ...empty(Math.max(0, 8 - trunkUsed))),
-    ...(self.ride ? [(() => { const b = press(panel, 'act main', () => callCar(g), el('span', '', el('b', '', `Call your car · ${money(valetCost(g.sim))}`), el('small', '', 'Brought outside, repaired'))); b.disabled = s.dirty < valetCost(g.sim); return b; })()] : [])) : null;
+    ...(self.ride ? [(() => { const b = press(panel, 'act main', () => callCar(g), el('span', '', el('b', '', `Call your car · ${money(valetCost(g.sim))}`), el('small', '', 'Brought outside as-is'))); b.disabled = s.dirty < valetCost(g.sim); return b; })()] : [])) : null;
 
   // The extras get a column of their own, beside the loadout and pockets, once there is any.
   const extras = [...(cash ? [cash] : []),

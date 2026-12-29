@@ -9,7 +9,8 @@ import { knownGang, knowsHeat, knowsMarket, knowsWealth, seenHolder } from '../s
 import { hoursText, openAt } from '../sim/burglary';
 import { money, type Faction } from '../sim/sim';
 import { badge, mark, swatch, type CityMap, type Layer, type Mark, type Place } from './map';
-import { TONES, sideTone, type Tone } from './tone';
+import { CREW_TURF, TONES, sideTone, type Tone } from './tone';
+import { crewAt, crewName } from '../sim/rivals';
 import { tillOf } from '../sim/fronts';
 import type { Game } from '../game/game';
 import { taxiSide } from './taxi';
@@ -151,7 +152,11 @@ export class BigMap {
     });
     const sift = () => { for (const b of shops) b.hidden = !b.dataset.words!.includes(this.query.trim().toLowerCase()); };
     const search = el('input', 'shopsearch'); search.type = 'text'; search.placeholder = 'Search soil, SIM cards...'; search.value = this.query; search.setAttribute('aria-label', 'Search shops by name or goods'); search.oninput = () => { this.query = search.value; sift(); }; sift();
-    const sides = ([0, ...GANGS.filter(f => knownGang(sim, f))] as Faction[]).map(f => el('div', 'sideline', swatch(f), el('span', '', sim.factionName(f)), el('b', '', String(sim.corners(f)))));
+    const crewCorners = this.g.city.corners.filter(c => seenHolder(sim, c.id) < 0 && !!crewAt(sim, c.id)).length;
+    const sides = [
+      ...([0, ...GANGS.filter(f => knownGang(sim, f))] as Faction[]).map(f => el('div', 'sideline', swatch(f), el('span', '', sim.factionName(f)), el('b', '', String(sim.corners(f))))),
+      ...(crewCorners > 0 ? [el('div', 'sideline', swatch(CREW_TURF), el('span', '', 'Corner crews'), el('b', '', String(crewCorners)))] : []),
+    ];
     const key = el('div', 'keyline', swatch('goal'), 'Marker', swatch('car'), 'Your car', swatch('raid'), 'Raid');
     const districts = el('details', '', el('summary', '', 'Districts'), ...this.g.city.districts.map(d => el('p', '', this.district(d.id))));
     districts.open = this.districtsOpen; districts.ontoggle = () => { this.districtsOpen = districts.open; };
@@ -344,7 +349,10 @@ export class BigMap {
         const n = tillOf(sim, b.lot); if (n >= 1) flags.push({ text: `${money(n)} envelope`, tone: 'cash' }); else if (n <= -1) flags.push({ text: `${money(-n)} short`, tone: 'bad' });
         if (b.faction !== 0 && owner) facts.push(['Owner', owner.met ? sim.name(owner) : 'Not met yet'], ...(owner.met ? [['Trust', sim.trustWord(owner.rel)] as [string, string]] : []));
       }
-      if (l.biz) { const f = seenHolder(sim, l.corner); facts.push(['Turf', f < 0 ? 'Nobody’s' : f === 0 ? 'Yours' : sim.factionName(f as Faction)]); }
+      if (l.biz) {
+        const f = seenHolder(sim, l.corner), crew = f < 0 ? crewAt(sim, l.corner) : undefined;
+        facts.push(['Turf', f >= 0 ? (f === 0 ? 'Yours' : sim.factionName(f as Faction)) : crew ? crewName(sim, crew) : 'Nobody’s']);
+      }
     } else {
       const cl = carLotsOf(city).find(q => onCarLot(q, at.x, at.z, 2));
       if (cl) {

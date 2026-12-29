@@ -1,5 +1,5 @@
 import type { Reg } from './registration';
-import { exchangeValue, repairCost, type Rough } from './carworth';
+import { exchangeValue, type Rough } from './carworth';
 import { money } from '../core/money';
 import { clamp } from '../core/rng';
 import { ITEMS, type Item } from './data';
@@ -328,11 +328,11 @@ export function buyRide(sim: Sim, kind: string): Result {
   sim.state.bank -= cost; f.ride = { kind, color: sim.rng.int(0, 99), damage: 0, x: 0, z: 0, yaw: 0 };
   return ok('The papers are in your name.');
 }
-/** The call out, and for a car bought used, the repairs it needs as well. */
-export const valetCost = (sim: Sim) => { const r = me(sim).ride; return VALET + (r?.paid === undefined ? 0 : repairCost(r.kind, r.damage)); };
-/** Has the car repaired and driven round to the player. */
+/** Flat fee to have your car brought round (delivered as-is; repairs are done at body shops/garages). */
+export const valetCost = (_sim: Sim) => VALET;
+/** Has the car driven round to the player as-is, without repairing damage. */
 export function valet(sim: Sim): Result {
   const f = me(sim); if (!f.ride) return no("You don't own a car.");
   const cost = valetCost(sim); if (sim.state.dirty < cost) return no(`You need ${money(cost)}.`);
-  sim.state.dirty -= cost; f.ride.damage = 0; delete f.ride.harm; delete f.ride.rough; return ok('Patched up and brought round.');
+  sim.state.dirty -= cost; return ok('Brought round as-is.');
 }

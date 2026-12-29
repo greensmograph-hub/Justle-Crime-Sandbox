@@ -205,13 +205,17 @@ export const infra: Feature<Infra> = {
     // Routine break-in prints and single unwiped shop DVRs NEVER add directly to the Federal file.
     const heatByDistrict = new Map<number, number>();
     const detByDistrict = new Map<number, number>();
+    const tapeDistricts = new Set<number>();
+    const vioDistricts = new Set<number>();
+    const printDistricts = new Set<number>();
     let prints = 0, violenceTraces = 0, tapes = 0;
 
-    const bumpDistrict = (lot: number, heat: number, det: number) => {
+    const bumpDistrict = (lot: number, heat: number, det: number, bucket?: Set<number>) => {
       if (lot < 0) return;
       const d = sim.district(lot);
       heatByDistrict.set(d, (heatByDistrict.get(d) ?? 0) + heat);
       detByDistrict.set(d, (detByDistrict.get(d) ?? 0) + det);
+      bucket?.add(d);
       markCrimeScene(sim, lot, 12);
     };
 
@@ -234,11 +238,11 @@ export const infra: Feature<Infra> = {
           }
         } else if (t.kind === 'print') {
           prints++;
-          bumpDistrict(t.lot, 2, 3);
+          bumpDistrict(t.lot, 2, 3, printDistricts);
         } else {
           violenceTraces++;
           const w = t.kind === 'blood' ? 3 : 2.5;
-          bumpDistrict(t.lot, 4, 7);
+          bumpDistrict(t.lot, 4, 7, vioDistricts);
           noteMajorIncident(sim, 'violence', w, t.lot >= 0 ? t.lot : undefined);
         }
       }
@@ -250,7 +254,7 @@ export const infra: Feature<Infra> = {
       const lot = +lotStr;
       if (day - x.filmed[lot] >= 1) {
         tapes++;
-        bumpDistrict(lot, 4, 6);
+        bumpDistrict(lot, 4, 6, tapeDistricts);
         delete x.filmed[lot];
       }
     }
@@ -295,12 +299,17 @@ export const infra: Feature<Infra> = {
         'bad',
       );
     } else if (prints > 0 || tapes > 0 || violenceTraces > 0) {
+      const whereOf = (set: Set<number>) => {
+        const names = [...set].map(d => sim.city.districts[d]?.name).filter(Boolean);
+        if (!names.length) return '';
+        return names.length === 1 ? ` in ${names[0]}` : ` in ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+      };
       sim.say(
         tapes
-          ? 'Police pulled security tapes overnight. Local district heat and City Detective pressure rose. Wipe backroom DVRs next time.'
+          ? `Police pulled security tapes${whereOf(tapeDistricts)} overnight. Local district heat and City Detective pressure rose. Wipe backroom DVRs next time.`
           : violenceTraces
-            ? 'Police forensics logged blood or casings from a scene overnight. Local heat and City Detective pressure rose.'
-            : 'Police forensics lifted prints from a scene overnight. Local heat and City Detective pressure rose. Wear gloves or clean up.',
+            ? `Police forensics logged blood or casings${whereOf(vioDistricts)} overnight. Local heat and City Detective pressure rose.`
+            : `Police forensics lifted prints${whereOf(printDistricts)} overnight. Local heat and City Detective pressure rose. Wear gloves or clean up.`,
         'bad',
       );
     }

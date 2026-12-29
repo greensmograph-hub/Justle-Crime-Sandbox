@@ -4,9 +4,10 @@ import { BIZ, GANGS } from '../sim/data';
 import { errands } from '../sim/missions';
 import { tillOf, waiting } from '../sim/fronts';
 import type { Faction } from '../sim/sim';
-import { TONES, sideTone } from './tone';
+import { CREW_TURF, TONES, sideTone } from './tone';
 import { ART, type Place } from '../world/logos';
 import { knownCrew, knownGang, seenHolder } from '../sim/unlocks';
+import { crewAt } from '../sim/rivals';
 import type { Gang } from '../sim/data';
 import { riseOf } from '../sim/rise';
 import { knownSpots } from '../sim/nightlife';
@@ -25,10 +26,10 @@ export type Layer = 'yours' | 'rivals' | 'people' | 'jobs' | 'turf' | 'police' |
 /** How each faction's turf is drawn: yours is a plain wash, rivals are stripes, dots, bars and crosses, so it reads without colour too. */
 let washes: (string | CanvasPattern)[] | null = null;
 function wash(f: number, scale = 1) {
-  washes ??= [0, ...GANGS].map(n => {
+  washes ??= [0, ...GANGS, CREW_TURF].map(n => {
     const ink = TONES[sideTone(n)]; if (!n) return `${ink}80`;
     const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 12; g.fillStyle = g.strokeStyle = `${ink}d0`; g.lineWidth = 2.5;
-    if (n === 1) for (const o of [-12, 0, 12]) { g.beginPath(); g.moveTo(o - 2, 14); g.lineTo(o + 14, -2); g.stroke(); } else if (n === 2) for (const [x, y] of [[3, 3], [9, 9]]) { g.beginPath(); g.arc(x, y, 2, 0, 7); g.fill(); } else if (n === 3) g.fillRect(0, 4, 12, 4); else { g.fillRect(4.8, 2, 2.4, 8); g.fillRect(2, 4.8, 8, 2.4); }
+    if (n === 1) for (const o of [-12, 0, 12]) { g.beginPath(); g.moveTo(o - 2, 14); g.lineTo(o + 14, -2); g.stroke(); } else if (n === 2) for (const [x, y] of [[3, 3], [9, 9]]) { g.beginPath(); g.arc(x, y, 2, 0, 7); g.fill(); } else if (n === 3) g.fillRect(0, 4, 12, 4); else if (n === 4) { g.fillRect(4.8, 2, 2.4, 8); g.fillRect(2, 4.8, 8, 2.4); } else { g.lineWidth = 1.6; for (const o of [-12, 0, 12]) { g.beginPath(); g.moveTo(o - 2, -2); g.lineTo(o + 14, 14); g.stroke(); } }
     return g.createPattern(c, 'repeat')!;
   });
   // Patterns keep their size on screen however far the map is zoomed in.
@@ -69,7 +70,7 @@ export function mark(g: CanvasRenderingContext2D, kind: Mark, x: number, y: numb
   g.restore();
 }
 /** A legend swatch, drawn by the same code as the map. */
-export function swatch(kind: Mark | Faction) {
+export function swatch(kind: Mark | Faction | typeof CREW_TURF) {
   const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 44; g.fillStyle = PAL.block; g.fillRect(0, 0, 44, 44);
   if (typeof kind === 'number') { g.scale(2, 2); tint(g, kind, 1, 0.55, () => g.fillRect(0, 0, 22, 22)); g.strokeStyle = TONES[sideTone(kind)]; g.lineWidth = 2; g.strokeRect(1, 1, 20, 20); } else { g.scale(2, 2); mark(g, kind, 11, 11, 6); }
   return c;
@@ -153,7 +154,11 @@ export class CityMap {
    * are tinted and edged, and the buildings on them coloured more strongly. Streets and water are left alone.
    */
   turf(g: CanvasRenderingContext2D, game: Game, scale: number) {
-    const city = this.city, held = city.corners.map(c => seenHolder(game.sim, c.id));
+    const city = this.city, held = city.corners.map(c => {
+      const f = seenHolder(game.sim, c.id);
+      if (f >= 0) return f;
+      return crewAt(game.sim, c.id) ? CREW_TURF : -1;
+    });
     if (held.every(f => f < 0)) return;
     const { roadX: X, roadZ: Z } = city, across = Z.length, at = new Map(city.corners.map(c => [c.i * across + c.j, held[c.id]]));
     // The stretch of ground along one direction that is nearer this road than its neighbours.

@@ -25,6 +25,7 @@
 .gang2 { --tone: var(--gang2); }
 .gang3 { --tone: var(--gang3); }
 .gang4 { --tone: var(--gang4); }
+.crewTurf { --tone: #9ea4ad; }
 .crew1 { --tone: var(--crew1); }
 .crew2 { --tone: var(--crew2); }
 .crew3 { --tone: var(--crew3); }
