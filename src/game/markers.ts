@@ -8,6 +8,7 @@ import { meetY } from '../sim/sitdown';
 import { envelopeSpot } from './fronts';
 import type { Game } from './game';
 import { servicePoint } from './missions';
+import { fixSpot } from './owners';
 
 /**
  * A floating marker over somewhere the player has something to do: `y` is what it hangs above. src/render/markers.ts draws them.
@@ -34,6 +35,7 @@ export function tasks(g: Game): Marker[] {
     if (j.done) continue;
     if (j.kind === 'fetch') { if (sim.carrying(j.item) >= j.n) add(counter(g, j.target), 'drop'); }
     else if (j.kind === 'errand' || j.kind === 'scout') add(counter(g, j.got ? s.people[j.giver].lot : j.target), j.got ? 'drop' : 'pickup');
+    else if (j.kind === 'fix') add(inside(g, j.target) ? { ...fixSpot(g, j), y: fixSpot(g, j).y + 0.65 } : doorway(g, j.target), 'pickup');
     else add(counter(g, j.target), j.kind === 'collect' || j.kind === 'warn' ? 'pickup' : 'drop');
   }
   // Bigger jobs that end with whoever asked. Parcels are marked in stash.ts.

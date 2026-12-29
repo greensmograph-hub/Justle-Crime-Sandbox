@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ITEMS } from '../src/sim/data';
+import { GROW_HOURS, ITEMS } from '../src/sim/data';
 import { Mist, PLANTS } from '../src/game/craftRules';
 import { GROW, crewMaySpray, feed, letCrewSpray, lampsAt, sprayedToday } from '../src/sim/grow';
 import { setShift, shiftOf } from '../src/sim/schedule';
@@ -24,7 +24,7 @@ const total = (f: Furn) => Object.values(yieldOf(f)).reduce((a, n) => a + n, 0);
 
 describe('growing weed', () => {
   it('starts a new game with the plant half grown', () => {
-    const f = new Sim(21).state.furn.find(q => q.kind === 'planter')!; expect([f.left, f.crop]).toEqual([36, true]);
+    const f = new Sim(21).state.furn.find(q => q.kind === 'planter')!; expect([f.left, f.crop]).toEqual([GROW_HOURS / 2, true]);
   });
   it('takes three days and charges for the lamps', () => {
     const { s, plants: [f] } = farm(1), had = s.state.dirty;

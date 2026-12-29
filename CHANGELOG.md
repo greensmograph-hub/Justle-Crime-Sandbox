@@ -2,6 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.12
+
+- **In-Building Fix Jobs & Faster Weed Growth** ([owners.ts](file:///c:/Games/Justle-Gemini/src/game/owners.ts), [markers.ts](file:///c:/Games/Justle-Gemini/src/game/markers.ts), [missions.ts](file:///c:/Games/Justle-Gemini/src/ui/missions.ts), [owners.ts](file:///c:/Games/Justle-Gemini/src/ui/owners.ts), [data.ts](file:///c:/Games/Justle-Gemini/src/sim/data.ts)):
+  - **Physical In-Building Repair Spots**: Fix jobs (from both shopkeepers and Property Owners) no longer launch the repair mini-game directly from the ped's dialogue window. Instead, walking inside the target building highlights the faulty fixture (fuse box on the back wall, leaky pipe in the back corner, front door lock, HVAC/compressor in the back, or cash register by the counter) with a floating marker so you can walk up and press `E` to run the repair mini-game right on site.
+  - **Slightly Faster Weed Growth Baseline**: Lowered `GROW_HOURS` from `72` hours (3 days) to `60` hours (2.5 days).
+
 ## 0.91.11
 
 - **City Map Turf & Fog-of-War Fix** ([sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts), [scenarios.ts](file:///c:/Games/Justle-Gemini/src/game/scenarios.ts), [lease.ts](file:///c:/Games/Justle-Gemini/src/sim/lease.ts), [map.ts](file:///c:/Games/Justle-Gemini/src/ui/map.ts), [bigmap.ts](file:///c:/Games/Justle-Gemini/src/ui/bigmap.ts)):
