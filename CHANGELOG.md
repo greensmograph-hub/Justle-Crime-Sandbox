@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Reworked cellar clubs around the bar and show floor, with grouped booths, illuminated dance panels and balcony marquees.
+
 ## 0.91.7
 
 - **Seated Information Brokers in Venues** ([brokers.ts](file:///c:/Games/Justle-Gemini/src/game/brokers.ts), [interiors.ts](file:///c:/Games/Justle-Gemini/src/game/interiors.ts)):
