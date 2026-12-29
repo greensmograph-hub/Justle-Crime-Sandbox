@@ -23,6 +23,17 @@ export const TERMINAL = {
   w: 28, d: 19, /** Where the hall ends, and where security ends and baggage claim begins. */ hall: 8, split: 12,
   /** The front door and the door to the apron. */ front: 14, gate: 6, /** The front windows: where each starts and ends, and their height above the floor. */ panes: [[1.4, 4.4], [5.4, 8.4], [9.4, 12.4], [15.6, 18.6], [19.6, 22.6], [23.6, 26.6]] as const, sill: 1, head: 2.9,
 };
+/** The same pavement outlines drive the county mesh and its ground-cover exclusions. */
+export function airportPaving(a: Airport, b: Block): Strip[] {
+  const { terminal: t, hangar: h, airside: s, runway } = a;
+  return [
+    a.freight, runway,
+    { x0: t.x0 - 4, x1: b.x0 + 52, z0: b.z0, z1: t.z0 },
+    { x0: t.x0, x1: h.x0 - 4, z0: s.z0, z1: runway.z0 },
+    { x0: h.x0 - 4, x1: h.x1 + 2, z0: s.z0, z1: Math.min(h.z1, runway.z0) },
+  ];
+}
+
 export function layAirport(b: Block): Airport {
   const W = b.x1 - b.x0, H = b.z1 - b.z0, box = (u0: number, v0: number, u1: number, v1: number): Strip => ({ x0: b.x0 + u0, x1: b.x0 + u1, z0: b.z0 + v0, z1: b.z0 + v1 }), at = (u: number, v: number) => ({ x: b.x0 + u, z: b.z0 + v });
   const fence = 34, terminal = box(8, fence - TERMINAL.d, 8 + TERMINAL.w, fence), hangar = box(W - 32, 46, W - 8, 62), inside = (u: number, v: number) => ({ x: terminal.x1 - u, z: terminal.z0 + v }), door = terminal.x1 - TERMINAL.gate;

@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.16
+
+- **County Airfield 3D Assets (PR #283)**: Detailed the county airfield with runway lights and markings, a control tower gallery, a pitched hangar roof, clearer terminal signs, and a departures board.
+
 ## 0.91.15
 
 - **Private Car Buyers Moved Into the Social Web** ([dealing.ts](file:///c:/Games/Justle-Gemini/src/ui/dealing.ts)):

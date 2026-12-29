@@ -4,7 +4,7 @@ import { footing, frontStep } from '../src/world/backdoors';
 import { ROAD_HALF, frontDoors } from '../src/world/city';
 import { inLake } from '../src/world/country';
 import { hillCover, wilds } from '../src/world/wilds';
-import { inStrip } from '../src/world/airport';
+import { airportPaving, inStrip } from '../src/world/airport';
 
 describe('what grows wild in the county', () => {
   const cities = [1, 2, 7, 12, 31].map(seed => new Sim(seed).city);
@@ -18,7 +18,7 @@ describe('what grows wild in the county', () => {
     for (const city of cities) {
       const c = city.country!, X = c.roadX, Z = c.roadZ, H = ROAD_HALF;
       const bare = [...city.lots.filter(l => l.x0 > c.west), ...c.farms.flatMap(f => [...f.fields, ...f.dirt]), ...city.lots.filter(l => l.x0 > c.west).flatMap(l => frontDoors(l).map(q => frontStep(l, q.u, 2))),
-        ...city.props.filter(p => p.x > c.west && (p.kind === 'pool' || p.kind === 'shed' || p.kind === 'tent' || p.kind === 'bench')).map(p => footing(p)), ...(c.airport ? [c.airport.runway, c.airport.freight, c.airport.terminal] : [])];
+        ...city.props.filter(p => p.x > c.west && (p.kind === 'pool' || p.kind === 'shed' || p.kind === 'tent' || p.kind === 'bench')).map(p => footing(p)), ...(c.airport ? [...airportPaving(c.airport, city.blocks[c.airport.block]), c.airport.terminal] : [])];
       const wrong = wilds(city).filter(p => p.x <= c.west || inLake(c, p.x, p.z) || bare.some(s => inStrip(s, p.x, p.z))
         || (p.z > Z[0] - H && p.z < Z[Z.length - 1] + H && X.some(x => Math.abs(p.x - x) < H)) || (p.x > X[0] - H && p.x < X[X.length - 1] + H && Z.some(z => Math.abs(p.z - z) < H)));
       expect(wrong).toEqual([]);

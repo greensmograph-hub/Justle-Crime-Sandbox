@@ -1,8 +1,9 @@
 import { relief } from './hillSurface';
 import { Rng } from '../core/rng';
-import { TERMINAL, type Airport } from '../world/airport';
+import { airportPaving, TERMINAL, type Airport } from '../world/airport';
 import { BACK_W } from '../world/backdoors';
 import { DOOR_H } from '../world/interior';
+import { airfieldDetails } from './airfieldDetails';
 import { LIVERY, baggageTrain, cone, fuelTruck, jet, lightPlane, pickup, shuttle, stairTruck, windsock } from './airfield';
 import { CURB, ROAD_HALF, SEA, lotFrame, shoreRect, type Block, type City, type Lot, type Strip } from '../world/city';
 import { BANK_OUT, BORE, DECK, SPAN_OUT, TUNNEL, bore, crossingOf, inward, shoreOf, type Country, type Crop } from '../world/country';
@@ -206,17 +207,28 @@ export function barnTop(m: MeshBuilder, l: Lot, walls: Colliders | null, color: 
 
 /** The airfield: the terminal, a fence whose one gate is the terminal's back door, a tower, a hangar, a runway, and everything that stands about on the apron. */
 function airfield(m: CityBuilder, a: Airport, b: Block, walls: Colliders) {
-  const flat = (s: Strip, p: Paint, y = CURB) => sheet(m, s, y, 40, p.scale ?? 4, { ...p, tint: CUT }), tarmac: Paint = { tex: 'asphalt', scale: 5, color: 0xa8a8a4 }, wall: Paint = { tex: 'panel', scale: 3, color: 0xc8c4b8 }, tin: Paint = { tex: 'metal', scale: 2.4, color: 0x8c969c }, glass = flatPaint(0x9ac8d8, 0.35), white = flatPaint(0xe8e8e0), red = flatPaint(0xb83c30), yellow = flatPaint(0xf0d060);
+  const flat = (s: Strip, p: Paint, y = CURB) => sheet(m, s, y, 40, p.scale ?? 4, { ...p, tint: CUT }), tarmac: Paint = { tex: 'asphalt', scale: 5, color: 0xa8a8a4 }, wall: Paint = { tex: 'panel', scale: 3, color: 0xc8c4b8 }, tin: Paint = { tex: 'metal', scale: 2.4, color: 0x8c969c }, glass = flatPaint(0x8dd5ec, 0.87), white = flatPaint(0xe8e8e0), red = flatPaint(0xb83c30), yellow = flatPaint(0xf0d060);
   const solid = (s: Strip, y0: number, y1: number, p: Paint, stop = true) => { m.box(s.x0, y0, s.z0, s.x1, y1, s.z1, p); if (stop) walls.add(s.x0, s.z0, s.x1, s.z1, 0, y1); };
   const t = a.terminal, s = a.airside, h = a.hangar, at = (u: number, v: number): [number, number] => [b.x0 + u, b.z0 + v];
   // Paving: the forecourt, the freight apron, the apron from the terminal to the hangar, and the runway, with grass round them.
-  const paved = [a.freight, a.runway, { x0: t.x0 - 4, x1: b.x0 + 52, z0: b.z0, z1: t.z0 }, { x0: t.x0, x1: h.x0 - 4, z0: s.z0, z1: a.runway.z0 }, { x0: h.x0 - 4, x1: h.x1 + 2, z0: s.z0, z1: h.z1 }];
+  const paved = airportPaving(a, b);
   for (const q of around(b, [...paved, t])) flat(q, { ...GRASS, color: 0xa8b080 }); for (const q of paved) flat(q, tarmac);
-  for (let x = a.runway.x0 + 3; x < a.runway.x1 - 5; x += 9) { const z = (a.runway.z0 + a.runway.z1) / 2; m.box(x, CURB, z - 0.2, x + 4, CURB + 0.02, z + 0.2, white); }
   for (const [x0, z0, x1, z1] of [[a.freight.x0, a.freight.z0, a.freight.x1, a.freight.z0 + 0.2], [a.freight.x0, a.freight.z1 - 0.2, a.freight.x1, a.freight.z1], [a.freight.x0, a.freight.z0, a.freight.x0 + 0.2, a.freight.z1]]) m.box(x0, CURB, z0, x1, CURB + 0.02, z1, yellow);
   terminalShell(m, t);
-  // Chain link posts and two rails round the airside. Along the north side it runs into the terminal at both ends.
-  const run = (x0: number, z0: number, x1: number, z1: number) => { const along = x1 - x0 > z1 - z0, len = along ? x1 - x0 : z1 - z0; for (let d = 0; d < len; d += 3) m.box(along ? x0 + d : x0, CURB, along ? z0 : z0 + d, (along ? x0 + d : x0) + 0.12, CURB + 2.3, (along ? z0 : z0 + d) + 0.12, tin); for (const y of [0.5, 1.4, 2.2]) m.box(x0, CURB + y, z0, along ? x1 : x0 + 0.06, CURB + y + 0.06, along ? z0 + 0.06 : z1, tin); walls.add(x0, z0, along ? x1 : x0 + 0.15, along ? z0 + 0.15 : z1, 0, CURB + 2.3); };
+  airfieldDetails(m, a, b);
+  // Chain link between the posts, with the terminal itself closing the gap on the north.
+  const run = (x0: number, z0: number, x1: number, z1: number) => {
+    const along = x1 > x0, len = along ? x1 - x0 : z1 - z0;
+    const fence = new Shape(m, x0, CURB, z0, 1, 0, 0, 1, 0, false, false);
+    const wire = { ...fence.tex('mesh', 0xc6cdd0), tint: 5 };
+    for (let d = 0; d < len; d += 3) {
+      const x = along ? d : 0, z = along ? 0 : d, span = Math.min(3, len - d);
+      fence.box(x, 0, z, x + 0.12, 2.3, z + 0.12, tin);
+      fence.card(x + 0.06, z + 0.06, x + (along ? span : 0.06), z + (along ? 0.06 : span), 0.06, 2.2, wire, [0, 0, span / 0.8, 2.6], 0.9, 0.9);
+    }
+    for (const y of [0.1, 2.2]) m.box(x0, CURB + y, z0, along ? x1 : x0 + 0.06, CURB + y + 0.06, along ? z0 + 0.06 : z1, tin);
+    walls.add(x0, z0, along ? x1 : x0 + 0.15, along ? z0 + 0.15 : z1, 0, CURB + 2.3);
+  };
   run(s.x0, s.z0, t.x0, s.z0); run(t.x1, s.z0, s.x1, s.z0); run(s.x0, s.z1, s.x1, s.z1); run(s.x0, s.z0, s.x0, s.z1); run(s.x1, s.z0, s.x1, s.z1);
   // The tower, with a dish and a beacon on top, and the open hangar.
   const w = a.tower; solid(w, CURB, 11, wall); solid({ x0: w.x0 - 0.8, x1: w.x1 + 0.8, z0: w.z0 - 0.8, z1: w.z1 + 0.8 }, 11, 13, glass, false); solid({ x0: w.x0 - 1, x1: w.x1 + 1, z0: w.z0 - 1, z1: w.z1 + 1 }, 13, 13.4, tin, false);
@@ -265,6 +277,5 @@ function terminalShell(m: CityBuilder, t: Strip) {
   part(0, T.w, 3.05, 3.2, t.z0 - 1.8, t.z0, trim); for (const u of [1, 9, 19, 27]) part(u, u + 0.14, CURB, 3.05, t.z0 - 1.7, t.z0 - 1.56, tin);
   // Stripes either side of the gate, and the signs.
   for (const e of [-1, 1]) part(T.gate + e * 0.75 - 0.1, T.gate + e * 0.75 + 0.1, CURB, 2.6, t.z1, t.z1 + 0.04, { tex: 'hazard', scale: 0.6 });
-  const f = new Shape(m, (t.x0 + t.x1) / 2, 0, t.z0, -1, 0, 0, -1, 0, false, false); f.box(-6, 3.55, 0, 6, 4.35, 0.08, trim); letters(f, 'COUNTY AIRFIELD', 0, 3.7, 0.1, 0.55, flatPaint(0xffffff, 0.7));
   const g = new Shape(m, X(T.gate), 0, t.z1, 1, 0, 0, 1, 0, false, false); g.box(-1.2, 2.5, 0, 1.2, 3.1, 0.08, trim); letters(g, 'GATE 1', 0, 2.62, 0.1, 0.36, flatPaint(0xffffff, 0.7));
 }
