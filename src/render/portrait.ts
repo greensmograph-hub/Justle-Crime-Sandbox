@@ -12,7 +12,7 @@ export function portraits(gl: THREE.WebGLRenderer) {
   let kit: { people: PeopleView; scene: THREE.Scene; cam: THREE.PerspectiveCamera; target: THREE.WebGLRenderTarget } | null = null;
   const had = new Map<string, string>();
   return (a: Actor): string => {
-    const key = `${a.person?.id ?? ''}:${a.look}:${a.kind}:${a.gang}`; let url = had.get(key); if (url) return url;
+    const key = `${a.person?.id ?? ''}:${a.look}:${a.kind}:${a.gang}:${a.at?.signature?.rank ?? ''}:${a.at?.signature?.code ?? ''}`; let url = had.get(key); if (url) return url;
     if (!kit) {
       const people = new PeopleView(), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(23, 1, 0.1, 10);
       scene.add(people.group);

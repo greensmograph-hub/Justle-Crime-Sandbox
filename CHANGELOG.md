@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- City detectives dress for their motives. Gang bosses and right hands now wear distinct outfits based on their personal codes, with three cuts and three palettes per role and code.
+
 ## 0.86.4
 
 - **Tiered Equipment 3D Models (PR 280)**:

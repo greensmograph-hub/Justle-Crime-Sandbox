@@ -1,6 +1,6 @@
 import { dist2 } from '../core/rng';
 import { NEMESIS } from '../sim/data';
-import { boardName, factText, fileOf, finish, form, fullName, learn, spot, taunt, type File } from '../sim/nemesis';
+import { boardName, factText, fileOf, finish, form, fullName, isBoss, learn, principleOf, spot, taunt, type File } from '../sim/nemesis';
 import { atPeace, memberBy } from '../sim/rivals';
 import type { Gang } from '../sim/data';
 import type { Actor } from './actors';
@@ -15,7 +15,13 @@ const TICK = 0.3;
 const fileFor = (g: Game, a: Actor) => (a.person?.job === 'gang' ? fileOf(g.sim, a.person.id) : undefined);
 
 /** Gives somebody the strengths and weaknesses in their file. Called once, when they turn up. */
-export function shapeUp(g: Game, a: Actor) { const f = fileFor(g, a); if (!f) return; const q = form(g.sim, f); a.hp = a.full = Math.round(a.hp * q.hp); a.pace = q.pace; a.aim = q.aim; }
+export function shapeUp(g: Game, a: Actor) {
+  const f = fileFor(g, a); if (!f) return;
+  const q = form(g.sim, f); a.hp = a.full = Math.round(a.hp * q.hp); a.pace = q.pace; a.aim = q.aim;
+  const rank = a.role === 'boss' || isBoss(g.sim, f) ? 'boss' : f.job === 'right' ? 'underboss' : null;
+  // Older saves can lack the code. Resolve it on a copy so dressing never writes to the file.
+  if (rank) a.at = { ...a.at, signature: { rank, code: f.principle ?? principleOf(g.sim, { ...f }) } };
+}
 /** What they say as they come at the player. */
 export const shout = (g: Game, f: File) => g.hooks.toast(`${fullName(g.sim, f)}: "${taunt(g.sim, f)}"`, 'bad');
 /** Whether somebody who is down can still be finished off. */
