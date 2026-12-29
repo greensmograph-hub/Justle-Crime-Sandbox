@@ -6,6 +6,7 @@ import type { Feature } from './features';
 import { atPeace, borders, bossOf, die, memberBy, outfitOf, person, type CornerCrew, type Member, type Outfit } from './rivals';
 import type { Person, Result, Sim } from './sim';
 import { lotOf } from '../world/city';
+import { flipQuote } from './gangflavor';
 import { revealGangOps } from './gangops';
 import { knownGang, seeGang } from './unlocks';
 
@@ -233,7 +234,7 @@ export function flipSnitch(sim: Sim, f: File, friction = 0): Result {
   const b = bossOf(o); if (b) { const bf = fileOf(sim, b.who); if (bf) learn(sim, bf, 'code'); }
   const r = working(sim, f.gang, 'right'); if (r) { const rf = fileOf(sim, r.who); if (rf) learn(sim, rf, 'code'); }
   const got = dig(sim, f.gang, 2, f.who);
-  return ok(`"Keep my name out of it." ${fullName(sim, f)} is now your informant — lair, rackets, and codes uncovered.${got.length ? ` ${told(got)}` : ''}`);
+  return ok(`${flipQuote(f.weak, friction)} ${fullName(sim, f)} is now your informant — lair, rackets, and codes uncovered.${got.length ? ` ${told(got)}` : ''}`);
 }
 /** One of them sells the others out. */
 export function buyOut(sim: Sim, f: File): Result {

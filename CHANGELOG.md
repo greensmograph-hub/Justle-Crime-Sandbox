@@ -2,6 +2,11 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.86.2
+
+- **Personality-Driven Gang Dialogue Flavor** ([gangflavor.ts](file:///c:/Games/Justle-Gemini/src/sim/gangflavor.ts)):
+  - Added tailored dialogue lines based on **Principle** (`Old-school`, `Money talks`, `Clean fronts`, `Keep the block`), **Temper** (`Hothead`, `Greedy`, `Careful`, `Proud`), and **Weakness** (`Greedy`, `Coward`, disgruntled high-friction insider) across exiled Boss/Underboss street pitches, comeback replies, sell-out responses, informant flipping, daily snitch tips, and Boss sit-down table quotes.
+
 ## 0.86.1
 
 - **Boss vs. Underboss Friction & Internal Power Struggles**:

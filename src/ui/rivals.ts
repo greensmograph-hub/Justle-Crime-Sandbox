@@ -2,7 +2,8 @@ import { introRows } from './exporter';
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import { GANGS, ITEMS, ITEM_KEYS, NEMESIS, RIVALS, TRUCE, type Gang, type Item } from '../sim/data';
-import { PRINCIPLES, RACKETS, allKnown, askAbout, boardName, buyNames, buyOut, fileOf, flipPrice, flipSnitch, fullName, heardOf, known, learn, onBoard, sellPrice } from '../sim/nemesis';
+import { bossTableQuote, exilePitch } from '../sim/gangflavor';
+import { PRINCIPLES, RACKETS, allKnown, askAbout, boardName, buyNames, buyOut, fileOf, flipPrice, flipSnitch, fullName, heardOf, known, learn, onBoard, principleOf, sellPrice } from '../sim/nemesis';
 import { activePrinciple, backExile, frictionLabel, gangFriction, gangOpsOf, knowsGangOps, opsStatusText, sellOutExile } from '../sim/gangops';
 import { BARTER, askDemand, blank, crates, cutWorth, duesWith, enough, goodWorth, inWords, lean, propose, shopWorth, shortOf, snag, tableOf, theirShop, theirTips, tipWorth, verdict, canDeliver, deliver, goodsText, handover, most, owedTo, promisable, waits, weigh, yourShops, yourTips, type Stake } from '../sim/barter';
 import { yardBy } from '../sim/handoff';
@@ -102,6 +103,7 @@ function tableView(g: Game, o: Outfit): View {
   const all = terms(sim, G), top = Math.max(w.need, w.worth, 1), ready = !why && enough(w);
   return { title: sim.name(p), tone: sideTone(G), sub: `Runs the ${sim.factionName(G)} · ${stance(sim, o)} · You have ${money(cash)} cash`, rows: [
     { p: `"${t.said}"` },
+    { tip: bossTableQuote(activePrinciple(sim, G), o.temper) },
     ...(proud(sim, G) ? [] : [{ label: 'Tell them they work for you now', main: true, note: 'Their shops and people stay, and you get a share every day', run: () => takeOver(sim, G) }]),
     { p: `${opinionWord(opinion(sim, G).total)}. ${opinion(sim, G).reasons.slice(0, 3).map(q => `${q.why} ${signed(q.n)}`).join(' · ')}` },
     { h: 'On the table', tone: ready ? 'cash' : 'goal', n: verdict(w) },
@@ -129,9 +131,12 @@ function crewView(g: Game, c: CornerCrew): View {
   const own = riseOf(g.sim, c); if (own && !answers(own)) return coldView(g, c, own);
   const { sim } = g, p = sim.state.people[c.boss], r = sim.state.x.rivals, name = own?.name || c.hustle || sim.city.corners[c.corner].name, unknown = r.outfits.filter(o => !o.found && !o.gone && o.lair >= 0 && knownGang(sim, o.gang)), fists = c.taste === 'fists';
   const exileGang = GANGS.find(q => gangOpsOf(sim, q).exiled?.who === c.boss);
-  const exileRows: Row[] = exileGang ? [
-    { h: `Exiled from the ${sim.factionName(exileGang)}`, tone: 'goal' },
-    { p: `"They pushed me out of my own outfit. Help me take the chair back and we're square for good."` },
+  const exInfo = exileGang ? gangOpsOf(sim, exileGang).exiled! : null;
+  const exFile = exileGang ? fileOf(sim, c.boss) : undefined;
+  const exPrinciple = exFile ? principleOf(sim, exFile) : 'oldschool';
+  const exileRows: Row[] = exileGang && exInfo ? [
+    { h: `Exiled ${exInfo.role} of the ${sim.factionName(exileGang)}`, tone: 'goal' },
+    { p: exilePitch(exInfo.role, exPrinciple) },
     { label: `Back ${p.first}'s comeback ($1,200)`, main: true, note: 'Restores them as Boss, reverts their code, and wins their loyalty', off: sim.state.dirty < 1200, run: () => backExile(sim, exileGang) },
     { label: `Sell ${p.first} out to the ${sim.factionName(exileGang)} (+$800)`, note: 'Eliminates them and wins goodwill with the current boss', run: () => sellOutExile(sim, exileGang) },
   ] : [];

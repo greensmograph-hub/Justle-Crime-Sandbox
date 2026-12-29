@@ -4,6 +4,7 @@ import { remember } from './bosses';
 import { GANGS, ITEMS, type Gang, type Item } from './data';
 import { bumpGangFed, gangFedFile } from './feds';
 import type { Feature } from './features';
+import { backExileReply, sellOutReply, snitchTipQuote } from './gangflavor';
 import { noteGangCrime } from './infra';
 import {
   PRINCIPLES,
@@ -217,7 +218,7 @@ export function backExile(sim: Sim, g: Gang): Result {
   remember(sim, g, 'kept');
   remember(sim, g, 'enemy');
   posts(sim, o);
-  const msg = `${sim.name(p)} reclaimed ${low(sim, g)} with your backing. Their code is now "${PRINCIPLES[activePrinciple(sim, g)].motto}".`;
+  const msg = backExileReply(sim.name(p), sim.factionName(g), activePrinciple(sim, g));
   sim.report(msg);
   sim.say(msg, 'good');
   return ok(msg);
@@ -239,7 +240,7 @@ export function sellOutExile(sim: Sim, g: Gang): Result {
   c.exiled = null;
   sim.state.hostility[g] = Math.max(0, sim.state.hostility[g] - 25);
   remember(sim, g, 'gift');
-  const msg = `You sold out ${sim.name(p)} to ${low(sim, g)} for ${money(pay)}. The current boss owes you one.`;
+  const msg = sellOutReply(sim.name(p), sim.factionName(g), o.temper, money(pay));
   sim.report(`${sim.name(p)} was quietly eliminated after their location leaked`);
   return ok(msg);
 }
@@ -354,7 +355,7 @@ function stepSnitches(sim: Sim, g: Gang, c: GangChain): void {
       // Player's informant feeds free intel periodically.
       if (rng.chance(0.35)) {
         const got = dig(sim, g, 1, f.who, rng);
-        if (got.length) sim.say(`Your informant inside ${low(sim, g)} passed word: ${got[0]}`, 'info');
+        if (got.length) sim.say(snitchTipQuote(sim.factionName(g), f.weak, got[0]), 'info');
       }
       continue;
     }
