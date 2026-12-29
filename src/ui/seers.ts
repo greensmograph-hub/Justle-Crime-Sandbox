@@ -20,27 +20,42 @@ const PIC: Record<string, string> = {
   lamp: svg('<path fill="#d4a457" d="M6 12h4v2H6zM7 8h2v4H7z"/><path fill="#227475" d="M5 9h6v3H5z"/><path fill="#ffda94" d="M4 3h8v5H4z"/>'),
   tree: svg('<path fill="#282a30" d="M7 2h2v12H7zM5 13h6v2H5z"/><path fill="#a03427" d="M3 4h4v2H3z"/><path fill="#226265" d="M9 6h4v2H9z"/><path fill="#d18b33" d="M3 8h4v2H3z"/>'),
   media: svg('<path fill="#5a3c24" d="M2 10h12v4H2z"/><path fill="#3a3c42" d="M3 3h10v7H3z"/><path fill="#80c8f0" d="M4 4h7v5H4z"/>'),
+  denim: svg('<path fill="#3a5e96" d="M1 7h14v5H1z"/><path fill="#527fba" d="M2 5h12v4H2z"/><path fill="#deb169" d="M3 6h3v2H3z"/><path fill="#a54932" d="M12 6h2v4h-2z"/>'),
+  recline: svg('<path fill="#86402c" d="M3 4h10v9H3z"/><path fill="#b15838" d="M4 3h8v7H4z"/><path fill="#262830" d="M4 13h8v2H4z"/>'),
+  stereo: svg('<path fill="#50352a" d="M1 4h4v10H1zM11 4h4v10h-4z"/><path fill="#262830" d="M5 4h6v10H5z"/><path fill="#ef9f44" d="M6 5h4v1H6z"/><path fill="#5badbc" d="M6 7h4v1H6z"/><path fill="#8bca9a" d="M6 9h4v1H6z"/>'),
+  dinette: svg('<path fill="#338282" d="M2 5h12v2H2z"/><path fill="#ffedc5" d="M3 4h10v2H3z"/><path fill="#d2d5d4" d="M7 7h2v6H7zM4 13h8v2H4z"/>'),
+  rug: svg('<path fill="#354a68" d="M1 3h14v10H1z"/><path fill="#af4734" d="M2 4h12v8H2z"/><path fill="#f0c685" d="M4 6h8v4H4z"/><path fill="#45818b" d="M6 7h4v2H6z"/>'),
 };
 
-interface CatalogItem { kind: FurnKind; dept: 'Bedroom' | 'Living Room' | 'Lighting' | 'Tables & Media'; sku: string; pic: string; blurb: string; fakeWas: number }
+interface CatalogItem { kind: FurnKind; dept: 'Bedroom' | 'Living Room' | 'Lighting' | 'Tables & Media' | 'Dining & Rugs'; sku: string; pic: string; blurb: string; fakeWas: number }
 
 const ITEMS: CatalogItem[] = [
   { kind: 'twinbed', dept: 'Bedroom', sku: 'SB-1042-OAK', pic: PIC.bed, fakeWas: 399, blurb: 'Solid oak-adjacent frame with "Dormitory Chic" striped quilt. Sleeps one hustler or two very polite roommates.' },
   { kind: 'bed', dept: 'Bedroom', sku: 'SB-1001-STD', pic: PIC.bed, fakeWas: 299, blurb: 'Standard full mattress on pine slats. Guaranteed to stop squeaking once you stop moving.' },
   { kind: 'nightstand', dept: 'Bedroom', sku: 'SB-1088-NST', pic: PIC.night, fakeWas: 159, blurb: 'One-drawer bedside stand with genuine brass-colored knob. Ideal for receipts you should probably shred.' },
+  { kind: 'denimsofa', dept: 'Living Room', sku: 'SB-2301-DNM', pic: PIC.denim, fakeWas: 599, blurb: 'Washed-denim Manhattan three-seater with woven arm runner. Looks like a sitcom apartment you cannot afford.' },
+  { kind: 'recliner', dept: 'Living Room', sku: 'SB-2308-RCL', pic: PIC.recline, fakeWas: 449, blurb: 'Rust suede lounge chair with solid-wood kickback lever. Tested for 14-hour Sundays.' },
   { kind: 'railsofa', dept: 'Living Room', sku: 'SB-2110-ASH', pic: PIC.sofa, fakeWas: 549, blurb: 'Exposed ash rails, moss-green cushions, and one mustard throw pillow sewn with quiet resentment.' },
   { kind: 'railchair', dept: 'Living Room', sku: 'SB-2112-CHR', pic: PIC.sofa, fakeWas: 299, blurb: 'Matching ash-rail armchair. Sit like a man who owns two laundromats and reports one.' },
   { kind: 'chsofa', dept: 'Living Room', sku: 'SB-2204-PLM', pic: PIC.plum, fakeWas: 699, blurb: 'Scalloped 1978 parlor velvet loveseat with brass tufting. Guests will assume you know a guy.' },
   { kind: 'chchair', dept: 'Living Room', sku: 'SB-2206-PLC', pic: PIC.plum, fakeWas: 389, blurb: 'Plum channel-back armchair. Plush enough to nap off a bad Tuesday.' },
   { kind: 'sofa', dept: 'Living Room', sku: 'SB-2002-CLB', pic: PIC.sofa, fakeWas: 279, blurb: 'No-nonsense rust-brown apartment sofa. Stain-resistant against almost every 1999 beverage.' },
+  { kind: 'uplighter', dept: 'Lighting', sku: 'SB-3071-HAL', pic: PIC.tree, fakeWas: 199, blurb: '300-watt halogen torchiere with swing-arm reading cone. Warms the ceiling and doubles as a fire-code conversation starter.' },
   { kind: 'cerlamp', dept: 'Lighting', sku: 'SB-3015-TEL', pic: PIC.lamp, fakeWas: 129, blurb: 'Glazed teal earthenware table lamp with warm parchment shade. Tastefully hides water rings.' },
   { kind: 'treelamp', dept: 'Lighting', sku: 'SB-3044-MID', pic: PIC.tree, fakeWas: 229, blurb: 'Three-arm mid-century floor lamp. Point three colored cones at whichever corner you forgot to sweep.' },
   { kind: 'lamp', dept: 'Lighting', sku: 'SB-3009-LAV', pic: PIC.lamp, fakeWas: 89, blurb: 'Hypnotic purple lava column. UL listing pending since 1994.' },
+  { kind: 'vidconsole', dept: 'Tables & Media', sku: 'SB-4120-VHS', pic: PIC.media, fakeWas: 499, blurb: 'Honey-oak entertainment unit with Hi-Fi VCR, ten unlabeled tapes, and a 27-inch tube TV on top. Tracking knob sold pre-drifted.' },
+  { kind: 'stereorack', dept: 'Tables & Media', sku: 'SB-4145-HIF', pic: PIC.stereo, fakeWas: 459, blurb: 'Triple-deck receiver tower flanked by twin wood-grain speakers and a bottom shelf of records nobody admits owning.' },
+  { kind: 'ovaltable', dept: 'Tables & Media', sku: 'SB-4055-OVL', pic: PIC.night, fakeWas: 229, blurb: 'Pedestal oval coffee table, pre-staged with yesterday\'s paper, a jade mug, and a remote with dead batteries.' },
+  { kind: 'phonestand', dept: 'Tables & Media', sku: 'SB-4062-TEL', pic: PIC.night, fakeWas: 179, blurb: 'Hallway telephone stand complete with cream desk phone and a 1,400-page Yellow Pages you will only use as a doorstop.' },
   { kind: 'table', dept: 'Tables & Media', sku: 'SB-4010-TBL', pic: PIC.night, fakeWas: 129, blurb: 'Sturdy four-leg utility table. Officially for dining; realistically for stacking unmarked crates.' },
   { kind: 'tv', dept: 'Tables & Media', sku: 'SB-4088-CRT', pic: PIC.media, fakeWas: 249, blurb: '27-inch curved glass CRT with rabbit ears. Weighs 94 lbs—free curb drop, stairs are your problem.' },
+  { kind: 'bftable', dept: 'Dining & Rugs', sku: 'SB-5012-DIN', pic: PIC.dinette, fakeWas: 269, blurb: 'Retro chrome-pedestal breakfast table with jade edge banding and a complimentary diner condiment caddy.' },
+  { kind: 'vinylchair', dept: 'Dining & Rugs', sku: 'SB-5014-VNY', pic: PIC.dinette, fakeWas: 139, blurb: 'Tubular chrome dinette chair upholstered in wipe-clean jade vinyl. Tucks right under the breakfast table.' },
+  { kind: 'diamondrug', dept: 'Dining & Rugs', sku: 'SB-5090-RUG', pic: PIC.rug, fakeWas: 289, blurb: 'Navy, rust, and sand geometric area rug. Covers hardwood scuffs and ties any safehouse together.' },
 ];
 
-const DEPTS = ['All Furnishings', 'Bedroom', 'Living Room', 'Lighting', 'Tables & Media'] as const;
+const DEPTS = ['All Furnishings', 'Bedroom', 'Living Room', 'Lighting', 'Tables & Media', 'Dining & Rugs'] as const;
 
 export function seersPage(g: Game, state: SeersState, panel?: Panel): HTMLElement {
   const { sim } = g, places = sim.owned().filter(b => b.status === 'owned');

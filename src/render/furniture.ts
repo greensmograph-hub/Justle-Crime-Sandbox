@@ -6,6 +6,7 @@ import { onStill, type Crate, type Furn } from '../sim/sim';
 import { lotFrame, lotOf, type City } from '../world/city';
 import { placeY } from '../world/interior';
 import { twinBed, nightstand, railSofa, railChair, channelSofa, channelChair, ceramicLamp, treeLamp } from './apartmentSet';
+import { denimSofa, recliner, ovalTable, videoConsole, stereoRack, breakfastTable, vinylChair, uplighter, phoneStand, diamondRug } from './newYorkSet';
 import { baked } from './baked';
 import { club } from './club';
 import { trophies } from './trophies';
@@ -246,6 +247,16 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
     case 'lamp': { const s = a.flat(0xb8bcc4), r = 0.15; a.lathe(r, r, [[0.13, 0], [0.13, 0.02], [0.06, 0.16], [0.11, 0.36]], s, 12); a.lathe(r, r, [[0.11, 0.36], [0.115, 0.5], [0.065, 1.04]], a.flat(0x7a2ab0, 1), 12); a.lathe(r, r, [[0.065, 1.04], [0.045, h], [0, h]], s, 12); for (const [y, q, e] of [[0.46, 0.121, 0], [0.62, 0.1, 1], [0.78, 0.09, 0], [0.9, 0.072, 1]]) a.blob(r + (e ? 0.018 : -0.014), y, r + 0.012, q * 0.88, q * (e ? 0.7 : 0.95), q * 0.96, a.flat(e ? 0xff9a50 : 0xff5a6a, 1), y * 9, 0.08, 8, 5); break; }
     case 'cerlamp': ceramicLamp(a.at(w / 2, 0, d / 2)); break;
     case 'treelamp': treeLamp(a.at(w / 2, 0, d / 2)); break;
+    case 'denimsofa': denimSofa(a.at(w / 2, 0, d / 2)); break;
+    case 'recliner': recliner(a.at(w / 2, 0, d / 2)); break;
+    case 'ovaltable': ovalTable(a.at(w / 2, 0, d / 2)); break;
+    case 'vidconsole': videoConsole(a.at(w / 2, 0, d / 2)); break;
+    case 'stereorack': stereoRack(a.at(w / 2, 0, d / 2)); break;
+    case 'bftable': breakfastTable(a.at(w / 2, 0, d / 2)); break;
+    case 'vinylchair': vinylChair(a.at(w / 2, 0, d / 2)); break;
+    case 'uplighter': uplighter(a.at(w / 2, 0, d / 2)); break;
+    case 'phonestand': phoneStand(a.at(w / 2, 0, d / 2)); break;
+    case 'diamondrug': diamondRug(a.at(w / 2, 0, d / 2)); break;
     case 'safe': { const body = a.tex('steel', 0x4a5058, 1), trim = a.flat(0x2a2e34); for (const x of [0.06, w - 0.14]) for (const z of [0.06, d - 0.14]) a.box(x, 0, z, x + 0.08, 0.06, z + 0.08, trim); a.block(0, 0.06, 0, w, h, d, body, undefined, 0.03); a.face(0.07, 0.14, w - 0.07, h - 0.08, d + 0.003, a.tex('steel', 0x6a727c, 1)); M.disc(a, w * 0.42, h * 0.58, d + 0.012, 0.11, 0.03, d + 0.02, chrome, 14); M.disc(a, w * 0.42, h * 0.58, d + 0.022, 0.03, 0, d + 0.03, trim, 10); a.box(w * 0.66, h * 0.52, d, w * 0.72, h * 0.66, d + 0.05, chrome); for (const y of [0.24, h - 0.2]) a.box(0.08, y, d, 0.12, y + 0.09, d + 0.02, trim); break; }
     case 'tv': a.block(0, 0.05, 0.06, w, 0.4, d, a.tex('grain', 0x7a5438, 1), undefined, 0.012); for (const x of [0.05, w - 0.05]) for (const z of [0.12, d - 0.06]) a.tube(x, 0, z, x, 0.06, z, 0.018, dark, 0.022, 6); a.face(0.05, 0.1, w - 0.05, 0.34, d + 0.003, dark); a.block(0.1, 0.12, d - 0.12, 0.48, 0.2, d + 0.012, a.flat(0x34363a), undefined, 0.008); a.face(0.32, 0.145, 0.42, 0.17, d + 0.016, a.flat(0x50e0c0, 1)); M.tubeTv(a, 0.08, 0.4, 0.1, 0.74, a.tex('screen', 0x9ad0f0, 0, 1)); for (const s of [-1, 1]) a.tube(c, 0.96, 0.3, c + s * 0.2, 1.3, 0.24, 0.006, chrome, 0.004, 4); break;
     // A reader flat on the wall behind it, with its wire run up from the floor.

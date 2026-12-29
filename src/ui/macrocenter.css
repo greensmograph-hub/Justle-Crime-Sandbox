@@ -1,0 +1,320 @@
+/* Macro Center · BYOPC 99 — late-90s / early-2000s Micro Center computer warehouse satire. */
+.mc {
+  background: #f4f6f9;
+  color: #161c26;
+  font-family: Tahoma, Verdana, Arial, sans-serif;
+  font-size: 12px;
+  border: 1px solid #9aa8b8;
+  box-shadow: inset 0 1px 0 #fff;
+}
+.mc-top {
+  background: #0b2447;
+  color: #d6e4f7;
+  font-size: 10px;
+  padding: 4px 10px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 2px solid #cc1422;
+}
+.mc-top .links { display: flex; gap: 10px; }
+.mc-top .links span { text-decoration: underline; opacity: 0.9; }
+.mc-head {
+  background: #fff;
+  padding: 10px 12px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid #cdd6e0;
+}
+.mc-logo { display: flex; flex-direction: column; line-height: 1; }
+.mc-logo b {
+  font-family: Impact, "Arial Black", sans-serif;
+  font-size: 24px;
+  letter-spacing: 0.8px;
+  color: #0b2447;
+}
+.mc-logo b em {
+  font-style: normal;
+  color: #cc1422;
+}
+.mc-logo small {
+  font-size: 10px;
+  font-weight: 700;
+  color: #4b5d73;
+  margin-top: 2px;
+  letter-spacing: 0.3px;
+}
+.mc-meta {
+  text-align: right;
+  font-size: 11px;
+  color: #2c3e55;
+  line-height: 1.35;
+}
+.mc-meta .tag {
+  display: inline-block;
+  background: #ffdf2b;
+  color: #161c26;
+  font-weight: 700;
+  font-size: 10px;
+  padding: 1px 6px;
+  border: 1px solid #c9a800;
+  margin-bottom: 2px;
+}
+.mc-bar {
+  background: linear-gradient(180deg, #1b4b8a 0%, #0d2c54 100%);
+  padding: 6px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  font-size: 11px;
+}
+.mc-bar .lbl { font-weight: 700; }
+.mc-bar button.place {
+  background: #eaf1fa;
+  color: #0d2c54;
+  border: 1px solid #091d38;
+  padding: 2px 7px;
+  font-size: 11px;
+  cursor: pointer;
+  border-radius: 2px;
+}
+.mc-bar button.place[aria-pressed="true"] {
+  background: #ffdf2b;
+  color: #111;
+  font-weight: 700;
+}
+.mc-bar .pwr {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+.mc-bar .meter {
+  position: relative;
+  display: inline-block;
+  width: 82px;
+  height: 14px;
+  background: #08182e;
+  border: 1px solid #6b91c4;
+  overflow: hidden;
+}
+.mc-bar .meter i {
+  display: block;
+  height: 100%;
+  background: #36c25b;
+}
+.mc-bar .meter.full i { background: #e02828; }
+.mc-bar .meter b {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  font-size: 10px;
+  line-height: 14px;
+  color: #fff;
+  text-shadow: 0 1px 1px #000;
+}
+.mc-tabs {
+  background: #e3eaf3;
+  border-bottom: 2px solid #0d2c54;
+  padding: 5px 10px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mc-tabs button {
+  background: #d0dce9;
+  color: #0d2c54;
+  border: 1px solid #8ea4be;
+  border-bottom: 0;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: 3px 3px 0 0;
+}
+.mc-tabs button[aria-pressed="true"] {
+  background: #cc1422;
+  color: #fff;
+  border-color: #8f0a14;
+}
+.mc-hero {
+  margin: 10px 10px 0;
+  background: linear-gradient(90deg, #0d2c54 0%, #174680 68%, #cc1422 68.5%, #a80d19 100%);
+  color: #fff;
+  padding: 10px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #091d38;
+}
+.mc-hero .left b {
+  display: block;
+  font-size: 15px;
+  letter-spacing: 0.4px;
+  color: #ffdf2b;
+}
+.mc-hero .left p {
+  margin: 3px 0 0;
+  font-size: 11px;
+  color: #e4eefc;
+  max-width: 420px;
+}
+.mc-hero .right {
+  text-align: right;
+  font-size: 10px;
+  line-height: 1.3;
+  min-width: 130px;
+}
+.mc-hero .right strong {
+  display: block;
+  font-size: 14px;
+  letter-spacing: 0.5px;
+  color: #fff;
+}
+.mc-track {
+  margin: 8px 10px 0;
+  background: #eef5ff;
+  border: 1px solid #96b5db;
+  padding: 5px 8px;
+  font-size: 11px;
+  color: #0d2c54;
+}
+.mc-toast {
+  margin: 8px 10px 0;
+  background: #e9f9ee;
+  border: 1px solid #2b8a44;
+  color: #134a22;
+  padding: 6px 9px;
+  font-weight: 700;
+}
+.mc-grid {
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+.mc-card {
+  background: #fff;
+  border: 1px solid #c5d0dc;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.mc-card .top {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.mc-card img {
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+  background: #f0f4fa;
+  border: 1px solid #cbd5e2;
+  padding: 4px;
+  flex: none;
+}
+.mc-card .sku {
+  font-size: 9px;
+  color: #607084;
+  letter-spacing: 0.3px;
+}
+.mc-card .name {
+  font-weight: 700;
+  color: #0d2c54;
+  font-size: 12px;
+}
+.mc-card .aisle {
+  font-size: 10px;
+  color: #1b6e32;
+  font-weight: 700;
+}
+.mc-card .blurb {
+  font-size: 11px;
+  color: #364354;
+  line-height: 1.3;
+  margin: 0;
+}
+.mc-card .spec {
+  font-size: 10px;
+  color: #0d2c54;
+  background: #f0f5fc;
+  border-left: 2px solid #1b4b8a;
+  padding: 2px 5px;
+}
+.mc-card .tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mc-card .tags span {
+  font-size: 10px;
+  padding: 1px 5px;
+  background: #eef2f7;
+  border: 1px solid #c5d0dc;
+  color: #243244;
+}
+.mc-card .tags span.bad {
+  background: #fdecec;
+  border-color: #d94141;
+  color: #9e1111;
+  font-weight: 700;
+}
+.mc-card .tags span.good {
+  background: #eaf8ee;
+  border-color: #3c9b56;
+  color: #185e2b;
+}
+.mc-card .foot {
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px dashed #d5dde6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.mc-card .price {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.mc-card .price .save {
+  font-size: 9px;
+  color: #cc1422;
+  font-weight: 700;
+}
+.mc-card .price b {
+  font-size: 15px;
+  color: #111;
+}
+.mc-card button.buy {
+  background: #cc1422;
+  color: #fff;
+  border: 1px solid #8a0b15;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: 2px;
+}
+.mc-card button.buy:disabled {
+  background: #b8c2ce;
+  border-color: #95a2b2;
+  color: #556170;
+  cursor: default;
+}
+.mc-fine {
+  margin: 0 10px 10px;
+  font-size: 10px;
+  color: #5c6b7d;
+  border-top: 1px solid #d2dbe6;
+  padding-top: 6px;
+}

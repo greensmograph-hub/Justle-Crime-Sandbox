@@ -163,7 +163,7 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
-export type FurnKind = 'corkboard' | 'planter' | 'bagger' | 'dryer' | 'oven' | 'vaper' | 'mashbarrel' | 'still' | 'oakbarrel' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'jeanssew' | 'bagsew' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'cutting' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'twinbed' | 'nightstand' | 'table' | 'sofa' | 'railsofa' | 'railchair' | 'chsofa' | 'chchair' | 'lamp' | 'cerlamp' | 'treelamp' | 'tv' | 'camera' | 'fobdoor' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | 'bikejig' | 'bikestand' | 'bikerack' | HangKind | GuardKind | GameKind | ClubKind | TrophyKind;
+export type FurnKind = 'corkboard' | 'planter' | 'bagger' | 'dryer' | 'oven' | 'vaper' | 'mashbarrel' | 'still' | 'oakbarrel' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'jeanssew' | 'bagsew' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'cutting' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'twinbed' | 'nightstand' | 'table' | 'sofa' | 'railsofa' | 'railchair' | 'chsofa' | 'chchair' | 'denimsofa' | 'recliner' | 'ovaltable' | 'vidconsole' | 'stereorack' | 'bftable' | 'vinylchair' | 'uplighter' | 'phonestand' | 'diamondrug' | 'lamp' | 'cerlamp' | 'treelamp' | 'tv' | 'camera' | 'fobdoor' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | 'bikejig' | 'bikestand' | 'bikerack' | HangKind | GuardKind | GameKind | ClubKind | TrophyKind;
 /** What makes a place of the player's own a pool hall or a gaming den, see talent.ts. */
 export type HangKind = 'pooltable' | 'punchbag' | 'arcade' | 'gamedesk';
 /** Equipment that only protects, see risks.ts. */
@@ -221,6 +221,16 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   railchair: { name: 'Ash-rail armchair', cost: 145, w: 0.85, d: 0.9, h: 0.86, note: 'Matching moss-cushion armchair. Rest to heal, adds room comfort' },
   chsofa: { name: 'Plum channel sofa', cost: 340, w: 1.86, d: 0.96, h: 0.98, note: 'Scalloped plum velvet loveseat. Rest to heal, adds room comfort' },
   chchair: { name: 'Plum channel chair', cost: 190, w: 1.14, d: 0.96, h: 0.98, note: 'Scalloped plum velvet armchair. Rest to heal, adds room comfort' },
+  denimsofa: { name: 'Denim 3-seat sofa', cost: 280, w: 2.24, d: 0.96, h: 0.86, note: 'Washed blue denim apartment sofa with woven runner. Rest to heal, adds room comfort' },
+  recliner: { name: 'Suede recliner', cost: 210, w: 1.06, d: 1.0, h: 1.1, note: 'Rust suede armchair with wood lever. Rest to heal, adds room comfort' },
+  ovaltable: { name: 'Oval coffee table', cost: 110, w: 1.32, d: 0.74, h: 0.56, note: 'Honey-wood oval coffee table with mug, papers and remote' },
+  vidconsole: { name: 'VHS & TV console', cost: 240, w: 1.12, d: 0.56, h: 1.05, note: 'Wood media cabinet with VCR, tapes and tube TV. Shows the news in town' },
+  stereorack: { name: 'Hi-Fi stereo rack', cost: 220, w: 1.06, d: 0.44, h: 0.86, note: 'Three-deck stereo tower with twin floor speakers and vinyl shelf' },
+  bftable: { name: 'Chrome dinette table', cost: 125, w: 1.0, d: 1.0, h: 0.88, note: 'Round chrome-and-jade breakfast table with condiment tray' },
+  vinylchair: { name: 'Jade vinyl chair', cost: 70, w: 0.52, d: 0.54, h: 0.9, note: 'Chrome-frame diner chair with jade vinyl cushions. Rest to heal' },
+  uplighter: { name: 'Torchiere floor lamp', cost: 95, w: 0.58, d: 0.48, h: 1.8, note: 'Black-and-brass halogen uplighter with reading arm' },
+  phonestand: { name: 'Telephone stand', cost: 85, w: 0.6, d: 0.46, h: 0.9, note: 'Honey-wood hall table with landline phone and thick directory' },
+  diamondrug: { name: 'Woven diamond rug', cost: 130, w: 2.46, d: 1.62, h: 0.04, note: 'Navy, rust and sand woven area rug. Ties the room together' },
   lamp: { name: 'Lava lamp', cost: 40, w: 0.3, d: 0.3, h: 1.2, note: 'Sets the mood' },
   cerlamp: { name: 'Teal ceramic lamp', cost: 65, w: 0.42, d: 0.42, h: 0.56, note: 'Glazed ceramic table lamp with brass trim' },
   treelamp: { name: 'Three-arm tree lamp', cost: 115, w: 0.55, d: 0.55, h: 1.65, note: 'Mid-century floor lamp with three colored shades' },

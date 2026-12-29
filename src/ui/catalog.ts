@@ -1,19 +1,19 @@
 /** SupplyNet, the shop site in the browser on any computer of the player's. Drawn in the desktop's own late nineties look, not the phone's. */
 import './catalog.css';
-import { CLUB_KEYS, DRONE_COST, FURN, FURN_KEYS, GAME_KEYS, ITEMS, type FurnKind, type Item } from '../sim/data';
+import { CLUB_KEYS, FURN, FURN_KEYS, GAME_KEYS, ITEMS, type FurnKind, type Item } from '../sim/data';
 import { money, type Result } from '../sim/sim';
 import { drawOf, powerCap, powerShort, powerUsed } from '../sim/power';
 import { HAZARDS, hazardOf } from '../sim/risks';
 import type { Game } from '../game/game';
 import { el } from './hubdom';
 import { icon } from './icons';
+import { MACRO_FURN } from './macrocenter';
 import type { Panel } from './panel';
 
 /** Where it goes and which page of the site is open. The rest is only so a page knows when to load its pictures afresh. */
 export interface Shopping { lot: number; shelf: string; shown?: string; bought?: { name: string; at: number } }
-const PARTS: FurnKind[] = ['computer', 'netrack', 'drives'];
-const GUARDS: FurnKind[] = [...HAZARDS.flatMap(h => h.guard), 'camera', 'safe', 'fobdoor'];
-const SEERS_ONLY: FurnKind[] = ['twinbed', 'nightstand', 'railsofa', 'railchair', 'chsofa', 'chchair', 'cerlamp', 'treelamp'];
+const GUARDS: FurnKind[] = ([...HAZARDS.flatMap(h => h.guard), 'safe'] as FurnKind[]).filter(k => !MACRO_FURN.includes(k));
+const SEERS_ONLY: FurnKind[] = ['twinbed', 'nightstand', 'railsofa', 'railchair', 'chsofa', 'chchair', 'denimsofa', 'recliner', 'ovaltable', 'vidconsole', 'stereorack', 'bftable', 'vinylchair', 'uplighter', 'phonestand', 'diamondrug', 'cerlamp', 'treelamp'];
 const lower = (k: Item) => ITEMS[k].name.toLowerCase();
 const goods = (o: Partial<Record<Item, number>>) => (Object.keys(o) as Item[]).map(k => `${o[k]} ${lower(k)}`).join(' + ');
 
@@ -39,16 +39,14 @@ function shelves(g: Game, lot: number): Record<string, { tip: string; goods: () 
       tags: [...(kw ? [{ text: powerShort(sim, lot, k) ? `${kw} kW, too much for here` : `${kw} kW`, bad: !!powerShort(sim, lot, k) }] : []), ...(risk ? [{ text: `⚠ ${risk.risk}` }] : []), ...stops.map(t => ({ text: `stops ${t}`, good: true }))],
       off: cash < f.cost ? 'Not enough cash' : undefined, buy: () => sim.order(k, lot) };
   });
-  const rest = FURN_KEYS.filter(k => !FURN[k].recipe && !FURN[k].runs && !FURN[k].game && !FURN[k].club && !FURN[k].hang && !FURN[k].trophy && !PARTS.includes(k) && !GUARDS.includes(k) && !SEERS_ONLY.includes(k));
+  const rest = FURN_KEYS.filter(k => !FURN[k].recipe && !FURN[k].runs && !FURN[k].game && !FURN[k].club && !FURN[k].hang && !FURN[k].trophy && !MACRO_FURN.includes(k) && !GUARDS.includes(k) && !SEERS_ONLY.includes(k));
   return {
-    Machines: { tip: 'What each one takes and turns out. ⚠ is what can go wrong with it: see Protect.', goods: of(FURN_KEYS.filter(k => FURN[k].recipe || FURN[k].runs), 'Machines') },
-    Computers: { tip: 'Mining rigs, phone walls, render nodes and disc towers each take slots on one computer in the same room. Render nodes also need a server rack and drives.', goods: of(PARTS, 'Computers') },
-    Protect: { tip: 'Each one covers the room it stands in. A disc duplicator covers one computer.', goods: of(GUARDS, 'Protect') },
-    Room: { tip: 'Storage, beds and comforts.', goods: of(rest, 'Room') },
+    Machines: { tip: 'Craft & production gear. For computers, mining rigs, render nodes and tech, visit Macro Center.', goods: of(FURN_KEYS.filter(k => (FURN[k].recipe || FURN[k].runs) && !MACRO_FURN.includes(k)), 'Machines') },
+    Protect: { tip: 'Shop & production safeguards. For AI cameras, fob locks, scanners and duplicators, visit Macro Center.', goods: of(GUARDS, 'Protect') },
+    Room: { tip: 'Storage, workbenches and basics. For full apartment furnishings, visit Seers & Buck.', goods: of(rest, 'Room') },
     Gambling: { tip: 'One table makes any place you own a gambling house. Put money in its bank and it opens at 6 pm.', goods: of(GAME_KEYS, 'Gambling') },
     Clubs: { tip: 'A club bar makes any place you own a club. Stock it with moonshine or weed and it opens at 8 pm. It sells for about twice what shops pay.', goods: of(CLUB_KEYS, 'Clubs') },
-    'Pool & games': { tip: 'A pool table makes any place you own your pool hall, an arcade cabinet or LAN desk your gaming den. People looking for work turn up, and you size them up before signing them on. Both can share a room with gambling tables.', goods: of(FURN_KEYS.filter(k => FURN[k].hang), 'Pool & games') },
-    Gadgets: { tip: 'Things you carry rather than place.', goods: () => [{ name: 'Camera drone', price: DRONE_COST, pic: CLIP.Gadgets, note: 'Scout ahead and tag guards.', tags: [], off: sim.state.drone ? 'You own one' : cash < DRONE_COST ? 'Not enough cash' : undefined, buy: () => sim.buyDrone() }] },
+    'Pool hall': { tip: 'A pool table makes any place you own your pool hall. Muscle looking for work turns up to size up. For LAN desks and arcades, visit Macro Center.', goods: of(FURN_KEYS.filter(k => FURN[k].hang && !MACRO_FURN.includes(k)), 'Pool & games') },
   };
 }
 

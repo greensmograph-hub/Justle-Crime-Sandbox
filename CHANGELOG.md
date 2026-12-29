@@ -2,9 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.84.7
 
-- Added ten reusable 1990s New York apartment models, including a denim sofa, a tube TV cabinet and a chrome breakfast set.
+- **Macro Center · BYOPC 99**: added a new Micro Center-inspired computer & tech superstore app on the desktop computer, moving all computers, server racks, hard drives, Ledger AI, mining rigs, render nodes, phone walls, disc towers, AI cameras, key fob locks, signal scanners, camera drones, duplicators, SIM checkers, room coolers, LAN desks, and arcade cabinets out of SupplyNet into Macro Center.
+- Added ten new placeable 1990s New York apartment furnishings (from PR 279) to Seers & Buck: Denim 3-Seat Sofa, Suede Recliner, Oval Coffee Table, VHS & TV Console (watch the news), Hi-Fi Stereo Rack, Chrome Dinette Table, Jade Vinyl Chair, Torchiere Floor Lamp, Telephone Stand, and Woven Diamond Rug.
 
 ## 0.84.6
 
