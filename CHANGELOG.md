@@ -2,6 +2,14 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.86.4
+
+- **City Detective Personality Dialogue Voices** ([detectiveflavor.ts](file:///c:/Games/Justle-Gemini/src/sim/detectiveflavor.ts), [detective.ts](file:///c:/Games/Justle-Gemini/src/sim/detective.ts), [ui/detective.ts](file:///c:/Games/Justle-Gemini/src/ui/detective.ts)):
+  - **On the take**: Alonzo (*Training Day*) — charismatic, street-smart, sinister cop with a smooth smile and violence underneath.
+  - **Crusader**: Clean-cut, college-educated, lawful-good Captain America — articulate, principled, strictly by the book.
+  - **Climber**: Axel Foley × Tony Stark — flashy, cocky, witty playboy chasing headlines and cameras.
+  - **Runs their own crew**: Dirty Harry / militant anti-hero — gruff, clipped, no-nonsense military command style.
+
 ## 0.86.3
 
 - **City Detective ↔ Rival Gang Integration** ([detective.ts](file:///c:/Games/Justle-Gemini/src/sim/detective.ts), [ui/detective.ts](file:///c:/Games/Justle-Gemini/src/ui/detective.ts)):

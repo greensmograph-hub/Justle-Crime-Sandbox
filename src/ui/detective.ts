@@ -2,6 +2,7 @@
 import { sleuthIdOf, whereIs } from '../game/detective';
 import type { Game } from '../game/game';
 import { CASE, MOTIVES, askAbout, canExpose, clean, complain, enemies, expose, handOverSnitch, hitOdds, nameOfSleuth, outbidGang, partners, payOff, recover, refuse, sellWord, sendAfter, setAgainst, setCount, sleuth, sleuths, sore, takeJob, thefts, wanted, type Sleuth } from '../sim/detective';
+import { detTalkLine } from '../sim/detectiveflavor';
 import type { Gang } from '../sim/data';
 import { filesOf } from '../sim/nemesis';
 import { knowsGangOps } from '../sim/gangops';
@@ -36,7 +37,7 @@ function view(g: Game, d: Sleuth): View {
     ] : []),
   ];
   const snitchGangs = !M.crooked ? gangs.filter(f => filesOf(sim, f).some(q => q.snitch === 'player')) : [];
-  const rows: Row[] = [...offer(g, d), { p: d.known ? `${M.label}. ${M.note}.` : 'You do not know what drives them yet. Ask around: a shopkeeper who trusts you will have heard.' }, { p: `${mood(d)}.${sides(g, d) ? ` ${sides(g, d)}.` : ''}` }, ...gangLines,
+  const rows: Row[] = [...offer(g, d), { p: detTalkLine(d.motive, d.known, d.lean) }, { p: d.known ? `${M.label}. ${M.note}.` : 'You do not know what drives them yet. Ask around: a shopkeeper who trusts you will have heard.' }, { p: `${mood(d)}.${sides(g, d) ? ` ${sides(g, d)}.` : ''}` }, ...gangLines,
     { h: 'Police help', tone: 'goal' }, { p: ok ? 'Your name is clean, so they will take your side.' : 'Keep heat low and stay out of trouble for three days, and they will help with thefts and gangs.' },
     { label: 'Report a theft', note: lost ? `${money(lost)} missing` : 'Nothing of yours is missing', off: !ok || !lost, run: () => recover(sim, d.id) },
     { label: 'Complain about a gang', note: angry ? 'They raid one of its shops' : 'No gang is bothering you', off: !ok || !angry, run: () => complain(sim, d.id) },

@@ -3,6 +3,7 @@ import { Rng, clamp, hashSeed } from '../core/rng';
 import { makeNamer } from '../world/names';
 import { loseCash } from './cash';
 import { arrest, wound } from './crew';
+import { detGreet, detJobLine, detOutbidLine, detPayoffLine, detRefuseLine, detSellWordLine, detStingLine } from './detectiveflavor';
 import { ITEMS, ITEM_KEYS, GANGS, type Gang } from './data';
 import { bumpGangFed, evidence, gangFedFile, stageOf } from './feds';
 import type { Feature } from './features';
@@ -122,9 +123,7 @@ function call(sim: Sim, d: Sleuth, why: 'hello' | 'theft' | 'warn', lot: number)
 /** What they say when the player walks up to one who is waiting. Meeting them ends the wait. */
 export function greet(sim: Sim, d: Sleuth): string {
   const why = d.visit?.why; d.visit = null; const first = !d.met; d.met = true;
-  if (why === 'warn') return `"I've been hearing things about you. Lie low for a while and I'll hear something else."`;
-  if (why === 'theft') return clean(sim) ? '"Heard somebody helped themselves at your place. Say the word and I\'ll look into it."' : '"Heard you got robbed. Funny how that happens to people in your line."';
-  return first ? `"${d.first} ${d.last}. I work this city. You'll be seeing me, and which way that goes is up to you."` : '"Still here. Still listening."';
+  return detGreet(d.motive, d.first, d.last, why, first, clean(sim));
 }
 /** Money walked out of one of the player's places. A detective comes round about it. */
 export function noteTheft(sim: Sim, lot: number, cash: number) {
@@ -173,8 +172,8 @@ export function sellWord(sim: Sim, id: number, g: Gang): Result {
     const nabbed = pinchLeader(sim, d, g, o.found ? 96 : 72, o.found);
     if (nabbed) { d.focusGang = g; bumpGangFed(sim, g, 8); bustNote = ` ${nameOfSleuth(d)} moved on your tip and locked up ${nabbed}.`; }
   }
-  if (d.move?.kind === 'name') { d.move = null; d.lean = 0; d.stage = 0; return ok(`${money(pay)}, and a bigger name than yours. ${nameOfSleuth(d)} has what they wanted.${bustNote}`); }
-  return ok(`${money(pay)} for what you know about the ${sim.factionName(g)}.${bustNote}`);
+  if (d.move?.kind === 'name') { d.move = null; d.lean = 0; d.stage = 0; return ok(detSellWordLine(d.motive, money(pay), sim.factionName(g), true, bustNote)); }
+  return ok(detSellWordLine(d.motive, money(pay), sim.factionName(g), false, bustNote));
 }
 
 /** Hands over your flipped informant inside gang `g` to a Climber or Crusader detective for a major sting. */
@@ -194,7 +193,7 @@ export function handOverSnitch(sim: Sim, id: number, g: Gang): Result {
   d.focusGang = g;
   d.move = null; d.lean = 0; d.stage = 0; d.rel = clamp(d.rel + 8, -50, 50);
   sim.state.hostility[g] = clamp(sim.state.hostility[g] + 20, 0, 100);
-  return ok(`${nameOfSleuth(d)} ran a sting off your informant${nabbed.length ? `, locking up ${nabbed.join(' and ')}` : ''}. The detective is off your back.`);
+  return ok(detStingLine(d.motive, nameOfSleuth(d), nabbed));
 }
 
 /** Outbids a rival gang that has a crooked detective on payroll ($600), clearing their protection and gaining hard proof. */
@@ -209,7 +208,7 @@ export function outbidGang(sim: Sim, id: number): Result {
   d.lean = Math.max(0, d.lean - 25);
   d.rel = clamp(d.rel + 5, -50, 50);
   if (!d.proof.includes('paid')) d.proof.push('paid');
-  return ok(`"Money talks louder than loyalty." ${nameOfSleuth(d)} dropped the ${sim.factionName(was)}'s envelope.`);
+  return ok(detOutbidLine(d.motive, nameOfSleuth(d), sim.factionName(was)));
 }
 
 /** Called when the player strikes a gang: if a crooked detective is on that gang's payroll, they lean harder on you. */
@@ -224,18 +223,18 @@ export function payOff(sim: Sim, id: number): Result {
   const d = sleuth(sim, id), m = d?.move; if (!d || !m || m.kind !== 'price') return no('There is nothing to settle.'); if (sim.state.dirty < m.price) return no(`They want ${money(m.price)}.`);
   sim.state.dirty -= m.price; d.move = null; d.lean = 0; d.stage = 0; if (!d.proof.includes('paid')) d.proof.push('paid');
   for (const o of partners(sim, d)) o.lean = Math.max(0, o.lean - 30);
-  return ok('"See? Nobody had to get upset."');
+  return ok(detPayoffLine());
 }
 export function refuse(sim: Sim, id: number): Result {
   const d = sleuth(sim, id), m = d?.move; if (!d || !m || (m.kind !== 'price' && m.kind !== 'job')) return no('There is nothing to turn down.');
-  if (m.kind === 'job') { d.move = null; d.stage = 1; d.lean = CASE.warn; return ok('"Your loss. I will find somebody hungrier."'); }
+  if (m.kind === 'job') { d.move = null; d.stage = 1; d.lean = CASE.warn; return ok(detRefuseLine(d.motive)); }
   d.refused++; d.rel = clamp(d.rel - 10, -50, 50); d.move = null; d.stage = 2; d.lean = Math.max(d.lean, CASE.press);
-  return ok(`"Your call. It will be ${money(priceOf(sim, d))} next time."`);
+  return ok(detRefuseLine(d.motive, money(priceOf(sim, d))));
 }
 export function takeJob(sim: Sim, id: number): Result {
   const d = sleuth(sim, id); if (!d || d.move?.kind !== 'job') return no('There is no job.'); d.move = null; d.stage = 0; d.lean = 0;
-  if (new Rng(hashSeed(`setup ${sim.state.seed} ${sim.state.day} ${d.id}`)).chance(CASE.setup)) { of(sim).collar = d.id + 1; evidence(sim, 'bribe', `Caught carrying for ${nameOfSleuth(d)}`, 0.5); return ok('The bag is full of newspaper, and there are badges at both ends of the alley.'); }
-  sim.state.dirty += CASE.job; d.rel = clamp(d.rel + 6, -50, 50); if (!d.proof.includes('paid')) d.proof.push('paid'); return ok(`You bring the bag over. ${money(CASE.job)} for your trouble, and no questions.`);
+  if (new Rng(hashSeed(`setup ${sim.state.seed} ${sim.state.day} ${d.id}`)).chance(CASE.setup)) { of(sim).collar = d.id + 1; evidence(sim, 'bribe', `Caught carrying for ${nameOfSleuth(d)}`, 0.5); return ok(detJobLine(true, money(CASE.job))); }
+  sim.state.dirty += CASE.job; d.rel = clamp(d.rel + 6, -50, 50); if (!d.proof.includes('paid')) d.proof.push('paid'); return ok(detJobLine(false, money(CASE.job)));
 }
 /** A trusted local shopkeeper in the detective's district may share what they hear: motive, alliances, and up to 2 street rumors toward exposing a crooked one. */
 export function askAbout(sim: Sim, id: number, p: Person): Result {
