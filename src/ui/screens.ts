@@ -94,7 +94,7 @@ import { doing, jobLabel } from '../game/posts';
 
 export class Screens {
   private hubState: HubState = freshHub(); private tab = 'Map'; private topic = 'Keys';
-  constructor(private g: Game, private panel: Panel, private map: CityMap, private actions: { restart(): void; setLines(n: number): void; lines(): number; mute(): boolean; shadows(): boolean; setShadows(on: boolean): void; simpleWater(): boolean; setSimpleWater(on: boolean): void; chatter(): boolean; setChatter(on: boolean): void; newMenus(): boolean; setNewMenus(on: boolean): void }) { panel.stacking = () => actions.newMenus(); }
+  constructor(private g: Game, private panel: Panel, private map: CityMap, private actions: { restart(): void; saveName(): string | null; saveNow(): { ok: boolean; text: string }; saveCopy(): { ok: boolean; text: string }; renameSave(name: string): { ok: boolean; text: string }; storageKind(): 'disk' | 'browser'; setLines(n: number): void; lines(): number; mute(): boolean; shadows(): boolean; setShadows(on: boolean): void; simpleWater(): boolean; setSimpleWater(on: boolean): void; chatter(): boolean; setChatter(on: boolean): void; newMenus(): boolean; setNewMenus(on: boolean): void }) { panel.stacking = () => actions.newMenus(); }
   private at() { const p = this.g.player; return { x: p.x - Math.sin(p.yaw) * 0.8, y: p.y + 1, z: p.z - Math.cos(p.yaw) * 0.8 }; }
 
   talk(a: Actor) {
@@ -421,10 +421,35 @@ export class Screens {
         { tip: 'A DTG printer misprints more as its ink runs down, so keep it topped up. Your safehouse and backrooms can be burgled: a camera and a guard make it rare, and what is in a safe stays there.' },
         { tip: 'Every place supplies only so much power. The order screen on your computer shows what is free.' }, { tip: 'Brick and Sparkle pay far more than weed, and federal agents build a case on whoever makes or sells them.' }],
       Settings: () => [{ h: 'Menus' }, { label: 'New menu design', note: 'Off brings back the classic phone', on: this.actions.newMenus(), run: () => this.swapMenus() }, { h: 'Picture' }, { row: [270, 400, 540, 720].map(n => ({ label: `${n} lines`, on: this.actions.lines() === n, run: () => this.actions.setLines(n) })) }, { label: 'Sun shadows', on: this.actions.shadows(), run: () => this.actions.setShadows(!this.actions.shadows()) }, { label: 'Simple water', note: 'No ripples or lamp streaks, for slower computers', on: this.actions.simpleWater(), run: () => this.actions.setSimpleWater(!this.actions.simpleWater()) }, { label: 'Lines over people’s heads', on: this.actions.chatter(), run: () => this.actions.setChatter(!this.actions.chatter()) }, { label: 'Sound', on: !this.actions.mute(), run: () => { this.g.hooks.sfx('pickup'); this.toggleSound(); } },
-        { h: 'Length of a day' }, { row: DAY_LENGTHS.map(d => ({ label: `${d.name}, ${d.value / 60} min`, on: this.g.sim.options.day === d.value, run: () => this.g.sim.setDay(d.value) })) }, { h: 'Game' }, { p: `City seed: ${this.g.city.seed}. The game saves by itself in this browser.` }, { label: 'Save and quit to the title', run: () => this.actions.restart() }],
+        { h: 'Length of a day' }, { row: DAY_LENGTHS.map(d => ({ label: `${d.name}, ${d.value / 60} min`, on: this.g.sim.options.day === d.value, run: () => this.g.sim.setDay(d.value) })) },
+        { h: 'Saved game' },
+        { p: `${this.actions.saveName() ? `Slot: ${this.actions.saveName()} · ` : ''}City seed: ${this.g.city.seed}. ${this.actions.storageKind() === 'disk' ? 'Saved atomically to disk with a rolling backup.' : 'Saved in this browser with a rolling backup.'}` },
+        ...(this.actions.saveName() ? [{ el: this.saveRenameRow() } as Row] : []),
+        { row: [
+          { label: 'Save now', main: true, note: 'Updates this slot and its backup', run: () => this.actions.saveNow() },
+          { label: 'Save as new copy', note: 'Creates a separate save slot', run: () => this.actions.saveCopy() },
+        ] },
+        { label: 'Save and quit to the title', run: () => this.actions.restart() }],
       Unlocks: () => [{ h: 'Phone pages', tone: 'goal', n: `${UNLOCKS.filter(u => isOpen(this.g.sim, u.page)).length} / ${UNLOCKS.length}` }, { pairs: UNLOCKS.map(u => [u.page, isOpen(this.g.sim, u.page) ? '✓ Open' : u.need] as [string, string]) }],
     };
     return [{ seg: Object.keys(sections).map(n => ({ label: n, on: n === this.topic, run: () => { this.topic = n; } })) }, ...sections[this.topic]()];
+  }
+  private saveRenameRow(): HTMLElement {
+    const wrap = document.createElement('div');
+    wrap.className = 'rename';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 40;
+    input.value = this.actions.saveName() ?? '';
+    input.placeholder = 'Save name';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Rename';
+    const submit = () => { this.panel.press(() => this.actions.renameSave(input.value)); };
+    btn.onclick = submit;
+    input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } };
+    wrap.append(input, btn);
+    return wrap;
   }
   toggleSound: () => void = () => {};
 }

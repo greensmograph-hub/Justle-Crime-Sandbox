@@ -120,7 +120,9 @@ import { Sim, onStill, turf, type State } from './sim/sim';
 import { cousin } from './sim/story';
 import type { Check } from './tour/checks';
 import { setScene, tourSim } from './tour/run';
-import { RUN_SAVE, saveSlot, TOUR_SAVE } from './tour/store';
+import { RUN_SAVE, REAL_SAVE, saveSlot, TOUR_SAVE } from './tour/store';
+import { SaveStore, type SaveSummary } from './sim/saves';
+import { offered } from './game/scenarios';
 import { pointTheWay, setScenarioStreet, setUpScenario, watchScenario } from './game/scenarios';
 import { showRunEnd, showScenarioEnd, tellStory } from './ui/finale';
 import { escapeScene } from './ui/escapeScene';
@@ -131,7 +133,7 @@ import { note } from './sim/notices';
 import { advanceRun, beginRun, runLines, runOf, type Scenario } from './tour/scenarios';
 import { Tour } from './tour/ui';
 import { Hud } from './ui/hud';
-import { loadPrefs, MainMenu, savePrefs } from './ui/menu';
+import { loadPrefs, MainMenu, savePrefs, type SaveSlotView } from './ui/menu';
 import { runOver } from './sim/endings';
 import { dressTitle, keepTime } from './ui/title';
 import BeatWorker from './beat.worker?worker&inline';
@@ -149,8 +151,32 @@ const SOUND_UP = [1, 1.15, 1.35, 1.6];
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** A test tour game is saved under its own key. Once one has started, this page never writes the real save again: the only way back is a reload. */
 let touring = false, inRun = false;
+const saves = new SaveStore();
+let activeSlotId: string | null = null;
+let recoveredOnStart = false;
 const BEFORE = () => `${saveSlot(touring, inRun)}-before-ending`;
 const store = { keep: (v: string) => { try { localStorage.setItem(BEFORE(), v); } catch { /* private mode: there is no way back */ } }, kept: () => { try { return localStorage.getItem(BEFORE()); } catch { return null; } }, get: (key = saveSlot(touring, inRun)) => { try { return localStorage.getItem(key); } catch { return null; } }, set: (v: string) => { try { localStorage.setItem(saveSlot(touring, inRun), v); } catch { /* private mode: play on without saving */ } } };
+const scenarioTitle = (s: State) => {
+  const id = s.x?.scenario?.id;
+  if (!id) return '';
+  return offered(id)?.name ?? id;
+};
+const summaryOfSim = (sim: Sim): SaveSummary => ({
+  day: sim.state.day,
+  hour: sim.state.hour,
+  cash: sim.state.dirty,
+  bank: sim.state.bank,
+  corners: sim.corners(0),
+  total: turf(sim.city),
+  seed: sim.state.seed,
+  scenario: scenarioTitle(sim.state),
+});
+const summaryFromState = (s: State): SaveSummary => {
+  const sim = new Sim(s);
+  return summaryOfSim(sim);
+};
+const slotViews = (): SaveSlotView[] =>
+  saves.list().map(m => ({ ...m, status: saves.status(m.id), hasBackup: saves.hasBackup(m.id) }));
 /** Choices about the picture, kept apart from the saved game. */
 const options = { shadows: true, chatter: true, newMenus: true, simpleWater: false }; try { Object.assign(options, JSON.parse(localStorage.getItem('justle-options') ?? '{}')); } catch { /* private mode */ }
 const keep = () => { try { localStorage.setItem('justle-options', JSON.stringify(options)); } catch { /* private mode */ } };
@@ -186,7 +212,11 @@ class Session {
         // One thing to a line, the first in large letters, and longer on screen the more there is to read.
         const f = $('fade'), lines = t.split('\n').map((l, i) => { const p = document.createElement(i ? 'p' : 'b'); p.textContent = l; return p; }), box = document.createElement('div');
         box.append(...lines); f.replaceChildren(box); f.style.opacity = '1'; clearTimeout(this.faded); this.faded = window.setTimeout(() => { f.style.opacity = '0'; }, 1700 + 1400 * (lines.length - 1));
-      }, save: () => this.save(), released: () => this.released(), keepCopy: () => store.keep(JSON.stringify(this.game.snapshot())),
+      }, save: () => this.save(), released: () => this.released(), keepCopy: () => {
+        const snap = this.game.snapshot();
+        if (!touring && !inRun && activeSlotId) saves.keepBeforeEnding(activeSlotId, snap, summaryOfSim(this.game.sim));
+        else store.keep(JSON.stringify(snap));
+      },
       mini: x => { const e = $('minigame'); held.clear(); e.replaceChildren(); e.hidden = !x; x?.mount(e); if (x && dexterity(this.game.sim) < 1) { const n = document.createElement('div'); n.className = 'ui-hint shaky'; n.textContent = "You're tired and your hands shake. This is harder than it should be."; e.append(n); } },
     });
     this.ambience = new Ambience(this.game, (n, v, on, at) => audio.play(n, v, on, this.ambience.hear(at, carry(n))));
@@ -196,7 +226,30 @@ class Session {
     this.interiors = new Interiors(this.game.city, material, this.game.walls, doors, { owned: p => this.game.sim.bizAt(p)?.status === 'owned' || emptyFlat(this.game.sim, p), tidy: p => tidy(this.game.sim, p), swept: l => swept(this.game.sim, l), worn: p => wornAt(this.game.sim, p), coat: (p, side) => coatOf(this.game.sim, p, side), coatKey: p => coatKey(this.game.sim, p), hurt: l => hurtIn(this.game.sim, l), hurtKey: l => hurtKey(this.game.sim, l), wreck: q => stageOf(this.game.sim, q.site, q.id, q.i), arrive: (n, l, s) => this.game.arrive(n, l, s), leave: n => this.game.leave(n) });
     this.game.glass = glass; this.game.start(doors, this.interiors); this.game.syncRooms(true);
     this.map = new CityMap(this.game.city); this.hud = new Hud(this.map);
-    this.screens = new Screens(this.game, this.panel, this.map, { restart: () => { this.save(); location.reload(); }, setLines: n => { psx.lines = n; resize(); keepPrefs(); }, lines: () => psx.lines, mute: () => audio.muted, shadows: () => options.shadows, setShadows: on => { options.shadows = this.shadows.on = on; keep(); }, simpleWater: () => options.simpleWater, setSimpleWater: on => { options.simpleWater = on; waterUniforms.uSimple.value = on ? 1 : 0; keep(); }, chatter: () => options.chatter, setChatter: on => { options.chatter = on; keep(); }, newMenus: () => options.newMenus, setNewMenus: on => { options.newMenus = on; keep(); } });
+    this.screens = new Screens(this.game, this.panel, this.map, {
+      restart: () => { this.save(true); location.reload(); },
+      saveName: () => (!touring && !inRun && activeSlotId ? (saves.meta(activeSlotId)?.name ?? null) : null),
+      saveNow: () => {
+        if (touring || inRun) { this.save(true); return { ok: true, text: 'Tour state saved.' }; }
+        const ok = this.save(true);
+        return ok ? { ok: true, text: 'Game saved (with rolling backup).' } : { ok: false, text: 'Could not save right now.' };
+      },
+      saveCopy: () => {
+        const snap = this.game.snapshot(), sum = summaryOfSim(this.game.sim);
+        const base = (!touring && !inRun && activeSlotId ? saves.meta(activeSlotId)?.name : null) ?? `Day ${sum.day}`;
+        const copyName = `${base} (Day ${sum.day} copy)`;
+        const created = saves.create(copyName, snap, sum);
+        return created ? { ok: true, text: `Saved a separate copy: "${created.name}".` } : { ok: false, text: 'Could not create copy.' };
+      },
+      renameSave: (name: string) => {
+        if (!activeSlotId || touring || inRun) return { ok: false, text: 'No active save slot to rename.' };
+        const trimmed = name.trim();
+        if (!trimmed) return { ok: false, text: 'Enter a name first.' };
+        return saves.rename(activeSlotId, trimmed) ? { ok: true, text: `Renamed save to "${trimmed}".` } : { ok: false, text: 'Could not rename save.' };
+      },
+      storageKind: () => (window.justleSaves ? 'disk' : 'browser'),
+      setLines: n => { psx.lines = n; resize(); keepPrefs(); }, lines: () => psx.lines, mute: () => audio.muted, shadows: () => options.shadows, setShadows: on => { options.shadows = this.shadows.on = on; keep(); }, simpleWater: () => options.simpleWater, setSimpleWater: on => { options.simpleWater = on; waterUniforms.uSimple.value = on ? 1 : 0; keep(); }, chatter: () => options.chatter, setChatter: on => { options.chatter = on; keep(); }, newMenus: () => options.newMenus, setNewMenus: on => { options.newMenus = on; keep(); },
+    });
     this.screens.toggleSound = () => { audio.muted = !audio.muted; keepPrefs(); };
     this.ghostRoom = new RoomView(this.ghostMat);
     this.shadows = new SunShadows(this.city, this.interiors.group, uniforms.uTex); this.shadows.on = options.shadows; waterUniforms.uSimple.value = options.simpleWater ? 1 : 0;
@@ -226,7 +279,21 @@ class Session {
   }
   /** Builds every shader in the city ahead of time, so nothing turns up late. Slow the first time on some graphics cards, the people's most of all. */
   prepare() { return psx.prepare(this.scene, camera, this.scene); }
-  save() { store.set(JSON.stringify(this.game.snapshot())); }
+  save(forceBackup = false): boolean {
+    const snap = this.game.snapshot();
+    if (touring || inRun) {
+      store.set(JSON.stringify(snap));
+      return true;
+    }
+    const sum = summaryOfSim(this.game.sim);
+    if (!activeSlotId) {
+      const created = saves.create(`Day ${sum.day}`, snap, sum);
+      if (!created) return false;
+      activeSlotId = created.id;
+      return true;
+    }
+    return saves.save(activeSlotId, snap, sum, { forceBackup }).ok;
+  }
   dispose() { this.shadows.dispose(); for (const w of this.city.userData.waters as Waters[]) w.dispose(); this.scene.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); }
 
   /** Puts up whatever the city has finished building since the last look, and takes the player out from inside it. */
@@ -330,8 +397,13 @@ function grab() { held.clear(); if (!playing || session.cutscene || document.poi
 function keepPrefs() { savePrefs({ lines: psx.lines, sound: !audio.muted }); }
 function release() { held.clear(); if (document.pointerLockElement) document.exitPointerLock(); }
 function resize() { psx.resize(innerWidth, innerHeight, camera); }
-function begin(sim: Sim | null) {
+function begin(sim: Sim | null, saveName?: string) {
   if (sim) {
+    if (!touring && !inRun) {
+      const sum = summaryOfSim(sim);
+      const created = saves.create(saveName || `Day ${sum.day}`, sim.snapshot(), sum);
+      activeSlotId = created?.id ?? null;
+    }
     session.dispose(); $('notes').replaceChildren(); session = new Session(sim);
     setScenarioStreet(session.game);
     // In play first, so that what is said next is kept with the messages.
@@ -341,8 +413,29 @@ function begin(sim: Sim | null) {
     if (!sim.state.x.scenario.id) session.screens.mark(bar);
     toast(`Your cousin ${kin.first} runs ${sim.lotName(bar)}. It's ${sim.state.x.scenario.id ? 'on your map' : 'marked on your map'}.`);
     toast('Need supplies? Order them on your computer at home: walk up to it and press E.');
-    session.save();
-  } else enter();
+    session.save(true);
+  } else {
+    enter();
+    if (recoveredOnStart) {
+      recoveredOnStart = false;
+      toast('Recovered your game from the rolling backup after an unexpected shutdown.', 'good');
+    }
+  }
+}
+function loadSlot(id: string, useBackup = false): { ok: boolean; error?: string; recovered?: boolean } {
+  const res = saves.load(id, { useBackup });
+  if (!res) return { ok: false, error: 'This saved game could not be loaded (both primary and backup are unreadable).' };
+  const alreadyLoaded = !useBackup && saved && activeSlotId === id && !touring && !inRun;
+  touring = false; inRun = false; activeSlotId = id;
+  if (!alreadyLoaded) {
+    session.dispose(); $('notes').replaceChildren();
+    session = new Session(new Sim(res.state));
+  }
+  enter();
+  if (res.recovered) {
+    toast(useBackup ? 'Loaded rolling backup copy.' : 'Recovered your game from the rolling backup after an unexpected shutdown.', 'good');
+  }
+  return { ok: true, recovered: res.recovered };
 }
 function enter() { playing = true; audio.menu(null); stopTime(); $('menu').hidden = true; $('hud').hidden = false; audio.unlock(); grab(); session.save(); }
 /** A game that has ended: nothing more is played, and shutting the screen goes to the title. */
@@ -350,11 +443,15 @@ let ended: Session | null = null;
 function finale() {
   if (ended === session) { location.reload(); return; }
   ended = session;
-  const kept = store.kept();
-  session.save(); session.game.endMini('quit'); session.panel.close(); release(); $('toasts').replaceChildren();
+  const keptState = !touring && !inRun && activeSlotId ? saves.loadBeforeEnding(activeSlotId) : null;
+  const keptRaw = !keptState ? store.kept() : null;
+  session.save(true); session.game.endMini('quit'); session.panel.close(); release(); $('toasts').replaceChildren();
   const here = session, g = here.game, run = runOver(g.sim)!, x = g.sim.state.x.leaving;
+  const restore = keptState && activeSlotId
+    ? () => { playing = false; saves.save(activeSlotId!, keptState, summaryFromState(keptState), { forceBackup: true }); location.reload(); }
+    : keptRaw ? () => { playing = false; store.set(keptRaw); location.reload(); } : undefined;
   // Not playing while it reloads, so the game that ended is not saved over the one being gone back to.
-  const figures = () => showRunEnd(g, here.panel, () => location.reload(), kept ? () => { playing = false; store.set(kept); location.reload(); } : undefined);
+  const figures = () => showRunEnd(g, here.panel, () => location.reload(), restore);
   if (run.way !== 'abroad') return figures();
   here.cutscene = true;
   escapeScene({ by: x.route === 'ship' ? 'sea' : 'air', cash: money(run.money.carried ?? 0), with: run.with }, (n, v) => audio.play(n, v), () => { here.cutscene = false; figures(); });
@@ -465,8 +562,19 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 
+// Automatically migrate a legacy single-slot justle-save-4 into the multi-slot store on first launch.
+saves.migrateLegacy(store.get(REAL_SAVE), summaryFromState);
+
 let saved: State | null = null;
-try { const t = store.get(); if (t) { const s = JSON.parse(t) as State; if (s.version === 4) saved = s; } } catch { saved = null; }
+const latestSlot = saves.latest();
+if (latestSlot) {
+  const loaded = saves.load(latestSlot.id);
+  if (loaded) {
+    saved = loaded.state;
+    activeSlotId = latestSlot.id;
+    recoveredOnStart = loaded.recovered;
+  }
+}
 const prefs = loadPrefs();
 psx.lines = prefs.lines; audio.muted = !prefs.sound;
 const title = $('menu').querySelector('h1')!; await dressTitle(title);
@@ -499,9 +607,22 @@ const tour = new Tour({
 });
 const menu = new MainMenu($('menuBody'), {
   tour: () => tour.open(),
-  saved: saved && { day: saved.day, cash: saved.dirty, bank: saved.bank, corners: session.game.sim.corners(0), total: turf(session.game.city) },
-  resume: () => begin(null),
-  start: (seed, chosen, forTour, scenario, length) => { const sim = new Sim(hashSeed(seed), chosen); me(sim).arrest = chosen.arrest; setUpScenario(sim, scenario, length); if (forTour) touring = true; begin(sim); tour.drawCard(); },
+  saved: slotViews()[0] ?? null,
+  saves: () => slotViews(),
+  resume: () => {
+    const first = slotViews()[0];
+    if (first && first.id !== activeSlotId) loadSlot(first.id);
+    else begin(null);
+  },
+  load: (id, useBackup) => loadSlot(id, useBackup),
+  renameSave: (id, name) => saves.rename(id, name),
+  deleteSave: id => {
+    saves.remove(id);
+    if (activeSlotId === id) { activeSlotId = null; saved = null; }
+  },
+  exportSave: id => saves.exportSlot(id),
+  importSave: raw => saves.importSave(raw, summaryFromState),
+  start: (seed, chosen, forTour, scenario, length, saveName) => { const sim = new Sim(hashSeed(seed), chosen); me(sim).arrest = chosen.arrest; setUpScenario(sim, scenario, length); if (forTour) touring = true; else { touring = false; inRun = false; } begin(sim, saveName); tour.drawCard(); },
   lines: () => psx.lines, setLines: n => { psx.lines = n; resize(); keepPrefs(); },
   sound: () => !audio.muted, setSound: on => { audio.muted = !on; keepPrefs(); },
 });

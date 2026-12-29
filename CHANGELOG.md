@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.90.7
+
+- **Multi-Slot, Crash-Resilient Save System** ([saves.ts](file:///c:/Games/Justle-Gemini/src/sim/saves.ts), [main.ts](file:///c:/Games/Justle-Gemini/src/main.ts), [menu.ts](file:///c:/Games/Justle-Gemini/src/ui/menu.ts), [screens.ts](file:///c:/Games/Justle-Gemini/src/ui/screens.ts), [main.cjs](file:///c:/Games/Justle-Gemini/desktop/main.cjs), [preload.cjs](file:///c:/Games/Justle-Gemini/desktop/preload.cjs)):
+  - **Separate Saved Games**: New games now create their own independent save slot with a custom name instead of overwriting your existing save, and existing `justle-save-4` saves automatically migrate on first launch.
+  - **CTD Corruption Protection**: Every save is validated before writing, wrapped in a checksummed envelope, and paired with a rolling backup (`.bak`) that automatically recovers if the primary save is truncated or damaged. On the desktop app, saves write atomically to disk (`%APPDATA%\Justle\saves\`) via temp file → `fsync` → rename instead of relying on Chromium LevelDB.
+  - **Load Game & In-Game Save Controls**: Added a **Saved games** screen on the title menu (Load, Load/Recover backup, Rename, Export/Import `.justle.json`, Delete) and **Save now**, **Save as new copy**, and **Rename** controls under Phone → Settings & Quit.
+
 ## 0.90.6
 
 - **Phone Menu Fog-of-War & Immersion Sweep** ([worldpage.ts](file:///c:/Games/Justle-Gemini/src/ui/worldpage.ts), [smuggling.ts](file:///c:/Games/Justle-Gemini/src/ui/smuggling.ts), [detective.ts](file:///c:/Games/Justle-Gemini/src/ui/detective.ts), [feds.ts](file:///c:/Games/Justle-Gemini/src/ui/feds.ts)):

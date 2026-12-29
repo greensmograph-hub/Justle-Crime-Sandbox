@@ -326,6 +326,27 @@ body:has(#panel:not([hidden])) :is(#where, #goal, #prompt, #cross, #lock, #body,
 .summary { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 0; }
 .summary dt { color: var(--ink-2); } .summary dd { margin: 0; }
 #menu .sheet p.warn { margin-top: 14px; padding: 6px 10px 7px; background: var(--bad); color: var(--on-ink); }
+#menu .sheet p.save-ok { margin: 0 0 12px; padding: 6px 10px 7px; border-left: 4px solid var(--cash); background: var(--fill); color: var(--ink); }
+.saves-list { display: grid; gap: 10px; margin-top: 12px; }
+.save-card { padding: 12px 14px; border: 1px solid var(--line); background: rgb(0 0 0 / .35); }
+.save-card.corrupt { border-color: var(--bad); opacity: .82; }
+.save-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.save-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.save-title b { font-size: 28px; line-height: 1; color: var(--ink); }
+.save-time { color: var(--ink-3); font-size: 18px; white-space: nowrap; }
+.save-badge { padding: 1px 7px 2px; font-size: 18px; line-height: 1; text-transform: uppercase; color: var(--on-ink); }
+.save-badge.warn { background: var(--goal); }
+.save-badge.bad { background: var(--bad); }
+#menu .sheet p.save-meta { margin: 0 0 10px; color: var(--ink-2); }
+.save-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+#menu .save-acts button { padding: 5px 14px 6px; font-size: 22px; }
+#menu .save-acts button:disabled { opacity: .4; cursor: default; }
+#menu .save-acts .danger { border-color: var(--bad); color: var(--bad); }
+#menu .save-acts .danger:hover { background: var(--bad); color: var(--on-ink); }
+.save-name-row { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.save-rename-input, #saveName { flex: 1; min-width: 180px; padding: 6px 10px; background: var(--glass); border: 1px solid var(--line); color: var(--ink); }
+.save-name-field { margin-top: 16px; }
+.save-name-field input { width: 100%; margin-bottom: 6px; }
 .sheet footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; }
 .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 18px; margin: 14px 0 0; padding: 0; list-style: none; color: var(--ink-2); }
 #menu #small { display: none; }
