@@ -174,7 +174,7 @@ export const feds = {
   fresh: (): Feds => ({ file: 0, told: 0, known: false, proof: [], last: -99, watch: -1, rat: -1, hint: false, search: null, searched: { lot: -1, found: false, n: 0 }, indicted: false, lawyer: 0, stolen: 0 }),
   day: review,
   flow(sim, hours) { const f = sim.state.x.feds; if (f.search && (f.search.eta -= hours) <= 0) conductSearch(sim); },
-  crime(sim, _d, amount) { if (amount >= FEDS.serious) sim.state.x.feds.last = sim.now(); add(sim, amount * FEDS.perCrime); },
+  crime(sim, _d, amount) { if (amount >= 15) { sim.state.x.feds.last = sim.now(); add(sim, amount * FEDS.perCrime); } },
   busted(sim) {
     const s = sim.state, f = s.x.feds; if (!f.indicted) return;
     // Something serious enough costs years, see prison.ts.

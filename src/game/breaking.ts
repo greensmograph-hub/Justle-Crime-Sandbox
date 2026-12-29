@@ -6,7 +6,7 @@ import { inTheOpen } from '../sim/dolly';
 import { contraband } from '../sim/laws';
 import { POLICING, policed } from '../world/precinct';
 import { maskBonus } from '../sim/needs';
-import { cutBuildingPower, leavePrint, wipeBackroomDvr } from '../sim/infra';
+import { cutBuildingPower, leavePrint, noteMajorIncident, wipeBackroomDvr } from '../sim/infra';
 import { bustText, checkBusts } from '../sim/bust';
 import { lotFrame, lotOf, lotPoint } from '../world/city';
 import { placeY } from '../world/interior';
@@ -74,7 +74,7 @@ function streetContraband(g: Game, dt: number) {
     g.sim.crime(d, 6);
     // Repeated contraband found right outside a player-owned building raises Fed attention on the pattern.
     const nearOwn = s.biz.some(b => { if (b.faction !== 0) return false; const q = lotPoint(g.city.lots[lotOf(b.lot)], 0); return dist2(q.x, q.z, c.x, c.z) < 18 ** 2; });
-    if (nearOwn && s.x.feds) s.x.feds.file = Math.min(100, s.x.feds.file + 3);
+    noteMajorIncident(g.sim, 'contraband', nearOwn ? Math.ceil(c.n * 1.5) : c.n);
     g.sfx('pickup', 0.4);
     g.hooks.toast(`Police confiscated an unattended crate of ${ITEMS[c.item].name.toLowerCase()} in the street`, 'bad');
   }
@@ -149,6 +149,7 @@ export function strike(g: Game, q: Hittable, amount: number): boolean {
     } else if (blow.destroyed) g.commit(BREAKING.more, undefined, () => ring(g, at));
   }
   if (blow.destroyed) {
+    if (!ownCrate && !ownFurn) noteMajorIncident(g.sim, 'damage', q.site === 'furn' ? 2 : 1, q.id);
     g.body.kick(0.03); puff(g, { x: at.x, y: q.y0 + 0.2, z: at.z }, fx);
     g.hooks.toast(q.site === 'crate' ? `Smashed the ${blow.piece.name}` : `You wrecked the ${blow.piece.name}`, blow.all ? 'good' : 'info');
     for (const j of checkBusts(g.sim)) g.hooks.toast(bustText(g.sim, j), 'good');

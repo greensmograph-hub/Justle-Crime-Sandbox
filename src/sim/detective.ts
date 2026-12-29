@@ -259,6 +259,18 @@ function expire(sim: Sim, d: Sleuth) {
   else { d.move = null; d.stage = 2; d.lean = CASE.press; }
 }
 
+/** Feeds forensic findings (prints, CCTV tapes, casings, blood) directly into the local City Detective's pressure. */
+export function noteForensics(sim: Sim, district: number, pressure: number) {
+  if (pressure <= 0) return;
+  of(sim).last = sim.now();
+  const all = sleuths(sim); if (!all.length) return;
+  const d = all.reduce((a, q) => (Math.abs(q.district - district) < Math.abs(a.district - district) ? q : a));
+  const eased = paidOff(sim, district) ? 0.5 : 1;
+  for (const q of [d, ...partners(sim, d)]) {
+    q.lean = clamp(q.lean + pressure * EYE[q.motive] * eased * (q === d ? 1 : 0.5), 0, 100);
+  }
+}
+
 export const detective = {
   fresh: (): Cases => ({ count: 0, list: [], made: 0, used: [], due: [], thefts: [], last: -999, complained: -99, told: {}, warned: -99, split: [], collar: 0 }),
   ready(sim) { staff(sim); },

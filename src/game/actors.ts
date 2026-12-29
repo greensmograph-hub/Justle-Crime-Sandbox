@@ -24,6 +24,7 @@ import { Paths } from './paths';
 import type { Box } from './physics';
 import type { Game } from './game';
 import { fallen } from './feds';
+import { addTrace, noteMajorIncident } from '../sim/infra';
 import { shapeUp } from './nemesis';
 import { comeIn, goHome } from './schedule';
 import { isLocked } from './locks';
@@ -274,6 +275,11 @@ export class Crowd {
     else if (a.kind !== 'guard' && a.role !== 'mugger' && !(a.temper && a.hp > 20)) { a.mode = 'flee'; a.hold = 8; }
     if (a.hp <= 0) {
       if (byPlayer && a.kind === 'cop') fallen(g, a);
+      if (byPlayer && a.role !== 'mugger') {
+        const sceneLot = a.place >= 0 ? lotOf(a.place) : -1;
+        addTrace(g.sim, 'blood', sceneLot, { x: a.x, y: a.y, z: a.z });
+        noteMajorIncident(g.sim, 'violence', a.kind === 'cop' ? 5 : a.kind === 'goon' ? 2 : 3.5, sceneLot >= 0 ? sceneLot : undefined);
+      }
       a.mode = 'down'; a.timer = a.kind === 'goon' ? 60 : 25; a.swing = 0; a.windup = 0; a.armed = false; a.holds = undefined;
       if (a.person?.job === 'gang') fell(g.sim, a.person.id, a.place < 0);
       if (a.kind === 'goon' && a.home >= 0 && !this.list.some(b => b.home === a.home && b.mode !== 'down')) { this.g.cleared(a.home); this.cleared.set(a.home, g.sim.now() + 30); }

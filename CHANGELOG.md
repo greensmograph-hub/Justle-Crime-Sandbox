@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.85.2
+
+- **Tiered Forensic Escalation (Local Heat -> City Detective -> Strict Federal Thresholds)**:
+  - Routine break-in forensics (uncleaned fingerprints and single unwiped shop CCTV DVRs) no longer add directly to the Federal file. Instead, they raise **local district heat**, post **crime-scene police officers**, and feed pressure directly into the **City Detective** covering that district.
+  - **Strict Federal Escalation (3-day rolling window)**: Federal agents now only step in when serious federal-grade patterns spike within a short 3-day window—**murders / shootings / blood & casings**, **severe multi-site property destruction sprees**, or **heavy contraband volume / seizures**—without waiting for district heat to reach 100.
+  - Downed targets (non-muggers) now drop physical **blood traces** at the scene and count toward the rolling violence window; smashed shop fixtures and outdoor contraband confiscations feed the rolling property-damage and contraband windows instead of adding instant Fed points.
+
 ## 0.85.1
 
 - **Crate Covers (`tarp`) for Concealing Contraband**:

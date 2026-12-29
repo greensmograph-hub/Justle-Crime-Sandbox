@@ -3,7 +3,10 @@
  * Milestone 0.85: every breaker and DVR can be handled stealthily via tiered mini-games or loudly smashed with a crowbar/bat.
  */
 import type { Feature } from './features';
+import { noteForensics } from './detective';
 import { evidence } from './feds';
+import { ITEM_KEYS } from './data';
+import { contraband } from './laws';
 import { glovesBonus } from './needs';
 import { lotOf, lotPoint } from '../world/city';
 import type { Sim } from './sim';
@@ -11,6 +14,8 @@ import type { Sim } from './sim';
 export interface Outage { until: number; loud?: boolean }
 export interface CrimeScene { lot: number; until: number; x: number; z: number }
 export type TraceKind = 'print' | 'casing' | 'blood';
+export type MajorKind = 'violence' | 'damage' | 'contraband';
+export interface MajorIncident { day: number; kind: MajorKind; weight: number; lot?: number }
 export interface Trace {
   id: number;
   kind: TraceKind;
@@ -33,9 +38,43 @@ export interface Infra {
   filmed: Record<number, number>;
   /** Active police-taped crime scenes where 1-2 investigating officers post up. */
   scenes: Record<number, CrimeScene>;
+  /** Rolling 3-day log of serious incidents (violence/murders, severe property damage, heavy contraband). */
+  incidents?: MajorIncident[];
 }
 
+/** Rolling window (days) and strict thresholds for Federal task-force spillover. */
+export const FED_ESCALATION = {
+  windowDays: 3,
+  violence: 6,
+  damage: 10,
+  contraband: 12,
+  empireContraband: 40,
+};
+
 const of = (sim: Sim): Infra => sim.state.x.infra;
+
+/** Records a serious incident (murder/violence, severe property damage, or heavy contraband seizure) in the rolling 3-day window. */
+export function noteMajorIncident(sim: Sim, kind: MajorKind, weight: number, lot?: number): void {
+  if (weight <= 0) return;
+  const x = of(sim), day = sim.state.day;
+  x.incidents ??= [];
+  x.incidents.push({ day, kind, weight, lot });
+  x.incidents = x.incidents.filter(e => day - e.day <= FED_ESCALATION.windowDays);
+  if (x.incidents.length > 80) x.incidents.splice(0, x.incidents.length - 80);
+}
+
+/** Counts total contraband units currently held across the player's owned places, loose crates, and pockets. */
+function totalContrabandVolume(sim: Sim): number {
+  const s = sim.state;
+  let total = 0;
+  for (const k of ITEM_KEYS) {
+    if (!contraband(sim, k)) continue;
+    total += s.bag[k] ?? 0;
+    for (const b of s.biz) if (b.faction === 0 && b.status === 'owned') total += b.store[k] ?? 0;
+  }
+  for (const c of s.crates) if (c.item && c.item !== 'cash' && contraband(sim, c.item)) total += c.n;
+  return total;
+}
 
 /** Marks a building as an active police crime scene for `hours` (default 10h). */
 export function markCrimeScene(sim: Sim, lot: number, hours = 10): void {
@@ -63,7 +102,7 @@ export function isPowerCut(sim: Sim, lot: number): boolean {
 export function cutBuildingPower(sim: Sim, lot: number, loud: boolean): void {
   const hours = loud ? 5 : 8;
   of(sim).cut[lot] = { until: sim.now() + hours, loud };
-  if (loud) { sim.crime(sim.district(lot), 6); markCrimeScene(sim, lot); }
+  if (loud) { sim.crime(sim.district(lot), 6); markCrimeScene(sim, lot); noteMajorIncident(sim, 'damage', 2, lot); }
   sim.bump('breakersCut');
 }
 
@@ -84,7 +123,7 @@ export function wipeBackroomDvr(sim: Sim, lot: number, loud: boolean): boolean {
   const x = of(sim), hadFootage = x.filmed[lot] !== undefined;
   x.dvr[lot] = sim.now() + 24;
   delete x.filmed[lot];
-  if (loud) { sim.crime(sim.district(lot), 5); markCrimeScene(sim, lot); }
+  if (loud) { sim.crime(sim.district(lot), 5); markCrimeScene(sim, lot); noteMajorIncident(sim, 'damage', 2, lot); }
   sim.bump('dvrsWiped');
   return hadFootage;
 }
@@ -117,7 +156,7 @@ export function cleanTrace(sim: Sim, id: number): Trace | null {
 export const tracesOf = (sim: Sim): Trace[] => of(sim)?.traces ?? [];
 
 export const infra: Feature<Infra> = {
-  fresh: (): Infra => ({ cut: {}, dvr: {}, traces: [], nextTrace: 1, filmed: {}, scenes: {} }),
+  fresh: (): Infra => ({ cut: {}, dvr: {}, traces: [], nextTrace: 1, filmed: {}, scenes: {}, incidents: [] }),
   hour(sim) {
     const x = of(sim), now = sim.now();
     for (const lot of Object.keys(x.cut)) if (x.cut[+lot].until <= now) delete x.cut[+lot];
@@ -126,40 +165,95 @@ export const infra: Feature<Infra> = {
   },
   day(sim) {
     const x = of(sim), day = sim.state.day;
-    // Overnight forensics: uncleaned traces and unwiped CCTV footage feed into Feds & district heat.
-    let fedBump = 0;
-    const districts = new Set<number>();
+    x.incidents = (x.incidents ?? []).filter(e => day - e.day <= FED_ESCALATION.windowDays);
+
+    // Tier 1 & 2: Overnight forensics raise local district heat, post crime-scene officers, and feed City Detective pressure.
+    // Routine break-in prints and single unwiped shop DVRs NEVER add directly to the Federal file.
+    const heatByDistrict = new Map<number, number>();
+    const detByDistrict = new Map<number, number>();
+    let prints = 0, violenceTraces = 0, tapes = 0;
+
+    const bumpDistrict = (lot: number, heat: number, det: number) => {
+      if (lot < 0) return;
+      const d = sim.district(lot);
+      heatByDistrict.set(d, (heatByDistrict.get(d) ?? 0) + heat);
+      detByDistrict.set(d, (detByDistrict.get(d) ?? 0) + det);
+      markCrimeScene(sim, lot, 12);
+    };
+
     const kept: Trace[] = [];
     for (const t of x.traces) {
       const age = day - t.day;
       if (age >= 1 && age <= 2) {
-        fedBump += t.kind === 'casing' ? 2.5 : t.kind === 'blood' ? 2.0 : 1.5;
-        if (t.lot >= 0) { districts.add(sim.district(t.lot)); markCrimeScene(sim, t.lot, 12); }
+        if (t.kind === 'print') {
+          prints++;
+          bumpDistrict(t.lot, 2, 3);
+        } else {
+          violenceTraces++;
+          const w = t.kind === 'blood' ? 3 : 2.5;
+          bumpDistrict(t.lot, 4, 7);
+          noteMajorIncident(sim, 'violence', w, t.lot >= 0 ? t.lot : undefined);
+        }
       }
       if (age < 2) kept.push(t);
     }
     x.traces = kept;
 
-    let tapes = 0;
     for (const lotStr of Object.keys(x.filmed)) {
       const lot = +lotStr;
       if (day - x.filmed[lot] >= 1) {
         tapes++;
-        fedBump += 4;
-        districts.add(sim.district(lot));
-        markCrimeScene(sim, lot, 12);
+        bumpDistrict(lot, 4, 6);
         delete x.filmed[lot];
       }
     }
 
-    if (fedBump > 0) {
-      const pts = Math.min(12, Math.round(fedBump));
-      evidence(sim, tapes ? 'photo' : 'found', tapes ? 'Security tapes and crime-scene forensics' : 'Forensics lifted prints and traces from a scene', Math.max(1, Math.round(pts / 4)));
-      for (const d of districts) sim.crime(d, Math.min(8, Math.ceil(pts / 2)));
+    for (const [d, amt] of heatByDistrict) sim.crime(d, Math.min(10, Math.round(amt)));
+    for (const [d, amt] of detByDistrict) noteForensics(sim, d, Math.min(24, amt));
+
+    // Tier 3 (Strict Federal Escalation): Feds only intervene when serious federal-grade patterns spike within the 3-day window
+    // — murders/shootouts/blood, severe property destruction sprees, or heavy contraband volume — regardless of whether district heat hits 100.
+    const sumKind = (k: MajorKind) => (x.incidents ?? []).filter(e => e.kind === k).reduce((s, e) => s + e.weight, 0);
+    const vio = sumKind('violence');
+    const dmg = sumKind('damage');
+    const contra = sumKind('contraband');
+    const heavyStock = tapes > 0 && totalContrabandVolume(sim) >= FED_ESCALATION.empireContraband;
+
+    const fedReasons: string[] = [];
+    let fedWeight = 0;
+    const clearKinds = new Set<MajorKind>();
+
+    if (vio >= FED_ESCALATION.violence) {
+      fedReasons.push('violent crime scenes');
+      fedWeight += Math.min(2.5, 0.8 + (vio - FED_ESCALATION.violence) * 0.25);
+      clearKinds.add('violence');
+    }
+    if (dmg >= FED_ESCALATION.damage) {
+      fedReasons.push('severe property destruction');
+      fedWeight += Math.min(2.0, 0.6 + (dmg - FED_ESCALATION.damage) * 0.15);
+      clearKinds.add('damage');
+    }
+    if (contra >= FED_ESCALATION.contraband || heavyStock) {
+      fedReasons.push('high-volume contraband');
+      fedWeight += Math.min(2.5, 0.8 + Math.max(0, contra - FED_ESCALATION.contraband) * 0.12);
+      clearKinds.add('contraband');
+    }
+
+    if (clearKinds.size) {
+      x.incidents = (x.incidents ?? []).filter(e => !clearKinds.has(e.kind));
+      const label = `Federal task force flagged ${fedReasons.join(' and ')}`;
+      evidence(sim, tapes > 0 ? 'photo' : 'found', label, Number(fedWeight.toFixed(2)));
+      sim.say(
+        `Federal agents stepped in over ${fedReasons.join(' and ')} — your Fed file just grew.`,
+        'bad',
+      );
+    } else if (prints > 0 || tapes > 0 || violenceTraces > 0) {
       sim.say(
         tapes
-          ? `Forensics pulled security tapes and scene traces overnight (+${pts} Fed file). Wipe backroom DVRs or wear gloves next time.`
-          : `Police forensics lifted uncleaned traces from a scene overnight (+${pts} Fed file).`,
+          ? 'Police pulled security tapes overnight. Local district heat and City Detective pressure rose. Wipe backroom DVRs next time.'
+          : violenceTraces
+            ? 'Police forensics logged blood or casings from a scene overnight. Local heat and City Detective pressure rose.'
+            : 'Police forensics lifted prints from a scene overnight. Local heat and City Detective pressure rose. Wear gloves or clean up.',
         'bad',
       );
     }
