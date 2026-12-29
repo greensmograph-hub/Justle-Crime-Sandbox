@@ -42,7 +42,7 @@ function tools(k: Kit) {
   const sign = (u: number, v: number, wide: number, label: string, color = NAVY, reverse = false) => {
     const half = wide / 2;
     box(u - half, 2.9, v, u + half, 3.35, v + 0.06, color, false, 1);
-    for (const x of [u - half + 0.18, u + half - 0.18]) box(x, 3.35, v, x + 0.04, 4.4, v + 0.04, 0x454852);
+    for (const x of [u - half + 0.18, u + half - 0.18]) box(x, 3.35, v, x + 0.04, k.level.ceil, v + 0.04, 0x454852);
     const panel = front.at(u, 0, reverse ? -v - 0.06 : -v, reverse ? Math.PI : 0);
     letters(panel, label, 0, 2.99, 0.035, 0.27, k.flat(0xfff9da, 1));
     panel.face(-half, 2.9, half, 2.94, 0.035, k.flat(YELLOW, 1));
@@ -133,8 +133,8 @@ const baggage: Decorator = k => {
     const door = front.at(26.97, 0, -v, -Math.PI / 2);
     for (const y of [1.56, 1.64, 1.72]) door.face(-0.47, y, -0.13, y + 0.04, 0, k.flat(0x242b35));
   }
-  box(18, 2.35, 18.82, 24.2, 3.15, 18.94, NAVY);
-  letters(front, 'BAGGAGE CLAIM', 21.1, 2.55, -18.78, 0.4, k.flat(0xfff0bf, 1));
+  box(18, 2.35, 18.58, 24.2, 3.15, 18.79, NAVY);
+  letters(front, 'BAGGAGE CLAIM', 21.1, 2.55, -18.53, 0.4, k.flat(0xfff0bf, 1));
   seats(13, 9.2, 4, [2]); sign(21, 11.6, 3, 'CLAIM 1', 0x2f5a3c);
   k.person(25.8 - k.room.u0, 11.2 - k.room.v0, 'guest', -0.3, 1); k.person(15.8 - k.room.u0, 12.4 - k.room.v0, 'guest', 1, 0.2);
   k.claim(0, 0, k.w, k.d);
