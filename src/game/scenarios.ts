@@ -19,6 +19,7 @@ import { MENU_SCENARIOS, menuScenarioOf, scenarioDefOf, type MenuScenarioEntry }
 import type { ScenarioFile, ScenarioGoal } from '../sim/scenarioTypes';
 import type { Sim } from '../sim/sim';
 import { isStraight } from '../sim/straight';
+import { isTieredTech } from '../sim/tiers';
 import { cousin } from '../sim/story';
 import { atHome } from '../tour/checks';
 import { face, front, furnish, own, owner, shops } from '../tour/stage';
@@ -100,7 +101,10 @@ export function setUpScenario(sim: Sim, id: string, length?: Length) {
       for (const old of oldFurn) {
         const kind = old.kind === 'bed' ? 'twinbed' : old.kind;
         const placed = furnish(sim, homePlace, kind);
-        if (placed && old.kind === 'planter') Object.assign(placed, { crop: old.crop, wet: old.wet, left: old.left, done: old.done });
+        if (placed) {
+          if (isTieredTech(kind)) Object.assign(placed, { tier: 1 as const });
+          if (old.kind === 'planter') Object.assign(placed, { crop: old.crop, wet: old.wet, left: old.left, done: old.done });
+        }
       }
       const room = roomsOf(sim.city, homePlace)[0];
       if (room) {
@@ -162,6 +166,7 @@ export function setUpScenario(sim: Sim, id: string, length?: Length) {
     const lot = f.at === 'ownedShop' && ownedShopLot !== undefined ? ownedShopLot : homePlace;
     const placed = furnish(sim, lot, f.kind);
     if (placed) {
+      if (homeUnit !== undefined && isTieredTech(f.kind)) Object.assign(placed, { tier: 1 as const });
       if (f.done !== undefined) placed.done = f.done;
       if (f.left !== undefined) placed.left = f.left;
     }
