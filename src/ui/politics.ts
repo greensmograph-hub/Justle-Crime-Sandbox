@@ -9,7 +9,8 @@ import { postOf } from '../game/politics';
 import { LAWS, changed, lawOf, type LawId } from '../sim/laws';
 import { ACTS, ACT_KEYS, ELECTION, STYLES, askSeat, blocked, campaign, canAct, changeLaw, cityHall, claimVacant, dayOf, donate, frontsIn, hallName, homeOf, lawBlock, lawList, nameOf, phase, postersLeft, rallyAt, running, seats, speakUp, standOf, until, useFront, vacant, wards, worth, type ActKind, type Ward } from '../sim/politics';
 import { bail, bailCost, heldIn, memberOf } from '../sim/crew';
-import { PRECINCT, TEMPERS, callOff, captainsHeld, chatWith, dealCost, dealDays, giftTo, introduceTo, loseCase, loseCost, officerOf, officers, paidOff, raidRival, rankName, refusal, spareWeapon, strikeDeal, sergeantPost, targetsIn, POSTED } from '../sim/precinct';
+import { PRECINCT, TEMPERS, callOff, captainsHeld, chatWith, dealCost, dealDays, gangPaidPrecinct, giftTo, introduceTo, loseCase, loseCost, officerOf, officers, paidOff, raidRival, rankName, refusal, spareWeapon, strikeDeal, sergeantPost, targetsIn, POSTED } from '../sim/precinct';
+import { knownGang } from '../sim/unlocks';
 import { money, type Person } from '../sim/sim';
 import { officeOf } from '../sim/council';
 import { lotOf, lotPoint } from '../world/city';
@@ -102,8 +103,10 @@ function sergeant(g: Game, d: number): View {
   const held = captainsHeld(sim, d);
   if (held.length) rows.push({ h: 'In their cells', tone: 'bad', n: held.length }, { p: why ? `They won't help your captain yet. ${why}` : o.favors < 1 ? 'They would lose the case for you, but they owe you nothing right now.' : 'Do this instead of bail, not as well. It wipes their record.' },
     ...held.map((p): Row => ({ label: `Lose the case on ${sim.name(p)}`, main: true, note: `${money(loseCost(sim, o, p))} cash · 1 favor · bail would be ${money(bailCost(sim, p))}`, off: !!why || o.favors < 1 || s.dirty < loseCost(sim, o, p), run: () => loseCase(sim, d, p) })));
+  const gPaid = gangPaidPrecinct(sim, d);
+  if (gPaid && knownGang(sim, gPaid)) rows.push({ p: `Word is the ${sim.factionName(gPaid)} have this precinct on payroll. Outbidding them costs 35% more.` });
   rows.push({ h: 'The deal', tone: 'bank', n: paid ? `${Math.max(0, Math.ceil(left / 24))} days left` : undefined }, { p: paid ? 'Their officers overlook small crimes, crimes raise less heat here, and gambling houses are left alone. None of it holds once heat passes 70 or somebody gets badly hurt.' : why ?? 'They are ready to talk about money.' },
-    { label: paid ? 'Pay for longer' : 'Make a deal', main: true, note: `${money(dealCost(sim, o))} cash · ${dealDays(sim, o)} days`, off: !!why || left > 72, run: () => strikeDeal(sim, d) });
+    { label: paid ? 'Pay for longer' : gPaid ? 'Outbid gang & make a deal' : 'Make a deal', main: true, note: `${money(dealCost(sim, o))} cash · ${dealDays(sim, o)} days`, off: !!why || left > 72, run: () => strikeDeal(sim, d) });
   rows.push({ h: 'Favors', tone: 'you', n: `They owe you ${o.favors}` }, { label: 'Make a report disappear', note: `Heat -${PRECINCT.call} · 1 favor, with a deal`, off: !paid || o.favors < 1 || o.callDay === s.day, run: () => callOff(sim, d) },
     { label: 'Something from the evidence room', note: `A pistol and ${PRECINCT.rounds} rounds · 1 favor`, off: o.favors < 1, run: () => spareWeapon(sim, o) }, { label: 'Raid a rival', tone: 'bad', note: prey ? `Shuts one of ${prey} for two days, or for good · ${R.favors} favors, with a deal` : 'No rival has a shop open here', off: !paid || !prey || o.favors < R.favors, run: () => raidRival(sim, d) });
   return { title: rankName(o), tone: 'bad', sub: `${o.first} ${o.last} · ${g.city.districts[d].name} precinct · trust ${signed(o.rel)}`, rows };
@@ -111,7 +114,8 @@ function sergeant(g: Game, d: number): View {
 function candidate(g: Game, d: number, i: number): View {
   const { sim } = g, w = wards(sim)[d], q = w.field[i]; if (!q) return { title: 'Gone home', rows: [] }; const S = STYLES[q.style], up = running(sim), rows: Row[] = [];
   rows.push({ p: `${S.label}. ${S.note}.` });
-  if (!up) { rows.push(...wardRows(g, d).filter(r => !('h' in r) && !('p' in r) && !('label' in r && r.label === 'Mark their office')), { p: `${season(g)}` }); return { title: nameOf(q), tone: 'you', sub: `Holds the ${g.city.districts[d].name} seat${w.loyal ? ', thanks to you' : ''}`, rows }; }
+  if (up && w.gangBack?.index === i && knownGang(sim, w.gangBack.gang)) rows.push({ p: `Street money from the ${sim.factionName(w.gangBack.gang)} is behind this campaign.` });
+  if (!up) { rows.push(...wardRows(g, d).filter(r => !('h' in r) && !('p' in r) && !('label' in r && r.label === 'Mark their office')), { p: `${season(g)}` }); return { title: nameOf(q), tone: 'you', sub: `Holds the ${g.city.districts[d].name} seat${w.loyal ? ', thanks to you' : w.gangSeat && knownGang(sim, w.gangSeat) ? ` · backed by ${sim.factionName(w.gangSeat)}` : ''}`, rows }; }
   rows.push({ p: `Polls say ${Math.round(w.polls[i])}%. Winning is worth ${worth(sim, d, q)} influence.` });
   if (w.back >= 0 && w.back !== i) rows.push({ p: `"You are with ${nameOf(w.field[w.back])}. We have nothing to talk about."` });
   else rows.push({ h: 'Donate cash', tone: 'cash', n: w.back === i ? `Given ${money(w.given)}` : undefined }, { p: `${w.back < 0 ? 'Your first donation picks your side in this ward. ' : ''}${money(ELECTION.loud)} or more at once can end up in the papers, and federal agents read those.${S.cost > 1.2 ? ' They burn through money.' : ''}` }, donations(g, d, i));
@@ -130,7 +134,7 @@ export const politicsScreen: Screen = {
     rows(g) {
       const { sim } = g, p = sim.state.x.politics, hall = cityHall(sim), d = shown.get(g) ?? g.corner().district, rows: Row[] = [{ h: 'City Hall', tone: 'you', n: `${p.influence} influence` }, { p: season(g).split('. ').slice(-1)[0] }, { tip: season(g) }];
       if (hall) rows.push({ label: 'Mark City Hall', note: `The clerk is ${hall.mark === 'cityhall' ? 'in the entrance hall' : `on the ground floor of ${hallName(sim)}`}, 6 AM to 10 PM`, run: () => go(g, hall.id, 'City Hall') });
-      rows.push({ h: 'Wards', tone: 'goal' }, ...g.city.districts.map((q): Row => { const w = wards(sim)[q.id], top = poll(w)[0], see = knowsPolls(sim, q.id); return { label: q.name, on: q.id === d, note: running(sim) ? (see ? `${nameOf(top.q)} leads with ${top.n}%${w.back >= 0 ? ` · you back ${nameOf(w.field[w.back])}, ${Math.round(w.polls[w.back])}%` : ''}` : 'Election on · polls unknown') : `${nameOf(w.seat)}${w.loyal ? ', owes you' : ''}`, run: () => { shown.set(g, q.id); } }; }));
+      rows.push({ h: 'Wards', tone: 'goal' }, ...g.city.districts.map((q): Row => { const w = wards(sim)[q.id], top = poll(w)[0], see = knowsPolls(sim, q.id), gSeat = w.gangSeat && knownGang(sim, w.gangSeat) ? `, ${sim.factionName(w.gangSeat)}` : ''; return { label: q.name, on: q.id === d, note: running(sim) ? (see ? `${nameOf(top.q)} leads with ${top.n}%${w.back >= 0 ? ` · you back ${nameOf(w.field[w.back])}, ${Math.round(w.polls[w.back])}%` : ''}` : 'Election on · polls unknown') : `${nameOf(w.seat)}${w.loyal ? ', owes you' : gSeat}`, run: () => { shown.set(g, q.id); } }; }));
       rows.push(...wardRows(g, d)); if (p.results.length && !running(sim)) rows.push({ h: 'Last election' }, ...p.results.map(t => ({ p: t }))); rows.push(...detectiveRows(g), ...precinctRows(g), ...brokerRows(g), ...lawRows(g, false)); return rows;
     },
   },

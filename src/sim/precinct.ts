@@ -3,10 +3,12 @@ import { Rng, clamp } from '../core/rng';
 import { makeNamer } from '../world/names';
 import { isStation, type Lot } from '../world/city';
 import { acquit, heldIn, inJail, memberOf } from './crew';
+import { GANGS } from './data';
+import { activePrinciple } from './gangops';
 import { evidence } from './feds';
 import type { Feature } from './features';
 import { law } from './laws';
-import { pinch } from './rivals';
+import { outfitOf, pinch, shopsOf } from './rivals';
 import { remember } from './bosses';
 import { WAYS, addCase } from './ways';
 import type { Gang, Person, Result, Sim } from './sim';
@@ -34,6 +36,7 @@ export const PRECINCT = {
 export interface Officer {
   first: string; last: string; look: number; temper: Temper; rel: number; favors: number; progress: number; met: boolean;
   /** Hour the deal runs out. */ until: number; told: boolean; chatDay: number; giftDay: number; callDay: number; /** No deals before this day. */ grudge: number; /** Out in the county. */ sheriff?: true; /** Shopkeepers who can put in a word. */ knows: number[];
+  /** Rival gang currently paying off this precinct sergeant. */ gangDeal?: { gang: Gang; until: number } | null;
 }
 export interface Precincts { officers: Officer[] }
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
@@ -85,11 +88,21 @@ export function sergeantPost(sim: Sim, district: number): { lot: Lot; inside: bo
 }
 
 // ---------- what the rest of the game asks ----------
+/** Rival gang currently paying off this precinct sergeant, or 0. */
+export function gangPaidPrecinct(sim: Sim, district: number): Gang | 0 {
+  const o = sim.state.x.precinct.officers[district];
+  if (!o?.gangDeal || o.gangDeal.until <= sim.now() || outfitOf(sim, o.gangDeal.gang).gone) return 0;
+  return o.gangDeal.gang;
+}
 /** Whether the sergeant of this district is being paid. */
 export const paidOff = (sim: Sim, district: number) => { const o = sim.state.x.precinct.officers[district]; return !!o && o.until + PRECINCT.grace > sim.now(); };
 /** Whether officers here overlook small crimes. Not while the whole ward is up in arms. */
 export const looksAway = (sim: Sim, district: number) => paidOff(sim, district) && sim.state.heat[district] < PRECINCT.limit;
-export function dealCost(sim: Sim, o: Officer) { const n = PRECINCT.base + PRECINCT.place * Math.max(0, sim.owned().length - 1) + PRECINCT.corner * sim.corners(0); return Math.round((n * TEMPERS[o.temper].cost * sim.bend('bribe')) / 10) * 10; }
+export function dealCost(sim: Sim, o: Officer) {
+  const base = PRECINCT.base + PRECINCT.place * Math.max(0, sim.owned().length - 1) + PRECINCT.corner * sim.corners(0);
+  const outbid = o.gangDeal && o.gangDeal.until > sim.now() && !outfitOf(sim, o.gangDeal.gang).gone ? 1.35 : 1;
+  return Math.round((base * TEMPERS[o.temper].cost * outbid * sim.bend('bribe')) / 10) * 10;
+}
 export const dealDays = (sim: Sim, o: Officer) => TEMPERS[o.temper].days * law(sim).deal;
 
 // ---------- getting to know them ----------
@@ -123,10 +136,11 @@ export function refusal(sim: Sim, o: Officer): string | null {
 export function strikeDeal(sim: Sim, district: number): Result {
   const o = officerOf(sim, district), why = refusal(sim, o), cost = dealCost(sim, o), s = sim.state; if (why) return no(why);
   if (o.until - sim.now() > 72) return no('You are paid up. Come back closer to the day.'); if (s.dirty < cost) return no(`It takes ${money(cost)} in cash.`);
-  s.dirty -= cost; const from = Math.max(o.until, sim.now()); o.until = from + dealDays(sim, o) * 24; o.told = false; s.bribedUntil[district] = Math.max(s.bribedUntil[district], o.until);
+  const wasGang = gangPaidPrecinct(sim, district);
+  s.dirty -= cost; const from = Math.max(o.until, sim.now()); o.until = from + dealDays(sim, o) * 24; o.told = false; o.gangDeal = null; s.bribedUntil[district] = Math.max(s.bribedUntil[district], o.until);
   s.heat[district] = Math.max(0, s.heat[district] - 25); warm(sim, o, 2); sim.bump('deals');
   if (o.temper === 'loud') evidence(sim, 'bribe', `${rankName(o)} bragged about your money`, 0.35);
-  return ok(`${sim.city.districts[district].name} is taken care of for ${dealDays(sim, o)} days.`);
+  return ok(wasGang ? `You outbid the ${sim.factionName(wasGang)} for ${rankName(o)}'s precinct. ${sim.city.districts[district].name} is yours for ${dealDays(sim, o)} days.` : `${sim.city.districts[district].name} is taken care of for ${dealDays(sim, o)} days.`);
 }
 /** Favors a sergeant on the payroll will do. */
 export function callOff(sim: Sim, district: number): Result {
@@ -151,8 +165,10 @@ export function loseCase(sim: Sim, district: number, p: Person): Result {
 /** Rival shops here that a raid could hit. */
 export const targetsIn = (sim: Sim, district: number) => sim.state.biz.filter(b => b.faction > 0 && b.status === 'gang' && !sim.offline(b) && sim.district(b.lot) === district);
 export function raidRival(sim: Sim, district: number, /** A detective taking up a clean owner's complaint: no deal and no favors needed. */ complaint = false): Result {
-  const o = officerOf(sim, district), R = PRECINCT.raid, s = sim.state, all = targetsIn(sim, district); if (!complaint && !paidOff(sim, district)) return no('Not without a deal.');
-  if (!all.length) return no('No rival has a shop open here.'); if (!complaint && o.favors < R.favors) return no(`That is worth ${R.favors} favors.`);
+  const o = officerOf(sim, district), R = PRECINCT.raid, s = sim.state, shielded = gangPaidPrecinct(sim, district);
+  const all = targetsIn(sim, district).filter(b => complaint || b.faction !== shielded);
+  if (!complaint && !paidOff(sim, district)) return no('Not without a deal.');
+  if (!all.length) return no(shielded ? `${rankName(o)} won't touch the ${sim.factionName(shielded)} while they're paying.` : 'No rival has a shop open here.'); if (!complaint && o.favors < R.favors) return no(`That is worth ${R.favors} favors.`);
   if (!complaint) o.favors -= R.favors; const b = sim.rng.pick(all), f = b.faction as Gang, name = sim.lotName(b.lot); b.closedUntil = sim.now() + R.shut; s.gangCash[f] = Math.max(0, s.gangCash[f] - R.cash); s.hostility[f] = clamp(s.hostility[f] + R.anger, 0, 100);
   const free = sim.rng.chance(R.frees); if (free) { b.faction = -1; b.status = 'free'; s.influence[sim.lot(b).corner][f] *= 0.3; }
   const held = pinch(sim, f); sim.report(`Police raided ${name}`); remember(sim, f, 'police'); addCase(sim, f, WAYS.raid); return ok(`Officers kick in the door of ${name}. ${free ? `The ${sim.factionName(f)} have lost it for good.` : 'It stays shut for two days.'}${held ? ` ${held} goes to a cell for three.` : ''}`);
@@ -169,6 +185,22 @@ export const precinct = {
     sim.state.x.precinct.officers.forEach((o, d) => {
       if (o.told || !o.until || o.until - sim.now() > PRECINCT.notice) return; o.told = true;
       sim.say(`Your deal with ${rankName(o)} in ${sim.city.districts[d].name} runs out in a day`, 'bad');
+    });
+  },
+  day(sim) {
+    const s = sim.state, now = sim.now(), rng = new Rng((s.seed ^ Math.imul(s.day + 31, 0x27d4eb2d)) >>> 0);
+    officers(sim).forEach((o, d) => {
+      if (o.gangDeal && (o.gangDeal.until <= now || outfitOf(sim, o.gangDeal.gang).gone)) o.gangDeal = null;
+      if (paidOff(sim, d) || o.gangDeal || o.grudge > s.day) return;
+      // Rich gangs with shops in this ward can buy off a sergeant for 7 days (upright sergeants resist harder).
+      const odds = o.temper === 'upright' ? 0.06 : o.temper === 'greedy' || o.temper === 'loud' ? 0.25 : 0.14;
+      if (!rng.chance(odds)) return;
+      const sponsor = GANGS
+        .filter(g => !outfitOf(sim, g).gone && s.gangCash[g] >= 1200 && shopsOf(sim, g).some(b => sim.district(b.lot) === d))
+        .sort((a, b) => ((activePrinciple(sim, b) === 'whitecollar' || activePrinciple(sim, b) === 'oldschool') ? 1 : 0) - ((activePrinciple(sim, a) === 'whitecollar' || activePrinciple(sim, a) === 'oldschool') ? 1 : 0) || s.gangCash[b] - s.gangCash[a])[0];
+      if (!sponsor) return;
+      s.gangCash[sponsor] -= 450;
+      o.gangDeal = { gang: sponsor, until: now + 7 * 24 };
     });
   },
 } satisfies Feature<Precincts>;

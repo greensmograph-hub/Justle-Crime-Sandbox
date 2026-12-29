@@ -2,6 +2,14 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.87.0
+
+- **Institutional Capture — Rival Gangs in City Hall & Precincts** ([politics.ts](file:///c:/Games/Justle-Gemini/src/sim/politics.ts), [precinct.ts](file:///c:/Games/Justle-Gemini/src/sim/precinct.ts), [ui/politics.ts](file:///c:/Games/Justle-Gemini/src/ui/politics.ts), [worldpage.ts](file:///c:/Games/Justle-Gemini/src/ui/worldpage.ts)):
+  - **Gang-Backed Ward Elections**: Rich rival gangs now nominate and fund candidates in their ward elections, spending `gangCash` to swing polls daily and capturing council seats (`gangSeat`) if their candidate wins. Gang-controlled seats are shown on the City & Ward pages so you can out-campaign them or starve their cash flow.
+  - **Precinct Sergeant Payroll**: Rich gangs (`Clean fronts` & `Old-school` first) can put district sergeants on a 7-day payroll (`gangDeal`), shielding their storefronts from raids and raising your bribe cost by `+35%` until you **Outbid the gang** to take the precinct back.
+- **Underboss Prison-Release Splinter Trigger** ([gangops.ts](file:///c:/Games/Justle-Gemini/src/sim/gangops.ts)):
+  - If a gang's Right Hand is jailed and comes home from prison with clashing principles or high friction (`40%+`), they immediately walk out to start their own splinter Corner Crew.
+
 ## 0.86.5
 
 - **Physical Gang Production Machines, Principle Offenses & Heat/Demand Scaling** ([gangops.ts](file:///c:/Games/Justle-Gemini/src/sim/gangops.ts), [breaking.ts](file:///c:/Games/Justle-Gemini/src/sim/breaking.ts), [corners.ts](file:///c:/Games/Justle-Gemini/src/sim/corners.ts), [sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts)):

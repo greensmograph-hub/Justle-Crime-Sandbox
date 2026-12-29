@@ -5,12 +5,13 @@ import { hasLobby, lotOf, lotPoint, type City, type Lot } from '../world/city';
 import { makeNamer } from '../world/names';
 import { planOf } from '../world/interior';
 import { officeAt } from './council';
-import { specOf } from './data';
+import { GANGS, specOf, type Gang } from './data';
 import { evidence, fieldOffice } from './feds';
 import type { Feature } from './features';
+import { activePrinciple } from './gangops';
 import { LAWS, LAW_KEYS, changed, law, lawOf, type LawId } from './laws';
 import { streetPosts } from './precinct';
-import { isHideout } from './rivals';
+import { isHideout, outfitOf, shopsOf } from './rivals';
 import type { Person, Result, Sim } from './sim';
 
 /**
@@ -59,6 +60,8 @@ export interface Ward {
   /** Who you back, or -1. */ back: number; given: number; budget: number; /** Day of the last campaign event. */ acted: number; acts: number;
   /** Day a rally is held, and hands shaken there. */ rally: number; hands: number; /** Buildings with your posters on, and how many went up on which day. */ posters: number[]; pasted: [number, number];
   /** The opponent you have papers on, or -1. */ dirt: number; /** Fronts and shopkeepers who have spoken up. */ spoke: number[]; log: string[];
+  /** Rival gang currently funding a candidate in this ward election. */ gangBack?: { gang: Gang; index: number } | null;
+  /** Rival gang that currently controls this council seat, or 0. */ gangSeat?: Gang | 0;
 }
 export interface Politics { wards: Ward[]; influence: number; /** The last cycle that was counted. */ counted: number; /** The cycle whose candidates have been named. */ named: number; results: string[]; /** Seats won with your help, ever. */ wins: number }
 const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): Result => ({ ok: false, text });
@@ -80,7 +83,7 @@ export const until = (sim: Sim, day: number) => (day - dayOf(sim.state.day) + EL
 
 // ---------- wards ----------
 const pol = (sim: Sim) => sim.state.x.politics;
-const clear = (seat: Politician, loyal: boolean, asked = -1): Ward => ({ seat, loyal, asked, field: [seat], polls: [100], back: -1, given: 0, budget: 0, acted: 0, acts: 0, rally: 0, hands: 0, posters: [], pasted: [0, 0], dirt: -1, spoke: [], log: [] });
+const clear = (seat: Politician, loyal: boolean, asked = -1, gangSeat: Gang | 0 = 0): Ward => ({ seat, loyal, asked, field: [seat], polls: [100], back: -1, given: 0, budget: 0, acted: 0, acts: 0, rally: 0, hands: 0, posters: [], pasted: [0, 0], dirt: -1, spoke: [], log: [], gangBack: null, gangSeat });
 const someone = (rng: Rng, taken: StyleId[] = []): Politician => { const n = makeNamer(rng); return { first: n.first(), last: n.surname(), look: rng.int(0, 1e6), style: rng.pick(STYLE_KEYS.filter(k => !taken.includes(k))) }; };
 /** Every ward, by district. Names the candidates if it is time and nobody has. */
 export function wards(sim: Sim): Ward[] {
@@ -115,10 +118,23 @@ export function swing(w: Ward, i: number, n: number) {
 function nominate(sim: Sim) {
   const p = pol(sim), s = sim.state; p.named = cycleOf(s.day);
   const rng = new Rng((s.seed ^ Math.imul(p.named + 5, 0x3c6ef35)) >>> 0);
-  for (const w of p.wards) {
-    Object.assign(w, clear(w.seat, w.loyal, w.asked)); const n = rng.chance(0.55) ? 2 : 1, used = [w.seat.style];
+  for (let d = 0; d < p.wards.length; d++) {
+    const w = p.wards[d];
+    const prevGang = w.gangSeat && !outfitOf(sim, w.gangSeat).gone ? w.gangSeat : 0;
+    Object.assign(w, clear(w.seat, w.loyal, w.asked, prevGang)); const n = rng.chance(0.55) ? 2 : 1, used = [w.seat.style];
     for (let i = 0; i < n; i++) { const q = someone(rng, used); used.push(q.style); w.field.push(q); }
     w.polls = n === 1 ? [53, 47] : [42, 31, 27]; swing(w, 0, rng.range(-5, 6));
+    // Strongest rich gang in this ward backs a candidate in the election.
+    const sponsor = GANGS
+      .filter(g => !outfitOf(sim, g).gone && s.gangCash[g] >= 700 && shopsOf(sim, g).some(b => sim.district(b.lot) === d))
+      .sort((a, b) => s.gangCash[b] - s.gangCash[a])[0];
+    if (sponsor) {
+      const idx = prevGang === sponsor ? 0 : w.field.length - 1;
+      s.gangCash[sponsor] -= 400;
+      w.gangBack = { gang: sponsor, index: idx };
+      swing(w, idx, 3);
+      note(w, `Street money behind ${nameOf(w.field[idx])}`);
+    }
   }
   // What was only meant to last until now.
   const l = s.x.laws; for (const id of LAW_KEYS) if (lawOf(id).temp && id in l.passed) { delete l.passed[id]; } l.claims = 0;
@@ -195,6 +211,13 @@ function campaigns(sim: Sim) {
     if (w.field.length < 2) return;
     // Whoever has nobody's help drifts. Against you, the strongest opponent works hardest.
     if (w.back >= 0) swing(w, foeOf(w), rng.range(ELECTION.foes[0], ELECTION.foes[1])); else swing(w, rng.int(0, w.field.length - 1), rng.range(-3, 4));
+    // Gang-backed candidates get daily campaign funding while their sponsor has cash.
+    const gb = w.gangBack;
+    if (gb && !outfitOf(sim, gb.gang).gone && s.gangCash[gb.gang] >= 250 && gb.index !== w.back && w.field[gb.index]) {
+      s.gangCash[gb.gang] -= 150;
+      const boost = swing(w, gb.index, rng.range(1.5, 3.5));
+      note(w, `Gang funding boosted ${nameOf(w.field[gb.index])} (${pts(boost)})`);
+    }
     w.field.forEach((q, i) => { for (const e of SLIPS) if (e.styles.includes(q.style) && rng.chance(e.odds)) { const n = swing(w, i, -rng.range(...e.hit)); note(w, `${nameOf(q)}: ${e.text.toLowerCase()} (${pts(n)})`); if (i === w.back) sim.say(`${e.text}: ${nameOf(q)} loses ${Math.max(1, Math.round(-n))} points in ${sim.city.districts[d].name}`, 'bad'); } });
   });
 }
@@ -202,10 +225,17 @@ function count(sim: Sim) {
   const p = pol(sim), s = sim.state, rng = new Rng((s.seed ^ Math.imul(s.day + 7, 0x2545f491)) >>> 0), all = wards(sim); p.counted = cycleOf(s.day); p.results = []; let gain = 0, won = 0, tried = 0;
   p.wards = all.map((w, d) => {
     const shares = w.polls.map(v => v + rng.range(-ELECTION.luck, ELECTION.luck)), i = shares.indexOf(Math.max(...shares)), who = w.field[i], yours = w.back === i; if (w.back >= 0) tried++;
+    const gangWon: Gang | 0 = !yours && w.gangBack?.index === i && !outfitOf(sim, w.gangBack.gang).gone ? w.gangBack.gang : (!yours && !i && w.gangSeat && !outfitOf(sim, w.gangSeat).gone ? w.gangSeat : 0);
     const n = yours ? worth(sim, d, who) : 0; gain += n; if (yours) { won++; p.wins++; }
-    p.results.push(`${sim.city.districts[d].name}: ${nameOf(who)}${i ? ' takes the seat' : ' keeps the seat'}${yours ? `. Your candidate, +${n} influence` : w.back >= 0 ? `. ${nameOf(w.field[w.back])} lost` : ''}`);
+    p.results.push(`${sim.city.districts[d].name}: ${nameOf(who)}${i ? ' takes the seat' : ' keeps the seat'}${yours ? `. Your candidate, +${n} influence` : gangWon ? `. Backed by the ${sim.factionName(gangWon)}` : w.back >= 0 ? `. ${nameOf(w.field[w.back])} lost` : ''}`);
+    if (gangWon) {
+      // Gang-controlled ward seat leans on rival/player heat in that ward according to their principle.
+      const pr = activePrinciple(sim, gangWon);
+      if (pr === 'oldschool' || pr === 'whitecollar') s.heat[d] = clamp(s.heat[d] + 8, 0, 100);
+      sim.report(`The ${sim.factionName(gangWon)} put ${nameOf(who)} on the council in ${sim.city.districts[d].name}`);
+    }
     // Someone you helped before still owes you if they win again without you, but only until then.
-    return clear(who, yours || (w.loyal && !i && w.back < 0), w.asked);
+    return clear(who, yours || (w.loyal && !i && w.back < 0), w.asked, gangWon);
   });
   if (changed(sim, 'mayor')) gain += ELECTION.mayor; p.influence += gain;
   sim.report('The votes are counted. The new council meets tomorrow');

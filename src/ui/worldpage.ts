@@ -11,7 +11,7 @@ import { PRINCIPLES, RACKETS, onBoard } from '../sim/nemesis';
 import { activePrinciple, frictionLabel, gangFriction, gangOpsOf, knowsGangOps, opsStatusText } from '../sim/gangops';
 import { openBoard } from './board';
 import { knownCop, knownGang, knowsHeat } from '../sim/unlocks';
-import { officers, paidOff, rankName } from '../sim/precinct';
+import { gangPaidPrecinct, officers, paidOff, rankName } from '../sim/precinct';
 import { calling } from '../sim/chain';
 import { owedTo } from '../sim/barter';
 import { TEMPERS as GANG_TEMPERS, bossOf, outfitOf, person, shopsOf } from '../sim/rivals';
@@ -180,11 +180,11 @@ function city(g: Game): Folder {
   const laws: Card = { id: 'laws', name: 'City laws', side: `${p.influence} influence`, tone: force.length ? 'cash' : 'you',
     facts: force.length ? force.map(id => ({ k: `${LAWS[id].name}${lawOf(id).standing ? ' repealed' : ''}`, v: lawOf(id).note, level: 'cash' as const })) : [{ k: 'Changed for you', v: 'Nothing yet' }] };
   const wardCards = g.city.districts.map((d): Card => {
-    const w = wards(sim)[d.id], cop = knownCop(sim, d.id), heat = sim.state.heat[d.id], show = knowsHeat(sim, d.id, g.corner().district);
+    const w = wards(sim)[d.id], cop = knownCop(sim, d.id), heat = sim.state.heat[d.id], show = knowsHeat(sim, d.id, g.corner().district), gPaid = gangPaidPrecinct(sim, d.id);
     const level: Level = heat >= 60 ? 'bad' : heat >= 30 ? 'bank' : 'cash';
     return { id: `d${d.id}`, name: d.name, side: cop ? rankName(officers(sim)[d.id]) : undefined, tone: show ? level : 'you',
       clock: show ? { n: ticks(heat, 100), level, label: `Heat ${Math.round(heat)}` } : undefined,
-      facts: [{ k: 'Seat', v: running(sim) ? (w.back >= 0 ? `You back ${nameOf(w.field[w.back])}` : 'Up for grabs') : nameOf(w.seat), level: running(sim) && w.back < 0 ? 'bank' : undefined }, ...(!running(sim) && w.loyal ? [{ k: 'Favor', v: 'Owes you', level: 'cash' as const }] : []), ...(cop && paidOff(sim, d.id) ? [{ k: 'Officer', v: 'Paid off', level: 'cash' as const }] : [])] };
+      facts: [{ k: 'Seat', v: running(sim) ? (w.back >= 0 ? `You back ${nameOf(w.field[w.back])}` : 'Up for grabs') : nameOf(w.seat), level: running(sim) && w.back < 0 ? 'bank' : undefined }, ...(!running(sim) && w.loyal ? [{ k: 'Favor', v: 'Owes you', level: 'cash' as const }] : []), ...(!running(sim) && w.gangSeat && knownGang(sim, w.gangSeat) ? [{ k: 'Gang seat', v: sim.factionName(w.gangSeat), level: 'bad' as const }] : []), ...(cop && paidOff(sim, d.id) ? [{ k: 'Officer', v: 'Paid off', level: 'cash' as const }] : cop && gPaid && knownGang(sim, gPaid) ? [{ k: 'Officer', v: `Paid by ${sim.factionName(gPaid)}`, level: 'bad' as const }] : [])] };
   });
   return { cards: [laws, ...wardCards], bar: { name: 'City Hall', sub: running(sim) ? 'Election on' : 'Council sitting', acts: hall ? [{ label: '📍 Mark City Hall', main: true, run: () => markLot(g, hall.id, 'City Hall') }] : [] }, more: 'Wards, precincts & laws' };
 }

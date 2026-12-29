@@ -54,6 +54,8 @@ export interface GangChain {
   friction?: number;
   /** Member `who` currently serving as Acting Boss while the real Boss is locked up. */
   actingBoss?: number | null;
+  /** Tracks a jailed Right Hand so they can immediately splinter on release if unsatisfied. */
+  jailedRight?: number | null;
   /** An exiled Boss or Underboss pushed out of this outfit (may start a splinter crew & seek comeback). */
   exiled?: ExiledLeader | null;
   /** Rackets temporarily shut down (by day) after the player physically smashed their safehouse machines. */
@@ -305,17 +307,29 @@ function stepLeadership(sim: Sim, g: Gang, c: GangChain): void {
     }
   }
 
-  // 3. Daily Boss vs. Underboss friction calculation.
+  // 3. Daily Boss vs. Underboss friction calculation & Underboss prison-release splinter trigger.
   if (!right) {
+    c.jailedRight = null;
     c.friction = Math.max(0, (c.friction ?? 0) - 4);
     return;
   }
   const bp = bossPrinciple(sim, g), up = underbossPrinciple(sim, g);
+  if (right.cell > now) {
+    c.jailedRight = right.who;
+    c.friction = clamp((c.friction ?? 0) + 5 + (up && up !== bp ? 4 : 0), 0, 100);
+    return;
+  }
+  if (c.jailedRight === right.who) {
+    c.jailedRight = null;
+    if ((up && up !== bp) || (c.friction ?? 0) >= 40) {
+      exileLeader(sim, g, right, 'underboss', 'Walked out after prison to start their own crew');
+      return;
+    }
+  }
   let delta = 0;
   if (up && up !== bp) delta += 6; else delta -= 3;
   if (c.status === 'no_operator' || c.status === 'no_runner' || c.status === 'halved') delta += 4;
   if (gangFedFile(sim, g) >= 55) delta += 5;
-  if (right.cell > now) delta += 5; // Sitting in a cell builds resentment.
   c.friction = clamp((c.friction ?? 0) + delta, 0, 100);
 
   // 4. High friction (70+) triggers either an autonomous Underboss coup OR a paranoid Boss exiling the Underboss.
