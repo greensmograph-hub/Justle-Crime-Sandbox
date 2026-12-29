@@ -2,6 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.9
+
+- **Simulation-Aware & Job-Reaction Ped Banter** ([talkcity.ts](file:///c:/Games/Justle-Gemini/src/sim/talkcity.ts)):
+  - **Recent Job Reactions**: Peds now react specifically to recent jobs you completed for (or against) them—distinct lines for repairs/fixer-uppers, crew repair dispatches, pest clearing, dynamic Size Up recon reports, settled tabs, deliveries, and negative friction (getting caught checking locks, delivering warnings, debt collection).
+  - **Live City & World Reactions**: Added simulation-aware banter signals for **weather** (downpours, rain, fog), **bank heist manhunts**, **recent local shop robberies**, **hot Sparkle batches**, **wholesale shortages**, **overnight Crypto Coin crashes/spikes**, **weekend bar surges**, **smuggling seasons & fresh rare ships**, **landlord rounds hints** (tenants mentioning their Property Owner visiting today), **contractor/mogul reputation**, **art gallery buzz**, and **clean downtown partner standing**.
+
 ## 0.91.8
 
 - **Hotfixes & Polish** ([names.ts](file:///c:/Games/Justle-Gemini/src/world/names.ts), [banter.ts](file:///c:/Games/Justle-Gemini/src/sim/banter.ts), [tiers.ts](file:///c:/Games/Justle-Gemini/src/sim/tiers.ts), [catalog.ts](file:///c:/Games/Justle-Gemini/src/ui/catalog.ts), [macrocenter.ts](file:///c:/Games/Justle-Gemini/src/ui/macrocenter.ts), [sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts), [missions.ts](file:///c:/Games/Justle-Gemini/src/ui/missions.ts)):

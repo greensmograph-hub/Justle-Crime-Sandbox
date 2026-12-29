@@ -1,13 +1,21 @@
 import { words } from '../dialogue';
+import { galleryAt, myGalleries } from './art';
 import { OUTFITS, type Outfit } from './county';
 import { stageOf } from './feds';
+import { retainerActive as financeRetainer } from './finance';
 import { flatAt, flatName, landOf, rentalOf } from './landlord';
 import { LAWS, law, LAW_KEYS } from './laws';
+import { legalRetainerActive } from './legal';
+import { ownerTodayLot, ownerVisitingNow, ownersOf } from './owners';
 import { PARTIES, partyOn, partyWhen } from './parties';
 import { dayOf, ELECTION, nameOf, running } from './politics';
 import { meetText, RACING, wouldKnow } from './racing';
+import { daysLeft as rareDaysLeft } from './rare';
 import { pestsAt } from './pests';
 import { clock, HOURS, hoursOf, outHours, shiftOf, until } from './schedule';
+import { weekend } from './shine';
+import { seasonOf } from './smuggling';
+import { weatherAt } from './weather';
 import { hasCot } from './wellbeing';
 import type { Remark, Signal } from './banter';
 
@@ -185,4 +193,129 @@ const council: Signal = m => town([councilTalk(m) || []].flat());
 
 const neighbors: Signal = m => town([neighborsTalk(m) || []].flat());
 
-export const CITY: Signal[] = [tenant, election, party, racing, tables, changes, county, war, council, federal, wages, routine, where, neighbors, raided, gripes, drinking, docks];
+/** Specific ped reactions to recent jobs the player did for (or against) them. */
+const recentJobs: Signal = m => {
+  const { sim, p } = m;
+  if (!p || m.kind === 'cop' || m.kind === 'goon') return;
+  const recent = p.memory.filter(mem => sim.state.day - mem.day <= 5);
+  if (!recent.length) return;
+  const out: Remark[] = [];
+  for (const mem of recent.slice(0, 3)) {
+    const t = mem.text.toLowerCase();
+    if (mem.delta > 0) {
+      if (t.includes('dispatched a crew') || t.includes('crew handled a repair')) {
+        out.push(...of(3, ['Your crew showed up with tools and knocked that fix right out. That’s a real operation.', 'Sending your own crew to handle my repairs? You’re running a proper outfit now.'], 'Job done'));
+      } else if (t.includes('fixed up') || t.includes('repaired their building')) {
+        out.push(...of(3, ['Everything’s been running smooth since you fixed it—saved me a real headache.', 'My place hasn’t rattled once since you worked on it. Honest hands are rare around here.'], 'Job done'));
+      } else if (t.includes('pest')) {
+        out.push(...of(3, ['Haven’t seen a single bug behind the counter since you cleared the place out.', 'Customers stopped squinting at the floorboards after you sprayed. Appreciate it.'], 'Job done'));
+      } else if (t.includes('detailed recon')) {
+        out.push(...of(3, ['That recon you brought back paid off. Good eye for detail.', 'Appreciate you sizing that place up cleanly—exactly what I needed to know.'], 'Job done'));
+      } else if (t.includes('settled') && t.includes('tab')) {
+        out.push(...of(2, ['Appreciate you covering that tab without making a scene.'], 'Job done'));
+      } else if (t.includes('did a job for them')) {
+        out.push(...of(2, ['You come through when you say you will. Always got more work if you need cash.', 'Faster than half the runners in this city. Good doing business with you.'], 'Job done'));
+      }
+    } else {
+      if (t.includes('checking their locks')) {
+        out.push(...of(3, ['Still don’t like that I caught you poking around my back door.', 'Keep your eyes off my locks if you’re coming in here.'], 'Suspicious'));
+      } else if (t.includes('delivered a warning')) {
+        out.push(...of(3, ['I got the message loud and clear. Don’t bring that trouble back here.'], 'Tense'));
+      } else if (t.includes('collected a debt') || t.includes('cleared out valuables')) {
+        out.push(...of(3, ['You took what you came for. Leave me alone now.'], 'Sore'));
+      }
+    }
+  }
+  return out;
+};
+
+/** Weather and physical atmosphere. */
+const weatherTalk: Signal = m => {
+  if (m.kind === 'cop' || m.kind === 'goon') return;
+  const w = weatherAt(m.sim.state.seed, m.sim.state.day, m.sim.state.hour);
+  if (w.rain >= 0.7) return town(of(1, ['This downpour is drowning half the avenue—nobody’s walking in this.', 'Thunder’s been rattling the shutters all afternoon.']));
+  if (w.rain >= 0.25) return town(of(1, ['Rain’s keeping half the foot traffic indoors today.', 'Wet pavement, slow sales—same every time it rains.']));
+  if (w.fog >= 0.45) return town(of(1, ['Can barely see across the intersection in this fog.', 'Heavy mist off the water today—good weather for keeping a low profile.']));
+};
+
+/** Bank heists, local shop robberies, and hot Sparkle batches. */
+const heistAndCrime: Signal = m => {
+  const { sim } = m, x = sim.state.x, now = sim.now(), out: Remark[] = [];
+  if (m.kind !== 'cop' && x.heist?.manhunt > now) {
+    out.push(...town(of(3, ['Did you hear somebody cracked the bank strongroom downtown? Cops are checking every trunk.', 'Half the city’s talking about that bank job—patrols are twitchy everywhere.'], 'News')));
+  }
+  const robbedLocal = Object.entries(sim.state.robbed).some(([lot, untilT]) => untilT > now && sim.district(Number(lot)) === m.district);
+  if (robbedLocal && civilian(m.kind)) {
+    out.push(...town(of(2, ['Somebody cleaned out a register right in this neighborhood—everybody’s locking up early.', 'Keep your eyes open around here; a shop down the block just got hit.'], 'Heads up')));
+  }
+  if (x.sparkle?.hot > 0 && (m.venue === 'club' || (m.kind === 'owner' && ['bar', 'liquor'].includes(sim.kind(sim.bizAt(m.p!.lot)!))))) {
+    out.push(...town(of(2, ['Watch those Sparkle inhalers tonight—somebody dropped a heavy batch and a guy collapsed.', 'Word in the clubs is there’s a strong batch of Sparkle going around.'], 'Warning')));
+  }
+  return out;
+};
+
+/** Wholesale shortages, overnight Crypto Coin jolts, and weekend bar surges. */
+const economyTalk: Signal = m => {
+  const { sim } = m, x = sim.state.x, out: Remark[] = [];
+  if (m.kind === 'owner' && x.wholesale?.out?.some(d => d > sim.state.day)) {
+    out.push(...town(of(2, ['Wholesale delivery truck never showed—shelves are half empty and everyone’s charging extra.', 'Somebody hit the wholesaler; getting stock in this week is a nightmare.'], 'News')));
+  }
+  const o = sim.state.online;
+  if (o && o.coinWas > 0 && civilian(m.kind)) {
+    const swing = (o.coinPrice - o.coinWas) / o.coinWas;
+    if (swing <= -0.22) out.push(...town(of(1, ['Guy at the diner lost his shirt when Coin tanked overnight.', 'Everyone downtown who bought Coin is staring at their monitors in silence today.'], 'News')));
+    else if (swing >= 0.25) out.push(...town(of(1, ['Coin spiked overnight—half the tech offices downtown are celebrating.', 'Everybody’s suddenly an expert on Coin now that it jumped.'], 'News')));
+  }
+  if (weekend(sim.state.day) && (m.venue || (m.kind === 'owner' && ['bar', 'liquor', 'diner'].includes(sim.kind(sim.bizAt(m.p!.lot)!))))) {
+    out.push(...town(of(1, ['Weekend crowd’s already drinking the taps dry.', 'Friday and Saturday nights keep half these bars in business.'])));
+  }
+  return out;
+};
+
+/** Subtle, non-leaky hints about smuggling seasons and rare ships. */
+const portAndSeasons: Signal = m => {
+  if (!civilian(m.kind)) return;
+  const { sim } = m, kind = sim.city.districts[m.district]?.kind, out: Remark[] = [];
+  if (kind === 'industrial' || kind === 'oldtown') {
+    const { season } = seasonOf(sim.state.day);
+    if (season === 'guns') out.push(...town(of(1, ['Freight yard’s crawling with railway cops moving gear this week.'])));
+    else if (season === 'imports') out.push(...town(of(1, ['Freight trains are rolling in heavy this week—customs can’t check half of it.'])));
+    else out.push(...town(of(1, ['Empty boxcars heading out of the station all week—good time to ship goods out.'])));
+  }
+  if (rareDaysLeft(sim.state.day) === 3) {
+    out.push(...town(of(1, ['Fresh container ship just tied up at the pier—hear some rare imports came off it.'], 'News')));
+  }
+  return out;
+};
+
+/** Player reputation, landlord rounds hints, art gallery buzz, and clean/dirty polish. */
+const reputationTalk: Signal = m => {
+  const { sim, p } = m, out: Remark[] = [];
+  if (!civilian(m.kind)) return;
+  // Tenant organically hints when their Property Owner is making rounds on their building today.
+  if (m.kind === 'owner' && p && ownerVisitingNow(sim)) {
+    const landlord = ownersOf(sim)?.list.find(o => ownerTodayLot(sim, o) === p.lot);
+    if (landlord) {
+      out.push(...of(2, ['My landlord’s making rounds outside the building today—better keep the counter tidy.', 'Property owner stopped by the block today checking up on the leases.'], 'Heads up'));
+    }
+  }
+  if ((sim.state.stats.jobs ?? 0) >= 5 && m.kind === 'owner') {
+    out.push(...town(of(1, ['Heard you’re the one actually fixing boilers and handling errands around here—rare to see reliable hands.'])));
+  }
+  const owned = sim.owned().filter(b => b.lot !== sim.city.home);
+  if (owned.length >= 3) {
+    out.push(...town(of(1, ['Word is half the storefronts on this side of town answer to you now.', 'You’ve been buying up real estate fast—people are starting to notice.'])));
+  }
+  const galleries = myGalleries(sim).filter(l => galleryAt(sim, l).pieces.length > 0);
+  if (galleries.length && sim.city.districts[m.district]?.kind === 'downtown') {
+    out.push(...town(of(1, ['People are actually lining up for that art gallery you’re running downtown.'], 'News')));
+  }
+  if (financeRetainer(sim, 'banker') || legalRetainerActive(sim, 'white_shoe')) {
+    if (sim.city.districts[m.district]?.kind === 'downtown') {
+      out.push(...town(of(1, ['Downtown partners speak well of you—clean paperwork goes a long way up here.'])));
+    }
+  }
+  return out;
+};
+
+export const CITY: Signal[] = [tenant, recentJobs, weatherTalk, heistAndCrime, economyTalk, portAndSeasons, reputationTalk, election, party, racing, tables, changes, county, war, council, federal, wages, routine, where, neighbors, raided, gripes, drinking, docks];
