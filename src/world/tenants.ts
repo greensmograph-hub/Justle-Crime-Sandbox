@@ -7,9 +7,9 @@ import { firmFloors, planOf, rented, unitOf, wardOffices } from './interior';
 
 export interface Tenant { place: number; suite: string; name: string }
 
-const TRADES = ['& Co, Attorneys', 'Dental', 'Accounting', 'Insurance', 'Travel', 'Architects', 'Talent Agency', 'Imports', 'Optometry', 'Realty', 'Staffing', 'Photography', 'Investigations', 'Consulting', 'Tax Service', 'Music Management', 'Freight', 'Design Studio'];
+const TRADES = ['& Co, Attorneys', 'Dental', 'Accounting', 'Insurance', 'Travel', 'Architects', 'Talent Agency', 'Imports', 'Optometry', 'Realty', 'Staffing', 'Photography', 'Investigations', 'Consulting', 'Tax Service', 'Music Management', 'Freight', 'Design Studio', 'Software', 'NetWorks', 'Telecom', 'Interactive', 'Data Systems'];
 const SURNAMES = ['Okafor', 'Delgado', 'Petrov', 'Moretti', 'Nguyen', 'Brooks', 'Haddad', 'Kowalski', 'Reyes', 'Coleman', 'Silva', 'Chen', 'Baptiste', 'Murphy', 'Ellis', 'Santos', 'Abdi', 'Grant', 'Romano', 'Park', 'Mensah', 'Vega', 'Doyle', 'Khan', 'Pierce', 'Osei', 'Novak', 'Tran', 'Costa', 'Walsh', 'Diaz', 'Webb', 'Bell'];
-const BIG = ['Holdings', 'Industries', 'Group', 'Financial', 'Systems', 'Media', 'Logistics', 'Pharmaceuticals'];
+const BIG = ['Holdings', 'Industries', 'Group', 'Financial', 'Systems', 'Media', 'Logistics', 'Pharmaceuticals', 'Technologies', 'Telecom', 'Interactive'];
 export interface Corporation { name: string; /** The first and last level it fills. Level 1 is the second floor. */ from: number; to: number }
 /** The firm that fills several floors of an office building, if one does. It takes every suite on them, from the second floor up. */
 export function corporationOf(city: City, l: Lot): Corporation | null {

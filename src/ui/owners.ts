@@ -12,10 +12,13 @@ import {
   hasTool,
   ownerByPerson,
   ownerChat,
+  ownerGate,
   ownerGift,
+  ownerReferralFor,
   ownerTodayLot,
   ownersOf,
   personaOf,
+  referToOwner,
   repairCrewBusy,
   sendRepairCrew,
   severityLabel,
@@ -37,13 +40,73 @@ const mark = (g: Game, lot: number, label?: string) => {
   g.waypoint = { x: q.x, z: q.z, label: label ?? g.sim.lotName(lot) };
 };
 
-const BRIDGE_LABELS: Record<BridgeKind, { label: string; note: (o: PropertyOwner) => string }> = {
-  property: { label: 'Ask about off-market property or tenant deals', note: () => '18% discount tip or +10 trust vouch with a tenant' },
-  hotel: { label: 'Ask for a hotel manager introduction', note: () => '+10 trust with a hotel manager for supply deals' },
-  politics: { label: 'Ask about local ward politics', note: () => 'Unlocks private ward polling & +6% support if you back a candidate' },
-  broker: { label: 'Ask for a discreet broker introduction', note: o => (o.uptown ? 'Vouches you to Tier 2 (or Tier 3 at 26+ trust) info broker' : 'Vouches you to the Tier 2 City info broker') },
-  backchannel: { label: 'Ask to pull a quiet string', note: o => (o.uptown ? 'Cools district heat (-12) via business association' : 'Quiet intro to the district precinct sergeant (+8 trust)') },
+const BRIDGE_LABELS: Record<BridgeKind, { label: (o: PropertyOwner) => string; note: (o: PropertyOwner) => string }> = {
+  counterfeit: {
+    label: () => 'Ask about counterfeiting supplies & plates',
+    note: () => 'Vouches into Wholesale (ink/paper/cards/tees) & local Print Shop (+8 trust)',
+  },
+  docks: {
+    label: () => 'Ask for a Longshoremen’s Hall & dock intro',
+    note: () => 'Vouches you into Longshoremen’s Hall & warms up the dockmaster (+6 trust)',
+  },
+  hustle: {
+    label: o => (personaOf(o) === 'developer' ? 'Ask about tech hackers & the Gaming Den' : 'Ask about forgers at the Gaming Den'),
+    note: o => (personaOf(o) === 'developer' ? 'Unlocks Black-Hat Hacker Broker & connects to nullpigeon / dialtone (+8 trust)' : 'Connects you to paperjam Forgers at the Gaming Den (+8 trust)'),
+  },
+  jeweler: {
+    label: () => 'Ask for a downtown jeweler introduction',
+    note: () => '+12 trust with a Jewelry store (full-price gold bars & Stone setting)',
+  },
+  county: {
+    label: o => (personaOf(o) === 'old_money' ? 'Ask about county estates & the Sheriff' : 'Ask about County Bikers'),
+    note: o => (personaOf(o) === 'old_money' ? 'County Sheriff +8 trust (toward local) & 5 days goodwill with Bootlegging Family' : 'Clears County Biker grudge & covers 5 days of dues'),
+  },
+  old_money_intro: {
+    label: () => 'Ask for a formal introduction to Old Money',
+    note: o => (personaOf(o) === 'developer' ? 'Unlocks Old-money billionaire velvet rope (+6 trust · needs $5k clean bank)' : 'Writes a formal introduction unlocking Old-money billionaire (+6 trust)'),
+  },
+  property: {
+    label: o => (personaOf(o) === 'old_money' ? 'Ask about private estate foreclosures' : personaOf(o) === 'neighborhood' ? 'Ask to vouch for you on the block' : 'Ask about off-market property or tenant deals'),
+    note: o => (personaOf(o) === 'old_money' ? '30% off-market buyout discount on a prime property (4 days)' : personaOf(o) === 'neighborhood' ? '+5 trust with every shopkeeper in their buildings' : '18% off-market unit tip or +10 trust tenant vouch'),
+  },
+  hotel: {
+    label: () => 'Ask for an uptown hotel manager introduction',
+    note: o => `+${personaOf(o) === 'old_money' ? 12 : 10} trust with a hotel manager for standing orders`,
+  },
+  politics: {
+    label: o => (personaOf(o) === 'old_money' ? 'Ask to pull strings at City Hall' : personaOf(o) === 'neighborhood' ? 'Ask for grassroots ward backing' : 'Ask about local ward politics'),
+    note: o => (personaOf(o) === 'old_money' ? '+4 Council Influence, citywide polls & +9% candidate push' : personaOf(o) === 'neighborhood' ? 'Backs people-first candidates (+8%, refuses crooked/connected)' : 'Unlocks private ward polling & +8% support for your candidate'),
+  },
+  broker: {
+    label: o => (personaOf(o) === 'old_money' ? 'Ask for a Tier 3 High-Roller Broker intro' : 'Ask for a discreet broker introduction'),
+    note: o => (personaOf(o) === 'old_money' ? 'Direct intro to the Tier 3 Supper Club Broker' : personaOf(o) === 'slumlord' ? 'Intro to Tier 1 Street Broker (or Tier 2 at 24+ trust)' : 'Direct intro to the Tier 2 City Broker (upstairs office)'),
+  },
+  backchannel: {
+    label: o => (personaOf(o) === 'neighborhood' ? 'Ask for a clean character reference' : 'Ask to pull a quiet string'),
+    note: o => (personaOf(o) === 'slumlord' ? 'Quiet intro to the district precinct sergeant (+10 trust)' : personaOf(o) === 'neighborhood' ? 'Cools heat (-14), eases detective interest (-12) & County Sheriff +6' : 'Cools district heat (-12) via business association'),
+  },
 };
+
+/** Reusable inbound referral rows for specialist peds (shopkeepers, hotel managers, storage keeper, dockmaster, cartel). */
+export function ownerReferralRows(g: Game, p: Person): Row[] {
+  const { sim } = g;
+  const spec = ownerReferralFor(sim, p);
+  if (!spec) return [];
+  const locked = p.rel < spec.needTrust;
+  return [
+    { h: 'Landlord network', tone: 'bank' },
+    {
+      label: spec.label,
+      note: locked ? `Needs ${spec.needTrust} trust with ${p.first}` : spec.note,
+      off: locked,
+      run: () => {
+        const res = referToOwner(sim, p);
+        if (res.ok && res.markLot !== undefined) mark(g, res.markLot, res.markLabel);
+        return res;
+      },
+    },
+  ];
+}
 
 function dispatchRows(g: Game, j: Job): Row[] {
   const { sim } = g;
@@ -65,14 +128,39 @@ function ownerView(g: Game, panel: Panel | undefined, p: Person, o: PropertyOwne
   const { sim } = g, s = sim.state;
   const dName = g.city.districts[o.district]?.name ?? 'the district';
   const persona = personaOf(o), spec = OWNER_PERSONAS[persona];
+  const gate = ownerGate(sim, o);
+  const rows: Row[] = [{ p: spec.tagline }];
+
+  if (gate) {
+    rows.push({ h: persona === 'old_money' ? 'Velvet rope' : 'Won’t deal right now', tone: 'bad' }, { p: gate });
+    return {
+      title: sim.name(p),
+      tone: 'bank',
+      sub: `${spec.label} (${dName}) · ${sim.trustWord(p.rel)} (${signed(p.rel)})`,
+      rows,
+    };
+  }
+
   const mine = sim.jobFrom(p);
-  const rows: Row[] = [
-    { p: spec.tagline },
+  rows.push(
     { h: 'Talk & trust' },
-    { label: 'Catch up', note: persona === 'old_money' ? 'Trust +2 (+1 if clean clothes)' : persona === 'developer' ? 'Trust +2 (+1 if $5k+ banked)' : persona === 'neighborhood' ? 'Trust +2 (+1 with a local tenant)' : 'Trust +2', off: Math.abs(p.chatDay) === s.day, run: () => ownerChat(sim, o) },
-    { label: `${spec.giftLabel} · ${money(spec.giftCost)}`, note: `Trust +${spec.giftTrust}${persona === 'old_money' ? ' · requires clean clothes' : ''}`, off: o.giftDay === s.day || s.dirty < spec.giftCost, run: () => { const r = ownerGift(sim, o); if (r.ok) g.sfx('cash'); return r; } },
+    {
+      label: 'Catch up',
+      note: persona === 'old_money' ? 'Trust +2 (+1 if clean clothes)'
+        : persona === 'developer' ? 'Trust +2 (+1 if $5k+ banked)'
+          : persona === 'neighborhood' ? 'Trust +2 (+1 with a local tenant)'
+            : 'Trust +2 (+1 if carrying $1k+ cash)',
+      off: Math.abs(p.chatDay) === s.day,
+      run: () => ownerChat(sim, o),
+    },
+    {
+      label: `${spec.giftLabel} · ${money(spec.giftCost)}`,
+      note: `Trust +${spec.giftTrust}${persona === 'old_money' ? ' · requires clean clothes' : ''}`,
+      off: o.giftDay === s.day || s.dirty < spec.giftCost,
+      run: () => { const r = ownerGift(sim, o); if (r.ok) g.sfx('cash'); return r; },
+    },
     { h: 'Honest work', tone: 'goal' },
-  ];
+  );
 
   if (mine) {
     if (mine.kind === 'fix') {
@@ -97,7 +185,7 @@ function ownerView(g: Game, panel: Panel | undefined, p: Person, o: PropertyOwne
       rows.push({ p: offer });
     } else {
       const note = offer.kind === 'fix'
-        ? `${severityLabel(offer.sev ?? 1)} damage · ${money(offer.pay)} · zero heat, high trust`
+        ? `${severityLabel(offer.sev ?? 1)} damage · ${money(offer.pay)} · zero heat, high trust${persona === 'developer' ? ' (+3 bonus if crew dispatched)' : ''}`
         : `${money(offer.pay)} · bring pest spray`;
       rows.push({
         label: offer.kind === 'fix' ? `Take fixer-upper: ${REPAIR_NAMES[offer.fault ?? 'fuses']}` : `Take pest job at ${sim.lotName(offer.target)}`,
@@ -112,17 +200,15 @@ function ownerView(g: Game, panel: Panel | undefined, p: Person, o: PropertyOwne
     }
   }
 
-  // The 5 high-tier & discreet bridges (filtered/tuned by the owner's personality & principles)
+  // Archetype-specific network bridges
   rows.push({ h: 'Connections & introductions', tone: 'bank' });
-  for (const kind of ['property', 'hotel', 'politics', 'broker', 'backchannel'] as BridgeKind[]) {
-    const refused = spec.refuses[kind];
-    if (refused) continue;
+  for (const kind of spec.bridges) {
     const need = bridgeNeed(o, kind);
     const meta = BRIDGE_LABELS[kind];
     const cooled = (o.used?.[kind] ?? -99) > s.day - 4;
     const locked = p.rel < need;
     rows.push({
-      label: meta.label,
+      label: meta.label(o),
       note: locked ? `Needs ${need} trust` : cooled ? 'Recently used — give it a few days' : meta.note(o),
       off: locked || cooled || o.bridgeDay === s.day,
       run: () => {
@@ -136,7 +222,7 @@ function ownerView(g: Game, panel: Panel | undefined, p: Person, o: PropertyOwne
   // Properties & tenants
   const holdings = o.lots.map(lot => {
     const b = sim.bizAt(lot);
-    const tenant = b && b.owner >= 0 ? sim.name(s.people[b.owner]) : 'Vacant';
+    const tenant = b && b.owner >= 0 ? sim.name(s.people[b.owner]) : 'Office / Vacant';
     return `${sim.lotName(lot)} (${tenant})`;
   });
   rows.push({ h: `${dName} holdings`, tone: 'you' }, ...holdings.map(t => ({ p: t })));
@@ -160,22 +246,31 @@ export const ownersScreen: Screen = {
     meet(g.sim, a.person);
     return ownerView(g, panel, a.person, o);
   },
-  shop(g, b) {
+  talk(g, p) {
+    return ownerReferralRows(g, p);
+  },
+  shop(g, b, p) {
     const { sim } = g, k = sim.kind(b);
+    const rows: Row[] = [];
     const soldHere = TOOL_KEYS.filter(id => HANDY_TOOLS[id].at.includes(k));
-    if (!soldHere.length || b.faction > 0) return [];
-    return [
-      { h: 'Repair gear', tone: 'goal' },
-      ...soldHere.map((id): Action => {
-        const t = HANDY_TOOLS[id], owned = hasTool(sim, id);
-        return {
-          label: owned ? `${t.name}: owned` : `${t.name} · ${money(t.price)}`,
-          note: t.note,
-          off: owned || sim.state.dirty < t.price,
-          run: () => { const r = buyTool(sim, id); if (r.ok) g.sfx('cash'); return r; },
-        };
-      }),
-    ];
+    if (soldHere.length && b.faction <= 0) {
+      rows.push(
+        { h: 'Repair gear', tone: 'goal' },
+        ...soldHere.map((id): Action => {
+          const t = HANDY_TOOLS[id], owned = hasTool(sim, id);
+          return {
+            label: owned ? `${t.name}: owned` : `${t.name} · ${money(t.price)}`,
+            note: t.note,
+            off: owned || sim.state.dirty < t.price,
+            run: () => { const r = buyTool(sim, id); if (r.ok) g.sfx('cash'); return r; },
+          };
+        }),
+      );
+    }
+    if (b.faction <= 0 && b.owner === p.id) {
+      rows.push(...ownerReferralRows(g, p));
+    }
+    return rows;
   },
   crew(g, p) {
     const { sim } = g;

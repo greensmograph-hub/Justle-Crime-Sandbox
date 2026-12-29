@@ -10,6 +10,7 @@ import { MONTH, SALE, STORIES, answer, answers, endRent, keeperOf, listingAt, lo
 import { STORAGE_NAME } from '../world/storage';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
+import { ownerReferralRows } from './owners';
 import type { Row, View } from './panel';
 
 /** How well the manager has to think of the player before letting slip what was in a unit. */
@@ -55,6 +56,7 @@ export const storageScreen: Screen = {
     // One of each price is plenty to choose from.
     const offer = [...new Map(free.map(u => [monthly(sim, u.place), u])).entries()].sort((q, r) => q[0] - r[0]);
     rows.push({ h: 'Rent by the month', tone: 'cash' }, ...offer.map(([price, u]): Row => ({ label: `${unitName(sim, u.place)} · ${sim.space(u.place)} m²`, note: `${money(price)} now in cash, then from the bank every ${MONTH.days} days`, off: sim.state.dirty < price, run: () => { const r = rentStorage(sim, u.place); if (r.ok) { g.sfx('latch'); g.hooks.save(); } return r; } })));
+    rows.push(...ownerReferralRows(g, p));
     return { title: sim.name(p), sub: `Manager, ${STORAGE_NAME}`, rows };
   },
   page: {

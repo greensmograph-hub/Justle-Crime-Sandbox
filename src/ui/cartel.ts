@@ -7,6 +7,7 @@ import { memoryText } from '../sim/trust';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
 import { favorRows, jobRows } from './missions';
+import { ownerReferralRows } from './owners';
 import type { Panel, Row } from './panel';
 
 const IDS = Object.keys(CARTELS) as CartelId[];
@@ -42,6 +43,7 @@ function counter(g: Game, panel: Panel | undefined, id: CartelId): Row[] {
     { label: 'Ask for word on the street', note: p.rel < CARTEL_INTEL_TRUST ? `Needs ${CARTEL_INTEL_TRUST} trust` : id === 'sparkle' ? 'Market demand, wealth & Sparkle prices' : 'Precinct heat & Brick chip prices', off: p.rel < CARTEL_INTEL_TRUST || x.intelDay === sim.state.day, run: () => cartelIntel(sim, id) },
     ...(panel ? jobRows(g, panel, p, lot) : []),
     ...(panel ? favorRows(g, panel, p, d) : []),
+    ...ownerReferralRows(g, p),
   );
   if (p.memory.length) rows.push({ h: 'What they remember', tone: 'you' }, ...p.memory.slice(0, 4).map(m => ({ mem: [signed(m.delta), memoryText(sim, p, m)] as [string, string] })));
   return rows;
