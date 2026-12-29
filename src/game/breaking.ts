@@ -1,6 +1,6 @@
 import { dist2 } from '../core/rng';
 import type { Breakable } from '../interiors/build';
-import { WEAPONS, inSlot, isLongGun } from '../sim/arms';
+import { WEAPONS, carriedLongGun, inSlot, isLongGun } from '../sim/arms';
 import { BREAKING, damage, smashableFurn, stageOf, type SiteKind } from '../sim/breaking';
 import { FURN, ITEMS } from '../sim/data';
 import { inTheOpen } from '../sim/dolly';
@@ -42,21 +42,27 @@ export function ring(g: Game, at: { x: number; z: number }) {
 function streetContraband(g: Game, dt: number) {
   const m = mem(g), p = g.player, s = g.sim.state;
   const outdoors = !g.roomAt(p.x, p.z, p.y);
-  // Carrying a long gun (shotgun, SMG, rifle, carbine) openly on foot outdoors draws immediate police response and civilian panic.
-  if (outdoors && !g.driving && g.weapon === 2) {
-    const heldGun = inSlot(g.sim, 2);
-    if (isLongGun(heldGun)) {
+  // Carrying a long gun (shotgun, SMG, rifle, carbine) on foot outdoors is visible even when slung/holstered — stash it in a car trunk or safehouse rack to walk clean.
+  if (outdoors && !g.driving) {
+    const drawnGun = g.weapon === 2 ? inSlot(g.sim, 2) : null;
+    const visibleLong = isLongGun(drawnGun) ? drawnGun! : carriedLongGun(g.sim);
+    if (visibleLong) {
+      const drawn = visibleLong === drawnGun;
+      const copR = drawn ? 26 : 18;
+      const civR = drawn ? 12 : 8;
       if (!g.wanted) {
-        const spotCop = g.crowd.list.find(a => a.kind === 'cop' && !a.role && a.mode !== 'down' && Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < 26 ** 2 && g.walls.clear(a.x, a.z, p.x, p.z, p.y));
+        const spotCop = g.crowd.list.find(a => a.kind === 'cop' && !a.role && a.mode !== 'down' && Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < copR ** 2 && g.walls.clear(a.x, a.z, p.x, p.z, p.y));
         if (spotCop) {
-          g.hooks.toast(`An officer spotted your ${WEAPONS[heldGun!].name.toLowerCase()} in the open!`, 'bad');
+          g.hooks.toast(drawn
+            ? `An officer spotted your ${WEAPONS[visibleLong].name.toLowerCase()} in the open!`
+            : `An officer spotted the ${WEAPONS[visibleLong].name.toLowerCase()} slung on you! Keep long guns in your trunk or safehouse.`, 'bad');
           g.sim.crime(g.corner().district, 8);
           g.setWanted(1);
         }
       }
       for (const a of g.crowd.list) {
         if (a.kind !== 'civ' || a.mode === 'down' || a.mode === 'flee') continue;
-        if (Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < 12 ** 2 && g.walls.clear(a.x, a.z, p.x, p.z, p.y)) {
+        if (Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < civR ** 2 && g.walls.clear(a.x, a.z, p.x, p.z, p.y)) {
           a.mode = 'flee'; a.hold = 6;
         }
       }

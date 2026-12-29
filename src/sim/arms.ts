@@ -36,10 +36,56 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
 export const WEAPON_KEYS = Object.keys(WEAPONS) as WeaponId[];
 /** True for bulky long guns that cannot be hidden under a jacket on foot. */
 export const isLongGun = (id: WeaponId | null | undefined): boolean => id === 'shotgun' || id === 'smg' || id === 'rifle' || id === 'carbine';
-export interface Arms { /** Everything owned besides the bat and the pistol. */ own: WeaponId[]; /** What is in the hand when that slot is drawn. */ melee: WeaponId; gun: WeaponId }
+export interface Arms {
+  /** Everything owned besides the bat and the pistol. */ own: WeaponId[];
+  /** What is in the hand when that slot is drawn. */ melee: WeaponId; gun: WeaponId;
+  /** Weapons stowed out of sight in the player's car trunk. */ trunk?: WeaponId[];
+  /** Weapons stored at owned properties (keyed by lot id). */ stash?: Record<number, WeaponId[]>;
+}
 
 export const hasWeapon = (sim: Sim, id: WeaponId) => { const w = sim.state.weapons; return id === 'bat' ? w.bat : id === 'pistol' ? w.pistol : sim.state.x.arms.own.includes(id); };
 export const weaponsOwned = (sim: Sim, slot: WeaponSpec['slot']) => WEAPON_KEYS.filter(k => WEAPONS[k].slot === slot && hasWeapon(sim, k));
+/** First bulky long gun currently carried on the player's person (visible even when holstered/slung). */
+export const carriedLongGun = (sim: Sim): WeaponId | null => weaponsOwned(sim, 'gun').find(isLongGun) ?? null;
+export const trunkWeapons = (sim: Sim): WeaponId[] => sim.state.x.arms.trunk ?? [];
+export const lotWeapons = (sim: Sim, lot: number): WeaponId[] => sim.state.x.arms.stash?.[lot] ?? [];
+
+/** Moves a carried weapon into the car trunk so it is hidden from street view. */
+export function stashWeaponInTrunk(sim: Sim, id: WeaponId): Result {
+  if (!hasWeapon(sim, id)) return { ok: false, text: `You aren't carrying a ${WEAPONS[id].name.toLowerCase()}.` };
+  const a = sim.state.x.arms; a.trunk ??= [];
+  if (a.trunk.length >= 6) return { ok: false, text: 'No room left for weapons in the trunk.' };
+  dropWeapon(sim, id);
+  a.trunk.push(id);
+  return { ok: true, text: `Stowed ${WEAPONS[id].name.toLowerCase()} in the trunk.` };
+}
+/** Pulls a stowed weapon back out of the car trunk onto your person. */
+export function takeWeaponFromTrunk(sim: Sim, index: number): Result {
+  const list = sim.state.x.arms.trunk; if (!list || index < 0 || index >= list.length) return { ok: false, text: 'Nothing there.' };
+  const id = list[index];
+  if (hasWeapon(sim, id)) return { ok: false, text: `You already carry a ${WEAPONS[id].name.toLowerCase()}.` };
+  list.splice(index, 1);
+  giveWeapon(sim, id, 0);
+  return { ok: true, text: `Took ${WEAPONS[id].name.toLowerCase()} from the trunk.` };
+}
+/** Stores a carried weapon at an owned property's rack. */
+export function stashWeaponAtLot(sim: Sim, lot: number, id: WeaponId): Result {
+  if (!hasWeapon(sim, id)) return { ok: false, text: `You aren't carrying a ${WEAPONS[id].name.toLowerCase()}.` };
+  const a = sim.state.x.arms; a.stash ??= {}; a.stash[lot] ??= [];
+  if (a.stash[lot].length >= 12) return { ok: false, text: 'Weapon rack here is full.' };
+  dropWeapon(sim, id);
+  a.stash[lot].push(id);
+  return { ok: true, text: `Stored ${WEAPONS[id].name.toLowerCase()} on the rack.` };
+}
+/** Takes a stored weapon off a property's rack onto your person. */
+export function takeWeaponFromLot(sim: Sim, lot: number, index: number): Result {
+  const list = sim.state.x.arms.stash?.[lot]; if (!list || index < 0 || index >= list.length) return { ok: false, text: 'Nothing there.' };
+  const id = list[index];
+  if (hasWeapon(sim, id)) return { ok: false, text: `You already carry a ${WEAPONS[id].name.toLowerCase()}.` };
+  list.splice(index, 1);
+  giveWeapon(sim, id, 0);
+  return { ok: true, text: `Took ${WEAPONS[id].name.toLowerCase()} off the rack.` };
+}
 /** What a slot holds: 0 fists, 1 something to swing, 2 a gun. Null for fists and empty slots. */
 export function inSlot(sim: Sim, slot: number): WeaponId | null {
   if (!slot) return null;

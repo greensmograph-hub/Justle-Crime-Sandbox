@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALLISTICS } from '../src/game/ballistics';
-import { WEAPONS, giveWeapon, hasWeapon, isLongGun } from '../src/sim/arms';
+import { WEAPONS, carriedLongGun, giveWeapon, hasWeapon, isLongGun, lotWeapons, stashWeaponAtLot, stashWeaponInTrunk, takeWeaponFromLot, takeWeaponFromTrunk, trunkWeapons } from '../src/sim/arms';
 import { BIKER_ARMS, BIKER_CRATE, buyBikerArm, buyBikerGunsCrate, payDues } from '../src/sim/county';
 import { PRINCIPLE_ARMS } from '../src/sim/gangops';
 import { equip, equipFromStock, grade, gunsInStock, kitOf, takeBack } from '../src/sim/grade';
@@ -87,5 +87,32 @@ describe('0.90.1 physical crew arming from guns stock and weapon-tier guard scal
     expect(withMachete).toBeGreaterThan(withBat);
     expect(withPistol).toBeGreaterThan(withMachete);
     expect(withCarbine).toBeGreaterThan(withPistol);
+  });
+
+  it('flags carried long guns even when holstered and allows stashing them in car trunks or property racks', () => {
+    const s = new Sim(31);
+    expect(carriedLongGun(s)).toBeNull();
+    giveWeapon(s, 'pistol', 12);
+    expect(carriedLongGun(s)).toBeNull(); // Handguns are concealable.
+
+    giveWeapon(s, 'shotgun', 10);
+    expect(carriedLongGun(s)).toBe('shotgun'); // Visible on foot even when holstered.
+
+    // Stash in car trunk -> clean on foot.
+    expect(stashWeaponInTrunk(s, 'shotgun').ok).toBe(true);
+    expect(carriedLongGun(s)).toBeNull();
+    expect(trunkWeapons(s)).toEqual(['shotgun']);
+
+    // Pull back out of trunk -> visible again.
+    expect(takeWeaponFromTrunk(s, 0).ok).toBe(true);
+    expect(carriedLongGun(s)).toBe('shotgun');
+    expect(trunkWeapons(s)).toEqual([]);
+
+    // Stash on home rack -> clean on foot.
+    expect(stashWeaponAtLot(s, s.city.home, 'shotgun').ok).toBe(true);
+    expect(carriedLongGun(s)).toBeNull();
+    expect(lotWeapons(s, s.city.home)).toEqual(['shotgun']);
+    expect(takeWeaponFromLot(s, s.city.home, 0).ok).toBe(true);
+    expect(carriedLongGun(s)).toBe('shotgun');
   });
 });

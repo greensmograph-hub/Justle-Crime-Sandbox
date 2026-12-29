@@ -72,7 +72,7 @@ import { isGallery } from '../sim/art';
 import { tablesIn } from '../sim/gambling';
 import { askForSergeant } from './politics';
 import { knackOf } from '../sim/gambling';
-import { WEAPONS, WEAPON_KEYS, buyWeapon, choose, cuttersOut, hasWeapon, inSlot, slotOf, weaponsOwned } from '../sim/arms';
+import { WEAPONS, WEAPON_KEYS, buyWeapon, choose, cuttersOut, hasWeapon, inSlot, isLongGun, slotOf, stashWeaponInTrunk, takeWeaponFromTrunk, trunkWeapons, weaponsOwned } from '../sim/arms';
 import { gangRows, rivalView } from './rivals';
 import { tableRows, tableTalk } from './meeting';
 import { openFire } from '../game/meeting';
@@ -279,8 +279,24 @@ export class Screens {
   }
   trunk() {
     const { sim } = this.g;
-    this.panel.open(() => ({ title: 'Trunk', sub: 'Carry a crate to the car to load it', rows: [{ h: 'Crates', n: `${sim.state.trunk.length} / 8` }, ...(grade(this.g.lastCar?.tune, 'stash') ? [{ tip: `The hidden compartment keeps ${TUNE.hidden[grade(this.g.lastCar?.tune, 'stash')]} crates from the police, the most illegal first.` } as Row] : []),
-      { slots: sim.state.trunk.map((c, i) => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: `${c.item ? tagged(c.item, sim.heldName(c)) : sim.heldName(c)}${banned(sim, c.item)}. Click to take it out.`, run: () => sim.fromTrunk(i) })), room: 8 }] }));
+    this.panel.open(() => {
+      const stowed = trunkWeapons(sim);
+      const carried = [...weaponsOwned(sim, 'gun'), ...weaponsOwned(sim, 'melee')];
+      return {
+        title: 'Trunk',
+        sub: 'Carry a crate to the car to load it, or stow bulky weapons out of sight',
+        rows: [
+          { h: 'Crates', n: `${sim.state.trunk.length} / 8` },
+          ...(grade(this.g.lastCar?.tune, 'stash') ? [{ tip: `The hidden compartment keeps ${TUNE.hidden[grade(this.g.lastCar?.tune, 'stash')]} crates from the police, the most illegal first.` } as Row] : []),
+          { slots: sim.state.trunk.map((c, i) => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: `${c.item ? tagged(c.item, sim.heldName(c)) : sim.heldName(c)}${banned(sim, c.item)}. Click to take it out.`, run: () => sim.fromTrunk(i) })), room: 8 },
+          ...(stowed.length || carried.length ? [
+            { h: 'Weapons in trunk', tone: 'bad' as const, n: `${stowed.length} / 6` },
+            ...(stowed.length ? [{ slots: stowed.map((k, i) => ({ icon: k, tone: isLongGun(k) ? 'bad' as const : undefined, label: `${WEAPONS[k].name}. Click to take it out.`, run: () => takeWeaponFromTrunk(sim, i) })), room: 6 } as Row] : [{ p: 'No weapons stowed in the trunk.' } as Row]),
+            ...carried.map(k => ({ icon: k, label: `Stow ${WEAPONS[k].name}`, note: isLongGun(k) ? 'Long gun — visible on foot even when holstered' : 'Hide it in the trunk', run: () => { const r = stashWeaponInTrunk(sim, k); if (r.ok && this.g.weapon > 0 && !inSlot(sim, this.g.weapon)) this.g.weapon = 0; return r; } })),
+          ] : []),
+        ],
+      };
+    });
   }
   tv() { this.panel.open(() => ({ title: 'Channel 9 News', sub: `Day ${this.g.sim.state.day}`, rows: this.news() })); }
   private news(): Row[] { const n = this.g.sim.state.news; return n.length ? n.map(t => ({ p: t })) : [{ p: 'A quiet day. It will not last.' }]; }

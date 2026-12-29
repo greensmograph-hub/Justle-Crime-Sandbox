@@ -5,6 +5,7 @@
  */
 import type { Game } from '../game/game';
 import type { Sfx } from '../audio';
+import { WEAPONS, inSlot, isLongGun, lotWeapons, stashWeaponAtLot, takeWeaponFromLot, weaponsOwned } from '../sim/arms';
 import { handsFull } from '../sim/dolly';
 import { ITEMS, ITEM_KEYS, FURN, FURN_KEYS, MATERIALS, POCKET, PRODUCTS, isJewelry, type Item } from '../sim/data';
 import { contraband } from '../sim/laws';
@@ -110,7 +111,19 @@ function draw(g: Game, panel: Panel, b: Biz, look: Look, at: () => { x: number; 
   }), ...(mine.length ? [] : [el('p', 'calm', 'Nothing in your pockets.')]));
   const pocketZone = shaken(el('div', 'rk-pockets', head('Pockets', 'you', `${pockets} / ${POCKET} · ${Math.max(0, POCKET - pockets)} left`), gauge(pockets, POCKET, pockets >= POCKET ? 'bad' : 'you'), ...(stow ? [emptyButton()] : []), bag), 'pockets');
   takes(pocketZone, 'rack', k => toPockets(k, look.step));
-  const left = el('aside', 'rk-left', hands, pocketZone);
+  // Weapon locker: let the player stash bulky long guns (or spare melee/sidearms) at owned properties.
+  const carriedArms = [...weaponsOwned(sim, 'gun'), ...weaponsOwned(sim, 'melee')];
+  const storedArms = lotWeapons(sim, b.lot);
+  const armTiles: HTMLElement[] = [
+    ...carriedArms.map(k => el('div', `rk-tile small ${isLongGun(k) ? 'hot' : ''}`,
+      el('div', 'rk-top', el('b', '', WEAPONS[k].name), el('span', 'rk-n', isLongGun(k) ? 'ON YOU · VISIBLE' : 'ON YOU')),
+      el('div', 'rk-acts', button('rk-move', () => move(() => { const r = stashWeaponAtLot(sim, b.lot, k); if (r.ok && g.weapon > 0 && !inSlot(sim, g.weapon)) g.weapon = 0; return r; }, 'drop', 'rack'), '→ Stash')))),
+    ...storedArms.map((k, i) => el('div', 'rk-tile small',
+      el('div', 'rk-top', el('b', '', WEAPONS[k].name), el('span', 'rk-n', 'STORED')),
+      el('div', 'rk-acts', button('rk-move', () => move(() => takeWeaponFromLot(sim, b.lot, i), 'pickup', 'pockets'), '← Take')))),
+  ];
+  const armZone = armTiles.length ? [el('div', 'rk-pockets', head('Weapons', 'bad', `${storedArms.length} stored`), el('div', 'rk-pocketgrid', ...armTiles))] : [];
+  const left = el('aside', 'rk-left', hands, pocketZone, ...armZone);
 
   // ---------- the rack ----------
   const tone = room < 1 ? 'bad' : used >= cap * 0.85 ? 'bank' : 'cash';
