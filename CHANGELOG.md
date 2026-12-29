@@ -2,6 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.84.11
+
+- **Bulletproof Vests (`Armor` slot) & Under-the-Counter Tactical Gear**:
+  - Added two bulletproof vests that reduce incoming melee & gunshot damage (stacking with meal buffs), rendered on the Me screen silhouette with a live HUD indicator: **Concealed vest** ($420, `-28%` damage, requires 5+ pawn trust) and **Heavy tactical vest** ($980, `-48%` damage, requires 15+ pawn trust).
+  - Moved tactical gear (**Ski mask**, **Tactical balaclava**, **Concealed vest**, and **Heavy tactical vest**) off public shop racks into the **Under the counter** backroom menu at trusted Pawn Shops (alongside guns & ammo), leaving only the basic **Bandana** on normal Streetwear/Pawn racks.
+
 ## 0.84.10
 
 - **Stealth Facegear (`Mask` clothing slot)**: added three equippable facemasks sold at Streetwear and Pawn shops (toggleable on/off from the Me screen, rendered on the character silhouette and HUD):

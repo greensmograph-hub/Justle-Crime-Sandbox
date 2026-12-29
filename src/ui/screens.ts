@@ -53,7 +53,7 @@ import { safeRows, bagCashRows } from './cash';
 import { rackView } from './rack';
 import { envelopeNote, placesChart } from './places';
 import { keptAt, washable } from '../sim/cash';
-import { meet, wear, piece, PIECE_KEYS } from '../sim/needs';
+import { meet, wear, piece, PIECE_KEYS, buyPiece, owns } from '../sim/needs';
 import { isStraight, straightLine } from '../sim/straight';
 import { HAZARDS } from '../sim/risks';
 import { accuseRows, agentView } from './feds';
@@ -138,7 +138,7 @@ export class Screens {
     if (k === 'garden') rows.push({ h: 'Tools', tone: 'goal' }, { icon: 'cutters', label: hasWeapon(sim, 'cutters') ? 'Bolt cutters: owned' : 'Bolt cutters', note: `${money(WEAPONS.cutters.price)} · ${WEAPONS.cutters.note}`, off: hasWeapon(sim, 'cutters'), run: () => { const r = buyWeapon(sim, 'cutters'); if (r.ok) this.g.weapon = slotOf('cutters'); return r; } }, shovelRow, ...dollyRows(this.g, k));
     else if (k === 'corner') rows.push({ h: 'Tools', tone: 'goal' }, shovelRow, ...dollyRows(this.g, k));
     else { const tools = dollyRows(this.g, k); if (tools.length) rows.push({ h: 'Tools', tone: 'goal' }, ...tools); }
-    if (k === 'pawn' && (p.rel >= 5 || mine)) rows.push({ h: 'Under the counter', tone: 'bad' }, ...this.weapons());
+    if (k === 'pawn' && (p.rel >= 5 || mine)) rows.push({ h: 'Under the counter', tone: 'bad' }, ...this.weapons(), ...this.shadyGear(b, p.rel, mine));
     const sale = (i: Item, trusted: boolean): Row => {
       const have = sim.carrying(i), want = b.demand[i] ?? 0;
       return { icon: i, label: `${tagged(i, ITEMS[i].name)}${have && want ? ` × ${Math.min(have, want)}` : ''}`, note: `${money(sim.price(b, i))} each · wants ${want}`, off: !trusted || !have || !want, run: () => { const had = sim.state.dirty, r = sim.sell(b, i); if (r.ok) paid(this.g, sim.state.dirty - had); return r; } };
@@ -185,6 +185,20 @@ export class Screens {
     const { sim } = this.g, w = sim.state.weapons;
     return [...WEAPON_KEYS.filter(k => WEAPONS[k].price).map(k => ({ icon: k, label: hasWeapon(sim, k) ? `${WEAPONS[k].name}: owned` : WEAPONS[k].name, note: `${money(WEAPONS[k].price)} · ${WEAPONS[k].note}`, off: hasWeapon(sim, k), run: () => { const r = buyWeapon(sim, k); if (r.ok) this.g.weapon = slotOf(k); return r; } })),
       { label: 'Box of 24 rounds', note: `$60 · you have ${w.ammo}`, off: !weaponsOwned(sim, 'gun').length, run: () => { if (sim.state.dirty < 60) return { ok: false, text: 'You need $60.' }; sim.state.dirty -= 60; w.ammo += 24; return { ok: true, text: 'Loaded.' }; } }];
+  }
+  /** Tactical masks & bulletproof vests sold only under the counter at trusted pawn shops. */
+  private shadyGear(b: Biz, rel: number, mine: boolean): Action[] {
+    const { sim } = this.g, cash = sim.state.dirty;
+    return PIECE_KEYS.filter(id => piece(id).shadyTrust !== undefined).map((id): Action => {
+      const p = piece(id), locked = !mine && rel < p.shadyTrust!, owned = owns(sim, id);
+      return {
+        icon: p.slot,
+        label: owned ? `${p.name}: owned` : p.name,
+        note: owned ? `${p.perk}. Equip on your phone under Me` : locked ? `${money(p.cost)} · needs ${p.shadyTrust} trust · ${p.perk}` : `${money(p.cost)} · ${p.perk}`,
+        off: owned || locked || cash < p.cost,
+        run: () => buyPiece(sim, b, id),
+      };
+    });
   }
   /** A cash machine in the street, up close, see atm.ts. The same account and the same limit as the counter. */
   atm() { this.panel.open(atmView(this.g.sim, this.panel)); }
