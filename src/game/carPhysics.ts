@@ -7,7 +7,7 @@ import { PART_KEYS, boostOf, type Tune } from '../sim/tune';
  * How cars drive: heavy, softly sprung and quick to swing their tail out, like a late 90s car chase game.
  * Each axle has its own grip. The back one loses it to the handbrake, to spinning wheels and to speed.
  */
-export const KINDS = ['sedan', 'coupe', 'hatch', 'wagon', 'van', 'cruiser', 'taxi', 'police', 'truck', 'icecream', 'riot', 'vintage', 'pickup', 'limo', 'offroad', 'roadster', 'sportbike', 'steambike', 'oldbike', 'citybike', 'racebike', 'tow', 'boxtruck', 'ambulance', 'armored', 'lowrider', 'compact', 'gt', 'minivan', 'hearse', 'trail', 'luxsuv'] as const; // saves count along this list: only add at the end
+export const KINDS = ['sedan', 'coupe', 'hatch', 'wagon', 'van', 'cruiser', 'taxi', 'police', 'truck', 'icecream', 'riot', 'vintage', 'pickup', 'limo', 'offroad', 'roadster', 'sportbike', 'steambike', 'oldbike', 'citybike', 'racebike', 'tow', 'boxtruck', 'ambulance', 'armored', 'lowrider', 'compact', 'gt', 'minivan', 'hearse', 'trail', 'luxsuv', 'wedge', 'executive', 'roundback'] as const; // saves count along this list: only add at the end
 /** A wreck is scenery. It can be shoved but not driven. */
 export type CarKind = (typeof KINDS)[number] | 'wreck';
 export interface CarSpec {
@@ -28,6 +28,9 @@ export const SPECS: Record<CarKind, CarSpec> = {
   compact: spec('compact', 'sports compact', 10.6, 37, 16, 0.88, 0.88, 0.68), gt: spec('gt', 'grand tourer', 10.1, 41, 16.2, 1.18, 0.86, 0.95),
   minivan: spec('minivan', 'minivan', 6.9, 27, 14, 1.42, 1.25, 0.4), hearse: spec('hearse', 'hearse', 6.8, 26, 14, 1.58, 1.3, 0.56),
   trail: spec('trail', 'trail SUV', 7.3, 28, 14.1, 1.62, 1.43, 0.52), luxsuv: spec('luxsuv', 'luxury SUV', 8.2, 32, 14.6, 1.71, 1.32, 0.88),
+  wedge: spec('wedge', 'street wedge', 10.8, 40, 16.2, 1.04, 0.85, 0.88),
+  executive: spec('executive', 'executive sedan', 8.5, 34, 15.2, 1.51, 1.12, 0.84),
+  roundback: spec('roundback', 'roundback sedan', 7.1, 28, 14.3, 1.08, 1.06, 0.32),
   // Bicycles. `lock` is not used: they have chains instead of wires.
   oldbike: spec('oldbike', 'old bicycle', 2.7, 8.6, 8.5, 0.12, 0.5, 0), citybike: spec('citybike', 'city bicycle', 3.3, 10, 9.2, 0.12, 0.5, 0), racebike: spec('racebike', 'road racer', 4.1, 12, 9.8, 0.11, 0.5, 0),
   roadster: spec('roadster', 'street bike', 9, 32, 15.2, 0.4, 0.7, 0.15), sportbike: spec('sportbike', 'sport bike', 11.5, 39, 16.2, 0.4, 0.55, 0.6), steambike: spec('steambike', 'steam bike', 7.6, 28, 14.8, 0.55, 0.8, 0.4),

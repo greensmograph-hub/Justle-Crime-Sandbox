@@ -1,16 +1,17 @@
 import { localKind } from '../src/game/traffic';
 import { expect, it } from 'vitest';
 import { KINDS, SPECS } from '../src/game/carPhysics';
-import { loadCars } from '../src/render/carModels';
+import { loadCars, SKIN } from '../src/render/carModels';
 import { KIND } from '../src/render/vehicles';
 
 const variants = [
   ['lowrider', 'cruiser'], ['compact', 'hatch'], ['gt', 'coupe'], ['minivan', 'van'],
   ['hearse', 'wagon'], ['trail', 'pickup'], ['luxsuv', 'wagon'],
+  ['wedge', 'coupe'], ['executive', 'cruiser'], ['roundback', 'sedan'],
 ] as const;
 
 it('appends the street models after the work vehicles in save order', () => {
-  expect(KINDS.slice(21, 32)).toEqual(['tow', 'boxtruck', 'ambulance', 'armored', ...variants.map(([kind]) => kind)]);
+  expect(KINDS.slice(21, 35)).toEqual(['tow', 'boxtruck', 'ambulance', 'armored', ...variants.map(([kind]) => kind)]);
   expect(KIND.minivan.parts.some(p => p.kind === 'slide')).toBe(true);
   expect(SPECS.gt.top).toBeGreaterThan(SPECS.compact.top);
   expect(SPECS.compact.mass).toBeLessThan(SPECS.gt.mass);
@@ -49,4 +50,17 @@ it('puts the new models in place of plain cars only, a few at a time', () => {
   expect(localKind('police', 'downtown', 1)).toBe('police'); expect(localKind('sportbike', 'industrial', 1)).toBe('sportbike');
   const took = Array.from({ length: 4000 }, (_, i) => localKind('sedan', 'industrial', i)).filter(k => k !== 'sedan');
   expect(took.length).toBeGreaterThan(700); expect(took.length).toBeLessThan(1300); expect(took).toContain('tow'); expect(took).toContain('boxtruck'); expect(took).not.toContain('gt');
+});
+
+it('keeps glass damage and repaint masks on every new factory finish', async () => {
+  const { skins } = await loadCars();
+  const stride = SKIN * SKIN * 4;
+  for (const kind of ['wedge', 'executive', 'roundback']) {
+    for (const layer of KIND[kind].skins) {
+      const pixels = skins.subarray(layer * stride, (layer + 1) * stride);
+      const mask = pixels.filter((_, i) => i % 4 === 3);
+      expect(mask.includes(0), kind).toBe(true);
+      expect(mask.includes(255), kind).toBe(true);
+    }
+  }
 });

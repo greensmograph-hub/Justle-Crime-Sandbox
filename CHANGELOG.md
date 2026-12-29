@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Added three vehicle models with working doors and trunks: a winged street coupe, a skirted executive sedan and a rounded budget sedan.
+
 ## 0.91.17
 
 - **Rarer Related Shop Owners** ([sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts)):
