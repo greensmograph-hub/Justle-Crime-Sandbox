@@ -24,9 +24,9 @@ import { el, press } from './hubdom';
 import { icon, type Icon } from './icons';
 import type { Action, Panel, Row, Slot as Square } from './panel';
 
-const SLOT_NAME: Record<Slot, string> = { chain: 'Chain', top: 'Top', bag: 'Bag', watch: 'Watch', shoes: 'Shoes' };
-/** Down the body, from the neck to the feet. */
-const DOWN: Slot[] = ['chain', 'top', 'bag', 'watch', 'shoes'];
+const SLOT_NAME: Record<Slot, string> = { mask: 'Mask', chain: 'Chain', top: 'Top', bag: 'Bag', watch: 'Watch', shoes: 'Shoes' };
+/** Down the body, from the face to the feet. */
+const DOWN: Slot[] = ['mask', 'chain', 'top', 'bag', 'watch', 'shoes'];
 const level3 = (n: number) => (n < 35 ? 'bad' : n < 60 ? 'bank' : 'cash');
 const img = (k: Icon) => { const i = el('img'); i.src = icon(k); i.alt = ''; return i; };
 const chip = (k: string, v: string, tone = 'plain', note = '') => { const c = el('span', `schip ${tone}`, el('i', '', k), el('b', '', v)); if (note) c.title = note; return c; };
@@ -35,6 +35,7 @@ const bar = (label: string, n: number) => { const fill = el('i'); fill.style.wid
 // ---------- the drawing ----------
 /** Where each callout sits on the body, and the line to it. The lines run on past the drawing to the columns. */
 const NODES: Record<string, { at: [number, number]; line: string; colour: string }> = {
+  mask: { at: [108, 44], line: '108,44 52,44 12,64 -900,64', colour: 'bad' },
   chain: { at: [116, 74], line: '116,74 52,74 12,104 -900,104', colour: 'you' }, top: { at: [104, 114], line: '104,114 52,158 -900,158', colour: 'you' },
   bag: { at: [134, 128], line: '134,128 52,184 -900,184', colour: 'you' },
   watch: { at: [84, 160], line: '84,160 44,212 -900,212', colour: 'you' }, shoes: { at: [104, 322], line: '104,322 52,272 -900,272', colour: 'you' },
@@ -46,8 +47,8 @@ const svg = (markup: string, box: string, cls: string) => { const d = el('div', 
 /** What is worn, drawn on the body. Each top and pair of shoes gets its own colour. */
 const tint = (id: PieceId) => `hsl(${(PIECE_KEYS.indexOf(id) * 67) % 360} 45% 52% / .65)`;
 function clothes(worn: Partial<Record<Slot, PieceId>>) {
-  const { top, bag, chain, watch, shoes } = worn;
-  return `<g class="garb">${top ? `<path data-garb="top" fill="${tint(top)}" d="M108 62 L132 62 L148 76 L160 134 L144 138 L139 108 L138 188 L102 188 L101 108 L96 138 L80 134 L92 76 Z"/>` : ''}${
+  const { mask, top, bag, chain, watch, shoes } = worn;
+  return `<g class="garb">${mask ? `<g data-garb="mask"><circle cx="120" cy="40" r="21" fill="#1c2028" opacity="0.9"/><rect x="108" y="34" width="9" height="5" rx="2" fill="#d8c0a8"/><rect x="123" y="34" width="9" height="5" rx="2" fill="#d8c0a8"/></g>` : ''}${top ? `<path data-garb="top" fill="${tint(top)}" d="M108 62 L132 62 L148 76 L160 134 L144 138 L139 108 L138 188 L102 188 L101 108 L96 138 L80 134 L92 76 Z"/>` : ''}${
     bag ? `<g data-garb="bag" fill="${tint(bag)}"><rect x="103" y="72" width="6" height="58" rx="2"/><rect x="131" y="72" width="6" height="58" rx="2"/><rect x="102" y="106" width="36" height="36" rx="5" opacity="0.45"/></g>` : ''}${
     chain ? '<polyline data-garb="chain" fill="none" stroke="#f0b830" stroke-width="3" points="110,63 120,88 130,63"/>' : ''}${
     watch ? '<rect data-garb="watch" fill="#c8d4e0" x="75" y="152" width="17" height="8"/>' : ''}${
@@ -88,8 +89,8 @@ export function meView(g: Game, panel: Panel): HTMLElement {
   // What is worn. Jewelry comes off in one press, and an empty place offers the best piece to hand.
   const spare = (slot: Slot): PieceId | undefined => PIECE_KEYS.filter(id => piece(id).slot === slot && owns(sim, id) && self.worn[slot] !== id).sort((a, b) => piece(b).style - piece(a).style)[0];
   const worn = DOWN.filter(slot => self.worn[slot] || spare(slot) || s.x.unlocks.all).map(slot => {
-    const id = self.worn[slot], removable = slot === 'chain' || slot === 'watch', other = id ? undefined : spare(slot);
-    const kids = [img(slot), el('span', '', el('b', '', id ? piece(id).name : other ? `Put on ${piece(other).name.toLowerCase()}` : `No ${SLOT_NAME[slot].toLowerCase()}`), el('small', '', id ? `${SLOT_NAME[slot]} · +${piece(id).style}${removable ? ' · take off' : ''}` : SLOT_NAME[slot]))];
+    const id = self.worn[slot], removable = slot === 'chain' || slot === 'watch' || slot === 'mask' || slot === 'bag', other = id ? undefined : spare(slot);
+    const kids = [img(slot), el('span', '', el('b', '', id ? piece(id).name : other ? `Put on ${piece(other).name.toLowerCase()}` : `No ${SLOT_NAME[slot].toLowerCase()}`), el('small', '', id ? `${SLOT_NAME[slot]} · ${piece(id).perk ?? `+${piece(id).style}`}${removable ? ' · take off' : ''}` : SLOT_NAME[slot]))];
     const use = id ? (removable ? id : undefined) : other;
     const box = use ? press(panel, `wslot${id ? '' : ' off'}`, () => wear(sim, use), ...kids) : el('div', `wslot${id ? '' : ' off'}`, ...kids);
     box.dataset.slot = slot; return points(box, slot);

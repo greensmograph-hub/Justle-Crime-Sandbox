@@ -1,4 +1,5 @@
 import { POLICING, policed } from '../world/precinct';
+import { maskBonus } from './needs';
 import { money } from '../core/money';
 import { Rng } from '../core/rng';
 import { onLot, type City, type Lot } from '../world/city';
@@ -161,7 +162,8 @@ export function cutAlarm(sim: Sim, l = jobBank(sim)) {
 /** The alarm goes. Returns false if it was ringing already. */
 export function ring(sim: Sim, at = jobBank(sim)): boolean {
   begin(sim, at); const s = sim.state, h = s.x.heist, l = jobBank(sim); if (h.police !== null || h.stormed || !l) return false;
-  h.line = null; h.police = Math.round(HEIST.police * (policed(sim.city, sim.district(l.id)) ? POLICING.response : 1)) + (h.hired.includes('lookout') ? HEIST.lookout : 0);
+  const mb = maskBonus(sim);
+  h.line = null; h.police = Math.round(HEIST.police * (policed(sim.city, sim.district(l.id)) ? POLICING.response : 1) * mb.delay) + (h.hired.includes('lookout') ? HEIST.lookout : 0);
   if (s.bag.jammer > 0) { s.bag.jammer--; h.police += HEIST.jammer; sim.say('Your jammer is holding the call back', 'good'); }
   const here = sim.district(l.id); s.heat.forEach((_, d) => sim.crime(d, d === here ? HEIST.heat : HEIST.heatAll));
   return true;

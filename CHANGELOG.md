@@ -2,6 +2,15 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.84.10
+
+- **Stealth Facegear (`Mask` clothing slot)**: added three equippable facemasks sold at Streetwear and Pawn shops (toggleable on/off from the Me screen, rendered on the character silhouette and HUD):
+  - **Bandana ($35)**: extends police alarm, witness call, camera spotting, and bank heist response timers by **+25%**.
+  - **Ski mask ($95)**: **+45%** police alert/alarm delay, **hides your ID from shop cameras** (no shopkeeper trust penalty), and `-10%` alarm heat.
+  - **Tactical balaclava ($240)**: **+65%** police alert/alarm delay, hides ID from cameras, and **-25%** alarm heat.
+- **Bank-Only Online Orders**: computer orders across SupplyNet, Circuit Shack, and Seers & Buck (including the camera drone) now charge bank money instead of pocket cash.
+- **PSX Web Store Polish**: unified Circuit Shack and Seers & Buck to match SupplyNet's readable PSX pixel font and pinned-header layout, and made the 3-brand logo bars on SupplyNet and Circuit Shack clickable storewide brand switchers.
+
 ## 0.84.9
 
 - **SupplyNet 98 Manufacturers & Full Equipment Tier System**: added three distinct industrial/craft brands with pixel-art logos, per-product tier pickers, real simulation scaling, and distinct 3D materials/accents across all SupplyNet production machines, storage racks, safes, safeguards, gambling tables, club gear, and pool hall equipment:

@@ -5,6 +5,7 @@ import { FURN, ITEMS } from '../sim/data';
 import { inTheOpen } from '../sim/dolly';
 import { contraband } from '../sim/laws';
 import { POLICING, policed } from '../world/precinct';
+import { maskBonus } from '../sim/needs';
 import { bustText, checkBusts } from '../sim/bust';
 import { lotFrame, lotOf, lotPoint } from '../world/city';
 import { placeY } from '../world/interior';
@@ -32,7 +33,8 @@ const mem = (g: Game) => { let m = streetMem.get(g); if (!m) streetMem.set(g, (m
 export const callingIn = (g: Game) => calls.get(g)?.t ?? null;
 export function ring(g: Game, at: { x: number; z: number }) {
   if (calls.has(g)) return;
-  calls.set(g, { t: SMASH.call * (policed(g.city, g.corner().district) ? POLICING.response : 1), x: at.x, z: at.z }); g.sfx('alert'); g.hooks.toast('Somebody is calling the police. Finish up and get out', 'bad');
+  const mb = maskBonus(g.sim);
+  calls.set(g, { t: SMASH.call * (policed(g.city, g.corner().district) ? POLICING.response : 1) * mb.delay, x: at.x, z: at.z }); g.sfx('alert'); g.hooks.toast(`Somebody is calling the police. Finish up and get out${mb.name ? ` (${mb.name} buys extra time)` : ''}`, 'bad');
 }
 function streetContraband(g: Game, dt: number) {
   const m = mem(g), p = g.player, s = g.sim.state;

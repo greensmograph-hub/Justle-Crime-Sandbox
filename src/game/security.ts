@@ -5,7 +5,7 @@ import { POLICING, policed } from '../world/precinct';
 import type { Cache } from '../interiors/build';
 import { Rng, clamp, wrapAngle } from '../core/rng';
 import { streetShopMesh, Surfaces } from './surfaces';
-import { dexterity } from '../sim/needs';
+import { dexterity, maskBonus } from '../sim/needs';
 import { type Ware, hush, isQuiet, markTaken, ownedIn, ownerOf, pocketWare, securityOf, shelfStock, whose, type Owned, type Tier, type Unit, FURNISHING, RESTOCK, SEARCH_TIME, hasOwed, isLocked, isOf, markSearched, search, stashKey, stashStock, worthOf, type Stash } from '../sim/burglary';
 import { collecting, seize } from '../sim/seize';
 import { BIZ, ITEMS } from '../sim/data';
@@ -93,9 +93,9 @@ export function crossing(g: Game, sys: System): Beam | null {
 }
 
 function alarm(g: Game, sys: System, why: string) {
-  const s = live(g), b = sys.biz; s.delay = null; const call = Math.round(CALL * (policed(g.city, g.sim.district(b.lot)) ? POLICING.response : 1)); s.call = call; s.at = { x: g.player.x, z: g.player.z }; s.ring = 12; hush(g.sim, b.lot, g.sim.kind(b));
+  const s = live(g), b = sys.biz, mb = maskBonus(g.sim); s.delay = null; const call = Math.round(CALL * (policed(g.city, g.sim.district(b.lot)) ? POLICING.response : 1) * mb.delay); s.call = call; s.at = { x: g.player.x, z: g.player.z }; s.ring = 12; hush(g.sim, b.lot, g.sim.kind(b));
   if (g.mini?.game instanceof KeypadView) g.endMini('quit');
-  g.sfx('horn', 1, s.at); g.hooks.toast(`${why} The alarm is ringing. Police will be here in about ${call} seconds`, 'bad'); g.sim.crime(g.sim.district(b.lot), 10); g.sim.bump('alarms');
+  g.sfx('horn', 1, s.at); g.hooks.toast(`${why} The alarm is ringing. Police will be here in about ${call} seconds${mb.name ? ` (${mb.name})` : ''}`, 'bad'); g.sim.crime(g.sim.district(b.lot), Math.round(10 * mb.heat)); g.sim.bump('alarms');
 }
 
 function watch(g: Game, dt: number) {
@@ -122,7 +122,7 @@ function watch(g: Game, dt: number) {
   if (g.mini?.game instanceof KeypadView) return;
   if (onCamera(g, sys)) {
     if (!s.seen) { g.sfx('tick'); g.hooks.toast('The camera is on you', 'bad'); }
-    if ((s.seen += dt) >= SPOT) { const p = ownerOf(g.sim, sys.biz.lot); if (p) g.sim.feel(p, -10, 'Their camera caught you inside'); alarm(g, sys, 'The camera saw you.'); }
+    if ((s.seen += dt) >= SPOT * maskBonus(g.sim).delay) { const mb = maskBonus(g.sim), p = ownerOf(g.sim, sys.biz.lot); if (p && !mb.hideId) g.sim.feel(p, -10, 'Their camera caught you inside'); alarm(g, sys, mb.hideId ? 'The camera spotted an intruder.' : 'The camera saw you.'); }
   } else s.seen = Math.max(0, s.seen - dt);
 }
 

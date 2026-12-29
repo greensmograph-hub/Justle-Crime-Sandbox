@@ -5,14 +5,14 @@ import { harmRows } from './damage';
 import { callCar, carFromGarage, keepRide } from '../game/needs';
 import { SPECS, type CarKind } from '../game/carPhysics';
 import type { Game } from '../game/game';
-import { ARRESTS, CAR_STYLE, COFFEE, DISH_KEYS, ENERGY, HAIRCUT, HAIRCUT_STYLE, dish, eatTakeout, fedOn, takeAway, takeout, TAKEOUT, warmFor, PIECE_KEYS, REST, SHOWROOM, SLOTS, TRADE_IN, valetCost, WASH, buyPiece, coffee, fatigue, haircut, me, meal, owns, piece, rank, ridePrice, style, wash, wear, wearGoods, type PieceId, type Slot } from '../sim/needs';
+import { ARRESTS, CAR_STYLE, COFFEE, DISH_KEYS, ENERGY, HAIRCUT, HAIRCUT_STYLE, dish, eatTakeout, fedOn, maskBonus, takeAway, takeout, TAKEOUT, warmFor, PIECE_KEYS, REST, SHOWROOM, SLOTS, TRADE_IN, valetCost, WASH, buyPiece, coffee, fatigue, haircut, me, meal, owns, piece, rank, ridePrice, style, wash, wear, wearGoods, type PieceId, type Slot } from '../sim/needs';
 import { money } from '../sim/sim';
 import { flash, level, standsOut } from '../sim/flash';
 import type { Screen } from './features';
 import { flashRows, flashShown } from './flash';
 import type { Action, Row } from './panel';
 
-const SLOT_NAME: Record<Slot, string> = { top: 'Top', shoes: 'Shoes', bag: 'Bag', chain: 'Chain', watch: 'Watch' };
+const SLOT_NAME: Record<Slot, string> = { mask: 'Mask', top: 'Top', shoes: 'Shoes', bag: 'Bag', chain: 'Chain', watch: 'Watch' };
 const pct = (n: number) => `${Math.round((n - 1) * 100)}%`;
 const share = (n: number) => (n === 1 ? 'as usual' : n > 1 ? `${pct(n)} more` : `${pct(2 - n)} less`);
 const name = (kind: string) => { const n = SPECS[kind as CarKind].name; return n[0].toUpperCase() + n.slice(1); };
@@ -35,7 +35,7 @@ function you(g: Game): Row[] {
     { tip: r.gain === 1 ? 'People take you as they find you. A haircut, clean clothes and a good car nearby raise your style.' : `People warm to you ${share(r.gain)} and hold ${r.loss < 1 ? 'less' : 'more'} against you.` },
     ...flashRows(g),
     { h: 'Wearing', tone: 'goal' },
-    ...SLOTS.filter(slot => sim.state.x.unlocks.all || s.worn[slot]).map((slot): Row => { const id = s.worn[slot]; return id ? { icon: slot, label: piece(id).name, note: `${SLOT_NAME[slot]} · style ${piece(id).style}${slot === 'chain' || slot === 'watch' ? ' · take off' : ''}`, off: slot === 'top' || slot === 'shoes', run: () => wear(sim, id) } : { icon: slot, label: `No ${SLOT_NAME[slot].toLowerCase()}`, note: 'Jewelry stores and pawn shops', off: true, run: () => {} }; }),
+    ...SLOTS.filter(slot => sim.state.x.unlocks.all || s.worn[slot]).map((slot): Row => { const id = s.worn[slot]; return id ? { icon: slot, label: piece(id).name, note: `${SLOT_NAME[slot]}${piece(id).perk ? ` · ${piece(id).perk}` : ` · style ${piece(id).style}`}${slot === 'chain' || slot === 'watch' || slot === 'mask' || slot === 'bag' ? ' · take off' : ''}`, off: slot === 'top' || slot === 'shoes', run: () => wear(sim, id) } : { icon: slot, label: `No ${SLOT_NAME[slot].toLowerCase()}`, note: slot === 'mask' || slot === 'bag' ? 'Streetwear and pawn shops' : 'Jewelry stores and pawn shops', off: true, run: () => {} }; }),
     ...(s.closet.length || goods.length || held.length ? [{ h: 'Closet and pockets', tone: 'bank' } as Row] : []),
     ...[...s.closet, ...held].map((id): Action => ({ icon: piece(id).item ?? piece(id).slot, label: `Wear the ${piece(id).name.toLowerCase()}`, note: versus(g, id), run: () => wear(sim, id) })),
     ...goods.map((id): Action => ({ icon: piece(id).item ?? piece(id).slot, label: `Keep a ${piece(id).name.toLowerCase()} for yourself`, note: `${versus(g, id)} · uses one you carry`, run: () => wearGoods(sim, id) })),
@@ -58,8 +58,8 @@ export function takeoutRows(g: Game): Row[] {
 /** Fatigue, style, and how hard arrests hit. */
 export const needsScreen: Screen = {
   tab: { name: 'You', tone: 'you', rows: you },
-  hud(g) { const f = fedOn(g.sim), w = warmFor(g.sim); const loud = flashShown(g) && level(g.sim).from > 0, over = loud && standsOut(g.sim, g.corner().district) > 0;
-    return [...(loud ? [{ text: `${level(g.sim).name} · ${flash(g.sim)}${over ? ' · stands out' : ''}`, tone: over ? 'bad' as const : 'cash' as const }] : []), ...(f ? [{ text: `${dish(f.id).boost} · ${Math.ceil(f.left)}h`, tone: 'you' as const }] : []), ...(w ? [{ text: `Warmed up · ${Math.ceil(w)}h`, tone: 'you' as const }] : [])]; },
+  hud(g) { const f = fedOn(g.sim), w = warmFor(g.sim), mb = maskBonus(g.sim); const loud = flashShown(g) && level(g.sim).from > 0, over = loud && standsOut(g.sim, g.corner().district) > 0;
+    return [...(mb.name ? [{ text: `${mb.name} · +${Math.round((mb.delay - 1) * 100)}% alert time`, tone: 'you' as const }] : []), ...(loud ? [{ text: `${level(g.sim).name} · ${flash(g.sim)}${over ? ' · stands out' : ''}`, tone: over ? 'bad' as const : 'cash' as const }] : []), ...(f ? [{ text: `${dish(f.id).boost} · ${Math.ceil(f.left)}h`, tone: 'you' as const }] : []), ...(w ? [{ text: `Warmed up · ${Math.ceil(w)}h`, tone: 'you' as const }] : [])]; },
   shop(g, b) {
     const { sim } = g, k = sim.kind(b), s = me(sim), cash = sim.state.dirty, rows: Row[] = [];
     if (k === 'diner' || k === 'corner') {
@@ -73,7 +73,7 @@ export const needsScreen: Screen = {
     if (k === 'laundry') rows.push({ h: 'Your clothes', tone: 'you', n: `${Math.round(s.clean * 100)}% clean` }, { label: 'Wash what you have on', note: money(WASH), off: cash < WASH || s.clean > 0.97, run: () => wash(sim, b) });
     if (k === 'barber') rows.push({ h: 'Take a seat', tone: 'you' }, { label: 'Haircut', note: `${money(HAIRCUT)} · style +${HAIRCUT_STYLE} for a few days`, off: cash < HAIRCUT, run: () => haircut(sim, b) });
     const wares = PIECE_KEYS.filter(id => (piece(id).at as string[]).includes(k));
-    if (wares.length) rows.push({ h: 'Something to wear', tone: 'you', n: `Style ${style(sim)}` }, ...wares.map((id): Action => ({ icon: piece(id).slot, label: owns(sim, id) ? `${called(sim.lot(b), id, piece(id).name)}: owned` : called(sim.lot(b), id, piece(id).name), note: owns(sim, id) ? `Style ${piece(id).style}. Change clothes on your phone, under You` : `${money(piece(id).cost)} · ${versus(g, id)}`, off: owns(sim, id) || cash < piece(id).cost, run: () => buyPiece(sim, b, id) })));
+    if (wares.length) rows.push({ h: 'Something to wear', tone: 'you', n: `Style ${style(sim)}` }, ...wares.map((id): Action => { const p = piece(id); return { icon: p.slot, label: owns(sim, id) ? `${called(sim.lot(b), id, p.name)}: owned` : called(sim.lot(b), id, p.name), note: owns(sim, id) ? `${p.perk ? `${p.perk}. ` : `Style ${p.style}. `}Change clothes on your phone, under You` : `${money(p.cost)} · ${p.perk ?? versus(g, id)}`, off: owns(sim, id) || cash < p.cost, run: () => buyPiece(sim, b, id) }; }));
     if (k === 'garage') keepRide(g); // the car as it stands now is what they look at
     if (k === 'garage' && lotsSell(sim)) rows.push({ p: 'Cars are sold at the car lots now. Some weeks there is a used one or two parked out front here.' });
     else if (k === 'garage') rows.push({ h: 'Cars for sale', tone: 'bank', n: 'Paid from the bank' }, ...(s.ride ? [{ p: `They take your ${SPECS[s.ride.kind as CarKind].name} in part exchange, for up to ${TRADE_IN * 100}% of its price.${s.ride.damage > 0.05 ? ` It is in ${Math.round((1 - s.ride.damage) * 100)}% condition, and that comes off.` : ''}` }, ...harmRows(s.ride.damage, s.ride.harm)] : []),
