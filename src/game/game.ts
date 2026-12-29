@@ -325,8 +325,8 @@ export class Game {
         else out.push({ ...t, label: `Load ${spoken(f.kind)} · ${status}${tank}`, act: () => this.say(this.sim.load(f)), alt: box(f) });
       } else if (f.kind === 'shelf') out.push({ ...t, label: arms?.item && arms.item !== 'cash' ? 'Put on the rack' : 'Open the rack', act: () => (arms?.item && arms.item !== 'cash' ? this.say(withTop(this.sim, () => this.sim.load(f))) : this.hooks.rack(f)), alt: box(f) });
       else if (f.kind === 'safe') out.push({ ...t, label: arms ? 'Put in the safe' : 'Open the safe', act: () => (arms ? this.say(withTop(this.sim, () => this.sim.load(f))) : this.hooks.rack(f)), alt: box(f) });
-      else if (f.kind === 'bed') out.push({ ...t, label: 'Sleep', act: () => this.hooks.rest('bed'), alt: box(f) });
-      else if (f.kind === 'sofa') out.push({ ...t, label: 'Rest', act: () => this.hooks.rest('sofa'), alt: box(f) });
+      else if (f.kind === 'bed' || f.kind === 'twinbed') out.push({ ...t, label: 'Sleep', act: () => this.hooks.rest('bed'), alt: box(f) });
+      else if (f.kind === 'sofa' || f.kind === 'railsofa' || f.kind === 'railchair' || f.kind === 'chsofa' || f.kind === 'chchair') out.push({ ...t, label: 'Rest', act: () => this.hooks.rest('sofa'), alt: box(f) });
       else if (f.kind === 'tv') out.push({ ...t, label: 'Watch the news', act: () => this.hooks.tv(), alt: box(f) });
       else if (f.kind === 'computer') out.push({ ...t, label: s.x.hacking.unseen[f.id] ? 'Use the computer · something is wrong' : 'Use the computer · orders and more', act: () => this.hooks.computer(f), alt: box(f) });
       else if (spec.runs) out.push({ ...t, label: lacking(this.sim, f) ? `${spec.name} ${lacking(this.sim, f)}` : `Check the ${spec.name.toLowerCase()}`, act: () => this.hooks.online(), alt: box(f) });

@@ -13,6 +13,7 @@ import type { Panel } from './panel';
 export interface Shopping { lot: number; shelf: string; shown?: string; bought?: { name: string; at: number } }
 const PARTS: FurnKind[] = ['computer', 'netrack', 'drives'];
 const GUARDS: FurnKind[] = [...HAZARDS.flatMap(h => h.guard), 'camera', 'safe', 'fobdoor'];
+const SEERS_ONLY: FurnKind[] = ['twinbed', 'nightstand', 'railsofa', 'railchair', 'chsofa', 'chchair', 'cerlamp', 'treelamp'];
 const lower = (k: Item) => ITEMS[k].name.toLowerCase();
 const goods = (o: Partial<Record<Item, number>>) => (Object.keys(o) as Item[]).map(k => `${o[k]} ${lower(k)}`).join(' + ');
 
@@ -38,7 +39,7 @@ function shelves(g: Game, lot: number): Record<string, { tip: string; goods: () 
       tags: [...(kw ? [{ text: powerShort(sim, lot, k) ? `${kw} kW, too much for here` : `${kw} kW`, bad: !!powerShort(sim, lot, k) }] : []), ...(risk ? [{ text: `⚠ ${risk.risk}` }] : []), ...stops.map(t => ({ text: `stops ${t}`, good: true }))],
       off: cash < f.cost ? 'Not enough cash' : undefined, buy: () => sim.order(k, lot) };
   });
-  const rest = FURN_KEYS.filter(k => !FURN[k].recipe && !FURN[k].runs && !FURN[k].game && !FURN[k].club && !FURN[k].hang && !FURN[k].trophy && !PARTS.includes(k) && !GUARDS.includes(k));
+  const rest = FURN_KEYS.filter(k => !FURN[k].recipe && !FURN[k].runs && !FURN[k].game && !FURN[k].club && !FURN[k].hang && !FURN[k].trophy && !PARTS.includes(k) && !GUARDS.includes(k) && !SEERS_ONLY.includes(k));
   return {
     Machines: { tip: 'What each one takes and turns out. ⚠ is what can go wrong with it: see Protect.', goods: of(FURN_KEYS.filter(k => FURN[k].recipe || FURN[k].runs), 'Machines') },
     Computers: { tip: 'Mining rigs, phone walls, render nodes and disc towers each take slots on one computer in the same room. Render nodes also need a server rack and drives.', goods: of(PARTS, 'Computers') },

@@ -1,0 +1,55 @@
+/* Seers & Buck (HomeDirect 99) — late-90s department store satire inside the computer browser. */
+.seers { background: #fff; color: #1a2433; border: 2px solid #8a9ab0; font-family: Arial, Helvetica, sans-serif; font-size: 13px; }
+.seers-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; padding: 5px 10px; background: #eef3f9; border-bottom: 1px solid #c6d4e6; font-size: 11px; color: #395578; }
+.seers-top .links { display: flex; gap: 10px; flex-wrap: wrap; }
+.seers-top .links span { text-decoration: underline; cursor: default; }
+
+.seers-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; background: #fff; }
+.seers-logo { display: flex; flex-direction: column; line-height: 1; }
+.seers-logo b { font-family: Georgia, "Times New Roman", serif; font-size: 26px; font-weight: 900; letter-spacing: 0.04em; color: #0a4c9a; }
+.seers-logo small { font-size: 11px; color: #5b7290; margin-top: 2px; font-style: italic; }
+.seers-note { text-align: right; font-size: 11px; color: #475d78; }
+.seers-note b { color: #b51f1f; }
+
+.seers-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px 10px; background: linear-gradient(180deg, #2b75cc 0%, #15529c 100%); color: #fff; font-size: 12px; }
+.seers-bar .lbl { font-weight: 700; margin-right: 4px; }
+.seers-bar .place { background: #fff; color: #123c73; border: 1px solid #0b3366; padding: 2px 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
+.seers-bar .place[aria-pressed="true"] { background: #ff8c1a; color: #fff; border-color: #b85600; }
+.seers-bar .go { margin-left: auto; background: #ff8c1a; color: #fff; border: 1px solid #b85600; padding: 2px 10px; font-weight: 900; font-size: 11px; letter-spacing: 0.05em; }
+
+.seers-main { display: grid; grid-template-columns: 158px 1fr; gap: 10px; padding: 10px; background: #f8fafd; }
+.seers-nav { display: flex; flex-direction: column; gap: 2px; }
+.seers-nav h4 { margin: 0 0 3px; padding: 5px 8px; background: #144d94; color: #fff; font-size: 12px; }
+.seers-nav button { text-align: left; padding: 5px 8px; background: #2d76c4; color: #fff; border: 1px solid #1e5ea6; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; justify-content: space-between; }
+.seers-nav button:hover { background: #1b5da8; }
+.seers-nav button[aria-pressed="true"] { background: #0b376e; color: #ffe070; }
+
+.seers-deal { margin-top: 10px; border: 2px solid #c63814; background: #fff8ee; text-align: center; padding: 6px; }
+.seers-deal .flame { background: linear-gradient(180deg, #ff7a18 0%, #c82414 100%); color: #fff; font-weight: 900; font-size: 11px; padding: 3px 4px; letter-spacing: 0.06em; margin: -6px -6px 6px; }
+.seers-deal b { display: block; color: #0a4c9a; font-size: 12px; margin-bottom: 2px; }
+.seers-deal .was { text-decoration: line-through; color: #888; font-size: 11px; }
+.seers-deal .now { color: #b51f1f; font-weight: 900; font-size: 14px; }
+.seers-deal small { display: block; font-size: 10px; color: #555; margin-top: 3px; line-height: 1.25; }
+
+.seers-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.seers-hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: linear-gradient(135deg, #fff 0%, #eaf2fc 100%); border: 1px solid #bfd1e8; }
+.seers-hero .big { font-size: 34px; font-weight: 900; color: #0a4c9a; line-height: 0.95; white-space: nowrap; }
+.seers-hero .big span { display: block; font-size: 13px; color: #1d63b8; letter-spacing: 0.08em; }
+.seers-hero .copy b { display: block; font-size: 15px; color: #0f2c52; margin-bottom: 3px; }
+.seers-hero .copy p { margin: 0 0 6px; font-size: 11px; color: #41556e; line-height: 1.35; }
+.seers-hero .badge { display: inline-block; background: #0f3f7a; color: #fff; font-size: 10px; font-weight: 700; padding: 2px 7px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+.seers-toast { background: #e6f6e6; border: 1px solid #3c8c3c; color: #164e16; padding: 6px 10px; font-size: 12px; font-weight: 700; }
+.seers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.seers-card { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 8px; background: #fff; border: 1px solid #c6d4e6; }
+.seers-card .top { display: flex; gap: 8px; align-items: flex-start; }
+.seers-card .pic { width: 44px; height: 44px; flex: 0 0 44px; background: #eef3f9; border: 1px solid #d0dceb; display: flex; align-items: center; justify-content: center; }
+.seers-card .pic img { width: 32px; height: 32px; image-rendering: pixelated; }
+.seers-card .name { font-weight: 700; color: #0a4c9a; font-size: 13px; display: block; }
+.seers-card .sku { font-size: 10px; color: #7a8da5; display: block; margin-bottom: 3px; }
+.seers-card .blurb { font-size: 11px; color: #334357; line-height: 1.35; margin: 0; }
+.seers-card .foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 6px; border-top: 1px solid #e7eef7; }
+.seers-card .price b { color: #b51f1f; font-size: 14px; }
+.seers-card .price s { color: #8c98a8; font-size: 10px; margin-left: 4px; }
+.seers-card .buy { background: linear-gradient(180deg, #ff9d33 0%, #e07200 100%); color: #fff; border: 1px solid #a65200; padding: 4px 10px; font-weight: 700; font-size: 11px; cursor: pointer; }
+.seers-card .buy:disabled { background: #c8cfd8; border-color: #9aa4b2; color: #5b6675; cursor: default; }

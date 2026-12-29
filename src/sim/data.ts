@@ -163,7 +163,7 @@ export const TIERS: Record<Tier, { label: string; mult: number; rel: number }> =
  *   SIM cards > clicks. Mining rigs and render nodes need only power; see online.ts
  * Every step can be sold as it is, or fed into the next machine.
  */
-export type FurnKind = 'corkboard' | 'planter' | 'bagger' | 'dryer' | 'oven' | 'vaper' | 'mashbarrel' | 'still' | 'oakbarrel' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'jeanssew' | 'bagsew' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'cutting' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'table' | 'sofa' | 'lamp' | 'tv' | 'camera' | 'fobdoor' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | 'bikejig' | 'bikestand' | 'bikerack' | HangKind | GuardKind | GameKind | ClubKind | TrophyKind;
+export type FurnKind = 'corkboard' | 'planter' | 'bagger' | 'dryer' | 'oven' | 'vaper' | 'mashbarrel' | 'still' | 'oakbarrel' | 'bottler' | 'printer' | 'cutter' | 'laminator' | 'burner' | 'strip' | 'lab' | 'press' | 'jeanssew' | 'bagsew' | 'crucible' | 'setter' | 'lift' | 'phonewall' | 'rig' | 'node' | 'cutting' | 'trap' | 'dome' | 'cooler' | 'pump' | 'shelf' | 'bed' | 'twinbed' | 'nightstand' | 'table' | 'sofa' | 'railsofa' | 'railchair' | 'chsofa' | 'chchair' | 'lamp' | 'cerlamp' | 'treelamp' | 'tv' | 'camera' | 'fobdoor' | 'computer' | 'netrack' | 'drives' | 'server' | 'safe' | 'workbench' | 'housebar' | 'bikejig' | 'bikestand' | 'bikerack' | HangKind | GuardKind | GameKind | ClubKind | TrophyKind;
 /** What makes a place of the player's own a pool hall or a gaming den, see talent.ts. */
 export type HangKind = 'pooltable' | 'punchbag' | 'arcade' | 'gamedesk';
 /** Equipment that only protects, see risks.ts. */
@@ -213,9 +213,17 @@ export const FURN: Record<FurnKind, FurnSpec> = {
   shelf: { name: 'Storage rack', cost: 120, w: 1.6, d: 0.6, h: 1.8, note: 'Holds 60 units for you and your crew', stores: 60 },
   bikerack: { name: 'Bicycle showroom rack', cost: 180, w: 2.1, d: 0.8, h: 2, note: 'Holds 12 units and puts 2 bicycles on show. In a shop of yours on the street, people come in and buy what is on it', stores: 12 },
   bed: { name: 'Bed', cost: 150, w: 1.3, d: 2, h: 0.5, note: 'Sleep and get your energy back' },
+  twinbed: { name: 'Twin oak bed', cost: 185, w: 1.06, d: 2.04, h: 0.96, note: 'Compact oak twin bed with striped quilt. Sleep and get your energy back' },
+  nightstand: { name: 'Oak nightstand', cost: 75, w: 0.54, d: 0.46, h: 0.59, note: 'Solid oak bedside table with brass knob' },
   table: { name: 'Table', cost: 60, w: 1.4, d: 0.8, h: 0.8, note: 'Somewhere to put crates' },
   sofa: { name: 'Sofa', cost: 140, w: 1.8, d: 0.8, h: 0.7, note: 'Rest to heal' },
+  railsofa: { name: 'Ash-rail 3-seat sofa', cost: 260, w: 2.15, d: 0.9, h: 0.86, note: 'Exposed ash rails and moss cushions. Rest to heal, adds room comfort' },
+  railchair: { name: 'Ash-rail armchair', cost: 145, w: 0.85, d: 0.9, h: 0.86, note: 'Matching moss-cushion armchair. Rest to heal, adds room comfort' },
+  chsofa: { name: 'Plum channel sofa', cost: 340, w: 1.86, d: 0.96, h: 0.98, note: 'Scalloped plum velvet loveseat. Rest to heal, adds room comfort' },
+  chchair: { name: 'Plum channel chair', cost: 190, w: 1.14, d: 0.96, h: 0.98, note: 'Scalloped plum velvet armchair. Rest to heal, adds room comfort' },
   lamp: { name: 'Lava lamp', cost: 40, w: 0.3, d: 0.3, h: 1.2, note: 'Sets the mood' },
+  cerlamp: { name: 'Teal ceramic lamp', cost: 65, w: 0.42, d: 0.42, h: 0.56, note: 'Glazed ceramic table lamp with brass trim' },
+  treelamp: { name: 'Three-arm tree lamp', cost: 115, w: 0.55, d: 0.55, h: 1.65, note: 'Mid-century floor lamp with three colored shades' },
   tv: { name: 'Tube TV', cost: 110, w: 0.9, d: 0.7, h: 1, note: 'Shows the news in town' },
   corkboard: { name: 'Corkboard', cost: 80, w: 1.7, d: 0.4, h: 1.95, note: 'A murder board: everybody you know of in the rival gangs, and what you have found out about them' },
   camera: { name: 'AI camera', cost: 380, w: 0.3, d: 0.3, h: 2.1, note: 'Spots raids early, helps hold them off, and catches thieves and cheats at your tables' },

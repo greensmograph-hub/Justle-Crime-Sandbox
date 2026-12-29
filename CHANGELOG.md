@@ -2,9 +2,11 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
-## Unreleased
+## 0.84.6
 
-- Added eight reusable apartment models, including a twin bed, two matching sofa and armchair sets, a nightstand and two lamps.
+- **Seers & Buck · HomeDirect 99**: added a new 90s department-store home furnishings app to the desktop computer, complete with satirical Sears-style blue sidebar departments, a `15%* OFF NOTHING` ("ends Thursday") hero banner, and a flaming `DEAL OF THE DAY` box.
+- Added eight new placeable apartment furniture pieces (from PR 278), sold through Seers & Buck: Twin Bed (sleepable), Solid-Wood Nightstand, Rail Sofa & Matching Armchair, Channel-Tufted Sofa & Armchair, Ceramic Table Lamp, and Three-Shade Tree Floor Lamp.
+- Delayed the city detective's arrival to Day 7+ (earliest pressure Day 9+) so early runs have more breathing room, and randomized radio station selection across interiors, boomboxes, shows, and jukeboxes.
 
 ## 0.84.5
 
