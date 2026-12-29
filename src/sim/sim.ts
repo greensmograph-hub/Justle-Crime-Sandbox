@@ -23,6 +23,7 @@ import { noteMarket } from './unlocks';
 import { GROW, sow, tapWaterPlant } from './grow';
 import { tenantOf } from '../world/tenants';
 import { money } from '../core/money';
+import { isTieredTech, techLabel, tierOutput, tierPrice, type TechTier } from './tiers';
 import { Rng, clamp, dist2, hashSeed } from '../core/rng';
 import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City, vacant } from '../world/city';
 import { nameShops } from '../world/shopnames';
@@ -98,10 +99,11 @@ export interface Person {
   crew: Role | null; post: number;
 }
 /** A box you can carry, throw, stack or load: either goods or packed furniture. */
-export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer with a licence for anti-virus, and the levels it subscribes to. */ av?: boolean; subs?: number; /** The machine inside has been improved. */ better?: boolean; /** Where it was dropped off for the player. It has a marker until it is moved. */ drop?: { x: number; z: number }; /** The hand truck it stands on, see dolly.ts. */ on?: number; /** Ordered and still waiting outside, see porch.ts. */ porch?: { lot: number; since: number; warned?: boolean }; /** Shop lot this crate was pulled from, if stolen/taken from a business stockroom. */ fromShop?: number; /** Hour a loose crate was left outdoors on public pavement, see porch.ts. */ outSince?: number }
-export type Held = Pick<Crate, 'item' | 'furn' | 'n' | 'av' | 'subs' | 'better' | 'fromShop'>;
+export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer with a licence for anti-virus, and the levels it subscribes to. */ av?: boolean; subs?: number; /** The machine inside has been improved. */ better?: boolean; /** Manufacturer tier for Circuit Shack tech hardware (1 ValueByte, 2 GateWayz, 3 Apex Silicon). */ tier?: TechTier; /** Where it was dropped off for the player. It has a marker until it is moved. */ drop?: { x: number; z: number }; /** The hand truck it stands on, see dolly.ts. */ on?: number; /** Ordered and still waiting outside, see porch.ts. */ porch?: { lot: number; since: number; warned?: boolean }; /** Shop lot this crate was pulled from, if stolen/taken from a business stockroom. */ fromShop?: number; /** Hour a loose crate was left outdoors on public pavement, see porch.ts. */ outSince?: number }
+export type Held = Pick<Crate, 'item' | 'furn' | 'n' | 'av' | 'subs' | 'better' | 'tier' | 'fromShop'>;
 /** Placed furniture. u and v are metres inside the lot's room; quarter turns only. */
 export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: number; rot: number; load: Partial<Record<Item, number>>; left: number; done: number;
+  /** Manufacturer tier for Circuit Shack tech hardware (1 ValueByte, 2 GateWayz, 3 Apex Silicon). */ tier?: TechTier;
   /** Anti-virus on a computer, see hacking.ts: a licence bought outright, and daily levels on top. */ av?: boolean; subs?: number;
   /** Work by hand, see craft.ts: how well this batch was worked, extra goods waiting, and how wet the soil is. */ care?: number; extra?: number; wet?: number; /** Chance each garment of this batch is misprinted, set by the ink when it started. */ flaw?: number;
   /** Improved at a workbench, and the part of an extra unit left over from the last batch. See upgrades.ts. */ better?: boolean; part?: number;
@@ -124,7 +126,7 @@ export interface State {
   version: 4; online: Online; seed: number; rng: number; day: number; hour: number; dirty: number; bank: number; deposited: number; bag: Bag;
   people: Person[]; biz: Biz[]; /** Per corner, then per faction. */ influence: number[][]; heat: number[]; bribedUntil: number[]; hostility: number[];
   jobs: Job[]; nextJob: number; raid: Raid | null; robbed: Record<number, number>; weapons: { bat: boolean; pistol: boolean; ammo: number };
-  crates: Crate[]; hand: Held | null; furn: Furn[]; nextId: number; orders: { furn: FurnKind; lot: number; eta: number }[];
+  crates: Crate[]; hand: Held | null; furn: Furn[]; nextId: number; orders: { furn: FurnKind; lot: number; eta: number; tier?: TechTier }[];
   drone: boolean; trunk: Held[]; market: Partial<Record<Item, number>>[]; wealth: number[]; gangCash: number[]; news: string[];
   /** Popup messages, newest first. See notices.ts. */
   notices?: Notice[];
@@ -663,26 +665,26 @@ export class Sim {
   /** Into your hands, or onto the floor when they are full. A hand truck you push takes it first, and so does one parked close by when you are shopping. True if one did. */
   give(c: Held, at: { x: number; y: number; z: number }, shopping = false): boolean {
     const t = handy(this, c, at, shopping); if (t) return board(this, t, c);
-    if (!pushed(this) && !this.state.hand) this.state.hand = { item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }) };
-    else this.state.crates.push({ id: this.state.nextId++, item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...at });
+    if (!pushed(this) && !this.state.hand) this.state.hand = { item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...(c.tier && { tier: c.tier }) };
+    else this.state.crates.push({ id: this.state.nextId++, item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...(c.tier && { tier: c.tier }), ...at });
     return false;
   }
   pickUp(id: number): Result {
     const s = this.state, i = s.crates.findIndex(c => c.id === id);
     if (i < 0) return no('Gone.');
     const c = s.crates[i], full = handsFull(this, c); if (full) return no(full);
-    s.crates.splice(i, 1); s.hand = { item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...(c.better && { better: true }) };
+    s.crates.splice(i, 1); s.hand = { item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...(c.better && { better: true }), ...(c.tier && { tier: c.tier }) };
     const name = this.heldName(s.hand); settleHand(this, { x: c.x, y: c.y, z: c.z, yaw: s.at?.yaw ?? 0 }); return ok(name);
   }
   drop(at: { x: number; y: number; z: number }): Crate | null {
     const h = this.state.hand; if (!h) return null;
-    const c = { id: this.state.nextId++, item: h.item, furn: h.furn, n: h.n, ...(h.av && { av: true }), ...(h.subs && { subs: h.subs }), ...(h.better && { better: true }), ...at };
+    const c = { id: this.state.nextId++, item: h.item, furn: h.furn, n: h.n, ...(h.av && { av: true }), ...(h.subs && { subs: h.subs }), ...(h.better && { better: true }), ...(h.tier && { tier: h.tier }), ...at };
     this.state.crates.push(c); this.state.hand = null;
     // Old litter goes to make room, but never money.
     if (this.state.crates.length > 80) this.state.crates.splice(Math.max(0, this.state.crates.findIndex(q => q.item !== 'cash' && q.on === undefined)), 1);
     return c;
   }
-  heldName(h: Held) { return h.furn ? `${h.better ? `Improved ${FURN[h.furn].name.toLowerCase()}` : FURN[h.furn].name} (boxed)` : h.item === 'cash' ? `${money(h.n)} in a duffel bag` : isSalvage(h.item) ? `${ITEMS[h.item!].name}, about ${money(h.n)}` : `${h.n} ${ITEMS[h.item!].name.toLowerCase()}`; }
+  heldName(h: Held) { return h.furn ? `${h.better ? `Improved ${techLabel(h.furn, h.tier).toLowerCase()}` : techLabel(h.furn, h.tier)} (boxed)` : h.item === 'cash' ? `${money(h.n)} in a duffel bag` : isSalvage(h.item) ? `${ITEMS[h.item!].name}, about ${money(h.n)}` : `${h.n} ${ITEMS[h.item!].name.toLowerCase()}`; }
   /** Move small goods from the crate in your hands into your pockets. */
   pocketHeld(): Result {
     const h = this.state.hand;
@@ -720,10 +722,10 @@ export class Sim {
     const h = this.state.hand;
     if (!h?.furn) return no('Nothing to place.');
     if (!this.fits(lot, h.furn, u, v, rot)) return no("It won't fit there.");
-    if (powerShort(this, lot, h.furn)) return no(`Not enough power here. It takes ${drawOf(h.furn)} kW and ${powerFree(this, lot)} is free.`);
-    this.state.furn.push({ id: this.state.nextId++, kind: h.furn, lot, u, v, rot, load: {}, left: 0, done: 0, ...(h.av && { av: true }), ...(h.subs && { subs: h.subs }), ...(h.better ? { better: true } : {}) });
+    if (powerShort(this, lot, h.furn, h.tier)) return no(`Not enough power here. It takes ${drawOf(h.furn, h.tier)} kW and ${powerFree(this, lot)} is free.`);
+    this.state.furn.push({ id: this.state.nextId++, kind: h.furn, lot, u, v, rot, load: {}, left: 0, done: 0, ...(h.av && { av: true }), ...(h.subs && { subs: h.subs }), ...(h.better ? { better: true } : {}), ...(h.tier ? { tier: h.tier } : {}) });
     this.state.hand = null; this.bump('placed');
-    return ok(`${FURN[h.furn].name} placed.`);
+    return ok(`${techLabel(h.furn, h.tier)} placed.`);
   }
   /** Box a placed piece back up so it can be moved. */
   unplace(id: number): Result {
@@ -736,8 +738,8 @@ export class Sim {
     if (inWork(this, f)) return no('It is being rebuilt. Wait until it is done, or call it off at the workbench.');
     // A club bar's stock can't be taken off it like a rack's, so say where the button is.
     if (this.storeRoom(this.bizAt(f.lot)!) < Math.ceil((FURN[f.kind].stores ?? 0) * rackRoom(this, f.lot))) return no(f.kind === 'clubbar' ? 'The bar is still stocked. Run the club and choose Take the stock out first.' : 'Clear some stock off the racks first.');
-    s.furn = s.furn.filter(x => x !== f); s.hand = { item: null, furn: f.kind, n: 1, ...(f.av && { av: true }), ...(f.subs && { subs: f.subs }), ...(f.better && { better: true }) };
-    settleHand(this); return ok(`${FURN[f.kind].name} boxed up.`);
+    s.furn = s.furn.filter(x => x !== f); s.hand = { item: null, furn: f.kind, n: 1, ...(f.av && { av: true }), ...(f.subs && { subs: f.subs }), ...(f.better && { better: true }), ...(f.tier && { tier: f.tier }) };
+    settleHand(this); return ok(`${techLabel(f.kind, f.tier)} boxed up.`);
   }
   /** Put what you are holding into a machine or onto a rack. */
   load(f: Furn): Result {
@@ -851,8 +853,8 @@ export class Sim {
   private work(f: Furn, h: number) {
     const r = FURN[f.kind].recipe; if (!r || !hooked(this, f) || dark(this, f.lot)) return;
     if (f.left > 0) {
-      f.left -= progress(this, f, h) * skillPace(this, f.kind) * workPace(this, f.lot);
-      if (f.left <= 1e-6 && r.clicks) { f.left = 0; const n = Math.round(r.clicks * betterBy(this, f)); this.state.online.clicks += n; noteMade(this, f.lot, {}, 0, n); }
+      f.left -= progress(this, f, h) * skillPace(this, f.kind) * workPace(this, f.lot) * (f.kind === 'burner' ? tierOutput('burner', f.tier) : 1);
+      if (f.left <= 1e-6 && r.clicks) { f.left = 0; const n = Math.round(r.clicks * betterBy(this, f) * tierOutput('phonewall', f.tier)); this.state.online.clicks += n; noteMade(this, f.lot, {}, 0, n); }
       else if (f.left <= 1e-6) {
         const had = yieldOf(f), cash = cashOf(f), extra = f.extra ?? 0;
         f.left = 0; f.done++; const rough = firstJar(this, f), spoiled = finishBatch(f); if (spoiled) this.bump('weedSpoiled', spoiled); batchDone(this, f);
@@ -881,14 +883,16 @@ export class Sim {
       }
     }
   }
-  orderPrice(furn: FurnKind) { return FURN[furn].cost; }
-  /** Ordered on the phone, flown in by courier drone. */
-  order(furn: FurnKind, lot: number): Result {
+  orderPrice(furn: FurnKind, tier?: TechTier) { return tierPrice(furn, tier); }
+  /** Ordered on the computer, flown in by courier drone. */
+  order(furn: FurnKind, lot: number, tier?: TechTier): Result {
     if (lockedOut(this, lot)) return no('That place is chained up.');
-    if (this.state.dirty < FURN[furn].cost) return no(`You need ${money(FURN[furn].cost)}.`);
+    const t = isTieredTech(furn) && tier && tier !== 2 ? tier : undefined;
+    const cost = tierPrice(furn, t);
+    if (this.state.dirty < cost) return no(`You need ${money(cost)}.`);
     if (this.state.orders.length >= 4) return no('Four deliveries are already on the way.');
-    this.state.dirty -= FURN[furn].cost; this.bump('paidGear', FURN[furn].cost); this.state.orders.push({ furn, lot, eta: 1 });
-    return ok(`${FURN[furn].name} is on its way to ${this.lotName(lot)}.`);
+    this.state.dirty -= cost; this.bump('paidGear', cost); this.state.orders.push({ furn, lot, eta: 1, ...(t ? { tier: t } : {}) });
+    return ok(`${techLabel(furn, t)} is on its way to ${this.lotName(lot)}.`);
   }
   /** Warehouses are priced by their floor space, since they come in every size. */
   unitCost(lot: number) { const u = unitOf(this.city, lot)!, { kind } = u, size = kind === 'warehouse' ? Math.min(2, Math.max(0.45, this.space(lot) / 110)) : 1; return Math.round(Math.round((specOf(u).cost * size) / 50) * 50 * this.bend('property', undefined, lot)); }
@@ -1129,7 +1133,7 @@ export class Sim {
     runOnline(this, h);
     for (const o of s.orders) {
       o.eta -= h;
-      if (o.eta <= 0) { const c: Crate = { id: s.nextId++, item: null, furn: o.furn, n: 1, ...lotPoint(this.city.lots[lotOf(o.lot)], -1.6), y: 14 }; leave(this, c, o.lot); s.crates.push(c); this.say(`${FURN[o.furn].name} dropped off outside ${this.lotName(o.lot)}`, 'good'); }
+      if (o.eta <= 0) { const c: Crate = { id: s.nextId++, item: null, furn: o.furn, n: 1, ...(o.tier ? { tier: o.tier } : {}), ...lotPoint(this.city.lots[lotOf(o.lot)], -1.6), y: 14 }; leave(this, c, o.lot); s.crates.push(c); this.say(`${techLabel(o.furn, o.tier)} dropped off outside ${this.lotName(o.lot)}`, 'good'); }
     }
     s.orders = s.orders.filter(o => o.eta > 0);
     for (let i = 0; i < s.heat.length; i++) s.heat[i] = Math.max(0, s.heat[i] - 0.9 * POLICE[this.options.police].cool * h);
@@ -1212,7 +1216,11 @@ export class Sim {
       if (b.status === 'shut' || this.offline(b)) continue;
       if (b.faction === 0 && b.status === 'owned') {
         clean += Math.round(BIZ[this.kind(b)].income * this.footfall(b) * this.bend('income', undefined, b.lot));
-        if (this.has(b.lot, 'server')) b.wash += takeKept(this, b.lot, Math.max(0, this.washRoom(b)));
+        const srv = s.furn.filter(f => f.lot === b.lot && f.kind === 'server');
+        if (srv.length) {
+          const mult = Math.max(...srv.map(f => tierOutput('server', f.tier)));
+          b.wash += takeKept(this, b.lot, Math.max(0, Math.round(this.washRoom(b) * mult)));
+        }
       }
     }
     dailyOnline(this, this.rng); this.economy(); this.gossip();

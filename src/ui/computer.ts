@@ -2,11 +2,12 @@ import { troubleOf } from '../sim/lease';
 /** A computer's desktop, late nineties: coin, clicks, render contracts, the machines on this computer and its anti-virus. */
 import './computer.css';
 import type { Game } from '../game/game';
-import { BIZ, FURN, ONLINE, SLOTS_PER_COMPUTER } from '../sim/data';
+import { BIZ, FURN, ONLINE } from '../sim/data';
 import { HACK, addAntivirus, avBill, avLevel, computers, installed, cutAntivirus, cyberCrew, hackRisk, pcMakes, riskText } from '../sim/hacking';
 import { idleRooms, isMachine, lacking, slotsFor, slotsUsed, wiring, type Machine } from '../sim/hardware';
 import { buryNews, buyCoins, clickQuote, cooling, hasKiosk, hypeShop, renderPower, sellClicks, sellCoins, takeGig, workload } from '../sim/online';
 import { money, type Furn, type Sim } from '../sim/sim';
+import { techLabel, tierSlots } from '../sim/tiers';
 import { duplicated } from '../sim/risks';
 import { boardRows } from './hangouts';
 import { hackerPage } from './wirechat';
@@ -68,15 +69,15 @@ export function machineStatus(sim: Sim, f: Furn): string {
 
 function machineRows(sim: Sim, pc: Furn): Row[] {
   const { on, host } = wiring(sim), used = slotsUsed(sim, pc.id), here = sim.state.furn.filter(f => f.lot === pc.lot && isMachine(f.kind));
-  const line = (f: Furn, note: string): Row => ({ p: `${FURN[f.kind].name}: ${note}` });
+  const line = (f: Furn, note: string): Row => ({ p: `${techLabel(f.kind, f.tier)}: ${note}` });
   const mine = here.filter(f => host.get(f.id) === pc.id), own = here.filter(f => on.has(f.id) && !host.has(f.id)), idle = here.filter(f => !on.has(f.id));
-  return [{ h: 'On this computer', tone: 'net', n: `${used} / ${SLOTS_PER_COMPUTER} slots` },
+  return [{ h: `On this ${techLabel('computer', pc.tier).toLowerCase()}`, tone: 'net', n: `${used} / ${tierSlots(pc.tier)} slots` },
     ...(mine.length ? mine.map(f => line(f, `${machineStatus(sim, f)} (${slotsFor(f.kind as Machine)} slots)`)) : [{ p: 'Nothing is hooked up. Put rigs, phone walls, render nodes or disc towers in this room.' }]),
     { p: 'A mining rig, render node or disc tower takes 3 slots, a phone wall 4.' },
     ...(own.length ? [{ h: 'Running on their own', tone: 'plain' } as Row, ...own.map(f => line(f, machineStatus(sim, f)))] : []),
     ...(idle.length ? [{ h: 'Not connected', tone: 'bad' } as Row, ...idle.map(f => line(f, lacking(sim, f)))] : []),
     { h: 'All your computers', tone: 'goal', n: computers(sim).length },
-    ...computers(sim).map((c): Row => ({ p: `${sim.lotName(c.lot)}${c.id === pc.id ? ' (this one)' : ''}: ${slotsUsed(sim, c.id)} / ${SLOTS_PER_COMPUTER} slots, ${riskText(hackRisk(sim, c))} hack risk, anti-virus level ${avLevel(c)}` }))];
+    ...computers(sim).map((c): Row => ({ p: `${sim.lotName(c.lot)} · ${techLabel('computer', c.tier)}${c.id === pc.id ? ' (this one)' : ''}: ${slotsUsed(sim, c.id)} / ${tierSlots(c.tier)} slots, ${riskText(hackRisk(sim, c))} hack risk, anti-virus level ${avLevel(c)}` }))];
 }
 
 function riskRows(sim: Sim, pc: Furn): Row[] {
@@ -115,7 +116,7 @@ const chart = (prices: number[]): Row[] => {
 const art = (body: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">${body}</svg>`)}`;
 const APPS = {
   shop: { name: 'Orders', title: 'SupplyNet 98', art: art('<path fill="#000" d="M1 3h14v12H1z"/><path fill="#c89050" d="M2 4h12v10H2z"/><path fill="#8a5a28" d="M2 7h12v1H2z"/><path fill="#ffe8a0" d="M6 4h4v5H6z"/>') },
-  macro: { name: 'Macro', title: 'Macro Center · BYOPC 99', art: art('<path fill="#000" d="M1 2h14v12H1z"/><path fill="#0b2447" d="M2 3h12v5H2z"/><path fill="#cc1422" d="M2 8h12v5H2z"/><path fill="#ffdf2b" d="M4 5h8v2H4z"/><path fill="#fff" d="M4 9h8v2H4z"/>') },
+  macro: { name: 'Circuit', title: 'Circuit Shack · BYOPC 99', art: art('<path fill="#000" d="M1 2h14v12H1z"/><path fill="#0b2447" d="M2 3h12v5H2z"/><path fill="#cc1422" d="M2 8h12v5H2z"/><path fill="#ffdf2b" d="M4 5h8v2H4z"/><path fill="#fff" d="M4 9h8v2H4z"/>') },
   seers: { name: 'Seers', title: 'Seers & Buck · HomeDirect 99', art: art('<path fill="#000" d="M1 2h14v12H1z"/><path fill="#0a4c9a" d="M2 3h12v10H2z"/><path fill="#fff" d="M3 5h10v2H3zM4 8h8v3H4z"/><path fill="#ff8c1a" d="M10 9h2v2h-2z"/>') },
   coin: { name: 'Coin', title: 'CoinTrader 98', art: art('<path fill="#000" d="M4 1h8v1h2v2h1v8h-1v2h-2v1H4v-1H2v-2H1V4h1V2h2z"/><path fill="#ffd23c" d="M4 2h8v2h2v8h-2v2H4v-2H2V4h2z"/><path fill="#8a6500" d="M6 4h4v2H8v4h2v2H6z"/>') },
   clicks: { name: 'Clicks', title: 'ClickBroker', art: art('<path fill="#000" d="M3 1h2v1h1v1h1v1h1v1h1v1h1v1h1v1h1v2h-4v1h1v2h1v3H7v-2H6v-2H5v1H4v1H3z"/><path fill="#fff" d="M4 3h1v1h1v1h1v1h1v1h1v1h1v1H7v2h1v2h1v2H8v-2H7v-2H5v1H4z"/>') },

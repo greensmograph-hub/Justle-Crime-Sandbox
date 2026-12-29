@@ -33,8 +33,8 @@ function lying(n: 'hammer' | 'crowbar' | 'flashlight'): Baked {
  * Furniture you buy and place. It stands with its back at z = 0 and its front toward you, w by d from FURN.
  * `growing` is how far the current batch has got, and `done` how many finished batches wait to be collected.
  */
-export function furniture(a: Shape, kind: FurnKind, state: { growing: number; done: number; dry?: boolean; mold?: boolean; better?: boolean; /** Cartridges in a DTG printer. */ ink?: number; /** A vent hood standing over a still. */ over?: boolean; /** Leave off the parts that move, which are drawn on their own. */ bare?: boolean }) {
-  const { w, d, h } = FURN[kind], { growing, done } = state, rnd = steady(kind.length * 977 + kind.charCodeAt(0)), wood = a.tex('grain', 0xc09468, 1), steel = a.tex('steel', 0xa8acb0, 1), dark = a.flat(0x26282c), chrome = a.flat(0xc4c8cc), on = growing > 0, lamp = a.flat(on ? 0x50ff70 : 0x803020, 1), c = w / 2;
+export function furniture(a: Shape, kind: FurnKind, state: { growing: number; done: number; dry?: boolean; mold?: boolean; better?: boolean; /** Manufacturer tier for Circuit Shack tech hardware (1 Budget, 2 Standard, 3 Pro). */ tier?: 1 | 2 | 3; /** Cartridges in a DTG printer. */ ink?: number; /** A vent hood standing over a still. */ over?: boolean; /** Leave off the parts that move, which are drawn on their own. */ bare?: boolean }) {
+  const { w, d, h } = FURN[kind], { growing, done } = state, tier = state.tier ?? 2, rnd = steady(kind.length * 977 + kind.charCodeAt(0)), wood = a.tex('grain', 0xc09468, 1), steel = a.tex('steel', 0xa8acb0, 1), dark = a.flat(0x26282c), chrome = a.flat(0xc4c8cc), on = growing > 0, lamp = a.flat(on ? 0x50ff70 : 0x803020, 1), c = w / 2;
   /** Lamps and dials on a panel's face. */
   const panel = (x: number, y: number, z: number, wide = 0.24) => { a.block(x, y, z - 0.01, x + wide, y + 0.12, z + 0.015, dark, dark, 0.006); a.face(x + 0.02, y + 0.03, x + wide * 0.5, y + 0.1, z + 0.018, a.flat(on ? 0x60d0a0 : 0x2c4038, 1)); a.tube(x + wide * 0.68, y + 0.065, z + 0.01, x + wide * 0.68, y + 0.065, z + 0.03, 0.018, chrome, 0.015, 7, true); a.face(x + wide * 0.84, y + 0.05, x + wide * 0.94, y + 0.08, z + 0.018, lamp); };
   /** A hand tool lying on its side. */
@@ -107,7 +107,17 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       M.disc(a, x, 0.62, z + 0.335, 0.06, 0, z + 0.35, a.flat(0xf0ece0), 9); a.tube(x, 0.62, z + 0.352, x + 0.03, 0.65, z + 0.352, 0.005, dark, 0.004, 3); a.tube(x + 0.08, 1.4, z, 0.72, 1.32, z, 0.03, pipe, 0.022, 7); a.tube(0.72, 1.32, z, 0.74, 0.98, z, 0.022, pipe, 0.02, 7); a.lathe(0.74, z, [[0.13, 0.28], [0.13, 1], [0.12, 1.01], [0, 1.0]], a.tex('grain', 0x9a7450, 0.6), 9); for (const y of [0.42, 0.86]) a.lathe(0.74, z, [[0.134, y], [0.134, y + 0.04]], a.flat(0x6a6e72), 9); a.box(0.63, 0, 0.29, 0.85, 0.28, 0.51, a.tex('brick', 0xffffff, 0.8)); a.tube(0.74, 0.34, z + 0.12, 0.74, 0.31, z + 0.21, 0.014, pipe, 0.014, 5);
       for (let i = 0; i < done; i++) a.lathe(0.12 + i * 0.22, 0.8, [[0.075, 0], [0.08, 0.2], [0.03, 0.27], [0.032, 0.31], [0, 0.31]], [a.flat(0xe8e4c8), a.flat(0xe8e4c8), a.flat(0xb89858)], 9); break;
     }
-    case 'burner': a.block(0, 0.03, 0, w, h, d, a.flat(0xc8c0a8), undefined, 0.02); a.box(0.03, 0, 0.03, w - 0.03, 0.03, d - 0.03, dark); for (let i = 0; i < 5; i++) { const y = 0.3 + i * 0.165; M.front(a, 0.05, y, w - 0.05, y + 0.14, d, 0.012, a.flat(0xd8d2bc)); a.face(0.08, y + 0.07, w - 0.08, y + 0.1, d + 0.015, a.flat(0x3a3832)); a.face(w - 0.17, y + 0.025, w - 0.13, y + 0.042, d + 0.015, a.flat(on ? 0xffb030 : 0x40a050, 1)); a.box(w - 0.11, y + 0.02, d + 0.01, w - 0.075, y + 0.045, d + 0.02, a.flat(0x8a8474)); if (on && i % 2 === 0) a.box(0.1, y + 0.07, d, w - 0.1, y + 0.08, d + 0.11, a.flat(0x2a2a2c), a.flat(0xc8b8f0)); } a.face(0.06, 0.08, w - 0.06, 0.26, d + 0.003, a.tex('grille', 0x9a9484)); for (let i = 0; i < done; i++) a.lathe(0.3, 0.3, [[0.07, h + i * 0.07], [0.07, h + 0.06 + i * 0.07], [0, h + 0.062 + i * 0.07]], a.flat(0xb090e0), 9); break;
+    case 'burner': {
+      const shell = a.flat(tier === 1 ? 0xdccaa0 : tier === 3 ? 0x1b2029 : 0xc8c0a8);
+      const faceCol = a.flat(tier === 1 ? 0xe5d6b0 : tier === 3 ? 0x2a323e : 0xd8d2bc);
+      const ledCol = tier === 3 ? (on ? 0x38e8ff : 0xffc83c) : tier === 1 ? (on ? 0xff7830 : 0xa06820) : (on ? 0xffb030 : 0x40a050);
+      const bays = tier === 1 ? 4 : 5;
+      a.block(0, 0.03, 0, w, h, d, shell, undefined, 0.02); a.box(0.03, 0, 0.03, w - 0.03, 0.03, d - 0.03, dark);
+      if (tier === 3) { a.box(0.02, h - 0.04, 0.02, w - 0.02, h + 0.015, d - 0.02, a.flat(0x3a4350)); a.face(0.06, h - 0.035, w - 0.06, h - 0.01, d + 0.004, a.flat(0x38e8ff, 1)); }
+      for (let i = 0; i < bays; i++) { const y = 0.3 + i * 0.165; M.front(a, 0.05, y, w - 0.05, y + 0.14, d, 0.012, faceCol); a.face(0.08, y + 0.07, w - 0.08, y + 0.1, d + 0.015, a.flat(tier === 3 ? 0x11151b : 0x3a3832)); a.face(w - 0.17, y + 0.025, w - 0.13, y + 0.042, d + 0.015, a.flat(ledCol, 1)); a.box(w - 0.11, y + 0.02, d + 0.01, w - 0.075, y + 0.045, d + 0.02, tier === 3 ? chrome : a.flat(0x8a8474)); if (on && i % 2 === 0) a.box(0.1, y + 0.07, d, w - 0.1, y + 0.08, d + 0.11, a.flat(0x2a2a2c), a.flat(tier === 3 ? 0x38e8ff : 0xc8b8f0)); }
+      a.face(0.06, 0.08, w - 0.06, 0.26, d + 0.003, a.tex('grille', tier === 3 ? 0x222832 : 0x9a9484));
+      for (let i = 0; i < done; i++) a.lathe(0.3, 0.3, [[0.07, h + i * 0.07], [0.07, h + 0.06 + i * 0.07], [0, h + 0.062 + i * 0.07]], a.flat(0xb090e0), 9); break;
+    }
     case 'vaper': case 'bottler': case 'strip': case 'lab': {
       const y = 0.85; bench(y);
       if (kind === 'vaper') { a.block(0.12, y, 0.1, 0.5, y + 0.1, 0.42, steel, steel, 0.012); a.lathe(0.31, 0.26, [[0.09, y + 0.1], [0.1, y + 0.12], [0.1, y + 0.32], [0, y + 0.35]], [chrome, a.flat(on ? 0xd8b050 : 0x9ac8c0, on ? 1 : a.glow), chrome], 10); panel(0.16, y - 0.01, 0.43, 0.24); for (let i = 0; i < 5; i++) { a.block(0.58 + i * 0.05, y, 0.12, 0.61 + i * 0.05, y + 0.16, 0.16, a.flat([0x60b8b0, 0xd06a90, 0xe0c050][i % 3]), undefined, 0.006); } a.tube(0.31, y + 0.35, 0.26, 0.31, y + 0.42, 0.3, 0.01, dark, 0.006, 5); a.at(0.62, 0.24, 0.34, 0.3).model(baked('gasMask'), 0, 0, 0, a.tex('kit')); }
@@ -172,22 +182,91 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       // The car on it is one of the game's own, drawn with the other cars (render/indoorCars.ts).
       for (let i = 0; i < done; i++) M.tyre(a, 0.5 + (i % 3) * 0.5, Math.floor(i / 3) * 0.2, d - 0.32); break;
     }
-    case 'phonewall': a.block(0, 0, 0, w, h, d * 0.55, a.tex('steel', 0x3a3c42, 1), undefined, 0.015); a.block(0, 0, d * 0.5, w, 0.16, d, a.tex('steel', 0x2a2c32, 1), undefined, 0.012); a.quad([0.05, 0.2, d * 0.75], [w - 0.05, 0.2, d * 0.75], [w - 0.05, h - 0.06, d * 0.57], [0.05, h - 0.06, d * 0.57], a.tex('phoneGrid', on ? 0xffffff : 0x505860, 0, 1)); for (let i = 0; i < 5; i++) { const q = i / 5, y = 0.19 + (h - 0.25) * q, z = d * (0.75 - 0.18 * q); a.box(0.03, y - 0.012, z, w - 0.03, y + 0.006, z + 0.05, chrome); } for (let i = 0; i < 6; i++) a.tube(0.12 + i * 0.23, 0.16, d * 0.9, 0.14 + i * 0.22, 0.24, d * 0.74, 0.007, a.flat([0xd0d0d4, 0x3a70b0, 0xd04030][i % 3]), 0.007, 4); panel(w - 0.34, 0.02, d + 0.001, 0.28); break;
-    case 'rig': { const bar = a.tex('steel', 0xc8ccd0, 1); for (const x of [0.018, w - 0.018]) for (const z of [0.018, d - 0.018]) a.tube(x, 0, z, x, h, z, 0.018, bar, 0.018, 4); for (const y of [0.05, 0.64]) { a.box(0.02, y, 0.02, w - 0.02, y + 0.03, d - 0.02, bar); a.block(0.05, y + 0.03, 0.05, w - 0.05, y + 0.07, d - 0.05, a.flat(0x24503a)); for (let i = 0; i < 6; i++) { const x = 0.09 + i * 0.125; a.block(x, y + 0.12, 0.08, x + 0.05, y + 0.42, d - 0.06, a.flat(0x2a2c32), undefined, 0.008); a.face(x + 0.008, y + 0.15, x + 0.042, y + 0.39, d - 0.056, a.flat([0x40e0a0, 0x50a0ff, 0xd060ff][i % 3], 1)); a.tube(x + 0.025, y + 0.42, 0.2, x + 0.03, y + 0.5, 0.1, 0.007, dark, 0.007, 4); } } for (const y of [h - 0.02]) { a.tube(0, y, d - 0.018, w, y, d - 0.018, 0.018, bar, 0.018, 4); a.tube(0, y, 0.018, w, y, 0.018, 0.018, bar, 0.018, 4); } for (const x of [0.24, 0.66]) M.fan(a, x, h - 0.14, 0.02, 0.12, 0x33363c); break; }
-    case 'computer': { // a desk, a beige tube monitor, a tower underneath and a keyboard
-      bench(0.74); const beige = a.flat(0xd8d0b8);
-      M.tubeTv(a, w * 0.26, 0.74, 0.04, 0.52, a.tex('screen', 0x70e0a0, 0, 1), 0xc8c0a8);
-      a.block(w * 0.2, 0.74, d - 0.28, w * 0.72, 0.775, d - 0.08, beige, undefined, 0.008); for (let i = 0; i < 3; i++) a.box(w * 0.22, 0.775, d - 0.26 + i * 0.055, w * 0.7, 0.782, d - 0.23 + i * 0.055, dark);
-      a.block(w * 0.77, 0.74, d - 0.24, w * 0.85, 0.77, d - 0.12, beige, undefined, 0.012);
-      a.block(w - 0.34, 0.02, 0.1, w - 0.1, 0.56, d - 0.14, beige, undefined, 0.02); for (const y of [0.42, 0.48]) a.face(w - 0.31, y, w - 0.13, y + 0.025, d - 0.137, dark); a.face(w - 0.18, 0.3, w - 0.14, 0.34, d - 0.137, a.flat(0x50ff70, 1)); break; }
+    case 'phonewall': {
+      const body = a.tex('steel', tier === 1 ? 0xb8aa88 : tier === 3 ? 0x181d25 : 0x3a3c42, 1);
+      const base = a.tex('steel', tier === 1 ? 0x8e8268 : tier === 3 ? 0x12161d : 0x2a2c32, 1);
+      const rail = tier === 3 ? a.flat(0x38e8ff, 0.9) : tier === 1 ? a.flat(0x9a9278) : chrome;
+      a.block(0, 0, 0, w, h, d * 0.55, body, undefined, 0.015); a.block(0, 0, d * 0.5, w, 0.16, d, base, undefined, 0.012);
+      if (tier === 3) a.box(0.04, h - 0.03, 0.02, w - 0.04, h + 0.02, d * 0.56, a.flat(0xffc83c));
+      a.quad([0.05, 0.2, d * 0.75], [w - 0.05, 0.2, d * 0.75], [w - 0.05, h - 0.06, d * 0.57], [0.05, h - 0.06, d * 0.57], a.tex('phoneGrid', on ? (tier === 3 ? 0xc8f6ff : 0xffffff) : 0x505860, 0, 1));
+      for (let i = 0; i < 5; i++) { const q = i / 5, y = 0.19 + (h - 0.25) * q, z = d * (0.75 - 0.18 * q); a.box(0.03, y - 0.012, z, w - 0.03, y + 0.006, z + 0.05, rail); }
+      for (let i = 0; i < 6; i++) a.tube(0.12 + i * 0.23, 0.16, d * 0.9, 0.14 + i * 0.22, 0.24, d * 0.74, 0.007, a.flat(tier === 3 ? [0x38e8ff, 0xffc83c, 0x3a4350][i % 3] : [0xd0d0d4, 0x3a70b0, 0xd04030][i % 3]), 0.007, 4);
+      panel(w - 0.34, 0.02, d + 0.001, 0.28); break;
+    }
+    case 'rig': {
+      const bar = a.tex('steel', tier === 1 ? 0xc4b898 : tier === 3 ? 0x1d232c : 0xc8ccd0, 1);
+      const pcb = a.flat(tier === 1 ? 0x4a5e32 : tier === 3 ? 0x162634 : 0x24503a);
+      const cards = tier === 1 ? 4 : 6;
+      for (const x of [0.018, w - 0.018]) for (const z of [0.018, d - 0.018]) a.tube(x, 0, z, x, h, z, 0.018, bar, 0.018, 4);
+      for (const y of [0.05, 0.64]) {
+        a.box(0.02, y, 0.02, w - 0.02, y + 0.03, d - 0.02, bar);
+        a.block(0.05, y + 0.03, 0.05, w - 0.05, y + 0.07, d - 0.05, pcb);
+        for (let i = 0; i < cards; i++) {
+          const x = tier === 1 ? 0.12 + i * 0.18 : 0.09 + i * 0.125;
+          const cardCol = tier === 1 ? 0x5c5848 : tier === 3 ? 0x14181f : 0x2a2c32;
+          const glow = tier === 1 ? [0xffa030, 0xd87020][i % 2] : tier === 3 ? [0x38e8ff, 0xffc83c, 0x40ffb0][i % 3] : [0x40e0a0, 0x50a0ff, 0xd060ff][i % 3];
+          a.block(x, y + 0.12, 0.08, x + 0.05, y + 0.42, d - 0.06, a.flat(cardCol), undefined, 0.008);
+          a.face(x + 0.008, y + 0.15, x + 0.042, y + 0.39, d - 0.056, a.flat(glow, 1));
+          a.tube(x + 0.025, y + 0.42, 0.2, x + 0.03, y + 0.5, 0.1, 0.007, dark, 0.007, 4);
+        }
+      }
+      for (const y of [h - 0.02]) { a.tube(0, y, d - 0.018, w, y, d - 0.018, 0.018, bar, 0.018, 4); a.tube(0, y, 0.018, w, y, 0.018, 0.018, bar, 0.018, 4); }
+      if (tier === 3) { a.box(0.02, h - 0.01, 0.02, w - 0.02, h + 0.03, d - 0.02, a.flat(0x283240)); a.face(0.06, h - 0.005, w - 0.06, h + 0.02, d - 0.016, a.flat(0x38e8ff, 1)); }
+      const fanXs = tier === 3 ? [0.2, 0.45, 0.7] : [0.24, 0.66];
+      for (const x of fanXs) M.fan(a, x, h - 0.14, 0.02, 0.12, tier === 3 ? 0x1a2634 : 0x33363c); break;
+    }
+    case 'computer': { // ValueByte: yellowed 90s beige; GateWayz: classic grey-beige; Apex Silicon: matte-black dual-screen workstation with cyan LED strip
+      bench(0.74, tier === 3 ? a.tex('steel', 0x262c36, 1) : wood);
+      const body = a.flat(tier === 1 ? 0xdfd0a4 : tier === 3 ? 0x1b2029 : 0xd8d0b8);
+      if (tier === 3) {
+        M.lcd(a, w * 0.12, 0.74, 0.06, a.tex('screen', 0x38e8ff, 0, 1), 0.44);
+        M.lcd(a, w * 0.56, 0.74, 0.08, a.tex('screen', 0x70ffbe, 0, 1), 0.36);
+      } else {
+        M.tubeTv(a, w * 0.26, 0.74, 0.04, 0.52, a.tex('screen', tier === 1 ? 0xd8c860 : 0x70e0a0, 0, 1), tier === 1 ? 0xd4c496 : 0xc8c0a8);
+      }
+      a.block(w * 0.2, 0.74, d - 0.28, w * 0.72, 0.775, d - 0.08, body, undefined, 0.008);
+      for (let i = 0; i < 3; i++) a.box(w * 0.22, 0.775, d - 0.26 + i * 0.055, w * 0.7, 0.782, d - 0.23 + i * 0.055, tier === 3 ? a.flat(0x3a4350) : dark);
+      a.block(w * 0.77, 0.74, d - 0.24, w * 0.85, 0.77, d - 0.12, body, undefined, 0.012);
+      const twH = tier === 3 ? 0.64 : tier === 1 ? 0.48 : 0.56;
+      a.block(w - 0.34, 0.02, 0.1, w - 0.1, twH, d - 0.14, body, undefined, 0.02);
+      for (const y of tier === 1 ? [0.38] : [0.42, 0.48]) a.face(w - 0.31, y, w - 0.13, y + 0.025, d - 0.137, tier === 3 ? a.flat(0x3a4350) : dark);
+      if (tier === 3) a.face(w - 0.33, 0.08, w - 0.315, twH - 0.05, d - 0.136, a.flat(0x38e8ff, 1));
+      a.face(w - 0.18, 0.3, w - 0.14, 0.34, d - 0.137, a.flat(tier === 1 ? 0xff9830 : tier === 3 ? 0xffc83c : 0x50ff70, 1)); break;
+    }
     case 'drives': { // shelves of removable drives, each with a lamp
-      const frame = a.tex('steel', 0x5c6268, 1), cradle = a.flat(0x2a2c32);
+      const frame = a.tex('steel', tier === 1 ? 0xa89c7c : tier === 3 ? 0x1b2029 : 0x5c6268, 1);
+      const cradle = a.flat(tier === 1 ? 0x565044 : tier === 3 ? 0x14181f : 0x2a2c32);
+      const labelCol = a.flat(tier === 1 ? 0xe0d2a8 : tier === 3 ? 0x3a4554 : 0xd8d4c8);
       for (const x of [0.02, w - 0.06]) a.box(x, 0, 0.02, x + 0.04, h, d - 0.02, frame);
-      for (let j = 0; j < 4; j++) { const y = 0.12 + j * 0.3; a.box(0.02, y - 0.03, 0.02, w - 0.02, y, d - 0.02, frame); for (let i = 0; i < 5; i++) { const x = 0.085 + i * 0.128; a.block(x, y, 0.08, x + 0.11, y + 0.21, d - 0.04, cradle, undefined, 0.008); a.face(x + 0.015, y + 0.13, x + 0.095, y + 0.18, d - 0.036, a.flat(0xd8d4c8)); a.face(x + 0.045, y + 0.035, x + 0.065, y + 0.055, d - 0.036, a.flat((i + j) % 4 ? 0x50ff80 : 0xffb030, 1)); } }
-      a.box(0.02, h - 0.04, 0.02, w - 0.02, h, d - 0.02, frame); break; }
-    case 'netrack': M.serverRack(a, 0, w, d, h, rnd, 0x2c3a48); a.box(0.05, h - 0.1, d, w - 0.05, h - 0.06, d + 0.006, a.flat(0x40d0ff, 1)); for (let i = 0; i < 4; i++) a.tube(0.1 + i * 0.15, h, d * 0.4, 0.14 + i * 0.13, h + 0.06, d * 0.2, 0.012, a.flat([0xd04030, 0x3a70b0, 0xd0a030, 0x40a060][i]), 0.012, 4); break;
-    case 'node': case 'server': M.serverRack(a, 0, w, d, h, rnd, kind === 'node' ? 0x5a4c6c : 0x383c42); if (kind === 'node') { a.box(0.05, h - 0.14, d, w - 0.05, h - 0.1, d + 0.006, a.flat(0xb070ff, 1)); for (const y of [0.55, 1.05]) M.fan(a, w * 0.74, y, d - 0.01, 0.09, 0x3a3048); } else { a.block(0.09, 1.18, d - 0.02, w - 0.09, 1.52, d + 0.03, dark, undefined, 0.01); a.face(0.11, 1.2, w - 0.11, 1.5, d + 0.034, a.tex('screen', 0xb0ffd0, 0, 1)); } break;
-    case 'cooler': { const p = a.flat(0xdce0e0); a.block(0, 0.04, 0, w, h, d, p, undefined, 0.03); a.box(0.04, 0, 0.04, w - 0.04, 0.05, d - 0.04, dark); a.face(0.08, 1.22, w - 0.08, h - 0.14, d + 0.003, a.flat(0x3a4044)); for (let i = 0; i < 6; i++) { const y = 1.25 + i * 0.085; a.quad([0.09, y, d + 0.03], [w - 0.09, y, d + 0.03], [w - 0.09, y + 0.055, d + 0.005], [0.09, y + 0.055, d + 0.005], a.flat(0xc4caca)); } a.face(0.08, 0.14, w - 0.08, 0.62, d + 0.003, a.tex('grille', 0xb0b8b8)); panel(w - 0.36, 0.94, d, 0.28); a.face(0.1, 0.97, 0.34, 1.02, d + 0.003, a.flat(0x3a70a0)); break; }
+      const rows = tier === 1 ? 3 : 4;
+      for (let j = 0; j < rows; j++) { const y = 0.12 + j * 0.3; a.box(0.02, y - 0.03, 0.02, w - 0.02, y, d - 0.02, frame); for (let i = 0; i < 5; i++) { const x = 0.085 + i * 0.128; a.block(x, y, 0.08, x + 0.11, y + 0.21, d - 0.04, cradle, undefined, 0.008); a.face(x + 0.015, y + 0.13, x + 0.095, y + 0.18, d - 0.036, labelCol); a.face(x + 0.045, y + 0.035, x + 0.065, y + 0.055, d - 0.036, a.flat(tier === 3 ? ((i + j) % 3 ? 0x38e8ff : 0xffc83c) : tier === 1 ? 0xff9030 : ((i + j) % 4 ? 0x50ff80 : 0xffb030), 1)); } }
+      a.box(0.02, h - 0.04, 0.02, w - 0.02, h, d - 0.02, frame);
+      if (tier === 3) a.face(0.06, h - 0.03, w - 0.06, h - 0.005, d - 0.016, a.flat(0x38e8ff, 1)); break;
+    }
+    case 'netrack': {
+      const col = tier === 1 ? 0x8e846c : tier === 3 ? 0x161c24 : 0x2c3a48;
+      M.serverRack(a, 0, w, d, h, rnd, col);
+      a.box(0.05, h - 0.1, d, w - 0.05, h - 0.06, d + 0.006, a.flat(tier === 1 ? 0xffa030 : tier === 3 ? 0x38e8ff : 0x40d0ff, 1));
+      if (tier === 3) a.box(0.04, h - 0.04, d, w - 0.04, h - 0.02, d + 0.008, a.flat(0xffc83c, 1));
+      for (let i = 0; i < 4; i++) a.tube(0.1 + i * 0.15, h, d * 0.4, 0.14 + i * 0.13, h + 0.06, d * 0.2, 0.012, a.flat(tier === 3 ? [0x38e8ff, 0xffc83c, 0x38e8ff, 0x60ffb8][i] : [0xd04030, 0x3a70b0, 0xd0a030, 0x40a060][i]), 0.012, 4); break;
+    }
+    case 'node': case 'server': {
+      const col = kind === 'node' ? (tier === 1 ? 0x8f8470 : tier === 3 ? 0x181c28 : 0x5a4c6c) : (tier === 1 ? 0x908874 : tier === 3 ? 0x151a22 : 0x383c42);
+      M.serverRack(a, 0, w, d, h, rnd, col);
+      if (tier === 3) { a.box(0.02, 0.06, d - 0.01, 0.045, h - 0.06, d + 0.006, a.flat(0x38e8ff, 1)); a.box(w - 0.045, 0.06, d - 0.01, w - 0.02, h - 0.06, d + 0.006, a.flat(0xffc83c, 1)); }
+      if (kind === 'node') { a.box(0.05, h - 0.14, d, w - 0.05, h - 0.1, d + 0.006, a.flat(tier === 1 ? 0xffa030 : tier === 3 ? 0x38e8ff : 0xb070ff, 1)); for (const y of [0.55, 1.05]) M.fan(a, w * 0.74, y, d - 0.01, 0.09, tier === 3 ? 0x1a2634 : 0x3a3048); }
+      else { a.block(0.09, 1.18, d - 0.02, w - 0.09, 1.52, d + 0.03, dark, undefined, 0.01); a.face(0.11, 1.2, w - 0.11, 1.5, d + 0.034, a.tex('screen', tier === 1 ? 0xffd070 : tier === 3 ? 0x38e8ff : 0xb0ffd0, 0, 1)); } break;
+    }
+    case 'cooler': {
+      const p = a.flat(tier === 1 ? 0xdccfa6 : tier === 3 ? 0x1e2530 : 0xdce0e0);
+      const slat = a.flat(tier === 1 ? 0xc2b68e : tier === 3 ? 0x8ea0b4 : 0xc4caca);
+      a.block(0, 0.04, 0, w, h, d, p, undefined, 0.03); a.box(0.04, 0, 0.04, w - 0.04, 0.05, d - 0.04, dark);
+      if (tier === 3) { a.block(0.05, h, 0.05, w - 0.05, h + 0.06, d - 0.04, a.flat(0x2e3846), undefined, 0.015); a.face(0.1, h + 0.01, w - 0.1, h + 0.04, d - 0.036, a.flat(0x38e8ff, 1)); }
+      a.face(0.08, 1.22, w - 0.08, h - 0.14, d + 0.003, a.flat(tier === 3 ? 0x10151c : 0x3a4044));
+      for (let i = 0; i < 6; i++) { const y = 1.25 + i * 0.085; a.quad([0.09, y, d + 0.03], [w - 0.09, y, d + 0.03], [w - 0.09, y + 0.055, d + 0.005], [0.09, y + 0.055, d + 0.005], slat); }
+      a.face(0.08, 0.14, w - 0.08, 0.62, d + 0.003, a.tex('grille', tier === 3 ? 0x262e3a : 0xb0b8b8)); panel(w - 0.36, 0.94, d, 0.28);
+      a.face(0.1, 0.97, 0.34, 1.02, d + 0.003, a.flat(tier === 1 ? 0xc07028 : tier === 3 ? 0x38e8ff : 0x3a70a0, tier === 3 ? 1 : 0)); break;
+    }
     case 'oven': a.at(0, 0, 0.1).box(0, 0, -0.1, w, 0.9, 0, a.tex('steel', 0xd8d4c8, 1.2)); M.stove(a.at(0, 0, d - 0.62), w, 0xe4e0d4, on); if (done) { a.block(0.14, 0.92, 0.3, w - 0.14, 0.935, 0.72, a.flat(0x6a6e72)); for (let i = 0; i < 12; i++) a.block(0.17 + (i % 4) * 0.12, 0.935, 0.33 + Math.floor(i / 4) * 0.12, 0.27 + (i % 4) * 0.12, 0.985, 0.43 + Math.floor(i / 4) * 0.12, a.flat(0x7a4826), undefined, 0.012); } else M.pot(a, w * 0.27, 0.92, 0.35, 0xb0b4b8); break;
     case 'dryer': { // two posts, three rails with bunches hanging head down, and jars on the board below
       for (const x of [0.03, w - 0.03]) { a.block(x - 0.03, 0, 0.02, x + 0.03, 0.05, d - 0.02, wood, wood, 0.01); a.block(x - 0.025, 0.05, d / 2 - 0.025, x + 0.025, h, d / 2 + 0.025, wood, wood, 0.008); }
@@ -288,7 +367,7 @@ export class RoomView {
     // A batch is redrawn in tenths, which is often enough to see a plant grow.
     const grown = (f: Furn) => (f.left ? Math.max(0.05, Math.floor((1 - f.left / FURN[f.kind].recipe!.hours) * 10) / 10) : 0), kept = (f: Furn) => (f.kind === 'workbench' ? built(f.lot) : FURN[f.kind].stores ? Math.ceil(stored(f.lot) / 7) : f.done);
     const dry = (f: Furn) => f.kind === 'planter' && wetness(f) < CRAFT.thirsty;
-    const key = list.map(f => `${f.id},${f.u.toFixed(2)},${f.v.toFixed(2)},${f.rot},${grown(f)},${kept(f)},${dry(f)},${!!f.mold},${!!f.better},${f.load.dtgink ?? 0},${onStill(list, f) || over?.id === f.id}`).join('|');
+    const key = list.map(f => `${f.id},${f.u.toFixed(2)},${f.v.toFixed(2)},${f.rot},${grown(f)},${kept(f)},${dry(f)},${!!f.mold},${!!f.better},${f.tier ?? 2},${f.load.dtgink ?? 0},${onStill(list, f) || over?.id === f.id}`).join('|');
     if (key === this.key) return;
     this.key = key;
     const m = new MeshBuilder();
@@ -298,7 +377,7 @@ export class RoomView {
       const fr = lotFrame(city.lots[lotOf(f.lot)]), y = placeY(city, f.lot) + 0.02, { w, d } = FURN[f.kind];
       // Pieces are drawn from their back left corner, and face away from the back of the room until they are turned.
       const at = (u: number, v: number) => { for (let i = 0; i < f.rot; i++) [u, v] = [-v, u]; return fr.at(f.u + u, f.v + v); }, [ox, oz] = at(-w / 2, d / 2), [xx, xz] = at(1 - w / 2, d / 2), [zx, zz] = at(-w / 2, d / 2 - 1);
-      furniture(new Shape(m, ox, y, oz, xx - ox, xz - oz, zx - ox, zz - oz, 0.95, list.length > 60), f.kind, { growing: grown(f), done: kept(f), dry: dry(f), mold: f.mold, better: f.better, ink: f.load.dtgink, over: onStill(list, f) || over?.id === f.id, bare: f.kind === 'fan' });
+      furniture(new Shape(m, ox, y, oz, xx - ox, xz - oz, zx - ox, zz - oz, 0.95, list.length > 60), f.kind, { growing: grown(f), done: kept(f), dry: dry(f), mold: f.mold, better: f.better, tier: f.tier, ink: f.load.dtgink, over: onStill(list, f) || over?.id === f.id, bare: f.kind === 'fan' });
       if (f.kind === 'fan') this.addFan(f.lot, ox, y, oz, xx - ox, xz - oz, zx - ox, zz - oz);
     }
     this.mesh.geometry.dispose(); this.mesh.geometry = m.build();

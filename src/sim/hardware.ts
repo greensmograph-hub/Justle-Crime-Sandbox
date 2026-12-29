@@ -2,6 +2,7 @@
 import { FURN, HARDWARE, SLOTS_PER_COMPUTER, type FurnKind } from './data';
 import type { Feature } from './features';
 import type { Furn, Sim, State } from './sim';
+import { tierCapacity, tierSlots } from './tiers';
 
 export type Machine = keyof typeof HARDWARE;
 export type Part = 'computer' | 'netrack' | 'drives';
@@ -25,10 +26,10 @@ export function wiring(sim: Sim): { on: Set<number>; host: Map<number, number>; 
   const on = new Set<number>(), host = new Map<number, number>(), short = new Map<number, Part[]>(), spare = { ...sim.state.x.hardware.builtIn }, rooms = new Map<number, Furn[]>();
   for (const f of sim.state.furn) if (isMachine(f.kind)) { if (spare[f.kind] > 0) { spare[f.kind]--; on.add(f.id); } else (rooms.get(f.lot) ?? rooms.set(f.lot, []).get(f.lot)!).push(f); }
   for (const [lot, machines] of rooms) {
-    const computers = sim.state.furn.filter(f => f.lot === lot && f.kind === 'computer').map(f => ({ id: f.id, free: SLOTS_PER_COMPUTER }));
-    // What is left of the shared parts, as a share of one unit at a time.
+    const computers = sim.state.furn.filter(f => f.lot === lot && f.kind === 'computer').map(f => ({ id: f.id, free: tierSlots(f.tier) }));
+    // What is left of the shared parts, as a share of one unit at a time (scaled by hardware tier).
     const left = { netrack: 0, drives: 0 };
-    for (const f of sim.state.furn) if (f.lot === lot && (f.kind === 'netrack' || f.kind === 'drives')) left[f.kind]++;
+    for (const f of sim.state.furn) if (f.lot === lot && (f.kind === 'netrack' || f.kind === 'drives')) left[f.kind] += tierCapacity(f.kind, f.tier);
     for (const f of machines) {
       const m = f.kind as Machine, pc = computers.find(c => c.free >= slotsFor(m));
       const shared = (Object.entries(HARDWARE[m]) as [Part, number][]).filter((e): e is ['netrack' | 'drives', number] => e[0] !== 'computer');

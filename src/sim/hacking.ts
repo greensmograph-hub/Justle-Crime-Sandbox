@@ -10,6 +10,7 @@ import { ONLINE } from './data';
 import type { Feature } from './features';
 import { wiring, type Machine } from './hardware';
 import { workload, hasKiosk } from './online';
+import { tierHack, tierOutput } from './tiers';
 import type { Furn, Result, Sim } from './sim';
 
 export const HACK = {
@@ -68,7 +69,7 @@ export const avLevel = (pc: Furn) => Math.min(HACK.av.levels, (pc.av ? 1 : 0) + 
 export const unprotected = (sim: Sim) => (installed(sim, 'virus') ? computers(sim) : []).filter(f => !avLevel(f));
 /** Dollars a day, roughly, that the machines on this computer make. */
 export function pcMakes(sim: Sim, pc: Furn, host = wiring(sim).host): number {
-  return sim.state.furn.reduce((n, f) => n + (host.get(f.id) === pc.id ? HACK.makes[f.kind as Machine] : 0), 0);
+  return sim.state.furn.reduce((n, f) => n + (host.get(f.id) === pc.id ? HACK.makes[f.kind as Machine] * tierOutput(f.kind, f.tier) : 0), 0);
 }
 export const cyberCrew = (sim: Sim, lot: number) => sim.state.people.filter(p => p.crew === 'hacker' && p.post === lot && !away(sim, p)).length;
 /** How much of a day they cover between them, counted in whole days. */
@@ -76,7 +77,7 @@ const cover = (sim: Sim, lot: number) => sim.state.people.reduce((n, p) => n + (
 /** The chance a day that this computer is broken into. */
 export function hackRisk(sim: Sim, pc: Furn, host = wiring(sim).host): number {
   if ((sim.state.x.brokers?.cyberShield ?? -1) >= sim.state.day) return 0;
-  const bare = Math.min(HACK.most, HACK.base + pcMakes(sim, pc, host) / HACK.per / 100);
+  const bare = Math.min(HACK.most, (HACK.base + pcMakes(sim, pc, host) / HACK.per / 100) * tierHack(pc.tier));
   return Math.max(HACK.floor, bare * HACK.av.cut ** avLevel(pc) * HACK.hacker.cut ** Math.min(HACK.hacker.most, cover(sim, pc.lot)));
 }
 export const riskText = (chance: number) => `${chance < 0.095 ? Math.round(chance * 1000) / 10 : Math.round(chance * 100)}%`;

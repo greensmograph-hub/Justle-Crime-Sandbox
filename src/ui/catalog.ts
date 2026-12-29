@@ -41,12 +41,12 @@ function shelves(g: Game, lot: number): Record<string, { tip: string; goods: () 
   });
   const rest = FURN_KEYS.filter(k => !FURN[k].recipe && !FURN[k].runs && !FURN[k].game && !FURN[k].club && !FURN[k].hang && !FURN[k].trophy && !MACRO_FURN.includes(k) && !GUARDS.includes(k) && !SEERS_ONLY.includes(k));
   return {
-    Machines: { tip: 'Craft & production gear. For computers, mining rigs, render nodes and tech, visit Macro Center.', goods: of(FURN_KEYS.filter(k => (FURN[k].recipe || FURN[k].runs) && !MACRO_FURN.includes(k)), 'Machines') },
-    Protect: { tip: 'Shop & production safeguards. For AI cameras, fob locks, scanners and duplicators, visit Macro Center.', goods: of(GUARDS, 'Protect') },
+    Machines: { tip: 'Craft & production gear. For computers, mining rigs, render nodes and tech, visit Circuit Shack.', goods: of(FURN_KEYS.filter(k => (FURN[k].recipe || FURN[k].runs) && !MACRO_FURN.includes(k)), 'Machines') },
+    Protect: { tip: 'Shop & production safeguards. For AI cameras, fob locks, scanners and duplicators, visit Circuit Shack.', goods: of(GUARDS, 'Protect') },
     Room: { tip: 'Storage, workbenches and basics. For full apartment furnishings, visit Seers & Buck.', goods: of(rest, 'Room') },
     Gambling: { tip: 'One table makes any place you own a gambling house. Put money in its bank and it opens at 6 pm.', goods: of(GAME_KEYS, 'Gambling') },
     Clubs: { tip: 'A club bar makes any place you own a club. Stock it with moonshine or weed and it opens at 8 pm. It sells for about twice what shops pay.', goods: of(CLUB_KEYS, 'Clubs') },
-    'Pool hall': { tip: 'A pool table makes any place you own your pool hall. Muscle looking for work turns up to size up. For LAN desks and arcades, visit Macro Center.', goods: of(FURN_KEYS.filter(k => FURN[k].hang && !MACRO_FURN.includes(k)), 'Pool & games') },
+    'Pool hall': { tip: 'A pool table makes any place you own your pool hall. Muscle looking for work turns up to size up. For LAN desks and arcades, visit Circuit Shack.', goods: of(FURN_KEYS.filter(k => FURN[k].hang && !MACRO_FURN.includes(k)), 'Pool & games') },
   };
 }
 

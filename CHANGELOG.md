@@ -2,6 +2,14 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.84.8
+
+- **Circuit Shack & 3-Tier Tech Manufacturers**: renamed the tech superstore computer app to **Circuit Shack · BYOPC 99** and added three hardware manufacturers with pixel-art brand logos and per-product tier pickers across all core tech hardware (`computer`, `netrack`, `drives`, `server`, `rig`, `node`, `phonewall`, `burner`, `cooler`):
+  - **ValueByte (Budget · 0.7× price)**: 0.75× output/capacity, 8 computer slots, hotter running & higher hack exposure, with yellowed 90s beige 3D models.
+  - **GateWayz (Standard · 1.0× price)**: classic baseline stats, 12 computer slots, and classic office grey/beige 3D models (default for existing saves).
+  - **Apex Silicon (Pro · 2.2× price)**: 1.55× output, 1.5× cooler/rack/drive capacity, 18 computer slots, -15% kW draw, cooler running & -30% hack exposure, with matte-black anodized 3D workstations, dual LCDs, 3-fan rigs, and cyan/gold LEDs.
+- Grow House studio apartment starts now spawn with the compact Twin Oak Bed (`twinbed`) instead of the full-sized bed.
+
 ## 0.84.7
 
 - **Macro Center · BYOPC 99**: added a new Micro Center-inspired computer & tech superstore app on the desktop computer, moving all computers, server racks, hard drives, Ledger AI, mining rigs, render nodes, phone walls, disc towers, AI cameras, key fob locks, signal scanners, camera drones, duplicators, SIM checkers, room coolers, LAN desks, and arcade cabinets out of SupplyNet into Macro Center.
