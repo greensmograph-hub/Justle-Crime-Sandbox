@@ -2,6 +2,14 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.1
+
+- **Legal Specialists: 3-Tier Clean vs. Dirty Defense Attorneys** ([legal.ts](file:///c:/Games/Justle-Gemini/src/sim/legal.ts), [game/legal.ts](file:///c:/Games/Justle-Gemini/src/game/legal.ts), [ui/legal.ts](file:///c:/Games/Justle-Gemini/src/ui/legal.ts), [owners.ts](file:///c:/Games/Justle-Gemini/src/sim/owners.ts), [finance.ts](file:///c:/Games/Justle-Gemini/src/sim/finance.ts)):
+  - **Strip-Mall Criminal Lawyer *(Entry-Level, 9 AM – 7 PM)***: Bus-bench attorney open right away (cash or bank). Covers all bases modestly: Federal motions (`-8` file / `-22` warrant), crew bailouts (`\$900`), light detective cool-off (`-10` lean), basic retainer (`-12%` arrest fines), and at `14+` trust refers you up to either the **White-Shoe** or **Mob Defense Attorney**.
+  - **White-Shoe Defense Attorney *(Elite Clean Mirror, 9 AM – 5 PM)***: Clean bank only, gated by clean referral (Old Money, Private Banker, Block Steward, Hotel, Strip-Mall) or `\$20k` clean bank. Delivers powerhouse Federal dismissals (`-16` / `-38` warrant), fast crew acquittals (`\$700`), **Legal Shield Retainer** (`-30%` fines, `-20%` owned-property heat), and vouches into **Old Money**, **Private Banker**, and **City Hall (`+3` Council Influence)**. Refuses dirty cash & witness suppression.
+  - **Mob Defense Attorney *(Elite Dirty Mirror / Consigliere, 10 AM – 6 PM)***: Cash-only underworld consigliere gated by Slumlord, Shark Developer, Crooked Accountant, Cartel, Strip-Mall, or `\$25k` earned / `2+` fronts. Offers cash Federal docket fixes (`-16` / `-38`), **Suppress Evidence** (`-25` detective pressure, wipes open theft trails, `-15` heat), fast crew springs (`\$800`), **Consigliere Retainer** (`-25%` fines, `-20%` bribe costs, `-35%` crew rat odds), and bridges to **Crooked Accountant**, **District Sergeant**, and **Tier 2/3 Brokers**.
+  - **Clean vs. Dirty Web Friction**: Retaining the **Mob Defense Attorney** clashes with the **White-Shoe Attorney**, **Private Banker**, and **Block Stewards** until cancelled.
+
 ## 0.91.0
 
 - **Financial Specialists: Private Banker (Clean) & Crooked Accountant (Dirty)** ([finance.ts](file:///c:/Games/Justle-Gemini/src/sim/finance.ts), [game/finance.ts](file:///c:/Games/Justle-Gemini/src/game/finance.ts), [ui/finance.ts](file:///c:/Games/Justle-Gemini/src/ui/finance.ts), [owners.ts](file:///c:/Games/Justle-Gemini/src/sim/owners.ts)):

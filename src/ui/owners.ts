@@ -33,6 +33,7 @@ import { memoryText } from '../sim/trust';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
 import { financeReferralRows } from './finance';
+import { legalReferralRows } from './legal';
 import type { Action, Panel, Row, View } from './panel';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
@@ -219,7 +220,7 @@ function ownerView(g: Game, panel: Panel | undefined, p: Person, o: PropertyOwne
       },
     });
   }
-  rows.push(...financeReferralRows(g, p));
+  rows.push(...financeReferralRows(g, p), ...legalReferralRows(g, p));
 
   // Properties & tenants
   const holdings = o.lots.map(lot => {

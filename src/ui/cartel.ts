@@ -8,6 +8,7 @@ import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
 import { favorRows, jobRows } from './missions';
 import { financeReferralRows } from './finance';
+import { legalReferralRows } from './legal';
 import { ownerReferralRows } from './owners';
 import type { Panel, Row } from './panel';
 
@@ -46,6 +47,7 @@ function counter(g: Game, panel: Panel | undefined, id: CartelId): Row[] {
     ...(panel ? favorRows(g, panel, p, d) : []),
     ...ownerReferralRows(g, p),
     ...financeReferralRows(g, p),
+    ...legalReferralRows(g, p),
   );
   if (p.memory.length) rows.push({ h: 'What they remember', tone: 'you' }, ...p.memory.slice(0, 4).map(m => ({ mem: [signed(m.delta), memoryText(sim, p, m)] as [string, string] })));
   return rows;

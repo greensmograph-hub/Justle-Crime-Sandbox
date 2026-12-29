@@ -29,6 +29,7 @@ import type { Person } from '../sim/sim';
 import { memoryText } from '../sim/trust';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
+import { legalReferralRows } from './legal';
 import type { Row, View } from './panel';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
@@ -204,6 +205,7 @@ function financeView(g: Game, p: Person, role: FinanceRole): View {
     },
   );
 
+  rows.push(...legalReferralRows(g, p));
   if (p.memory.length) {
     rows.push({ h: 'What they remember', tone: 'you' }, ...p.memory.slice(0, 4).map(m => ({ mem: [signed(m.delta), memoryText(sim, p, m)] as [string, string] })));
   }

@@ -305,6 +305,9 @@ export function ownerGate(sim: Sim, o: PropertyOwner): string | null {
     if ((sim.state.x.finance?.accountant?.retainerUntil ?? -1) >= sim.state.day) {
       return '"Word is you’ve got a crooked accountant cooking shell books for you. Drop that retainer before coming onto my block."';
     }
+    if ((sim.state.x.legal?.mob?.retainerUntil ?? -1) >= sim.state.day) {
+      return '"You’ve got a mob consigliere on retainer. Drop that dirty lawyer before knocking on my door."';
+    }
   }
   if (kind === 'old_money') {
     if (sim.state.x.feds?.indicted) {

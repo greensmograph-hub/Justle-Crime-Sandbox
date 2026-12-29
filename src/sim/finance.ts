@@ -258,8 +258,8 @@ export function signRetainer(sim: Sim, role: FinanceRole): Result {
   if (gate) return no(gate);
   const c = contactOf(sim, role)!, conf = FINANCE_CONF[role];
   if (retainerActive(sim, role)) return no(`Your retainer is already active through day ${c.retainerUntil}.`);
-  if (role === 'banker' && retainerActive(sim, 'accountant')) {
-    return no('"Drop your offshore shell retainer first. I cannot certify accounts that smell like cooked books."');
+  if (role === 'banker' && (retainerActive(sim, 'accountant') || (sim.state.x.legal?.mob?.retainerUntil ?? -1) >= sim.state.day)) {
+    return no('"Drop your dirty retainers (Crooked Accountant / Mob Attorney) first. I cannot certify accounts tied to underworld fixers."');
   }
   if (role === 'banker') {
     if (sim.state.bank < conf.retainerCost) return no(`Requires ${money(conf.retainerCost)} in your clean bank account.`);
@@ -296,8 +296,8 @@ export function takeLoan(sim: Sim, role: FinanceRole, amount: number): Result {
   const gate = financeGate(sim, role);
   if (gate) return no(gate);
   if (loanFor(sim, role)) return no('Pay off your current balance before borrowing again.');
-  if (role === 'banker' && retainerActive(sim, 'accountant')) {
-    return no('"Cancel your cooked-books retainer first — underwriting won’t approve this while offshore shells are on your file."');
+  if (role === 'banker' && (retainerActive(sim, 'accountant') || (sim.state.x.legal?.mob?.retainerUntil ?? -1) >= sim.state.day)) {
+    return no('"Cancel your dirty retainers (Crooked Accountant / Mob Attorney) first — underwriting won’t approve this."');
   }
   const p = financePerson(sim, role)!;
   if (amount >= 15000 && p.rel < 10) return no(`Needs 10 trust with ${p.first} for a ${money(amount)} line.`);
