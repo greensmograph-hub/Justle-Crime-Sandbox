@@ -1,14 +1,9 @@
 import { money } from '../core/money';
-import { Rng, dist2, hashSeed } from '../core/rng';
-import { lotOf, lotPoint } from '../world/city';
-import { planOf, unitOf } from '../world/interior';
-import { tenantOf } from '../world/tenants';
-import { officeAt } from './council';
+import { Rng, hashSeed } from '../core/rng';
+import { lotOf } from '../world/city';
+import { unitOf } from '../world/interior';
 import { away } from './crew';
-import { roomAt } from './hall';
-import { wholesaleAt } from './wholesale';
-import { hangoutAt } from './hangouts';
-import { flatAt, flats } from './landlord';
+import { flats } from './landlord';
 import { DIRT, clearInfested, dirtAt, hasDirtPests, isDirtPlace, sharedPlaces, sprayHold } from './dirt';
 import { ITEMS, UNITS } from './data';
 import type { Feature } from './features';
@@ -64,11 +59,19 @@ export const payFor = (sim: Sim, place: number) => Math.round(((PESTS.pay + PEST
 const keeperOf = (sim: Sim, place: number) => { const b = sim.bizAt(place); return b && b.faction !== 0 && b.owner >= 0 && b.status !== 'shut' && !sim.isClosed(b) ? sim.state.people[b.owner] : undefined; };
 const theirs = (sim: Sim, place: number) => sim.bizAt(place)?.faction !== 0;
 
-/** The place is sprayed, by the player or for them. Pays out, and answers any call. */
+/** The place is sprayed, by the player or for them. Pays out, and answers any active pest job or call. */
 function treat(sim: Sim, place: number, by: Person | null): string {
   const P = pestsOf(sim), call = callAt(sim, place), where = sim.lotName(place);
+  const job = sim.state.jobs.find(j => j.kind === 'pest' && !j.done && j.target === place);
   let pay = 0;
-  if (theirs(sim, place)) {
+  if (job) {
+    const g = sim.state.people[job.giver];
+    pay = by ? Math.max(20, job.pay - 15) : job.pay;
+    job.done = true;
+    sim.state.jobs = sim.state.jobs.filter(x => x !== job);
+    sim.bump('jobs');
+    sim.feel(g, by ? 4 : 7, `${by ? 'Your crew' : 'You'} cleared their pests`);
+  } else if (theirs(sim, place)) {
     const keeper = call ? undefined : keeperOf(sim, place);
     pay = call ? call.pay : keeper ? Math.round((payFor(sim, place) * PESTS.walkIn) / 5) * 5 : 0;
     const b = sim.bizAt(place), owner = keeper ?? (call && b && b.owner >= 0 ? sim.state.people[b.owner] : undefined);
@@ -119,8 +122,12 @@ function canFor(sim: Sim): boolean {
   s.dirty -= ITEMS.bugspray.price; return true;
 }
 const beingDone = (sim: Sim, place: number) => Object.values(pestsOf(sim).errands).some(e => e.place === place);
-/** Where a crew member can be sent: your own places first, then the calls. */
-export const pestWork = (sim: Sim) => [...infestedOwned(sim), ...pestsOf(sim).calls.filter(c => pestsAt(sim, c.place) && theirs(sim, c.place)).sort((a, b) => Number(b.taken) - Number(a.taken)).map(c => c.place)].filter(p => !beingDone(sim, p));
+/** Where a crew member can be sent: your own places first, then accepted pest ped jobs and any legacy calls. */
+export const pestWork = (sim: Sim) => [
+  ...infestedOwned(sim),
+  ...sim.state.jobs.filter(j => j.kind === 'pest' && !j.done && pestsAt(sim, j.target)).map(j => j.target),
+  ...pestsOf(sim).calls.filter(c => pestsAt(sim, c.place) && theirs(sim, c.place)).sort((a, b) => Number(b.taken) - Number(a.taken)).map(c => c.place),
+].filter((p, i, arr) => arr.indexOf(p) === i && !beingDone(sim, p));
 export function sendPestControl(sim: Sim, p: Person, place: number): Result {
   const P = pestsOf(sim);
   if (!p.crew) return no(`${p.first} doesn't work for you.`); if (away(sim, p)) return no(`${p.first} can't go right now.`); if (P.errands[p.id]) return no(`${p.first} is already out spraying.`);
@@ -137,32 +144,10 @@ export function setPestDuty(sim: Sim, p: Person, on: boolean): Result {
 }
 
 // ---------- calls ----------
-/** Somebody to ring about pests in this building: its shop, or a flat or office upstairs. */
-function callerIn(sim: Sim, lot: number, r: Rng): { place: number; who: string } | null {
-  const found: { place: number; who: string }[] = [], b = sim.bizAt(lot);
-  if (b && b.faction !== 0 && b.owner >= 0 && b.status !== 'shut') found.push({ place: lot, who: sim.name(sim.state.people[b.owner]) });
-  for (const u of planOf(sim.city, lot).units.values()) {
-    if (sim.bizAt(u.place) || flatAt(sim, u.place) || (u.kind !== 'flat' && u.kind !== 'studio' && u.kind !== 'loft' && u.kind !== 'office')) continue;
-    // Rooms that are somebody else's already: the hall, a council office, a den.
-    if (roomAt(sim, u.place) || wholesaleAt(sim, u.place) >= 0 || officeAt(sim, u.place) !== null || hangoutAt(sim, u.place) !== null) continue;
-    if (u.kind === 'office' && !tenantOf(sim.city, u.place)) continue;
-    found.push({ place: u.place, who: tenantOf(sim.city, u.place)?.name ?? 'The tenant' });
-  }
-  const dirty = found.filter(q => pestsAt(sim, q.place));
-  return dirty.length ? r.pick(dirty) : null;
-}
-/** Each morning the old calls lapse and new ones come in. Its own luck, so the rest of the game rolls as it did. */
+/** Automatic daily pest calls are removed; pest jobs are now offered by shopkeepers and property owners in person. Prune any legacy/expired calls. */
 function fill(sim: Sim) {
   const P = pestsOf(sim), day = sim.state.day; if (P.filled === day) return; P.filled = day;
   P.calls = P.calls.filter(c => c.due >= day && pestsAt(sim, c.place) && theirs(sim, c.place));
-  const r = new Rng(hashSeed(`${sim.city.seed}:calls:${day}`)), h = lotPoint(sim.city.lots[sim.city.home], 0);
-  const far = (i: number) => { const p = lotPoint(sim.city.lots[i], 0); return dist2(p.x, p.z, h.x, h.z); };
-  const near = sim.city.lots.map(l => l.id).filter(i => i !== sim.city.home).sort((a, b) => far(a) - far(b)).slice(0, PESTS.near);
-  for (const lot of r.shuffle(near)) {
-    if (P.calls.length >= PESTS.calls) break;
-    if (P.calls.some(c => lotOf(c.place) === lot)) continue;
-    const q = callerIn(sim, lot, r); if (q) P.calls.push({ ...q, pay: payFor(sim, q.place), due: day + PESTS.days, taken: false });
-  }
 }
 /** The kind of unit or shop a call is in, for the list on the phone. */
 export const kindOfPlace = (sim: Sim, place: number) => { const u = unitOf(sim.city, place); return u ? UNITS[u.kind].label : 'Shop'; };

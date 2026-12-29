@@ -1,5 +1,9 @@
 import { checkPrincipleOffense } from './gangops';
 import { noteGangCrime } from './infra';
+import type { RepairKind } from '../game/handyRules';
+import { REPAIR_NAMES } from '../game/handyRules';
+import { repairPay, severityLabel, shopFaultPool } from './owners';
+import { pestsAt } from './pests';
 import { placeStorage } from '../world/storage';
 import { retireHomemade } from './brick';
 import type { Notice } from './notices';
@@ -122,7 +126,7 @@ export interface Biz {
 }
 /** A shopkeeper's small job: the hours to do it in, and the trust it costs to let it slide. */
 export const JOB = { hours: 26, missed: 6 };
-export interface Job { id: number; giver: number; kind: 'deliver' | 'fetch' | 'collect' | 'errand' | 'tab' | 'warn' | 'scout'; target: number; item: Item; n: number; pay: number; due: number; done: boolean; /** Value set aside toward a debt (collect), or 1 once picked up/scouted (errand/scout). */ got?: number; /** Extra pay, inside `pay`, for a collection on a gang's corner. */ risk?: number; /** How asking has gone, see collect.ts. */ push?: Push; /** It took more than asking. */ loud?: Manner; /** Their people have already been told. */ rang?: boolean }
+export interface Job { id: number; giver: number; kind: 'deliver' | 'fetch' | 'collect' | 'errand' | 'tab' | 'warn' | 'scout' | 'pest' | 'fix'; target: number; item: Item; n: number; pay: number; due: number; done: boolean; /** Repair fault kind & damage severity (1-3) for 'fix' jobs. */ fault?: RepairKind; sev?: 1 | 2 | 3; /** Value set aside toward a debt (collect), or 1 once picked up/scouted (errand/scout). */ got?: number; /** Extra pay, inside `pay`, for a collection on a gang's corner. */ risk?: number; /** How asking has gone, see collect.ts. */ push?: Push; /** It took more than asking. */ loud?: Manner; /** Their people have already been told. */ rang?: boolean }
 export interface Raid { biz: number; gang: Gang; eta: number; active: boolean }
 export interface State {
   version: 4; online: Online; seed: number; rng: number; day: number; hour: number; dirty: number; bank: number; deposited: number; bag: Bag;
@@ -950,10 +954,13 @@ export class Sim {
     if (this.state.jobs.length >= 5) return 'Finish what you started first.';
         // Seeded by who is asked and the day, so that turning a job down is no way to shop for a better one.
     const rng = new Rng(Math.imul(this.state.seed ^ Math.imul(p.id + 5, 0x9e3779b1), 31) + this.state.day * 7919 + this.state.nextJob * 977);
-    // Somebody who keeps it clean only asks for legal jobs (fetch, errand, tab, scout).
-    const clean = keepsClean(this, p), kind = clean
-      ? rng.weighted<Job['kind']>([['fetch', 4], ['errand', 3], ['tab', 2], ['scout', 2]])
-      : rng.weighted<Job['kind']>([['deliver', 4], ['collect', needsCollector(this, p) ? 7 : 3], ['fetch', 3], ['errand', 3], ['tab', 2], ['warn', 3], ['scout', 3]]);
+    // Somebody who keeps it clean only asks for legal jobs (fetch, errand, tab, scout, fix, pest).
+    const clean = keepsClean(this, p);
+    const hasShop = p.job === 'owner' && !!this.bizAt(p.lot);
+    const hasPests = hasShop && !!pestsAt(this, p.lot);
+    const kind = clean
+      ? rng.weighted<Job['kind']>([['fetch', 4], ['errand', 3], ['tab', 2], ['scout', 2], ['fix', hasShop ? 4 : 0], ['pest', hasPests ? 4 : 0]])
+      : rng.weighted<Job['kind']>([['deliver', 4], ['collect', needsCollector(this, p) ? 7 : 3], ['fetch', 3], ['errand', 3], ['tab', 2], ['warn', 3], ['scout', 3], ['fix', hasShop ? 3 : 0], ['pest', hasPests ? 3 : 0]]);
     // A debt can be taken out of a place that has gone under; everything else needs somebody there.
     const others = this.state.biz.filter(b => b.faction === -1 && b.owner >= 0 && b.owner !== p.id && (b.status !== 'shut' || kind === 'collect') && this.kind(b) !== 'bank' && this.kind(b) !== 'home');
     const here = lotPoint(this.city.lots[lotOf(p.lot)], 0);
@@ -961,15 +968,18 @@ export class Sim {
       const q = lotPoint(this.lot(a), 0), r = lotPoint(this.lot(b), 0);
       return dist2(q.x, q.z, here.x, here.z) - dist2(r.x, r.z, here.x, here.z);
     }).slice(2, 16);
-    if (!near.length) return `${p.first} has nothing for you.`;
-    const target = rng.pick(near);
+    if (!near.length && kind !== 'fix' && kind !== 'pest') return `${p.first} has nothing for you.`;
+    const target = near.length ? rng.pick(near) : this.bizAt(p.lot)!;
     const item = rng.pick((['soil', 'snacks', 'paper', 'weed', 'discs', 'sugar'] as Item[]).filter(k => !clean || !ITEMS[k].illegal)), n = item === 'soil' || item === 'paper' ? 2 : 8;
     const tabAmt = kind === 'tab' ? rng.pick([60, 80, 100, 120]) : 0;
+    const fault = kind === 'fix' ? rng.pick(shopFaultPool(this.kind(this.bizAt(p.lot)!))) : undefined;
+    const sev = kind === 'fix' ? rng.weighted<1 | 2 | 3>([[1, 5], [2, 4], [3, p.rel >= 10 ? 3 : 1]]) : undefined;
     const j: Job = {
       id: this.state.nextJob, giver: p.id, kind,
-      target: kind === 'fetch' ? p.lot : target.lot,
-      item: kind === 'deliver' || kind === 'errand' ? 'parcel' : item,
-      n: kind === 'deliver' || kind === 'errand' ? 1 : kind === 'tab' ? tabAmt : kind === 'warn' || kind === 'scout' ? 0 : n,
+      target: kind === 'fetch' || kind === 'fix' || kind === 'pest' ? p.lot : target.lot,
+      item: kind === 'deliver' || kind === 'errand' ? 'parcel' : kind === 'pest' ? 'bugspray' : item,
+      n: kind === 'deliver' || kind === 'errand' || kind === 'pest' ? 1 : kind === 'tab' ? tabAmt : kind === 'warn' || kind === 'scout' || kind === 'fix' ? 0 : n,
+      ...(fault ? { fault, sev } : {}),
       pay: 0, due: this.now() + JOB.hours, done: false,
     };
     const basePay = kind === 'fetch' ? n * ITEMS[item].price + 60
@@ -978,6 +988,8 @@ export class Sim {
       : kind === 'errand' ? 95
       : kind === 'tab' ? tabAmt + 80
       : kind === 'warn' ? 130
+      : kind === 'pest' ? Math.round(45 + 25 * (this.state.wealth[this.district(p.lot)] ?? 1))
+      : kind === 'fix' ? repairPay(sev ?? 1)
       : 105; // scout
     j.pay = Math.round(basePay * this.bend('job', p, p.lot));
     if (kind === 'collect') riskPay(this, j);
@@ -998,6 +1010,8 @@ export class Sim {
     if (j.kind === 'tab') return `Cover ${g.first}'s ${money(j.n)} tab at ${at}`;
     if (j.kind === 'warn') return `Deliver a warning for ${g.first} at ${at}`;
     if (j.kind === 'scout') return j.got ? `Report back to ${g.first} about ${name}` : `Size up ${at} for ${g.first}`;
+    if (j.kind === 'pest') return `Clear the pests out of ${name}`;
+    if (j.kind === 'fix') return `Fix ${REPAIR_NAMES[j.fault ?? 'fuses'].toLowerCase()} at ${name} (${severityLabel(j.sev ?? 1)})`;
     return `Bring ${j.n} ${ITEMS[j.item].name.toLowerCase()} to ${g.first}`;
   }
   /** Load what you're holding into the car you last drove. */

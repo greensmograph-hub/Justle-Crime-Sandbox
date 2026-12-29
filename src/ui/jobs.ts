@@ -41,7 +41,7 @@ export function entries(g: Game, going: ReadonlySet<string> = new Set()): Entry[
   const clock = (hours: number, level: Level, word: string): [Level, string] => (hours < SOON ? ['bad', 'Expiring soon'] : [level, word]);
   for (const j of s.jobs) {
     const dest = (j.kind === 'errand' || j.kind === 'scout') && j.got ? s.people[j.giver].lot : j.target;
-    const icon = j.kind === 'collect' || j.kind === 'tab' ? '💵' : j.kind === 'warn' ? '⚠️' : j.kind === 'scout' ? '👁️' : '📦';
+    const icon = j.kind === 'collect' || j.kind === 'tab' ? '💵' : j.kind === 'warn' ? '⚠️' : j.kind === 'scout' ? '👁️' : j.kind === 'fix' ? '🔧' : j.kind === 'pest' ? '🪳' : '📦';
     const ready = (j.kind === 'errand' || j.kind === 'scout') && !!j.got;
     add(`j${j.id}`, icon, sim.jobText(j), ready ? 'done' : 'underway', ready ? ['cash', 'Ready to turn in'] : clock(left(g, j.due), 'you', 'In progress'), { kind: 'errand', job: j }, lotSpot(g, dest));
   }

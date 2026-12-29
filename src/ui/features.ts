@@ -73,6 +73,7 @@ import { storageScreen } from './storage';
 import { nightlifeScreen } from './nightlife';
 import { registrationScreen } from './registration';
 import { brokersScreen } from './brokers';
+import { ownersScreen } from './owners';
 
 export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'News' | 'Help';
 /** A short section a feature puts beside the big map. */
@@ -113,4 +114,4 @@ export const SCREENS: Screen[] = [detectiveScreen, leaseScreen, namesScreen, nee
   storyScreen,
   politicsScreen,
   cashScreen,
-  risksScreen, roughScreen, hangoutsScreen, talentScreen, dirtScreen, pestsScreen, artScreen, decorScreen, landlordScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen, countyScreen, airportScreen, breakingScreen, carjackScreen, storageScreen, registrationScreen, scoresScreen, brokersScreen];
+  risksScreen, roughScreen, hangoutsScreen, talentScreen, dirtScreen, pestsScreen, artScreen, decorScreen, landlordScreen, tuneScreen, dollyScreen, bicyclesScreen, visitsScreen, hotcarScreen, taxiScreen, exporterScreen, carworkScreen, countyScreen, airportScreen, breakingScreen, carjackScreen, storageScreen, registrationScreen, scoresScreen, brokersScreen, ownersScreen];

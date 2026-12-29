@@ -2,6 +2,15 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.90.11
+
+- **Property Owners, Expanded Repair Mini-Games, Tool Buff Gear & Crew Repair Dispatch** ([owners.ts](file:///c:/Games/Justle-Gemini/src/sim/owners.ts), [game/owners.ts](file:///c:/Games/Justle-Gemini/src/game/owners.ts), [ui/owners.ts](file:///c:/Games/Justle-Gemini/src/ui/owners.ts), [handyRules.ts](file:///c:/Games/Justle-Gemini/src/game/handyRules.ts), [handy.ts](file:///c:/Games/Justle-Gemini/src/ui/handy.ts), [pests.ts](file:///c:/Games/Justle-Gemini/src/sim/pests.ts), [sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts)):
+  - **No Automatic Daily Pest Calls**: Removed the fixed daily pest call board from [pests.ts](file:///c:/Games/Justle-Gemini/src/sim/pests.ts); pest control is now offered organically as `pest` ped jobs by infested shopkeepers and property owners (while walk-in spraying and crew dispatch for accepted pest jobs still work).
+  - **3 New Repair Mini-Games & Severity Scaling**: Added **Flickering neon sign** (`sign`), **Seized AC unit** (`ac`), and **Broken shop cooler** (`cooler`) to the `Handy` repair mini-game suite (9 total). Repairs now scale by **damage severity** (`Light` / `Moderate` / `Severe`), tightening target bands and speeding up gauges/heat at higher severities.
+  - **Handyman Buff Gear**: Added purchasable repair gear at Garden Supply, Corner Stores, Pawn, and Phone shops—**Utility tool belt** (\$110, `+18%` steadiness & `+1` slip), **Insulated multimeter** (\$240, `+22%` electrical/machine steadiness & shock protection), and **Impact driver** (\$320, `+25%` faster bolts/screws/prying, `+15%` structural steadiness & faster crew repairs).
+  - **Shopkeeper `fix` Jobs & Crew Dispatch**: Shopkeepers now offer honest `fix` repair jobs (modest pay, zero heat, strong trust). Players can complete repairs by hand or dispatch idle/operator/runner crew members from the owner/crew menu to build an organic neighborhood repair business.
+  - **Property Owner Peds & 5 High-Tier Bridges**: Added 1 named Property Owner per district directly linked to their tenant shopkeepers, rotating daily across their buildings (9 AM–6 PM) with fixer-upper jobs (+2 tenant trust on completion). High trust unlocks 5 discreet bridges: **Off-Market Property/Tenant Deals** (12+ trust), **Hotel Manager Intros** (14+), **Ward Politics Polling & Support** (16+), **Tier 2/3 Information Broker Vouches** (18+/26+), and **Back-Channel Precinct Sergeant / Clean-Front Heat Pull** (20+).
+
 ## 0.90.10
 
 - **Batch 3 — Cartel Contact Social Depth & New Ped Job Types** ([cartel.ts](file:///c:/Games/Justle-Gemini/src/sim/cartel.ts), [ui/cartel.ts](file:///c:/Games/Justle-Gemini/src/ui/cartel.ts), [sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts), [ui/missions.ts](file:///c:/Games/Justle-Gemini/src/ui/missions.ts), [markers.ts](file:///c:/Games/Justle-Gemini/src/game/markers.ts), [screens.ts](file:///c:/Games/Justle-Gemini/src/ui/screens.ts)):

@@ -7,7 +7,13 @@ import type { FaultKind } from '../world/damage';
  */
 export const BOARD = { w: 480, h: 270 };
 export type Game = 'boards' | 'boiler' | 'fusebox' | 'hinges' | 'flood' | 'patch';
-export const GAME_OF: Record<FaultKind, Game> = { windows: 'boards', boiler: 'boiler', fuses: 'fusebox', door: 'hinges', flood: 'flood', holes: 'patch', stairs: 'patch', leak: 'patch', vent: 'hinges', storage: 'patch' };
+/** All repairable faults: apartment rundown faults plus shop/building machine repairs. */
+export type RepairKind = FaultKind | 'sign' | 'ac' | 'cooler';
+export const GAME_OF: Record<RepairKind, Game> = {
+  windows: 'boards', boiler: 'boiler', fuses: 'fusebox', door: 'hinges', flood: 'flood',
+  holes: 'patch', stairs: 'patch', leak: 'patch', vent: 'hinges', storage: 'patch',
+  sign: 'fusebox', ac: 'boiler', cooler: 'boiler',
+};
 export type Stage = 'pry' | 'wipe' | 'valves' | 'pressure' | 'pilot' | 'pull' | 'wires' | 'lift' | 'screws' | 'latch' | 'seek' | 'crank' | 'pump' | 'spread';
 export const TITLES: Record<Stage, string> = {
   pry: 'Pry the boards off, nail by nail', wipe: 'Wipe the glass clean', valves: 'Set each valve to its mark', pressure: 'Bring the pressure into the green, and hold it there', pilot: 'Light the pilot',
@@ -19,10 +25,27 @@ export const HELP: Record<Stage, string> = {
   pull: 'Click the bad ones. Don’t rush, or it bites.', wires: 'Click a wire, then its match. Don’t rush.', lift: 'Hold to lift, ease off to let it sag.', screws: 'Hold on each. Let go when it sits flush.', latch: 'Click as the edge crosses the frame.',
   seek: 'The drip gets louder as you close in. Click on it.', crank: 'Circle the wheel with the mouse, or tap A and D in turn.', pump: 'Hold to pump. Let the motor cool before it stalls.', spread: 'Hold and sweep until every patch is covered.',
 };
-export const STAGES: Record<FaultKind, Stage[]> = {
+export const STAGES: Record<RepairKind, Stage[]> = {
   windows: ['pry', 'wipe'], boiler: ['valves', 'pressure', 'pilot'], fuses: ['pull', 'wires'], door: ['lift', 'screws', 'latch'], flood: ['seek', 'crank', 'pump'],
   holes: ['pull', 'spread'], stairs: ['pull', 'screws'], leak: ['seek', 'spread'], vent: ['lift', 'screws'], storage: ['pull', 'screws'],
+  sign: ['pull', 'wires', 'pilot'], ac: ['screws', 'crank', 'pressure'], cooler: ['wires', 'valves', 'pilot'],
 };
+export const REPAIR_NAMES: Record<RepairKind, string> = {
+  windows: 'Boarded windows', boiler: 'Dead boiler', fuses: 'Blown fuse box', door: 'Broken door', flood: 'Flooded basement',
+  holes: 'Holes in the walls', stairs: 'Broken stair treads', leak: 'Leaking roof', vent: 'Toppled roof vent', storage: 'Smashed storage cages',
+  sign: 'Flickering neon sign', ac: 'Seized AC unit', cooler: 'Broken shop cooler',
+};
+
+export interface RepairMods {
+  /** Damage severity 1 (light) to 3 (severe). Tightens targets and speeds up needles/heat. */
+  severity?: 1 | 2 | 3;
+  /** Extra slips allowed from handyman tool gear. */
+  extraSlips?: number;
+  /** Multiplier on screw/pry/wipe work speed (from impact driver). */
+  workSpeed?: number;
+  /** Reduces rush-wire shock cooldown (from insulated multimeter). */
+  safeWires?: boolean;
+}
 
 export interface Item { x: number; y: number; /** 0 to 1 and beyond: how far it has come. */ v: number; done: boolean; want?: boolean; target?: number; color?: number }
 export interface Ev { t: 'good' | 'bad' | 'stage' | 'tick' | 'work' | 'won' | 'lost'; x: number; y: number; text?: string; /** What kind of thing it was. */ what?: string }
@@ -36,11 +59,28 @@ export class Repair {
   /** A needle, gauge or water level, and the band on it. */ v = 0; lo = 0; hi = 0; /** Glass strain, motor heat. */ heat = 0; /** Progress through a held stage. */ done = 0;
   /** A moment between stages. */ pause = 0; /** Time the motor is stalled. */ stall = 0; picked = -1;
   private rng: Rng; private on = -1; private last = -9; private angle: number | null = null; private side = ''; private tick = 0;
+  readonly severity: 1 | 2 | 3;
+  readonly maxSlips: number;
+  private readonly pace: number;
+  private readonly workSpeed: number;
+  private readonly rushGap: number;
 
-  constructor(readonly kind: FaultKind, seed: number, /** Steadier hands get wider marks. */ readonly steady = 1) { this.rng = new Rng(seed >>> 0); this.stages = STAGES[kind]; this.lay(); }
+  constructor(readonly kind: RepairKind, seed: number, /** Steadier hands get wider marks. */ readonly steady = 1, mods?: RepairMods) {
+    this.rng = new Rng(seed >>> 0);
+    this.severity = mods?.severity ?? 1;
+    this.pace = this.severity === 3 ? 1.48 : this.severity === 2 ? 1.24 : 1;
+    this.maxSlips = (this.severity >= 2 ? 3 : SLIPS) + (mods?.extraSlips ?? 0);
+    this.workSpeed = mods?.workSpeed ?? 1;
+    this.rushGap = mods?.safeWires ? RUSH * 0.45 : RUSH;
+    this.stages = STAGES[kind];
+    this.lay();
+  }
   get stage() { return this.stages[this.at]; }
   get game() { return GAME_OF[this.kind]; }
-  private get wide() { return Math.min(1.25, Math.max(0.6, this.steady)); }
+  private get wide() {
+    const sevCut = this.severity === 3 ? 0.68 : this.severity === 2 ? 0.82 : 1;
+    return Math.min(1.35, Math.max(0.52, this.steady * sevCut));
+  }
   get score() { return this.state === 'lost' ? 0 : Math.max(0.2, Math.min(1, 1 - this.slips * 0.2 - Math.max(0, this.time - 35) * 0.008)); }
   get stars() { return this.state !== 'won' ? 0 : this.slips === 0 ? 3 : this.slips <= 2 ? 2 : 1; }
 
@@ -71,7 +111,7 @@ export class Repair {
   private good(x: number, y: number, text?: string) { this.combo++; this.say('good', x, y, text ?? (this.combo > 2 ? `${this.combo} IN A ROW` : undefined)); }
   private slip(x: number, y: number, text: string) {
     this.slips++; this.combo = 0; this.say('bad', x, y, text);
-    if (this.slips >= SLIPS) { this.state = 'lost'; this.held = false; this.say('lost', BOARD.w / 2, BOARD.h / 2, 'BOTCHED'); }
+    if (this.slips >= this.maxSlips) { this.state = 'lost'; this.held = false; this.say('lost', BOARD.w / 2, BOARD.h / 2, 'BOTCHED'); }
   }
   /** The thing under the cursor that is still to be done. */
   under(reach = R): number {
@@ -105,8 +145,8 @@ export class Repair {
     switch (this.stage) {
       case 'pry': case 'screws': case 'valves': this.on = i; break;
       case 'pull': case 'wires': {
-        if (!q) return; const rushed = this.time - this.last < RUSH; this.last = this.time;
-        if (rushed) { this.slip(q.x, q.y, this.kind === 'fuses' ? 'ZAP! SLOW DOWN' : 'TOO HASTY'); return; }
+        if (!q) return; const rushed = this.time - this.last < this.rushGap; this.last = this.time;
+        if (rushed) { this.slip(q.x, q.y, this.kind === 'fuses' || this.kind === 'sign' ? 'ZAP! SLOW DOWN' : 'TOO HASTY'); return; }
         if (this.stage === 'pull') {
           if (q.want) { q.done = true; this.good(q.x, q.y); } else this.slip(q.x, q.y, 'THAT ONE WAS FINE');
         } else if (i < 4) { this.picked = i; this.say('tick', q.x, q.y); }
@@ -146,31 +186,31 @@ export class Repair {
       case 'pry':
         // Only while the cursor stays on the nail.
         if (q && held && Math.hypot(q.x - this.x, q.y - this.y) < R * 1.3) {
-          q.v += dt / 1.15; this.heat += dt * 0.95 / this.wide; beat(0.16, q.x, q.y);
+          q.v += (dt * this.workSpeed) / 1.15; this.heat += (dt * 0.95 * this.pace) / this.wide; beat(0.16, q.x, q.y);
           if (this.heat >= 1) { this.heat = 0.35; q.v = 0; this.on = -1; this.slip(q.x, q.y, 'THE GLASS CRACKED'); }
           else if (q.v >= 1) { q.done = true; this.on = -1; this.good(q.x, q.y, this.heat < 0.45 ? 'CLEAN PULL' : undefined); }
         } else this.heat = Math.max(0, this.heat - dt * 1.5);
         break;
       case 'screws':
-        if (q && held) { q.v += dt / 1.2; beat(0.11, q.x, q.y); if (q.v > 1.22) { q.v = 0; this.on = -1; this.slip(q.x, q.y, 'STRIPPED IT'); } }
+        if (q && held) { q.v += (dt * this.workSpeed) / 1.2; beat(0.11, q.x, q.y); if (q.v > 1.22) { q.v = 0; this.on = -1; this.slip(q.x, q.y, 'STRIPPED IT'); } }
         break;
       case 'valves':
-        if (q && held) { const was = Math.floor(q.v * 12); q.v += dt * 0.42; if (q.v >= 1) { q.v = 0; } if (Math.floor(q.v * 12) !== was) this.say('tick', q.x, q.y); }
+        if (q && held) { const was = Math.floor(q.v * 12); q.v += dt * 0.42 * this.pace; if (q.v >= 1) { q.v = 0; } if (Math.floor(q.v * 12) !== was) this.say('tick', q.x, q.y); }
         break;
       case 'pressure': case 'lift':
-        this.v = Math.max(0, this.v + dt * (held ? 0.55 : -0.42));
+        this.v = Math.max(0, this.v + dt * (held ? 0.55 * this.pace : -0.42 * this.pace));
         if (held) beat(0.2, 240, 135);
         if (this.v >= this.lo && this.v <= this.hi) this.done = Math.min(1, this.done + dt / 1.6); else this.done = Math.max(0, this.done - dt * 0.5);
         if (this.v >= 0.98) { this.v = 0.4; this.done = 0; this.slip(240, 90, this.stage === 'pressure' ? 'THE RELIEF VALVE BLEW' : 'IT JUMPED THE PIN'); }
         if (this.done >= 1) this.good(240, 135, 'RIGHT THERE');
         break;
-      case 'pilot': case 'latch': if (this.done < 1) { const t = (this.time * 0.75) % 2; this.v = t < 1 ? t : 2 - t; } break;
+      case 'pilot': case 'latch': if (this.done < 1) { const t = (this.time * 0.75 * this.pace) % 2; this.v = t < 1 ? t : 2 - t; } break;
       case 'wipe': case 'spread': {
         if (!held) break;
         let worked = false;
         for (const c of this.items) {
           if (Math.hypot(c.x - this.x, c.y - this.y) > 34) continue;
-          if (!c.done) { c.v += dt * 3.2; worked = true; if (c.v >= 1) { c.done = true; this.say('tick', c.x, c.y); } }
+          if (!c.done) { c.v += dt * 3.2 * this.workSpeed; worked = true; if (c.v >= 1) { c.done = true; this.say('tick', c.x, c.y); } }
         }
         if (worked) beat(0.13);
         break;
@@ -178,7 +218,7 @@ export class Repair {
       case 'seek': { const t = this.items[0]; this.heat = Math.max(0, 1 - Math.hypot(t.x - this.x, t.y - this.y) / 230); if (!t.done && this.tick <= 0) { this.tick = 0.9 - 0.75 * this.heat; this.say('work', t.x, t.y); } break; }
       case 'pump':
         if (held && !this.stall) {
-          this.v = Math.max(0, this.v - dt * 0.14); this.heat += dt * 0.34 / this.wide; beat(0.22, 390, 200);
+          this.v = Math.max(0, this.v - dt * 0.14); this.heat += (dt * 0.34 * this.pace) / this.wide; beat(0.22, 390, 200);
           if (this.heat >= 1) { this.stall = 1.6; this.heat = 0.8; this.slip(390, 200, 'THE MOTOR STALLED'); }
         } else this.heat = Math.max(0, this.heat - dt * 0.55);
         break;

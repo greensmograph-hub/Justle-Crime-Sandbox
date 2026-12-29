@@ -118,6 +118,7 @@ import { posts } from './posts';
 import { hardware } from './hardware';
 import { hacking } from './hacking';
 import { risks } from './risks';
+import { owners } from './owners';
 import { unlocks } from './unlocks';
 
 /**
@@ -171,7 +172,7 @@ export const FEATURES = {
   hangouts, talent, art, bicycles: bicyclesPart,
   dirt, pests, grow, shine, names, porch, dolly, fobs, decor, reno, landlord, trial, scenario, grade, visits, hotcar, taxi, breaking, atm, bust, exporter, carwork, cartrouble, flash: flashPart,
   // Takes rooms too, after the others have theirs.
-  wholesale, cartel, brick, sparkle, drybuyer, storage, brokers, infra,
+  wholesale, cartel, brick, sparkle, drybuyer, storage, brokers, infra, owners,
   // After everything else somebody on the payroll may be out doing.
   corners, rise, bosses, poach, pricewar, sabotage, leverage, alliance, meeting, ways, war, endings, handover, prison, racing, carstore, carlots, dealing, registration,
   county, airport, leaving,

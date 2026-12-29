@@ -1,6 +1,9 @@
 import type { Game } from '../game/game';
 import { BUST, bustFrom, bustText, bustWhy, claimBust, hoursFor as bustHours, offerBust, takeBust } from '../sim/bust';
 import { carOutside, takeCar } from '../game/missions';
+import { REPAIR_NAMES } from '../game/handyRules';
+import { startFixJob } from '../game/owners';
+import { severityLabel } from '../sim/owners';
 import { ITEMS } from '../sim/data';
 import { GEAR, askEvents, askGear, askShop, askTables, askTrade, askUnit, askWorker, askable, gearFrom, goodWord, mutual, type Found } from '../sim/favors';
 import { homeLotOf, livesAt } from '../sim/visits';
@@ -58,11 +61,18 @@ export function jobRows(g: Game, panel: Panel, p: Person, lot: number): Row[] {
     else if (j.kind === 'scout' && !j.got) rows.push({ label: `Size up the place for ${giver}`, note: `Report back to ${giver} for ${money(j.pay)}`, tone: 'goal', run: () => { const r = sim.stepJob(j); if (r.ok) mark(g, sim.state.people[j.giver].lot); return r; } });
     else if (j.kind === 'tab') rows.push({ label: `Cover ${giver}'s ${money(j.n)} tab`, note: `Pays ${money(j.pay)} (${money(j.pay - j.n)} profit)`, off: sim.state.dirty < j.n, run: () => { const r = sim.finishJob(j); if (r.ok) g.sfx('cash'); return r; } });
     else if (j.kind === 'warn') rows.push({ label: `Deliver ${giver}'s warning`, note: `${money(j.pay)} · they won't like it`, tone: 'bad', run: () => { const r = sim.finishJob(j); if (r.ok) g.sfx('cash'); return r; } });
+    else if (j.kind === 'fix') rows.push({ label: `Fix ${REPAIR_NAMES[j.fault ?? 'fuses'].toLowerCase()}`, note: `${severityLabel(j.sev ?? 1)} · ${money(j.pay)} · zero heat`, tone: 'goal', run: () => { panel.close(); startFixJob(g, j); } });
   }
   if (drop) rows.push({ label: `Hand over ${sim.state.people[drop.giver].first}'s parcel`, note: `${drop.stops.length} to go · ${hoursLeft(sim, drop)}h left`, tone: 'goal', run: () => { const r = dropOff(sim, drop, lot); if (r.ok) markJob(g, drop); return r; } });
   if (mine) {
-    const turnIn = mine.kind === 'fetch' || ((mine.kind === 'errand' || mine.kind === 'scout') && !!mine.got);
-    rows.push({ label: sim.jobText(mine), note: turnIn ? `Turn in · ${money(mine.pay)}` : `${money(mine.pay)} · by ${Math.max(0, Math.round(mine.due - sim.now()))}h${mine.kind === 'collect' && mine.got ? ` · ${money(mine.got)} of ${money(owedOf(mine))} taken` : ''}`, off: !turnIn, run: () => { const r = sim.finishJob(mine); if (r.ok) g.sfx('cash'); return r; } });
+    if (mine.kind === 'fix') {
+      if (mine.target !== lot) rows.push({ label: sim.jobText(mine), note: `${money(mine.pay)} · head to ${sim.lotName(mine.target)} or dispatch crew`, run: () => { mark(g, mine.target); return 'Marked on your map.'; } });
+    } else if (mine.kind === 'pest') {
+      rows.push({ label: sim.jobText(mine), note: `${money(mine.pay)} · press B with bug spray or send crew`, off: true, run: () => {} });
+    } else {
+      const turnIn = mine.kind === 'fetch' || ((mine.kind === 'errand' || mine.kind === 'scout') && !!mine.got);
+      rows.push({ label: sim.jobText(mine), note: turnIn ? `Turn in · ${money(mine.pay)}` : `${money(mine.pay)} · by ${Math.max(0, Math.round(mine.due - sim.now()))}h${mine.kind === 'collect' && mine.got ? ` · ${money(mine.got)} of ${money(owedOf(mine))} taken` : ''}`, off: !turnIn, run: () => { const r = sim.finishJob(mine); if (r.ok) g.sfx('cash'); return r; } });
+    }
   } else rows.push({ label: 'Ask for work', run: () => { const offer = sim.workFrom(p); if (typeof offer === 'string') return { ok: false, text: offer }; page(panel, back => workView(g, p, offer, back)); } });
   rows.push(...bustRows(g, panel, p));
   const big = bigFrom(sim, p); if (big) return [...rows, ...bigRows(g, p, big)];
@@ -106,6 +116,8 @@ function workView(g: Game, p: Person, j: Job, back: () => void): View {
     : j.kind === 'tab' ? `Front ${money(j.n)} cash at the counter to clear their tab — you get ${money(j.pay)} back (${money(j.pay - j.n)} profit) and earn goodwill there too.`
     : j.kind === 'warn' ? 'Tell the owner to back off. They will hold it against you and it draws a little heat.'
     : j.kind === 'scout' ? 'Stop by the shop, size up the counter and layout, then report back here.'
+    : j.kind === 'pest' ? 'Bring a can of pest spray (press B) and fog the pests here, or dispatch a crew member.'
+    : j.kind === 'fix' ? `Honest repair work (${severityLabel(j.sev ?? 1).toLowerCase()} damage). Fix it yourself for full pay & trust, or dispatch a crew member from their card.`
     : `Get the ${money(owedOf(j))} from whoever runs the place. If you can't, take that much in valuables from inside and the job is done. Either way they think less of you.`;
   return { title: `${p.first} has a job`, tone: 'goal', sub: up(sim.lotName(p.lot)), rows: [{ h: 'The job', tone: 'goal' }, { p: `${sim.jobText(j)}. ${detail}` },
     { h: 'Terms', tone: 'cash' }, { p: `Pays ${money(j.pay)}. You have ${JOB.hours} hours.` }, { p: `If you miss it: ${p.first} trusts you less (-${JOB.missed}). No money lost.` },

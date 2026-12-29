@@ -116,8 +116,14 @@ export class Handy implements MiniGame {
     const { g, rules: r } = this, stage = r.stage;
     g.clearRect(0, 0, W, H); g.save(); if (this.shake > 0) g.translate((Math.random() - 0.5) * this.shake * 36, (Math.random() - 0.5) * this.shake * 36);
     this.box('#15171c', -20, -20, W + 40, H + 40);
-    if (stage === 'pry' || stage === 'wipe') this.window_(); else if (r.game === 'boiler') this.boiler(); else if (stage === 'pull' && r.kind === 'fuses') this.fuses(); else if (stage === 'wires') this.wires();
-    else if (stage === 'lift' || stage === 'latch') this.doorway(); else if (stage === 'screws') this.screws(); else if (r.game === 'flood') this.water(); else this.wall();
+    if (stage === 'pry' || stage === 'wipe') this.window_();
+    else if (stage === 'pull' && (r.kind === 'fuses' || r.kind === 'sign')) this.fuses();
+    else if (stage === 'wires') this.wires();
+    else if (stage === 'lift' || stage === 'latch') this.doorway();
+    else if (stage === 'screws') this.screws();
+    else if (stage === 'seek' || stage === 'crank' || stage === 'pump') this.water();
+    else if (stage === 'valves' || stage === 'pressure' || stage === 'pilot') this.boiler();
+    else this.wall();
     for (const p of this.loose) { g.save(); g.translate(p.x, p.y); g.rotate(p.a); this.box(p.c, -p.w / 2, -p.h / 2, p.w, p.h); this.box('rgba(0,0,0,.3)', -p.w / 2, p.h / 2 - 5, p.w, 5); g.restore(); }
     for (const b of this.bits) { g.save(); g.globalAlpha = Math.min(1, (b.life - b.t) * 4); g.translate(b.x, b.y); g.rotate(b.spin + b.t * 9); this.box(b.c, -b.s / 2, -b.s / 2, b.s, b.s * 0.7); g.restore(); }
     for (const w of this.words) { const k = Math.min(1, w.t / 0.12); g.save(); g.globalAlpha = Math.min(1, (0.9 - w.t) * 3); this.text(w.text, Math.max(70, Math.min(W - 70, w.x)), Math.max(16, w.y - w.t * 34), 22 + (1 - k) * 18, w.c); g.restore(); }

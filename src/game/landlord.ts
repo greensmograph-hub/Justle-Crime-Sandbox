@@ -1,6 +1,7 @@
 import { dist2, hashSeed } from '../core/rng';
 import { landOf } from '../sim/landlord';
 import { dexterity, tire } from '../sim/needs';
+import { repairGearMods } from '../sim/owners';
 import { DIRT, dirtAt, dirtSpots, sharedPlaces } from '../sim/dirt';
 import { FAULTS, areaName, assignments, botched, broken, cantMend, faultBy, faultName, faultsIn, gradeOf, hands, idOf, mend, type Fault } from '../sim/repairs';
 import { jobAt, stepOf } from '../sim/reno';
@@ -50,7 +51,8 @@ const DUST: Record<Fault['kind'], PuffKind> = {
 
 function play(g: Game, f: Fault) {
   if (g.mini) return; const id = idOf(f), why = cantMend(g.sim, id); if (why) { g.hooks.toast(why, 'bad'); return; }
-  const at = faultAt(g, f)!, game = new Repair(f.kind, hashSeed(`${g.city.seed}:${id}:${g.sim.state.day}:${g.sim.state.stats.botched ?? 0}`), dexterity(g.sim));
+  const { steadyBonus, mods } = repairGearMods(g.sim, f.kind, 2);
+  const at = faultAt(g, f)!, game = new Repair(f.kind, hashSeed(`${g.city.seed}:${id}:${g.sim.state.day}:${g.sim.state.stats.botched ?? 0}`), dexterity(g.sim) + steadyBonus, mods);
   g.startMini(new Handy(game, `${areaName(g.sim, f.area)}: ${faultName(f).toLowerCase()}`, (n, v) => g.sfx(n, v)), o => {
     if (o === 'quit' || f.fixed) return;
     tire(g.sim, EFFORT);
