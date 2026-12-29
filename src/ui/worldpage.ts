@@ -8,7 +8,7 @@ import { money, type Person } from '../sim/sim';
 import { NOTICES, markRead, toneOf, unread, when } from '../sim/notices';
 import { DEPOSIT_CAP, FEDS, GANGS, SMUGGLING, type Gang } from '../sim/data';
 import { PRINCIPLES, RACKETS, onBoard } from '../sim/nemesis';
-import { activePrinciple, frictionLabel, gangFriction, gangOpsOf, knowsGangOps, opsStatusText } from '../sim/gangops';
+import { activePrinciple, frictionLabel, gangFriction, gangOpsOf, heistLabel, knowsGangOps, opsStatusText } from '../sim/gangops';
 import { openBoard } from './board';
 import { knownCop, knownGang, knowsHeat } from '../sim/unlocks';
 import { gangPaidPrecinct, officers, paidOff, rankName } from '../sim/precinct';
@@ -141,6 +141,8 @@ function rivals(g: Game, panel: Panel): Folder {
         { k: 'Code', v: `${bp.label} ("${bp.motto}")` },
         { k: 'Rackets', v: ops.rackets.map(q => RACKETS[q].label).join(', ') },
         ...(ops.status !== 'running' ? [{ k: 'Ops', v: opsStatusText(ops), level: 'cash' as const }] : []),
+        ...(ops.posture === 'low' ? [{ k: 'Posture', v: 'Laying low (cooling Feds)', level: 'cash' as const }] : []),
+        ...(ops.heist?.known ? [{ k: 'Heist', v: heistLabel(sim, ops.heist), level: 'bad' as const }] : []),
         ...(fric >= 40 ? [{ k: 'Friction', v: frictionLabel(fric), level: (fric >= 70 ? 'bad' : 'bank') as Level }] : []),
       ] : []),
       ...(ex && exPerson ? [{ k: `Exiled ${ex.role}`, v: `${sim.name(exPerson)} wants chair back`, level: 'bank' as const }] : []),

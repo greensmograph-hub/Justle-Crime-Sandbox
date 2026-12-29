@@ -4,7 +4,7 @@ import { looksOf } from '../render/board';
 import { GANGS, type Gang } from '../sim/data';
 import { money } from '../core/money';
 import { JOBS, PRINCIPLES, RACKETS, STRONG, WEAK, boardName, bossPrinciple, flipPrice, flipSnitch, haunt, isBoss, jobName, known, markFile, onBoard, principleOf, underbossPrinciple, type File } from '../sim/nemesis';
-import { activePrinciple, backExile, frictionLabel, gangFriction, gangOpsOf, knowsGangOps, opsStatusText, sellOutExile } from '../sim/gangops';
+import { activePrinciple, backExile, frictionLabel, gangFriction, gangOpsOf, heistLabel, interceptHeist, knowsGangOps, opsStatusText, partnerHeist, postureText, sellOutExile, tipOffPolice } from '../sim/gangops';
 import { WEAPONS } from '../sim/arms';
 import { memberBy, outfitOf } from '../sim/rivals';
 import type { Sim } from '../sim/sim';
@@ -84,10 +84,23 @@ export function openBoard(g: Game, panel: Panel) {
           [acting ? 'Acting boss' : 'Boss code', `${acting ? `${sim.name(acting)} · ` : ''}${bp.label} ("${bp.motto}") · ${bp.forbids}`],
           ...(up && !acting ? [['Underboss code', `${up.label} ("${up.motto}")${upKey !== bossPrinciple(sim, now.gang) ? ' — clashes with Boss' : ''}`] as [string, string]] : []),
           ['Internal friction', frictionLabel(fric)],
+          ['Posture', postureText(ops)],
           ['Active rackets', ops.rackets.map(r => RACKETS[r].label).join(', ')],
           ['Operations', opsStatusText(ops)],
         ] }]
       : [{ h: 'Racket & code', tone: sideTone(now.gang) }, { p: 'Unknown. Meet their boss, uncover two of their jobs, or locate their safehouse to learn their rackets and code.' }];
+    if (!o.gone && ops.heist?.known) {
+      const h = ops.heist;
+      opsRows.push(
+        { h: 'Planned heist', tone: 'bad' },
+        { p: `${sim.factionName(now.gang)} are staging a ${heistLabel(sim, h)}.${h.trapped ? ' Police trap is set.' : h.partnered ? ' You are partnered for a 50/50 split.' : ''}` },
+        ...(!h.trapped && !h.partnered ? [
+          { label: 'Tip off the police (free)', note: 'Gang walks into a sting on heist day — arrests their people & spikes their Fed file', run: () => tipOffPolice(sim, now.gang) },
+          { label: 'Ambush & steal the score ($300)', main: true, note: `Pocket ~${money(Math.round(h.take * 0.65))} and leave them empty-handed`, off: sim.state.dirty < 300, run: () => interceptHeist(sim, now.gang) },
+          { label: 'Offer to partner (50/50 split)', note: `Split ~${money(Math.round(h.take * 0.5))} each and cool hostility`, off: !!o.war || sim.state.hostility[now.gang] >= 55, run: () => partnerHeist(sim, now.gang) },
+        ] : []),
+      );
+    }
     if (!o.gone && ex && exPerson) {
       const cornerTxt = ex.corner >= 0 ? ` running a splinter crew on ${sim.city.corners[ex.corner].name}` : '';
       opsRows.push(

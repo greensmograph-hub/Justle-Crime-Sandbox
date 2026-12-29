@@ -2,7 +2,7 @@ import { money } from '../core/money';
 import { Rng, clamp } from '../core/rng';
 import { remember } from './bosses';
 import { GANGS, ITEMS, type FurnKind, type Gang, type Item } from './data';
-import { noteGangBackedRetaliation } from './detective';
+import { noteForensics, noteGangBackedRetaliation } from './detective';
 import { bumpGangFed, gangFedFile } from './feds';
 import type { Feature } from './features';
 import { backExileReply, sellOutReply, snitchTipQuote } from './gangflavor';
@@ -33,6 +33,25 @@ import { seeCrew } from './unlocks';
  * Arrested Boss -> Acting Boss -> Exiled Boss / Underboss splinter crews, and rival snitches.
  */
 export type OpsStatus = 'running' | 'halved' | 'no_operator' | 'no_runner' | 'idle';
+export type GangPosture = 'normal' | 'low' | 'heist';
+export type HeistKind = 'bank' | 'dock' | 'safehouse';
+
+export interface GangHeist {
+  kind: HeistKind;
+  lot: number;
+  /** Target rival gang when `kind === 'safehouse'`, else 0. */
+  targetGang?: Gang | 0;
+  /** Day the heist executes if not intercepted or tipped off. */
+  day: number;
+  /** Estimated cash payout. */
+  take: number;
+  /** Whether the player has uncovered word of this heist. */
+  known: boolean;
+  /** Player agreed to partner on this score for a 50/50 split. */
+  partnered?: boolean;
+  /** Police were tipped off by the player — gang walks into a sting on heist day. */
+  trapped?: boolean;
+}
 
 export interface ExiledLeader {
   who: number;
@@ -62,6 +81,12 @@ export interface GangChain {
   pausedUntil?: Partial<Record<Racket, number>>;
   /** Last day this gang already reacted to a player principle offense (prevents toast spam). */
   offendedDay?: number;
+  /** Current strategic posture: normal operations, laying low from Fed heat, or staging a heist. */
+  posture?: GangPosture;
+  /** Active planned heist/score staged over 2 days (player can tip off cops, ambush, or partner). */
+  heist?: GangHeist | null;
+  /** Last day this gang staged or resolved a heist (cooldown). */
+  lastHeistDay?: number;
 }
 
 /** Physical 3D production machine spawned in a gang's safehouse for each active racket. */
@@ -138,6 +163,173 @@ export function knowsGangOps(sim: Sim, g: Gang): boolean {
 /** Marks a gang's rackets and code as uncovered on the Murder Board. */
 export function revealGangOps(sim: Sim, g: Gang): void {
   gangOpsOf(sim, g).knownRacket = true;
+}
+
+/** True while a gang is laying low due to high Federal heat (pauses raids & border clashes). */
+export const layingLow = (sim: Sim, g: Gang): boolean => gangOpsOf(sim, g).posture === 'low';
+
+/** Human-readable posture label for the Murder Board & Rivals UI. */
+export function postureText(c: GangChain): string {
+  if (c.posture === 'low') return 'Laying low (cooling Fed heat)';
+  if (c.heist) return `Planning a ${c.heist.kind} score (day ${c.heist.day})`;
+  return 'Operating normally';
+}
+
+/** Human-readable description of an active gang heist. */
+export function heistLabel(sim: Sim, h: GangHeist): string {
+  const what = h.kind === 'bank' ? 'bank job' : h.kind === 'dock' ? 'dock shipment hijack' : h.targetGang ? `raid on the ${sim.factionName(h.targetGang)}'s safehouse` : 'safehouse hit';
+  return `${what} at ${sim.lotName(h.lot)} (~${money(h.take)}, day ${h.day})`;
+}
+
+/** Player tips off the police about a planned gang heist -> gang walks into a sting! */
+export function tipOffPolice(sim: Sim, g: Gang): Result {
+  const c = gangOpsOf(sim, g), h = c.heist, o = outfitOf(sim, g);
+  if (!h || !h.known || o.gone) return no('No active heist to tip off.');
+  if (h.trapped) return no('Police already have the trap set.');
+  if (h.partnered) return no('You already agreed to run this score with them.');
+  h.trapped = true;
+  sim.report(`Police quietly staked out ${sim.lotName(h.lot)} on an anonymous tip`);
+  return ok(`You tipped off the precinct about the ${sim.factionName(g)}'s ${h.kind} score. Officers will be waiting at ${sim.lotName(h.lot)}.`);
+}
+
+/** Player ambushes a planned gang heist and steals the take for themselves. */
+export function interceptHeist(sim: Sim, g: Gang): Result {
+  const c = gangOpsOf(sim, g), h = c.heist, o = outfitOf(sim, g);
+  if (!h || !h.known || o.gone) return no('No active heist to intercept.');
+  const prep = 300;
+  if (sim.state.dirty < prep) return no(`Setting up the ambush takes ${money(prep)} in cash.`);
+  sim.state.dirty -= prep;
+  const take = Math.round(h.take * 0.65);
+  sim.state.dirty += take;
+  sim.bump('earned', take);
+  c.heist = null;
+  c.posture = 'normal';
+  c.lastHeistDay = sim.state.day;
+  sim.state.hostility[g] = clamp(sim.state.hostility[g] + 25, 0, 100);
+  remember(sim, g, 'robbed');
+  noteGangCrime(sim, g, h.lot, 'violence', 6, false);
+  sim.crime(sim.district(h.lot), 6);
+  const msg = `You ambushed the ${sim.factionName(g)}'s ${h.kind} score at ${sim.lotName(h.lot)} and walked away with ${money(take)}.`;
+  sim.report(`A heist at ${sim.lotName(h.lot)} ended in a street ambush`);
+  sim.say(msg, 'good');
+  return ok(msg);
+}
+
+/** Player partners with a rival gang on their planned heist for a 50/50 split and goodwill. */
+export function partnerHeist(sim: Sim, g: Gang): Result {
+  const c = gangOpsOf(sim, g), h = c.heist, o = outfitOf(sim, g);
+  if (!h || !h.known || o.gone) return no('No active heist to join.');
+  if (h.trapped) return no('Too late—police already have the place staked out.');
+  if (h.partnered) return no('You are already in on this score.');
+  if (o.war || sim.state.hostility[g] >= 55) return no(`The ${sim.factionName(g)} hate you too much to work together.`);
+  h.partnered = true;
+  sim.state.hostility[g] = Math.max(0, sim.state.hostility[g] - 12);
+  return ok(`You're in on the ${sim.factionName(g)}'s ${h.kind} score. You'll split the take 50/50 on day ${h.day}.`);
+}
+
+/** Handles Heat Survival posture (laying low / laundering / deflecting heat) and Active Gang Heists. */
+function stepPostureAndHeist(sim: Sim, g: Gang, c: GangChain): void {
+  const o = outfitOf(sim, g), s = sim.state;
+  const rng = new Rng(s.seed ^ Math.imul(s.day + 53, 0x94d049bb) ^ (g * 4999));
+  const feds = gangFedFile(sim, g);
+  const pr = activePrinciple(sim, g);
+  const lowAt = pr === 'whitecollar' || o.temper === 'careful' ? 50 : 58;
+
+  // 1. Heat Survival: high Fed heat puts the gang into Laying Low posture.
+  if (c.posture === 'low') {
+    if (feds <= 38) {
+      c.posture = 'normal';
+    } else {
+      // Launder cash to cool Fed file.
+      if (s.gangCash[g] >= 200) {
+        s.gangCash[g] -= 200;
+        const gf = (s.x.feds.gangFiles ??= {});
+        gf[g] = clamp((gf[g] ?? 0) - 5.5, 0, 100);
+      }
+      // Cornered hustler / hothead gangs try to deflect heat onto another gang (or a hostile player).
+      if (feds >= 62 && (pr === 'hustler' || o.temper === 'hothead') && rng.chance(0.25)) {
+        const gf = (s.x.feds.gangFiles ??= {});
+        gf[g] = clamp((gf[g] ?? 0) - 6, 0, 100);
+        const rival = GANGS.find(q => q !== g && !outfitOf(sim, q).gone);
+        if (s.hostility[g] >= 55 && rng.chance(0.45)) {
+          const d = sim.district(sim.city.home);
+          s.heat[d] = clamp(s.heat[d] + 8, 0, 100);
+          noteForensics(sim, d, 8);
+          sim.say(`Word is ${low(sim, g)} tipped off detectives about your blocks to take the Feds off their own back.`, 'bad');
+        } else if (rival) {
+          bumpGangFed(sim, rival, 7);
+          sim.report(`Anonymous tips brought federal scrutiny onto ${low(sim, rival)}`);
+        }
+      }
+      return;
+    }
+  } else if (feds >= lowAt && !c.heist) {
+    c.posture = 'low';
+    if (knowsGangOps(sim, g)) sim.say(`${the(sim, g)} are laying low and laundering cash to cool off the Feds.`, 'info');
+    return;
+  }
+
+  // 2. Active Heist execution on heist.day.
+  if (c.heist && s.day >= c.heist.day) {
+    const h = c.heist;
+    c.heist = null;
+    c.posture = 'normal';
+    c.lastHeistDay = s.day;
+    if (h.trapped) {
+      // Police sting! Lock up 1-2 members and spike Fed file.
+      const now = sim.now();
+      const caught = o.members.filter(m => m.cell <= now).slice(0, 2);
+      for (const m of caught) m.cell = now + 72;
+      bumpGangFed(sim, g, 14);
+      noteGangCrime(sim, g, h.lot, 'violence', 7, false);
+      sim.report(`Police ambushed ${low(sim, g)} during a ${h.kind} heist at ${sim.lotName(h.lot)}`);
+      sim.say(`Your tip worked — police busted the ${sim.factionName(g)}'s ${h.kind} heist and locked up ${caught.length} of their people.`, 'good');
+      if (rng.chance(0.2)) {
+        s.hostility[g] = clamp(s.hostility[g] + 25, 0, 100);
+        sim.say(`${the(sim, g)} suspect you tipped off the precinct.`, 'bad');
+      }
+      return;
+    }
+    if (h.partnered) {
+      const split = Math.round(h.take * 0.5);
+      s.dirty += split;
+      s.gangCash[g] += split;
+      sim.bump('earned', split);
+      s.x.rivals.word = clamp(s.x.rivals.word + 4, 0, 100);
+      remember(sim, g, 'kept');
+      noteGangCrime(sim, g, h.lot, 'damage', 5, false);
+      sim.say(`Your joint ${h.kind} score with ${low(sim, g)} paid off — your half is ${money(split)}.`, 'good');
+      return;
+    }
+    // Autonomous execution by the gang!
+    s.gangCash[g] += h.take;
+    const fedHit = h.kind === 'bank' ? 14 : h.kind === 'dock' ? 9 : 10;
+    bumpGangFed(sim, g, fedHit);
+    noteGangCrime(sim, g, h.lot, 'violence', h.kind === 'bank' ? 8 : 6, h.kind === 'safehouse');
+    if (h.kind === 'safehouse' && h.targetGang && !outfitOf(sim, h.targetGang).gone) {
+      s.gangCash[h.targetGang] = Math.max(0, s.gangCash[h.targetGang] - Math.round(h.take * 0.6));
+      sim.report(`${the(sim, g)} hit ${low(sim, h.targetGang)}'s safehouse for ${money(h.take)}`);
+    } else {
+      sim.report(`${the(sim, g)} pulled off a ${h.kind} score at ${sim.lotName(h.lot)}`);
+    }
+    return;
+  }
+
+  // 3. Stage a new 2-day heist if cash-strapped or aggressive/greedy and off cooldown (5 days).
+  if (!c.heist && s.day - (c.lastHeistDay ?? -99) >= 5 && (s.gangCash[g] < 900 || o.temper === 'hothead' || o.temper === 'greedy' || pr === 'hustler') && rng.chance(0.18)) {
+    const bankLot = sim.city.lots.find(l => l.biz === 'bank' || l.biz === 'checks')?.id;
+    const rivalTarget = GANGS.find(q => q !== g && !outfitOf(sim, q).gone && outfitOf(sim, q).lair >= 0);
+    const kind: HeistKind = bankLot !== undefined && rng.chance(0.4) ? 'bank' : rivalTarget && rng.chance(0.45) ? 'safehouse' : 'dock';
+    const lot = kind === 'bank' && bankLot !== undefined ? bankLot : kind === 'safehouse' && rivalTarget ? outfitOf(sim, rivalTarget).lair : (shopsOf(sim, g)[0]?.lot ?? sim.city.home);
+    const take = kind === 'bank' ? rng.int(1400, 2400) : kind === 'safehouse' ? rng.int(1100, 1900) : rng.int(1000, 1800);
+    const hasRat = filesOf(sim, g).some(f => f.snitch === 'player');
+    const knownHeist = hasRat || knowsGangOps(sim, g);
+    c.heist = { kind, lot, targetGang: kind === 'safehouse' ? rivalTarget : 0, day: s.day + 2, take, known: knownHeist };
+    c.posture = 'heist';
+    if (knownHeist) {
+      sim.say(`${hasRat ? 'Your informant' : 'Word on the street'} says ${low(sim, g)} are planning a ${heistLabel(sim, c.heist)}. Check your Murder Board or Rivals page.`, 'info');
+    }
+  }
 }
 
 /** Human-readable status line for the Murder Board. */
@@ -490,6 +682,7 @@ function stepGang(sim: Sim, g: Gang): void {
   stepLeadership(sim, g, c);
   if (o.gone) { c.status = 'idle'; return; }
 
+  stepPostureAndHeist(sim, g, c);
   alignWithPrinciple(sim, g, c);
 
   const hasOp = !!working(sim, g, 'operator');
@@ -506,8 +699,8 @@ function stepGang(sim: Sim, g: Gang): void {
     }
   }
 
-  // 1. Production (Operator required; Manager doubles efficiency from 0.5x to 1.0x; power struggle skims 25%; smashed lines pause).
-  const mult = (hasMgr ? 1 : 0.5) * ((c.friction ?? 0) >= 70 ? 0.75 : 1);
+  // 1. Production (Operator required; Manager doubles efficiency from 0.5x to 1.0x; power struggle skims 25%; laying low slows to 0.6x; smashed lines pause).
+  const mult = (hasMgr ? 1 : 0.5) * ((c.friction ?? 0) >= 70 ? 0.75 : 1) * (c.posture === 'low' ? 0.6 : 1);
   const paused = c.pausedUntil ?? {};
   const activeRackets = c.rackets.filter(r => (paused[r] ?? 0) <= sim.state.day);
   if (hasOp) {

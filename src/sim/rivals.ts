@@ -20,7 +20,7 @@ import { roomAt } from './hall';
 import { wholesaleAt } from './wholesale';
 import { isTied } from './tied';
 import { buried, crowned, fileOf, heir, livesOn, working } from './nemesis';
-import { gangLootItems } from './gangops';
+import { gangLootItems, layingLow } from './gangops';
 import { chill } from './chain';
 import { listener } from './outreach';
 import type { Biz, Faction, Person, Result, Sim } from './sim';
@@ -370,6 +370,8 @@ function grow(sim: Sim, o: Outfit) {
   const crew = crewsHere(sim).find(c => !c.hustle && sim.city.corners[c.corner].adj.some(n => turf.has(n)));
   if (crew && rng.chance(RIVALS.oust)) if (riseOf(sim, crew)?.standing === 'with') attacked(sim, crew, g); else { crew.state = 'gone'; noteGangCrime(sim, g, crew.lot, 'violence', 3, false); sim.report(`${the(sim, g)} ran ${crewName(sim, crew)} off their corner`, [s.people[crew.boss]]); }
   // Where two gangs meet, the richer one pushes. A pact with the player makes it a real war.
+  // A gang laying low from Fed heat pauses expansion clashes.
+  if (layingLow(sim, g)) return;
   const pact = dealWith(sim, g, 'pact');
   for (const q of r.outfits) {
     if (q === o || q.gone) continue; const joint = pact?.against === q.gang, prey = shopsOf(sim, q.gang).filter(b => joint || s.influence[sim.lot(b).corner][g] > 1);
@@ -395,7 +397,7 @@ function mood(sim: Sim, o: Outfit) {
     if (!listener(sim)) sim.say(`${sim.name(person(sim, boss))} of ${low(sim, g)} wants a sit-down. Answer on your phone, under Rivals`, 'good'); }
 }
 function raids(sim: Sim) {
-  const s = sim.state, able = of(sim).outfits.filter(o => !o.gone && !atPeace(sim, o.gang) && !quiet(sim, o.gang) && !eventRaidModifiers(sim, o.gang).paused).sort((a, b) => s.hostility[b.gang] - s.hostility[a.gang])[0]; if (s.raid || s.day < MOOD[sim.options.rivals].raidDay || !able) return;
+  const s = sim.state, able = of(sim).outfits.filter(o => !o.gone && !atPeace(sim, o.gang) && !quiet(sim, o.gang) && !layingLow(sim, o.gang) && !eventRaidModifiers(sim, o.gang).paused).sort((a, b) => s.hostility[b.gang] - s.hostility[a.gang])[0]; if (s.raid || s.day < MOOD[sim.options.rivals].raidDay || !able) return;
   const mod = eventRaidModifiers(sim, able.gang);
   if (mod.paused) return;
   const targets = sim.owned().filter(b => sim.kind(b) !== 'home' && !sim.isClosed(b)); if (targets.length && sim.rng.chance((able.war ? RIVALS.warRaid : (s.hostility[able.gang] - 25) / 140) * pushOf(sim) * mod.mult * (working(sim, able.gang, 'enforcer') ? 1 : NEMESIS.tame))) sim.callRaid(able.gang, sim.rng.pick(targets));

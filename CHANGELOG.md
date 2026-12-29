@@ -2,6 +2,15 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.88.0
+
+- **Heat & Fed Survival Posture** ([gangops.ts](file:///c:/Games/Justle-Gemini/src/sim/gangops.ts), [rivals.ts](file:///c:/Games/Justle-Gemini/src/sim/rivals.ts)):
+  - When a rival gang's Federal file climbs past `58` (or `50` for `Clean fronts` / `Careful` bosses), they switch into **Laying Low** posture—pausing raids and border clashes, slowing production, and laundering `gangCash` to cool down their Fed file.
+  - Cornered `Money talks` / `Hothead` gangs may try to **deflect heat** by leaking tips on rival gangs (or a hostile player's local district) to pull heat off their own back.
+- **Active Gang Heists & Scores with Player Counterplay** ([gangops.ts](file:///c:/Games/Justle-Gemini/src/sim/gangops.ts), [board.ts](file:///c:/Games/Justle-Gemini/src/ui/board.ts), [worldpage.ts](file:///c:/Games/Justle-Gemini/src/ui/worldpage.ts), [ui/rivals.ts](file:///c:/Games/Justle-Gemini/src/ui/rivals.ts)):
+  - Cash-strapped or aggressive rival gangs now stage **2-day heists** (`bank job`, `dock shipment hijack`, or `rival safehouse raid`).
+  - Once you uncover word of a heist (via your informant, Murder Board intel, or knowing their operations), you can choose how to play it: **Tip off the police** (gang walks into a sting and members get locked up), **Ambush & steal the score (\$300 prep)** to pocket 65% of the take, or **Partner 50/50** to split the payout and build goodwill.
+
 ## 0.87.0
 
 - **Institutional Capture — Rival Gangs in City Hall & Precincts** ([politics.ts](file:///c:/Games/Justle-Gemini/src/sim/politics.ts), [precinct.ts](file:///c:/Games/Justle-Gemini/src/sim/precinct.ts), [ui/politics.ts](file:///c:/Games/Justle-Gemini/src/ui/politics.ts), [worldpage.ts](file:///c:/Games/Justle-Gemini/src/ui/worldpage.ts)):
