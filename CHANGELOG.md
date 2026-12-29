@@ -2,6 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.85.3
+
+- **Symmetric Crime Scenes & Forensic Escalation for Rival Gangs & Corner Crews**:
+  - **Rival Gangs**: Gang-on-gang storefront clashes, fatal hits, violent corner oustings, and raids on your shops now mark the target building as an **active crime scene** (posting investigating officers outside), drop physical **blood & casing traces**, raise **local district heat** for the block, and spike that rival gang's **Federal file (`gangFiles`)**—without falsely blaming the player's detective or Federal case.
+  - **Corner Crews**: Dispatched corner-crew hits, robberies, bust-ups, and loud scores now mark active crime scenes, drop physical traces, raise local heat and City Detective pressure, and feed a discounted buffer weight into your 3-day Federal `violence` / `damage` window when loud or traced back to you.
+
 ## 0.85.2
 
 - **Tiered Forensic Escalation (Local Heat -> City Detective -> Strict Federal Thresholds)**:

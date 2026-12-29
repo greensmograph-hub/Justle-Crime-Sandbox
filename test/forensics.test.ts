@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sleuths } from '../src/sim/detective';
+import { gangFedFile } from '../src/sim/feds';
 import {
   FED_ESCALATION,
   activeScenes,
@@ -7,8 +8,10 @@ import {
   cutBuildingPower,
   infra,
   leavePrint,
+  noteGangCrime,
   noteMajorIncident,
   recordCameraFootage,
+  tracesOf,
   wipeBackroomDvr,
 } from '../src/sim/infra';
 import { Sim } from '../src/sim/sim';
@@ -79,5 +82,26 @@ describe('tiered forensic escalation', () => {
     infra.day!(s);
     expect(s.state.x.feds.file).toBeGreaterThan(0);
     expect(s.state.x.feds.proof[0]).toContain('high-volume contraband');
+  });
+
+  it('applies crime scenes, traces, district heat, and gang Fed pressure to rival gangs without blaming the player', () => {
+    const s = new Sim(23);
+    const lot = s.city.lots.find(l => l.id !== s.city.home && l.biz)?.id ?? s.city.home;
+    const d = s.district(lot);
+    const heatBefore = s.state.heat[d];
+    const leanBefore = sleuths(s).reduce((sum, q) => sum + q.lean, 0);
+    const gangBefore = gangFedFile(s, 1);
+
+    noteGangCrime(s, 1, lot, 'violence', 8, true);
+    expect(activeScenes(s).some(sc => sc.lot === lot)).toBe(true);
+    expect(tracesOf(s).some(t => t.lot === lot && t.by === 'gang' && t.gang === 1)).toBe(true);
+    expect(s.state.heat[d]).toBeGreaterThan(heatBefore);
+    expect(gangFedFile(s, 1)).toBeGreaterThan(gangBefore);
+
+    // Overnight forensics on rival gang traces must NOT blame the player's detective or player's Fed file.
+    s.state.day++;
+    infra.day!(s);
+    expect(sleuths(s).reduce((sum, q) => sum + q.lean, 0)).toBe(leanBefore);
+    expect(s.state.x.feds.file).toBe(0);
   });
 });

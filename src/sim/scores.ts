@@ -1,4 +1,6 @@
 import { Rng, clamp, hashSeed } from '../core/rng';
+import { noteForensics } from './detective';
+import { dropSceneTrace, markCrimeScene, noteMajorIncident } from './infra';
 import { money } from '../core/money';
 import { openAt, securityOf } from './burglary';
 import { CREW, away, arrest, learn, memberOf, wound } from './crew';
@@ -280,6 +282,7 @@ function finish(sim: Sim, r: Run) {
   }
   const take = nice(Math.min(there(sim, q) * r.mult * (r.loud ? SCORES.grab : 1), Math.max(there(sim, q), pot(sim, q)))), mine = r.who ? take : Math.round((take * SCORES.share) / 5) * 5;
   lift(sim, q, take); giveBack(sim, r); sim.bump('scores'); sim.crime(sim.district(q.lot), r.loud ? 14 : 4);
+  if (r.loud) { markCrimeScene(sim, q.lot, 12); dropSceneTrace(sim, q.lot, 'casing', 'crew'); noteForensics(sim, sim.district(q.lot), c ? 4 : 6); noteMajorIncident(sim, 'damage', c ? 2.5 : 4, q.lot); }
   let got = `Your end is ${money(mine)}`;
   if (q.kind === 'truck') { const lot = c ? c.lot : sim.city.home, n = load(q, mine); s.x.rivals.drops.push({ lot, at: sim.now() + 2, item: q.item!, n }); got = `${n} ${ITEMS[q.item!].name.toLowerCase()} will be outside ${sim.lotName(lot)} in two hours`; }
   else { s.dirty += mine; sim.bump('earned', mine); }

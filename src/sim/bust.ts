@@ -2,6 +2,8 @@ import { money } from '../core/money';
 import { Rng, dist2 } from '../core/rng';
 import { lotOf, lotPoint, type BizKind } from '../world/city';
 import { cellarClub } from '../world/interior';
+import { noteForensics } from './detective';
+import { markCrimeScene, noteMajorIncident } from './infra';
 import { BREAKING, CLUB_PIECES, breakAll, brokenAt, marked } from './breaking';
 import { TRUST_TO_DEAL } from './data';
 import type { Feature } from './features';
@@ -124,6 +126,7 @@ export function crewBust(sim: Sim, id: number, share: number): string | null {
   const j = of(sim).jobs.find(q => q.id === id); if (!j || !targetValid(sim, j)) return null;
   const name = bustName(sim, j), site = j.kind === 'club' ? 'club' : 'shop';
   breakAll(sim, site, j.lot, 'crew'); sim.crime(sim.district(lotOf(j.lot)), BREAKING.more);
+  markCrimeScene(sim, j.lot, 12); noteForensics(sim, sim.district(lotOf(j.lot)), 4); noteMajorIncident(sim, 'damage', 3, j.lot);
   const b = site === 'shop' ? smashable(sim, j.lot) : null;
   if (b && b.owner >= 0 && sim.rng.chance(SHOPFIT.traced)) sim.feel(sim.state.people[b.owner], SHOPFIT.blamed, 'You sent people to smash up their place');
   j.damage = bustNeed(j); j.done = true; return `${name} got busted up. ${claimBust(sim, j, share).text}`;

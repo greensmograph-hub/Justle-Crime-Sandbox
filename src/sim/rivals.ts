@@ -2,6 +2,7 @@ import { hangoutAt } from './hangouts';
 import { money } from '../core/money';
 import { BOSS, fear, mindOf, remember, vassal } from './bosses';
 import { quiet } from './leverage';
+import { noteGangCrime } from './infra';
 import { eventRaidModifiers } from './scenarioEvents';
 import { RIVALS as MOOD } from './options';
 import { JOBS, crewFull, startsOnDays, within } from './schedule';
@@ -350,14 +351,14 @@ function grow(sim: Sim, o: Outfit) {
   }
   if (o.members.length < RIVALS.most && s.gangCash[g] > RIVALS.hireCost * 2 && rng.chance(RIVALS.hire * pushOf(sim) * (working(sim, g, 'hirer') ? 1 : NEMESIS.slow))) { s.gangCash[g] -= RIVALS.hireCost; const p = join(sim, rng, o); if (!working(sim, g, 'armorer')) o.members[o.members.length - 1].gun = p.look % 2 ? 'bat' : 'blade'; }
   const crew = crewsHere(sim).find(c => !c.hustle && sim.city.corners[c.corner].adj.some(n => turf.has(n)));
-  if (crew && rng.chance(RIVALS.oust)) if (riseOf(sim, crew)?.standing === 'with') attacked(sim, crew, g); else { crew.state = 'gone'; sim.report(`${the(sim, g)} ran ${crewName(sim, crew)} off their corner`, [s.people[crew.boss]]); }
+  if (crew && rng.chance(RIVALS.oust)) if (riseOf(sim, crew)?.standing === 'with') attacked(sim, crew, g); else { crew.state = 'gone'; noteGangCrime(sim, g, crew.lot, 'violence', 3, false); sim.report(`${the(sim, g)} ran ${crewName(sim, crew)} off their corner`, [s.people[crew.boss]]); }
   // Where two gangs meet, the richer one pushes. A pact with the player makes it a real war.
   const pact = dealWith(sim, g, 'pact');
   for (const q of r.outfits) {
     if (q === o || q.gone) continue; const joint = pact?.against === q.gang, prey = shopsOf(sim, q.gang).filter(b => joint || s.influence[sim.lot(b).corner][g] > 1);
     if (!prey.length || !(joint || s.gangCash[g] > s.gangCash[q.gang]) || !rng.chance(joint ? 0.4 : RIVALS.clash)) continue;
     const b = rng.pick(prey), dead = q.members.length > 1 && rng.chance(joint ? 0.5 : 0.3) ? rng.pick(q.members.filter(m => !m.boss)) : null;
-    b.faction = g; s.gangCash[g] = Math.max(0, s.gangCash[g] - 300); r.feuds[pair(g, q.gang)] = s.day; if (q.war) q.score += 10; sim.report(`${the(sim, g)} took ${sim.lotName(b.lot)} from the ${sim.factionName(q.gang)}`); if (dead) die(sim, q, dead, false); posts(sim, q);
+    b.faction = g; s.gangCash[g] = Math.max(0, s.gangCash[g] - 300); r.feuds[pair(g, q.gang)] = s.day; if (q.war) q.score += 10; noteGangCrime(sim, g, b.lot, 'violence', dead ? 8 : 4, !!dead); sim.report(`${the(sim, g)} took ${sim.lotName(b.lot)} from the ${sim.factionName(q.gang)}`); if (dead) die(sim, q, dead, false); posts(sim, q);
   }
 }
 /** How they feel about the player this morning, and what they do about it. */

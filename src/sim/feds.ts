@@ -34,6 +34,12 @@ export const STAGES = ['Not interested', 'Watching you', 'Building a case', 'Ser
 export function stageOf(sim: Sim) { const f = sim.state.x.feds; return f.indicted ? 4 : FEDS.stages.slice(0, 3).filter(n => f.file >= n).length; }
 /** Federal file on a rival gang (0..100). */
 export const gangFedFile = (sim: Sim, g: Gang) => Math.round(sim.state.x.feds.gangFiles?.[g] ?? 0);
+/** Bumps a rival gang's Federal file (0..100) from gang violence, raids, or severe property damage. */
+export function bumpGangFed(sim: Sim, g: Gang, amount: number): void {
+  if (amount <= 0) return;
+  const f = sim.state.x.feds, gf = (f.gangFiles ??= {});
+  gf[g] = clamp((gf[g] ?? 20) + amount, 0, 100);
+}
 /** Whether federal agents are actively pressuring a rival gang. */
 export const fedPressured = (sim: Sim, g: Gang) => gangFedFile(sim, g) >= 50;
 

@@ -3,9 +3,10 @@
  * Milestone 0.85: every breaker and DVR can be handled stealthily via tiered mini-games or loudly smashed with a crowbar/bat.
  */
 import type { Feature } from './features';
+import { clamp } from '../core/rng';
 import { noteForensics } from './detective';
-import { evidence } from './feds';
-import { ITEM_KEYS } from './data';
+import { bumpGangFed, evidence } from './feds';
+import { ITEM_KEYS, type Gang } from './data';
 import { contraband } from './laws';
 import { glovesBonus } from './needs';
 import { lotOf, lotPoint } from '../world/city';
@@ -25,6 +26,10 @@ export interface Trace {
   z: number;
   day: number;
   hour: number;
+  /** Who left the trace (defaults to 'player' for backwards compatibility). */
+  by?: 'player' | 'gang' | 'crew';
+  /** Rival gang responsible when `by === 'gang'`. */
+  gang?: Gang;
 }
 export interface Infra {
   /** Building lot id -> power outage state (breaker bypassed or smashed). */
@@ -135,13 +140,42 @@ export function leavePrint(sim: Sim, lot: number, at: { x: number; y: number; z:
 }
 
 /** Leaves a spent bullet casing or blood splatter at a scene. */
-export function addTrace(sim: Sim, kind: TraceKind, lot: number, at: { x: number; y: number; z: number }): boolean {
+export function addTrace(sim: Sim, kind: TraceKind, lot: number, at: { x: number; y: number; z: number }, by: 'player' | 'gang' | 'crew' = 'player', gang?: Gang): boolean {
   const x = of(sim);
   // Avoid spamming duplicate traces on the exact same spot.
   if (x.traces.some(t => t.kind === kind && Math.hypot(t.x - at.x, t.z - at.z) < 0.7 && Math.abs(t.y - at.y) < 0.6)) return false;
-  x.traces.push({ id: x.nextTrace++, kind, lot, x: at.x, y: at.y, z: at.z, day: sim.state.day, hour: sim.now() });
+  x.traces.push({ id: x.nextTrace++, kind, lot, x: at.x, y: at.y, z: at.z, day: sim.state.day, hour: sim.now(), ...(by !== 'player' ? { by } : {}), ...(gang ? { gang } : {}) });
   if (x.traces.length > 60) x.traces.shift();
   return true;
+}
+
+/** Drops a physical trace at a lot's street entrance (for background gang/crew crimes) and marks it as a crime scene. */
+export function dropSceneTrace(sim: Sim, lot: number, kind: TraceKind, by: 'player' | 'gang' | 'crew' = 'crew', gang?: Gang): void {
+  const base = lotOf(lot), l = sim.city.lots[base];
+  if (!l) return;
+  const pt = lotPoint(l, -1.2);
+  const offset = kind === 'casing' ? 0.55 : kind === 'blood' ? -0.45 : 0;
+  addTrace(sim, kind, base, { x: pt.x + offset, y: 0.1, z: pt.z + offset * 0.5 }, by, gang);
+  markCrimeScene(sim, base, 12);
+}
+
+/**
+ * Symmetric law-enforcement reaction for rival gang crimes (clashes, hits, raids, oustings):
+ * marks the lot as an active crime scene with physical traces, heats up the local district
+ * without blaming the player's detective, and spikes that gang's Federal file.
+ */
+export function noteGangCrime(sim: Sim, g: Gang, lot: number, kind: MajorKind, weight: number, fatal = false): void {
+  const base = lotOf(lot);
+  if (base >= 0 && sim.city.lots[base]) {
+    markCrimeScene(sim, base, 12);
+    if (kind === 'violence' || fatal) {
+      dropSceneTrace(sim, base, 'blood', 'gang', g);
+      dropSceneTrace(sim, base, 'casing', 'gang', g);
+    }
+    const d = sim.district(base);
+    sim.state.heat[d] = clamp(sim.state.heat[d] + Math.min(10, Math.ceil(weight * 0.8)), 0, 100);
+  }
+  bumpGangFed(sim, g, weight * (fatal ? 1.5 : 1));
 }
 
 /** Cleans/collects a physical trace from the scene. */
@@ -185,7 +219,20 @@ export const infra: Feature<Infra> = {
     for (const t of x.traces) {
       const age = day - t.day;
       if (age >= 1 && age <= 2) {
-        if (t.kind === 'print') {
+        if (t.by === 'gang') {
+          if (t.lot >= 0) {
+            const d = sim.district(t.lot);
+            sim.state.heat[d] = clamp(sim.state.heat[d] + 2, 0, 100);
+            markCrimeScene(sim, t.lot, 10);
+          }
+          if (t.gang) bumpGangFed(sim, t.gang, t.kind === 'blood' ? 3 : 2);
+        } else if (t.by === 'crew') {
+          if (t.lot >= 0) {
+            const d = sim.district(t.lot);
+            sim.state.heat[d] = clamp(sim.state.heat[d] + 2, 0, 100);
+            markCrimeScene(sim, t.lot, 10);
+          }
+        } else if (t.kind === 'print') {
           prints++;
           bumpDistrict(t.lot, 2, 3);
         } else {

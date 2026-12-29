@@ -1,4 +1,6 @@
 import { money } from '../core/money';
+import { noteForensics } from './detective';
+import { dropSceneTrace, markCrimeScene, noteMajorIncident } from './infra';
 import { crewBust } from './bust';
 import { Rng, clamp } from '../core/rng';
 import { WEAPONS, dropWeapon, giveWeapon, weaponsOwned, type WeaponId } from './arms';
@@ -141,9 +143,11 @@ export function giveBack(sim: Sim, j: Outing) {
   if (j.car) { j.car.wear = Math.min(1, j.car.wear + 0.08); if (j.car.driver >= 0 && vanOf(sim, j.car.driver)) j.car.driver = -1; haul(sim).vans.push(j.car); }
 }
 /** The gang works out who paid for it. */
-export function traced(sim: Sim, g: Gang) {
+export function traced(sim: Sim, g: Gang, work?: Work) {
   const h = sim.state.hostility; if (outfitOf(sim, g).gone || !sim.rng.chance(ROUGH.traced)) return; h[g] = Math.min(100, h[g] + 30);
   sim.say(`${the(sim, g)} know who paid for it`, 'bad'); breakDeals(sim, g, 'you paid for a job on them', ['peace', 'pact']);
+  if (work === 'hit') noteMajorIncident(sim, 'violence', 3);
+  else if (work === 'rob' || work === 'bust') noteMajorIncident(sim, 'damage', 2.5);
 }
 function settle(sim: Sim, c: CornerCrew, j: Outing) {
   const s = sim.state, { rng } = sim, p = boss(sim, c), x = of(sim), back = lent(j), returned = back.length ? `. You have ${list(back)} back` : '';
@@ -153,9 +157,16 @@ function settle(sim: Sim, c: CornerCrew, j: Outing) {
     x.done[c.corner] = (x.done[c.corner] ?? 0) + 1; giveBack(sim, j); sim.feel(p, 3, 'A job for you went well'); jobDone(sim, c, true);
     if (j.work === 'hit') {
       const o = outfitOf(sim, j.gang as Gang), prey = o.members.filter(m => !m.boss); if (!prey.length) { sim.say(`${p.first} found nobody to go after${returned}`, 'info'); return; }
-      const m = prey.find(q => q.who === s.x.nemesis.mark) ?? rng.pick(prey), name = sim.name(person(sim, m)); die(sim, o, m, false); if (o.war) o.score += 15; sim.say(`${p.first} got to ${name}${returned}`, 'good');
+      const m = prey.find(q => q.who === s.x.nemesis.mark) ?? rng.pick(prey), name = sim.name(person(sim, m)); die(sim, o, m, false); if (o.war) o.score += 15;
+      const hitLot = shopsOf(sim, j.gang as Gang)[0]?.lot ?? c.lot;
+      dropSceneTrace(sim, hitLot, 'blood', 'crew'); dropSceneTrace(sim, hitLot, 'casing', 'crew');
+      noteForensics(sim, sim.district(hitLot), 4);
+      sim.say(`${p.first} got to ${name}${returned}`, 'good');
     } else if (j.work === 'rob') {
-      const g = j.gang as Gang, take = Math.min(s.gangCash[g], rng.int(...ROUGH.loot)), mine = Math.round((take * ROUGH.share) / 5) * 5; s.gangCash[g] -= take; s.dirty += mine; sim.bump('earned', mine); sim.say(`${p.first} robbed ${low(sim, g)} and brought you ${money(mine)}${returned}`, 'good');
+      const g = j.gang as Gang, take = Math.min(s.gangCash[g], rng.int(...ROUGH.loot)), mine = Math.round((take * ROUGH.share) / 5) * 5; s.gangCash[g] -= take; s.dirty += mine; sim.bump('earned', mine);
+      const robLot = shopsOf(sim, g)[0]?.lot ?? c.lot;
+      markCrimeScene(sim, robLot, 10); noteForensics(sim, sim.district(robLot), 3);
+      sim.say(`${p.first} robbed ${low(sim, g)} and brought you ${money(mine)}${returned}`, 'good');
     } else if (j.work === 'hold') { const v = s.influence[j.where]; v[0] = Math.max(v[0], ROUGH.respect); x.holds.push({ corner: c.corner, where: j.where, until: sim.now() + ROUGH.days * 24 }); sim.say(`${p.first}'s people stand on ${sim.city.corners[j.where].name} in your name for ${ROUGH.days} days${returned}`, 'good'); }
     else if (j.work === 'scam') { const mine = Math.round((rng.int(...ROUGH.scam) * ROUGH.share) / 5) * 5; s.dirty += mine; sim.bump('earned', mine); sim.say(`${p.first}'s hustle paid. Your end is ${money(mine)}${returned}`, 'good'); }
     else if (j.work === 'scrub') { const d = hottest(sim), feds = s.x.feds; s.heat[d] = Math.max(0, s.heat[d] - ROUGH.scrub); feds.file = Math.max(0, feds.file - ROUGH.file); sim.say(`${p.first} lost some paperwork. ${sim.city.districts[d].name} has less on you${returned}`, 'good'); }
@@ -170,7 +181,7 @@ function settle(sim: Sim, c: CornerCrew, j: Outing) {
       const item = rng.pick(['hot', 'parts', 'hooch', 'weed', 'tees', 'soil'] as Item[]), n = Math.min(ITEMS[item].crate, Math.max(2, Math.round((WORK.find.cost * rng.range(1.6, 2.6)) / ITEMS[item].price)));
       s.x.rivals.drops.push({ lot: c.lot, at: sim.now() + 2, item, n }); sim.say(`${p.first} found something. It will be outside ${sim.lotName(c.lot)} in two hours${returned}`, 'good');
     }
-    if (j.gang) traced(sim, j.gang); return;
+    if (j.gang) traced(sim, j.gang, j.work); return;
   }
   wentWrong(sim, c, j);
 }
@@ -182,7 +193,7 @@ export function wentWrong(sim: Sim, c: CornerCrew, j: Outing) {
   else if (roll < 0.65) { x.out[c.corner] = sim.now() + ROUGH.jailed * 24; sim.crime(district, 8); sim.say(`Police picked up ${p.first} on your job. They are out in ${ROUGH.jailed} days, and that district is watching you.${lost}`, 'bad'); }
   else if (roll < 0.85) sim.say(`${p.first} lost their nerve, and your money with it.${lost}`, 'bad');
   else sim.say(c.hustle ? `${p.first}'s machine died halfway through. Nothing got done.${lost}` : `${p.first} went to the wrong place. Nobody got hurt, and nothing got done.${lost}`, 'bad');
-  if (j.gang) traced(sim, j.gang);
+  if (j.gang) traced(sim, j.gang, j.work);
 }
 
 // ---------- hearing about them ----------

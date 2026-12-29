@@ -1,3 +1,4 @@
+import { noteGangCrime } from './infra';
 import { placeStorage } from '../world/storage';
 import { retireHomemade } from './brick';
 import type { Notice } from './notices';
@@ -1340,6 +1341,7 @@ export class Sim {
     const r = this.state.raid; if (!r) return;
     const b = this.bizAt(r.biz)!, guards = this.guards(b), h = helper(this), friend = h && called(this, h.c);
     this.state.raid = null;
+    noteGangCrime(this, r.gang, r.biz, defended ? 'violence' : 'damage', defended ? 5 : 9, true);
     if (defended || this.rng.chance(guards.reduce((n, p) => n + this.bend('fight', p), 0) * 0.38 + (this.has(b.lot, 'camera') ? 0.25 : 0) + (this.has(b.lot, 'fobdoor') ? RISK.fobHold : 0) + shutters(this, b.lot) + Math.min(2, handsAt(this, b.lot)) * SCHEDULE.stands + standsBy(this))) {
       this.state.hostility[r.gang] = clamp(this.state.hostility[r.gang] - 20, 0, 100);
       this.feel(this.state.people[b.owner], 6, 'You kept the shop safe');
