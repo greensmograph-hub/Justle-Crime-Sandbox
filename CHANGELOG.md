@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.13
+
+- **Clearer Planter Visual States** ([furniture.ts](file:///c:/Games/Justle-Gemini/src/render/furniture.ts)):
+  - **Empty Planter**: Empty planters no longer draw a full dirt bed—they now show the hollow wooden/steel interior tray and drainage slats so you can tell at a glance when a box is empty.
+  - **Loaded Soil, Seeds & Water**: Loading fresh potting soil fills the bed with dry brown soil (or pebbly clay-brown if rough yard dirt is used); adding water visibly darkens the soil to damp espresso (or forms a shallow puddle if poured into an empty box); adding seeds places visible seed clusters in 3 planting spots across the bed.
+  - **Spent Soil After Harvest**: Harvested planters with reusable depleted soil now render a lower, paler soil bed with trimmed root stubs so they are clearly distinct from both empty boxes and freshly loaded soil.
+
 ## 0.91.12
 
 - **In-Building Fix Jobs & Faster Weed Growth** ([owners.ts](file:///c:/Games/Justle-Gemini/src/game/owners.ts), [markers.ts](file:///c:/Games/Justle-Gemini/src/game/markers.ts), [missions.ts](file:///c:/Games/Justle-Gemini/src/ui/missions.ts), [owners.ts](file:///c:/Games/Justle-Gemini/src/ui/owners.ts), [data.ts](file:///c:/Games/Justle-Gemini/src/sim/data.ts)):

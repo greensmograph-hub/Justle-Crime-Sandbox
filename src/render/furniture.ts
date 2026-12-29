@@ -35,7 +35,7 @@ function lying(n: 'hammer' | 'crowbar' | 'flashlight'): Baked {
  * Furniture you buy and place. It stands with its back at z = 0 and its front toward you, w by d from FURN.
  * `growing` is how far the current batch has got, and `done` how many finished batches wait to be collected.
  */
-export function furniture(a: Shape, kind: FurnKind, state: { growing: number; done: number; dry?: boolean; mold?: boolean; better?: boolean; /** Manufacturer tier for Circuit Shack / SupplyNet hardware (1 Budget, 2 Standard, 3 Pro). */ tier?: 1 | 2 | 3; /** Cartridges in a DTG printer. */ ink?: number; /** A vent hood standing over a still. */ over?: boolean; /** Leave off the parts that move, which are drawn on their own. */ bare?: boolean }) {
+export function furniture(a: Shape, kind: FurnKind, state: { growing: number; done: number; dry?: boolean; mold?: boolean; better?: boolean; /** Manufacturer tier for Circuit Shack / SupplyNet hardware (1 Budget, 2 Standard, 3 Pro). */ tier?: 1 | 2 | 3; /** Cartridges in a DTG printer. */ ink?: number; /** A vent hood standing over a still. */ over?: boolean; /** Leave off the parts that move, which are drawn on their own. */ bare?: boolean; /** Planter load state so empty, soiled, seeded, watered, rough, and spent beds read clearly. */ soil?: boolean; seeds?: boolean; water?: boolean; spentSoil?: boolean; roughSoil?: boolean }) {
   const { w, d, h } = FURN[kind], { growing, done } = state, tier = isTieredTech(kind) ? (state.tier ?? 2) : 2, rnd = steady(kind.length * 977 + kind.charCodeAt(0));
   const wood = a.tex('grain', tier === 1 ? 0xb89c72 : tier === 3 ? 0x5c3a22 : 0xc09468, 1);
   const steel = a.tex('steel', tier === 1 ? 0x9c9684 : tier === 3 ? 0x2a323e : 0xa8acb0, 1);
@@ -87,9 +87,55 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
         for (const x of [0.022, w - 0.096]) a.block(x, 0.31, 0.02, x + 0.074, 1.49, 0.154, steel);
         a.loft([0.08, 0.05, w - 0.08, 0.422], 1.51, [0.2, 0.091, w - 0.2, 0.335], 1.608, steel, chrome);
       }
-      const plank = tier === 3 ? a.tex('steel', 0x202630, 1) : a.tex('grain', tier === 1 ? 0xc2aa7c : 0xb08458, 0.9), soil = a.flat(state.dry ? 0x8a6c4a : 0x3a2a1c); for (const y of [0, 0.2]) { a.block(0, y, d - 0.03, w, y + 0.195, d, plank); a.block(0, y, 0, w, y + 0.195, 0.03, plank); a.block(0, y, 0.03, 0.03, y + 0.195, d - 0.03, plank); a.block(w - 0.03, y, 0.03, w, y + 0.195, d - 0.03, plank); }
-      for (const x of [0.0, w - 0.06]) a.block(x - 0.008, 0, d - 0.02, x + 0.068, 0.42, d + 0.012, tier === 3 ? chrome : a.tex('grain', 0x906a44, 0.9)); a.quad([0.03, 0.34, d - 0.03], [w - 0.03, 0.34, d - 0.03], [w - 0.03, 0.34, 0.03], [0.03, 0.34, 0.03], soil);
-      for (let i = 0; i < 5; i++) a.blob(0.15 + i * 0.22, 0.33, 0.2 + rnd() * 0.3, 0.1, 0.05, 0.12, soil, i, 0.2, 5, 3);
+      const plank = tier === 3 ? a.tex('steel', 0x202630, 1) : a.tex('grain', tier === 1 ? 0xc2aa7c : 0xb08458, 0.9);
+      for (const y of [0, 0.2]) { a.block(0, y, d - 0.03, w, y + 0.195, d, plank); a.block(0, y, 0, w, y + 0.195, 0.03, plank); a.block(0, y, 0.03, 0.03, y + 0.195, d - 0.03, plank); a.block(w - 0.03, y, 0.03, w, y + 0.195, d - 0.03, plank); }
+      for (const x of [0.0, w - 0.06]) a.block(x - 0.008, 0, d - 0.02, x + 0.068, 0.42, d + 0.012, tier === 3 ? chrome : a.tex('grain', 0x906a44, 0.9));
+      // Interior bed floor so an empty planter visibly shows its hollow box and drainage tray.
+      const tray = tier === 3 ? a.flat(0x161b22) : a.tex('grain', 0x6a4d32, 0.9);
+      a.quad([0.03, 0.04, d - 0.03], [w - 0.03, 0.04, d - 0.03], [w - 0.03, 0.04, 0.03], [0.03, 0.04, 0.03], tray);
+      const hasFreshSoil = !!(on || done || state.soil);
+      const hasSpentSoil = !hasFreshSoil && !!state.spentSoil;
+      const damp = on || done ? !state.dry : !!state.water;
+      if (hasFreshSoil) {
+        const col = state.roughSoil ? (damp ? 0x523c28 : 0x7a6044) : (damp ? 0x2d1f14 : 0x7a5c3e);
+        const soil = a.flat(col);
+        a.quad([0.03, 0.34, d - 0.03], [w - 0.03, 0.34, d - 0.03], [w - 0.03, 0.34, 0.03], [0.03, 0.34, 0.03], soil);
+        for (let i = 0; i < 5; i++) a.blob(0.15 + i * 0.22, 0.33, 0.2 + rnd() * 0.3, 0.1, 0.05, 0.12, soil, i, 0.2, 5, 3);
+        if (state.roughSoil) {
+          const pebble = a.flat(0x8e8a80);
+          for (let i = 0; i < 4; i++) a.blob(0.2 + i * 0.26, 0.35, 0.18 + ((i * 0.19) % 0.32), 0.028, 0.016, 0.024, pebble, i + 7, 0.2, 4, 3);
+        }
+        if (!on && !done && state.water) {
+          // Subtle glistening damp patches when watered and waiting for seeds.
+          const sheen = a.flat(0x20303a);
+          for (const x of [0.28, 0.62, 0.92]) a.quad([x - 0.09, 0.344, d * 0.56], [x + 0.09, 0.344, d * 0.56], [x + 0.07, 0.344, d * 0.42], [x - 0.07, 0.344, d * 0.42], sheen);
+        }
+      } else if (hasSpentSoil) {
+        // Sunken, pale depleted soil left over after harvest, with trimmed root stubs.
+        const spent = a.flat(damp ? 0x5c4a38 : 0x9c866c);
+        a.quad([0.03, 0.23, d - 0.03], [w - 0.03, 0.23, d - 0.03], [w - 0.03, 0.23, 0.03], [0.03, 0.23, 0.03], spent);
+        for (let i = 0; i < 3; i++) a.blob(0.24 + i * 0.36, 0.225, d / 2, 0.09, 0.03, 0.09, spent, i + 3, 0.2, 5, 3);
+        for (const x of [0.24, 0.6, 0.96]) a.tube(x, 0.22, d / 2, x + 0.008, 0.28, d / 2, 0.012, a.flat(0x6b563a), 0.009, 4);
+      } else {
+        // Empty planter box: visible dark drainage slats on the bottom.
+        const slat = a.flat(0x241d16);
+        for (let i = 0; i < 4; i++) a.box(0.08 + i * 0.28, 0.042, 0.08, 0.14 + i * 0.28, 0.052, d - 0.08, slat);
+        if (state.water) {
+          // Shallow water puddle in an unsoiled box.
+          a.quad([0.06, 0.056, d - 0.06], [w - 0.06, 0.056, d - 0.06], [w - 0.06, 0.056, 0.06], [0.06, 0.056, 0.06], a.flat(0x3a6482));
+        }
+      }
+      // Visible seeds when loaded before the batch starts growing.
+      if (!on && !done && state.seeds) {
+        const sy = hasFreshSoil ? 0.352 : hasSpentSoil ? 0.242 : 0.062;
+        const seedMat = a.flat(0xd8c27a), podMat = a.flat(0x523c24);
+        for (const x of [0.24, 0.6, 0.96]) {
+          for (const [dx, dz] of [[-0.03, -0.02], [0.025, 0.015], [0, -0.03], [-0.015, 0.03]]) {
+            a.blob(x + dx, sy, d / 2 + dz, 0.018, 0.012, 0.014, seedMat, 1, 0.1, 4, 3);
+          }
+          if (hasFreshSoil || hasSpentSoil) a.quad([x - 0.05, sy - 0.006, d / 2 + 0.05], [x + 0.05, sy - 0.006, d / 2 + 0.05], [x + 0.05, sy - 0.006, d / 2 - 0.05], [x - 0.05, sy - 0.006, d / 2 - 0.05], podMat);
+        }
+      }
       // The grow light, on two posts at the back.
       for (const x of [0.04, w - 0.04]) a.tube(x, 0.36, 0.06, x, 1.5, 0.06, 0.012, tier === 3 ? chrome : steel, 0.012, 5);
       a.block(0.04, 1.46, 0.04, w - 0.04, 1.52, d * 0.62, dark, undefined, 0.01); const glow = a.flat(on ? (tier === 3 ? 0x60d8ff : tier === 1 ? 0xff70a8 : 0xff2fa8) : 0x8a8478, on ? 1 : 0); a.quad([0.08, 1.458, 0.08], [w - 0.08, 1.458, 0.08], [w - 0.08, 1.458, d * 0.58], [0.08, 1.458, d * 0.58], glow);
@@ -533,7 +579,8 @@ export class RoomView {
     // A batch is redrawn in tenths, which is often enough to see a plant grow.
     const grown = (f: Furn) => (f.left ? Math.max(0.05, Math.floor((1 - f.left / FURN[f.kind].recipe!.hours) * 10) / 10) : 0), kept = (f: Furn) => (f.kind === 'workbench' ? built(f.lot) : FURN[f.kind].stores ? Math.ceil(stored(f.lot) / 7) : f.done);
     const dry = (f: Furn) => f.kind === 'planter' && wetness(f) < CRAFT.thirsty;
-    const key = list.map(f => `${f.id},${f.u.toFixed(2)},${f.v.toFixed(2)},${f.rot},${grown(f)},${kept(f)},${dry(f)},${!!f.mold},${!!f.better},${f.tier ?? 2},${f.load.dtgink ?? 0},${onStill(list, f) || over?.id === f.id}`).join('|');
+    const pLoad = (f: Furn) => (f.kind === 'planter' ? `${f.load.soil ? 1 : 0}${f.load.seeds ? 1 : 0}${f.load.water ? 1 : 0}${f.spentSoil ? 1 : 0}${f.roughSoil ? 1 : 0}` : '');
+    const key = list.map(f => `${f.id},${f.u.toFixed(2)},${f.v.toFixed(2)},${f.rot},${grown(f)},${kept(f)},${dry(f)},${!!f.mold},${!!f.better},${f.tier ?? 2},${f.load.dtgink ?? 0},${onStill(list, f) || over?.id === f.id},${pLoad(f)}`).join('|');
     if (key === this.key) return;
     this.key = key;
     const m = new MeshBuilder();
@@ -543,7 +590,7 @@ export class RoomView {
       const fr = lotFrame(city.lots[lotOf(f.lot)]), y = placeY(city, f.lot) + 0.02, { w, d } = FURN[f.kind];
       // Pieces are drawn from their back left corner, and face away from the back of the room until they are turned.
       const at = (u: number, v: number) => { for (let i = 0; i < f.rot; i++) [u, v] = [-v, u]; return fr.at(f.u + u, f.v + v); }, [ox, oz] = at(-w / 2, d / 2), [xx, xz] = at(1 - w / 2, d / 2), [zx, zz] = at(-w / 2, d / 2 - 1);
-      furniture(new Shape(m, ox, y, oz, xx - ox, xz - oz, zx - ox, zz - oz, 0.95, list.length > 60), f.kind, { growing: grown(f), done: kept(f), dry: dry(f), mold: f.mold, better: f.better, tier: f.tier, ink: f.load.dtgink, over: onStill(list, f) || over?.id === f.id, bare: f.kind === 'fan' });
+      furniture(new Shape(m, ox, y, oz, xx - ox, xz - oz, zx - ox, zz - oz, 0.95, list.length > 60), f.kind, { growing: grown(f), done: kept(f), dry: dry(f), mold: f.mold, better: f.better, tier: f.tier, ink: f.load.dtgink, over: onStill(list, f) || over?.id === f.id, bare: f.kind === 'fan', soil: (f.load.soil ?? 0) > 0, seeds: (f.load.seeds ?? 0) > 0, water: (f.load.water ?? 0) > 0, spentSoil: !!f.spentSoil, roughSoil: !!f.roughSoil });
       if (f.kind === 'fan') this.addFan(f.lot, ox, y, oz, xx - ox, xz - oz, zx - ox, zz - oz);
     }
     this.mesh.geometry.dispose(); this.mesh.geometry = m.build();
