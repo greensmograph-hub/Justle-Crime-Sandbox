@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.92.1
+
+- **42 New Radio Beats & Second Radio Session (PR #286)**: Added 42 original radio beats across seven stations ([audio.ts](file:///c:/Games/Justle-Gemini/src/audio.ts), [radioScores.ts](file:///c:/Games/Justle-Gemini/src/radioScores.ts)), including a second set with nine new instrumental voices (brass, mallets, guitar, strings) and a fresh drum kit, while keeping each station's original track.
+
 ## 0.92.0
 
 - **Concierge & Doorman Social Web** ([concierge.ts](file:///c:/Games/Justle-Gemini/src/sim/concierge.ts), [game/concierge.ts](file:///c:/Games/Justle-Gemini/src/game/concierge.ts), [ui/concierge.ts](file:///c:/Games/Justle-Gemini/src/ui/concierge.ts), [cartel.ts](file:///c:/Games/Justle-Gemini/src/ui/cartel.ts), [alerts.ts](file:///c:/Games/Justle-Gemini/src/sim/alerts.ts)):

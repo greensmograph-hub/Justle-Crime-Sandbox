@@ -6,6 +6,8 @@
  * This file knows nothing about the city. src/game/acoustics.ts works out how each sound reaches the player,
  * src/game/ambience.ts and hums.ts what there is to hear, and it all arrives here as plain numbers.
  */
+import { CRATES, SESSIONS, type Voice } from './radioScores';
+
 export type Sfx = 'step' | 'punch' | 'hit' | 'shot' | 'cash' | 'pickup' | 'drop' | 'door' | 'deny' | 'siren' | 'done' | 'hurt'
   | 'latch' | 'shut' | 'chime' | 'tick' | 'pin' | 'slip' | 'snap' | 'unlock' | 'crash' | 'ram' | 'bell' | 'drip' | 'glass' | 'crackle' | 'horn' | 'crank' | 'pour' | 'faucet' | 'snip' | 'chew'
   /** A computer: its mouse, starting up, a warning and new mail. */
@@ -722,9 +724,225 @@ const ROOF: { root: number; chord: number[]; lead: Line }[] = [
   { root: 38, chord: [60, 65, 69, 76], lead: [[0, 2, 77], [3, 2, 76], [6, 2, 74], [11, 2, 72]] },
   { root: 28, chord: [59, 62, 68, 71], lead: [[0, 2, 71], [3, 2, 74], [6, 2, 76], [10, 2, 80]] },
 ];
-const STATIONS: Station[] = [
+// Each station has a pocket of its own. The three records vary the comping,
+// bass phrasing and lead voice as well as the written changes and hook.
+type Style = keyof typeof CRATES;
+const rotationSize = (style: Style) => SESSIONS[style].length + CRATES[style].length + 1;
+const BACKBEAT = [4, 12], EIGHTHS = [0, 2, 4, 6, 8, 10, 12, 14], OFF = [2, 6, 10, 14];
+const BASS: Line[] = [
+  [[0, 5, 0], [6, 2, 7], [9, 4, 0], [14, 2, 12]],
+  [[0, 3, 0], [3, 2, 12], [7, 3, 7], [11, 4, 0]],
+  [[0, 6, 0], [7, 1, 7], [8, 3, 12], [13, 2, 7]],
+];
+
+// A second rhythm section. Drum hits are made once per track by Track.hit.
+const rim = () => make(0.14, t => (Math.sin(TAU * 478 * t) + 0.57 * Math.sin(TAU * 847 * t)) * decay(t, 0.024) + rnd() * decay(t, 0.008));
+const shaker = () => {
+  const h = low(4100);
+  return make(0.13, t => { const n = rnd(); return (n - h(n)) * Math.min(1, 150 * t) * decay(t, 0.026); });
+};
+const tom = () => { const p = sweep(205, 106, 0.024); return make(0.36, t => p(t) * decay(t, 0.081)); };
+const thump = () => {
+  const p = sweep(181, 54, 0.019);
+  return make(0.43, t => Math.tanh(1.85 * p(t) * decay(t, 0.105)) + rnd() * 0.3 * decay(t, 0.005));
+};
+
+// Frequencies in radians per second. A note owns its phase and envelope,
+// so a render job can run on any idle frame without changing its sound.
+function playVoice(t: Track, voice: Voice, at: number, length: number, note: number, level: number) {
+  const w = TAU * midi(note), sin = Math.sin;
+  const strike = (ratio: number, ring: number, click: number) => {
+    t.add(at, length + ring, s => level * Math.min(1, 800 * s) * decay(s, ring) *
+      (sin(w * s) + 0.54 * sin(w * ratio * s) * decay(s, click) + 0.24 * sin(w * 6.17 * s) * decay(s, 0.018)));
+  };
+  switch (voice) {
+    case 'marimba': return strike(4.02, 0.124, 0.035);
+    case 'steel': return strike(2.71, 0.21, 0.14);
+    case 'vibes':
+      t.add(at, length + 0.5, s => level * Math.min(1, s * 480) * decay(s, 0.44) *
+        (0.83 + 0.17 * sin(TAU * 5.2 * s)) * (sin(w * s) + 0.39 * sin(3.99 * w * s) * decay(s, 0.094)));
+      return;
+    case 'strings':
+      t.add(at, length, s => level * Math.min(1, 7 * s, (length - s) * 8) *
+        (0.52 * sin(w * 0.995 * s) + 0.5 * sin(w * 1.005 * s) + 0.26 * sin(2 * w * s) + 0.14 * sin(3.004 * w * s)));
+      return;
+    case 'clav':
+      t.add(at, length, s => level * Math.min(1, 700 * s) * decay(s, 0.125) *
+        Math.tanh(1.6 * sin(w * s) + sin(3 * w * s) + 0.65 * sin(5 * w * s)));
+      return;
+    case 'guitar':
+      t.add(at, length, s => {
+        const x = w * s + 0.18 * sin(TAU * 5 * s);
+        return level * Math.min(1, 600 * s) * decay(s, 0.53) *
+          Math.tanh(1.9 * sin(x) + 0.86 * sin(2.006 * x) + 0.62 * sin(3 * x) + 0.6 * decay(s, 0.044) * sin(5 * x));
+      });
+      return;
+    case 'pulse':
+      t.add(at, length, s => {
+        const x = w * s, width = 1.4 + 0.65 * sin(TAU * 2.4 * s);
+        return level * Math.min(1, 260 * s) * (sin(x) + 0.43 * sin(2 * x + width) + 0.25 * sin(3 * x + 2 * width));
+      });
+      return;
+    case 'brass':
+    case 'reed': {
+      const horn = voice === 'brass';
+      t.add(at, length, s => {
+        const x = w * (s + 0.0011 * decay(s, 0.038)) + 0.32 * sin(TAU * 5.6 * s) * Math.min(1, s * 4);
+        const swell = Math.min(1, s * (horn ? 32 : 19), (length - s) * 24);
+        return level * swell * (sin(x) + (horn ? 0.64 * sin(2 * x) * decay(s, 0.22) : 0.31 * sin(3 * x)) + 0.14 * sin(5 * x));
+      });
+    }
+  }
+}
+
+function playSession(t: Track, b: number, style: Style, take: number) {
+  const song = SESSIONS[style][take], odd = b % 2, bar = b % 4;
+  const [root, ...chord] = song.chords[bar], next = song.chords[(bar + 1) % 4][0];
+  const step = t.beat / 4, at = (s: number) => t.at(b, s);
+  const lounge = style === 'jazz' || style === 'velvet', club = style === 'pulse', rock = style === 'rock';
+  const breakBar = b === 11, fill = bar === 3, full = b >= 12;
+  t.hit(b, breakBar ? [0] : song.kicks[odd], thump, lounge ? 0.47 : club ? 0.8 : 0.69);
+  t.hit(b, breakBar ? [4] : BACKBEAT, lounge ? rim : rock || style === 'dust' ? crack : clap, lounge ? 0.255 : 0.49);
+  if (!breakBar) {
+    t.hit(b, style === 'jazz' ? [0, 4, 7, 8, 12, 15] : EIGHTHS, shaker, lounge ? 0.132 : 0.17);
+    t.hit(b, club || style === 'garage' ? OFF : [6, 14], HAT.open, lounge ? 0.075 : 0.15);
+    if (style === 'garage' || style === 'funk') t.hit(b, odd ? [3, 9, 13] : [1, 7, 11], rim, 0.127);
+  }
+  if (fill) t.hit(b, breakBar ? [8, 10, 11, 14] : [13, 15], tom, lounge ? 0.15 : 0.31);
+
+  const groove = club ? [1, 3, 6, 7, 9, 11, 14, 15] : style === 'jazz' ? [0, 4, 8, 12] : song.kicks[odd];
+  for (const [i, s] of groove.entries()) {
+    if (breakBar && s > 0) break;
+    const walk = [root, chord[0] - 12, root + 7, next - 1];
+    const n = style === 'jazz' ? walk[i] : root + (i === 0 ? 0 : [7, 0, 12, 0][(i + take + odd) % 4]);
+    const len = Math.min((groove[i + 1] ?? 16) - s, club ? 1.2 : 5) * step * 0.91;
+    // A short pitch fall gives the octave bass a percussive attack.
+    const w = TAU * midi(n);
+    t.add(at(s), len, u => {
+      const x = w * (u - 0.002 * decay(u, 0.02));
+      return (club ? 0.38 : 0.32) * Math.min(1, u * 210) * decay(u, 0.62) *
+        (Math.sin(x) + 0.53 * Math.sin(2 * x) + (style === 'funk' ? 0.45 : 0.22) * Math.sin(4 * x) * decay(u, 0.13));
+    });
+  }
+
+  const pad = song.rhythm === 'strings', strum = song.rhythm === 'guitar';
+  const accents = pad ? [0] : rock ? [0, 6, 8, 11, 14] : club ? [2, 6, 10, 14] :
+    [[0, 7, 11], [2, 6, 12], [0, 5, 10, 14]][take];
+  for (const s of accents) {
+    if (breakBar && s > 0 || b === 0 && s > 7) break;
+    const dur = step * (pad ? 15 : strum && s % 4 === 0 ? 4 : lounge ? 3.6 : 1.64);
+    chord.forEach((n, i) => playVoice(t, song.rhythm, at(s) + (strum ? 0.012 * i : 0), dur, n, pad ? 0.093 : 0.081));
+  }
+
+  // Hook, two bars of instrumental replies, then a stripped-down bridge.
+  if (breakBar || b < 2) return;
+  if (bar < 2 && b !== 8 && b !== 9) {
+    for (const [s, len, n] of song.hook[odd]) {
+      playVoice(t, song.lead, at(s), len * step * 0.93, n, 0.154);
+      if (full && s < 13) playVoice(t, song.lead, at(s + 3), len * step * 0.72, n, 0.044);
+    }
+  } else {
+    const reply = [[0, 3, 9, 12], [2, 6, 7, 11], [1, 5, 10, 13]][take];
+    reply.forEach((s, i) => {
+      const n = chord[(i + bar + take) % chord.length] + 12;
+      playVoice(t, full || b < 8 ? song.lead : song.rhythm, at(s), step * (i === 3 ? 2.5 : 1.75), n, 0.124);
+    });
+  }
+}
+
+function playScore(t: Track, b: number, style: Style, take: number) {
+  const song = CRATES[style][take], odd = b % 2, phrase = b % 4;
+  const [root, ...voicing] = song.chords[phrase], next = song.chords[(b + 1) % 4][0];
+  const at = (s: number) => t.at(b, s), step = t.beat / 4;
+  const breakBar = b === 7, fill = phrase === 3, chorus = b >= 12;
+  const stab = (steps: number[], voice: 'keys' | 'organ', length: number, level: number) => {
+    for (const s of steps) for (const n of voicing) t[voice](at(s), length * step, n, level);
+  };
+  const lowLine = (voice: 'bass' | 'funk', notes: Line, level: number) => {
+    for (const [s, len, interval] of notes) {
+      if (breakBar && s >= 6 || fill && s >= 13) continue;
+      t[voice](at(s), len * step * 0.9, root + interval, level);
+    }
+    if (fill && !breakBar) t[voice](at(14), step * 1.8, next - 1, level * 0.8);
+  };
+
+  const soft = style === 'jazz', club = style === 'pulse';
+  const back = style === 'dust' || style === 'rock' || soft ? snare : clap;
+  t.hit(b, breakBar ? [0] : song.kicks[odd], kick, soft ? 0.44 : club ? 0.85 : 0.73);
+  t.hit(b, breakBar ? [4] : BACKBEAT, back, soft ? 0.21 : style === 'velvet' ? 0.36 : 0.49);
+  if (fill) t.hit(b, breakBar ? [10, 12, 13, 15] : [14, 15], back, soft ? 0.12 : 0.25);
+  if (!breakBar) {
+    t.hit(b, soft ? [0, 4, 7, 8, 12, 15] : EIGHTHS, HAT.shut, soft ? 0.12 : 0.16);
+    t.hit(b, [[3, 11], [1, 7, 13], [5, 9, 15]][take], HAT.shut, 0.09);
+    t.hit(b, club || style === 'garage' ? OFF : odd ? [6, 14] : [14], HAT.open, club ? 0.21 : 0.12);
+  }
+
+  switch (style) {
+    case 'dust':
+      lowLine('bass', BASS[take], 0.36);
+      stab([[0, 7, 10], [2, 8], [0, 5, 11]][take], 'keys', odd ? 2 : 4, 0.115);
+      t.hit(b, odd ? [3, 10] : [7], snare, 0.105);
+      if (breakBar || b === 15) t.hit(b, [12], scratch, 0.27);
+      break;
+    case 'funk':
+      lowLine('funk', BASS[take], 0.42);
+      stab([[2, 6, 11, 14], [0, 3, 9], [3, 7, 10, 15]][take], 'organ', 1.3, 0.074);
+      if (chorus) stab([0], 'keys', 8, 0.056);
+      break;
+    case 'garage':
+      lowLine('bass', odd ? BASS[take] : [[0, 3, 0], [6, 4, 0], [11, 3, 12]], 0.43);
+      stab([[3, 6, 11], [0, 5, 10], [2, 7, 13]][take], 'organ', 2.2, 0.09);
+      t.hit(b, [3, 7, 9, 15], snare, 0.11);
+      break;
+    case 'velvet':
+      lowLine('bass', BASS[take], 0.355);
+      stab([0], 'keys', 12, 0.108);
+      stab([9 + take], 'keys', 5, 0.067);
+      if (odd) t.pluck(at(6), voicing[3] + 12, 0.066);
+      break;
+    case 'pulse': {
+      const seq = [[0, 12, 0, 7, 0, 0, 12, 7], [12, 0, 7, 0, 12, 0, 0, 7], [0, 7, 12, 0, 7, 0, 12, 12]][take];
+      for (let s = 0; s < (breakBar ? 4 : 16); s++) {
+        if (s % 4 === 0 || (b < 4 && s % 2)) continue;
+        t.funk(at(s), step * (chorus ? 0.92 : 0.69), root + seq[(s + odd * 3) % 8], 0.35);
+      }
+      stab(odd ? [2, 10] : [0, 6, 13], 'organ', 1.7, 0.071);
+      break;
+    }
+    case 'rock':
+      lowLine('bass', BASS[take], 0.34);
+      // Stagger the strings and reverse direction on the upstrokes.
+      for (const s of [[0, 6, 8, 14], [0, 3, 8, 11], [0, 4, 7, 10, 14]][take]) {
+        voicing.forEach((n, i) => t.pluck(at(s) + (s % 4 ? 2 - i : i) * 0.012, n, s % 4 ? 0.066 : 0.105));
+      }
+      if (chorus) stab([0, 8], 'organ', 6, 0.075);
+      break;
+    case 'jazz':
+      [root, voicing[0] - 12, root + 7, next + (odd ? 1 : -1)].forEach((n, q) => t.bass(at(q * 4), t.beat * 0.9, n, 0.31));
+      stab([[0, 7, 12], [2, 8, 15], [0, 6, 11]][take], 'keys', 4.5, 0.095);
+      break;
+  }
+
+  // Leave space for the rhythm section, then answer the written two-bar
+  // phrase with a shorter figure drawn from the changing upper voices.
+  if (b < 4 || breakBar || b >= 8 && b < 10) return;
+  const glide = style === 'funk' || style === 'velvet' || soft && take === 2;
+  const line: Line = phrase < 2 ? song.hook[odd] : [
+    [2, 3, voicing[odd ? 1 : 2] + 12], [7, 2, voicing[0] + 12], [10, 3, voicing[odd ? 2 : 1] + 12],
+  ];
+  let last = line[0][2] - 2;
+  for (const [s, len, note] of line) {
+    if (glide) t.whine(at(s), len * step, last, note, style === 'funk' ? 0.12 : 0.091);
+    else if (club || take === 1) t.keys(at(s), len * step, note, 0.16);
+    else t.pluck(at(s), note, 0.143);
+    if ((style === 'garage' || chorus && take === 2) && s < 13) t.pluck(at(s + 3), note, 0.046);
+    last = note;
+  }
+}
+
+const STATIONS: (Station & { style: Style })[] = [
   // Dusty drums, electric piano and a bass, in D minor.
-  { name: 'Corner Store Radio', bpm: 90, swing: 0.3, bars: 16, bar(t, b) {
+  { style: 'dust', name: 'Corner Store Radio', bpm: 90, swing: 0.3, bars: 16, bar(t, b) {
     const c = DUST[b % 4], b2 = b >= 8, out = b === 7 || b === 15;
     t.hit(b, b % 2 ? [0, 7, 10] : [0, 2, 10], kick, 0.75);
     t.hit(b, out ? [4, 12, 14, 15] : [4, 12], snare, 0.55);
@@ -736,7 +954,7 @@ const STATIONS: Station[] = [
     t.add(t.at(b, 0), 4 * t.beat, () => (rnd() > 0.9994 ? rnd() * 0.25 : rnd() * 0.004)); // Worn vinyl.
   } },
   // Slow and sunlit: synth bass, claps and a whistling lead, in G minor.
-  { name: 'Low Tide FM', bpm: 95, swing: 0.12, bars: 16, bar(t, b) {
+  { style: 'funk', name: 'Low Tide FM', bpm: 95, swing: 0.12, bars: 16, bar(t, b) {
     const c = TIDE[b % 4];
     t.hit(b, b % 2 ? [0, 6, 9] : [0, 3, 8, 10], kick, 0.7);
     t.hit(b, [4, 12], clap, 0.5);
@@ -750,7 +968,7 @@ const STATIONS: Station[] = [
     }
   } },
   // Pirate radio off a tower block: skipping drums, organ stabs and sub bass, in A minor.
-  { name: 'Rooftop Pirate', bpm: 131, swing: 0.32, bars: 16, bar(t, b) {
+  { style: 'garage', name: 'Rooftop Pirate', bpm: 131, swing: 0.32, bars: 16, bar(t, b) {
     const c = ROOF[(b >> 1) % 4], odd = b % 2;
     if (b !== 7) t.hit(b, odd ? [0, 7, 10] : [0, 10], kick, 0.75);
     t.hit(b, b === 15 ? [4, 9, 12, 14, 15] : [4, 12], clap, 0.45);
@@ -762,7 +980,7 @@ const STATIONS: Station[] = [
     if (b >= 8 && !odd) for (const [s, , n] of c.lead) { t.pluck(t.at(b, s), n, 0.14); t.pluck(t.at(b, s + 3), n, 0.05); }
   } },
   // Late-90s R&B: lush electric piano 7th chords, deep bass, and silky gliding lead, in F minor.
-  { name: 'Velvet 99.5 (R&B)', bpm: 84, swing: 0.24, bars: 16, bar(t, b) {
+  { style: 'velvet', name: 'Velvet 99.5 (R&B)', bpm: 84, swing: 0.24, bars: 16, bar(t, b) {
     const chords = [
       { root: 41, chord: [53, 56, 60, 63], lead: [[0, 3, 72], [4, 2, 75], [8, 4, 72], [13, 3, 70]] },
       { root: 37, chord: [49, 53, 56, 60], lead: [[0, 4, 68], [6, 2, 70], [10, 4, 72], [14, 2, 70]] },
@@ -782,7 +1000,7 @@ const STATIONS: Station[] = [
     }
   } },
   // Warehouse Techno: relentless four-on-the-floor kick, acid 16th bass, and dark synth stabs, in C minor.
-  { name: 'Pulse 138 (Techno)', bpm: 138, swing: 0, bars: 16, bar(t, b) {
+  { style: 'pulse', name: 'Pulse 138 (Techno)', bpm: 138, swing: 0, bars: 16, bar(t, b) {
     const roots = [36, 36, 39, 34], root = roots[(b >> 2) % 4], drop = b === 7 || b === 15;
     if (!drop) t.hit(b, [0, 4, 8, 12], kick, 0.85);
     t.hit(b, drop ? [4, 12, 14, 15] : [4, 12], clap, 0.42);
@@ -793,7 +1011,7 @@ const STATIONS: Station[] = [
     if (b >= 8 && !drop) for (const s of [0, 6, 11]) for (const n of [root + 24, root + 27, root + 31]) t.organ(t.at(b, s), 0.18, n, 0.065);
   } },
   // Easy Rock: warm organ pad, bright plucked guitar arpeggios, and steady backbeat, in G major.
-  { name: 'Coastline 104 (Rock)', bpm: 108, swing: 0.06, bars: 16, bar(t, b) {
+  { style: 'rock', name: 'Coastline 104 (Rock)', bpm: 108, swing: 0.06, bars: 16, bar(t, b) {
     const prog = [
       { root: 43, chord: [55, 59, 62, 67], arp: [67, 71, 74, 71, 67, 71, 74, 79] },
       { root: 38, chord: [50, 54, 57, 62], arp: [62, 66, 69, 66, 62, 66, 69, 74] },
@@ -810,7 +1028,7 @@ const STATIONS: Station[] = [
     for (let i = 0; i < 8; i++) t.pluck(t.at(b, i * 2), c.arp[i], b >= 8 ? 0.13 : 0.09);
   } },
   // Smooth Jazz: swung ride, walking bass, lush Rhodes chords, and cool melodic phrases, in Eb major.
-  { name: 'Blue Note (Smooth Jazz)', bpm: 96, swing: 0.34, bars: 16, bar(t, b) {
+  { style: 'jazz', name: 'Blue Note (Smooth Jazz)', bpm: 96, swing: 0.34, bars: 16, bar(t, b) {
     const jazz = [
       { root: 39, walk: [0, 4, 7, 10], chord: [51, 55, 58, 62], solo: [[2, 3, 70], [7, 2, 74], [11, 3, 75]] },
       { root: 36, walk: [0, 3, 7, 10], chord: [48, 51, 55, 58], solo: [[0, 3, 72], [6, 2, 70], [10, 4, 67]] },
@@ -926,14 +1144,17 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
     for (let from = 0; from < raw.length; from += piece) jobs.push(() => { for (let i = from, end = Math.min(raw.length, from + piece); i < end; i++) raw[i] = f(i / SR); });
     jobs.push(() => { const w = finish(raw); store(key, half ? thin(w) : w, half ? SR / 2 : SR); }); enqueue(jobs);
   };
-  /** Records a radio station. */
-  const record = (i: number) => {
-    const t = cut(STATIONS[i]);
+  /** Alternate sessions, then play the original record. Only render a
+   * station while someone can hear it, cueing the next cut near the end. */
+  const record = (key: string, station: typeof STATIONS[number], index: number) => {
+    const t = cut(index === rotationSize(station.style) - 1 ? station : {
+      ...station, bar: (track, bar) => (index % 2 ? playScore : playSession)(track, bar, station.style, index >> 1),
+    });
     const jobs = t.jobs.splice(0);
     // Small car speakers: no deep bass, and pushed a little too hard.
     const h = low(70), n = t.data.length;
     for (let k = 0; k < 16; k++) jobs.push(() => { for (let j = Math.floor(n * k / 16); j < Math.floor(n * (k + 1) / 16); j++) { const x = t.data[j]; t.data[j] = Math.tanh(1.25 * (x - h(x))) * 0.8; } });
-    jobs.push(() => { store('radio' + i, t.data); }); enqueue(jobs);
+    jobs.push(() => { store(key, t.data); }); enqueue(jobs);
   };
   /**
    * The ring of a place, as its answer to one sharp click: noise that dies away, high notes twice as fast as low ones,
@@ -961,8 +1182,21 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
   const wanted = new Map<string, number>();
   /** A big sound if it is there. If it isn't, it goes on the list, and will be there in a moment. */
   const ready = (key: string): AudioBuffer | undefined => {
+    if (key.startsWith('radio')) {
+      const station = STATIONS[+key.slice(5)], now = ctx!.currentTime;
+      const duration = Math.round(station.bars * 4 * 60 / station.bpm * SR) / SR;
+      const cue = (slot: number) => {
+        const index = slot % rotationSize(station.style), id = key + '/' + index;
+        if (!wanted.has(id)) record(id, station, index);
+        wanted.set(id, now);
+        return waves.get(id);
+      };
+      const slot = Math.floor(now / duration), current = cue(slot);
+      if (current && now % duration > duration - 6) cue(slot + 1);
+      return current;
+    }
     if (!wanted.has(key)) {
-      if (key.startsWith('radio')) record(+key.slice(5)); else if (key.startsWith('far')) build(key, FAR[+key.slice(3)].wave());
+      if (key.startsWith('far')) build(key, FAR[+key.slice(3)].wave());
       else if (key.startsWith('ring')) ring(key, +key.slice(5), key[4] === 's'); else build(key, BEDS[key as keyof typeof BEDS]());
     }
     wanted.set(key, ctx!.currentTime); return waves.get(key);
@@ -1002,6 +1236,13 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
       return;
     }
     const b = ready(key);
+    // Keep the outgoing record playing if a busy frame delayed its successor.
+    if (l && b && l.src.buffer !== b) {
+      l.gain.gain.setTargetAtTime(0, now, 0.025);
+      letGo([l.src, l.gain], l.src, 0.15);
+      l = undefined;
+      glide = 0.025;
+    }
     if (!l) {
       if (!b) return;
       l = { src: ctx!.createBufferSource(), gain: gain(0) };
@@ -1020,15 +1261,15 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
     const seen = new Set<string>();
     for (const s of sources) {
       const b = ready(s.loop), h = s.heard; let v = placed.get(s.id);
-      if (v && v.loop !== s.loop) { drop(s.id, v); v = undefined; }
+      if (v && (v.loop !== s.loop || b && v.src.buffer !== b)) { drop(s.id, v); v = undefined; }
       if (!b && !v) continue;
       seen.add(s.id);
       if (!v) {
         v = { loop: s.loop, src: ctx!.createBufferSource(), far: lowpass(h.hz), dry: gain(0), wet: gain(0, verb), pan: ctx!.createStereoPanner() };
         v.src.buffer = b!; v.src.loop = true; v.src.playbackRate.value = s.rate ?? 1; v.pan.pan.value = h.pan;
         v.src.connect(v.far); v.far.connect(v.dry).connect(v.pan).connect(world); v.far.connect(v.wet);
-        // Two of the same machine never run in step.
-        v.src.start(0, Math.random() * b!.duration); placed.set(s.id, v);
+        // Radios follow the broadcast clock. Machines run independently.
+        v.src.start(0, s.loop.startsWith('radio') ? ctx!.currentTime % b!.duration : Math.random() * b!.duration); placed.set(s.id, v);
       }
       aim(v.dry.gain, s.level * h.gain, 0.08); aim(v.wet.gain, s.level * h.wet, 0.12); aim(v.far.frequency, h.hz, 0.1); aim(v.pan.pan, h.pan, 0.06); aim(v.src.playbackRate, s.rate ?? 1, 0.08);
     }
@@ -1138,7 +1379,7 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
       const on = car && STATIONS[radio - 1] ? radio - 1 : -1;
       if (on !== station) { if (station >= 0) hold('radio' + station, 0, fx); station = on; }
       if (on >= 0) hold('radio' + on, (low ? 0.1 : 0.3) * volume, fx, 1, 0.25);
-      hold('static', on >= 0 && !waves.has('radio' + on) ? 0.05 : 0, fx, 1, 0.05);
+      hold('static', on >= 0 && !loops.has('radio' + on) && volume > 0 ? 0.05 : 0, fx, 1, 0.05);
 
       place(sources);
 
