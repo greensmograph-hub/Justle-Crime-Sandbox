@@ -2,6 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.90.5
+
+- **Phone Rivals Fog-of-War & Immersion Fix** ([worldpage.ts](file:///c:/Games/Justle-Gemini/src/ui/worldpage.ts), [rivals.ts](file:///c:/Games/Justle-Gemini/src/ui/rivals.ts)):
+  - Removed the remote **Murder board →** button from the phone—the Murder Board, gang dossiers, heists, arms shipments, and exile plotting are now accessed exclusively at the physical **corkboard** in your safehouse.
+  - Removed the remote **What they think →** menu, remote corner-pay/cut toggles, **City Rankings** financial spoilers, and un-earned shop/corner/anger/boss-name leaks from the phone's Rivals menus so fog of war and in-person social trust are preserved.
+
 ## 0.90.4
 
 - **Hotfixes** ([cartel.ts](file:///c:/Games/Justle-Gemini/src/sim/cartel.ts), [variety.ts](file:///c:/Games/Justle-Gemini/src/world/variety.ts), [life.ts](file:///c:/Games/Justle-Gemini/src/game/life.ts)):

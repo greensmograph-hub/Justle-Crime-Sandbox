@@ -3,15 +3,15 @@ import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import { GANGS, ITEMS, ITEM_KEYS, NEMESIS, RIVALS, TRUCE, type Gang, type Item } from '../sim/data';
 import { bossTableQuote, exilePitch } from '../sim/gangflavor';
-import { PRINCIPLES, RACKETS, allKnown, askAbout, boardName, buyNames, buyOut, fileOf, flipPrice, flipSnitch, fullName, heardOf, known, learn, onBoard, principleOf, sellPrice } from '../sim/nemesis';
-import { activePrinciple, armsRunLabel, armsStarved, backExile, frictionLabel, gangFriction, gangOpsOf, heistLabel, hijackArmsRun, interceptHeist, knowsGangOps, opsStatusText, partnerHeist, postureText, sellOutExile, tipOffArmsRun, tipOffPolice } from '../sim/gangops';
+import { allKnown, askAbout, boardName, buyNames, buyOut, fileOf, flipPrice, flipSnitch, fullName, heardOf, known, learn, onBoard, principleOf, sellPrice } from '../sim/nemesis';
+import { activePrinciple, backExile, gangFriction, gangOpsOf, sellOutExile } from '../sim/gangops';
 import { BARTER, askDemand, blank, crates, cutWorth, duesWith, enough, goodWorth, inWords, lean, propose, shopWorth, shortOf, snag, tableOf, theirShop, theirTips, tipWorth, verdict, canDeliver, deliver, goodsText, handover, most, owedTo, promisable, waits, weigh, yourShops, yourTips, type Stake } from '../sim/barter';
 import { yardBy } from '../sim/handoff';
 import { BOARDS, hidden, nth, placeOf, ranking, type Board } from '../sim/ranks';
 import { venueName, wayIn } from '../sim/sitdown';
 import { OUTREACH, agree, canHear, feelerOf, found, lookInto, sendAhead, takeAlong, turnDown } from '../sim/outreach';
 import { CHAIN, accept, awaited, blocked, calling, deposit, drinks, faceWord, fee, greeted, passTime, payUp, progress, sendWord, stranger, tieOf, vouch, warm } from '../sim/chain';
-import { DEALS, TEMPERS, askLair, borders, bossOf, buyTip, calmDown, clock, crewAt, crewBy, crewName, daysLeft, dealWith, fighting, hireCrew, joinPrice, outfitOf, permit, person, poachPatronCrew, sendOff, shopsOf, terms, low, wordName, wouldBreak, type CornerCrew, type Outfit, type Term } from '../sim/rivals';
+import { DEALS, TEMPERS, askLair, borders, bossOf, buyTip, calmDown, clock, crewAt, crewBy, crewName, daysLeft, dealWith, hireCrew, joinPrice, outfitOf, permit, person, poachPatronCrew, sendOff, terms, wordName, wouldBreak, type CornerCrew, type Outfit, type Term } from '../sim/rivals';
 import { money, type Person, type Sim } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
 import { knownCrew, knownGang } from '../sim/unlocks';
@@ -21,14 +21,12 @@ import { sideTone } from './tone';
 import { turfRows } from './poach';
 import { workRows } from './rough';
 import { answers, called, riseOf } from '../sim/rise';
-import { bossRows, warRows } from './war';
+import { warRows } from './war';
 import { takeOver, proud } from '../sim/ways';
 import { opinion, opinionWord, vassal } from '../sim/bosses';
 import { backedRows, coldView, crewChips, crewTable, crewTone, helpRows } from './rise';
 import { hangoutRows } from './hangouts';
 import { jobOf, laidUp } from '../sim/rough';
-import { SELL } from '../sim/corners';
-import { theirCorners, wareOf } from '../sim/pressure';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
 const mark = (g: Game, lot: number) => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot)], 0), label: g.sim.directions(lot) }; };
@@ -192,54 +190,22 @@ export function rankRows(sim: Sim): Row[] {
 function page(g: Game): Row[] {
   const { sim } = g, r = sim.state.x.rivals, now = sim.now(), known = GANGS.filter(f => knownGang(sim, f));
   if (!known.length && !r.crews.some(c => c.state === 'here' && knownCrew(sim, c.corner))) return [...warRows(g), ...backedRows(g), ...hangoutRows(g), { chips: [{ text: 'No gangs run into yet' }] }, { tip: 'Walk the city, or fly a drone over it. A gang appears here once you have been on its turf or dealt with its people.' }];
-  const rows: Row[] = [...warRows(g), ...backedRows(g), ...rankRows(sim), { h: 'Your word', tone: 'you', n: `${Math.round(r.word)} / 100` }, { meters: [{ label: wordName(r.word), n: r.word, of: 100, value: `${Math.round(r.word)}`, tone: 'you' }] }, { tip: 'Deals that run their course raise your word. Broken ones wreck it.' }, { tip: 'A corkboard in one of your places (Order, Room) shows everybody you know of in each gang.' }, { tip: 'To find a safehouse, ask somebody nearby who owes you, pay a corner crew, search one of their people, or watch from a drone.' }];
+  const rows: Row[] = [...warRows(g), ...backedRows(g), { h: 'Your word', tone: 'you', n: `${Math.round(r.word)} / 100` }, { meters: [{ label: wordName(r.word), n: r.word, of: 100, value: `${Math.round(r.word)}`, tone: 'you' }] }, { tip: 'Deals that run their course raise your word. Broken ones wreck it.' }, { tip: 'Use the physical corkboard in your safehouse for the Murder Board, gang dossiers, heists, and arms shipment intel.' }];
   if (r.talk) { const t = r.talk; rows.push({ label: `Sit-down with the ${sim.factionName(t.gang)}`, main: true, note: `${venueName(sim, t).replace('in', 'In')}, ${now >= t.at ? 'now' : `from ${clock(t.at)}`} until ${clock(t.until)}`, run: () => { markTalk(g); return `Marked on your map. ${wayIn(t)}`; } }); }
   for (const f of known) {
-    const o = outfitOf(sim, f), boss = bossOf(o), p = boss && person(sim, boss), tone = sideTone(f), shops = shopsOf(sim, f).length; rows.push({ h: sim.factionName(f), tone, n: stance(sim, o) });
-    if (o.gone) { rows.push({ p: o.looted ? 'Nobody is left, and their corners are open.' : `Nobody is left, but ${shops} shops still fly their colors. Empty the safehouse before somebody else takes the name.` }); if (!o.looted) rows.push(o.found ? { label: 'Their safehouse', note: sim.lotName(o.lair), run: () => { mark(g, o.lair); return 'Marked on your map.'; } } : { p: 'You don\'t know where they slept.' }); continue; }
-    const temper = p!.met || o.war || o.treaties.length ? TEMPERS[o.temper] : null;
-    const opsKnown = knowsGangOps(sim, f), ops = gangOpsOf(sim, f), fric = gangFriction(sim, f), bp = PRINCIPLES[activePrinciple(sim, f)];
-    const acting = ops.actingBoss != null ? sim.state.people[ops.actingBoss] : null;
-    const ex = ops.exiled, exPerson = ex ? sim.state.people[ex.who] : null;
-    rows.push({ chips: [{ text: acting ? `Acting boss: ${sim.name(acting)}` : `Boss: ${sim.name(p!)}` }, ...(temper ? [{ text: temper.label, tone }] : []), ...(opsKnown ? [{ text: `Code: ${bp.label}`, tone }, ...(fric >= 40 ? [{ text: frictionLabel(fric), tone: (fric >= 70 ? 'bad' : 'goal') as 'bad' | 'goal' }] : [])] : []), { text: `${sim.state.x.nemesis.files.filter(q => q.gang === f && !q.dead && onBoard(sim, q)).length} of them known` }, { text: `${shops} shops` }, { text: `${sim.corners(f)} corners` }, ...(o.war ? [{ text: o.score >= 45 ? 'They want out' : o.score > 10 ? 'War going your way' : 'War going nowhere', tone: 'bad' as const }] : [])] },
-      { meters: [{ label: 'Anger', n: sim.state.hostility[f], of: 100, value: `${Math.round(sim.state.hostility[f])}`, tone: sim.state.hostility[f] > 60 ? 'bad' : sim.state.hostility[f] > 35 ? 'goal' : 'cash' }] });
-    if (opsKnown) rows.push({ p: `Rackets: ${ops.rackets.map(q => RACKETS[q].label).join(', ')} · ${opsStatusText(ops)} · ${postureText(ops)}${armsStarved(sim, f) ? ' · Arms starved' : ''}.` });
-    if (ops.armsRun?.known) {
-      const run = ops.armsRun;
-      rows.push(
-        { p: `Incoming arms shipment: ${armsRunLabel(sim, run)}.${run.trapped ? ' Police are watching the drop.' : ''}` },
-        ...(!run.trapped ? [
-          { label: 'Hijack arms shipment ($250)', main: true, note: `Steal ${run.guns} handguns + heavy weapon and starve their raids`, off: sim.state.dirty < 250, run: () => hijackArmsRun(sim, f) },
-          { label: 'Tip off the police (free)', note: 'Police seize the shipment & spike their Fed file', run: () => tipOffArmsRun(sim, f) },
-        ] : []),
-      );
-    }
-    if (ops.heist?.known) {
-      const h = ops.heist;
-      rows.push(
-        { p: `Planned heist: ${heistLabel(sim, h)}.${h.trapped ? ' Police trap is set.' : h.partnered ? ' Partnered 50/50.' : ''}` },
-        ...(!h.trapped && !h.partnered ? [
-          { label: 'Tip off the police (free)', note: 'Gang walks into a sting on heist day', run: () => tipOffPolice(sim, f) },
-          { label: 'Ambush & steal the score ($300)', main: true, note: `Pocket ~${money(Math.round(h.take * 0.65))}`, off: sim.state.dirty < 300, run: () => interceptHeist(sim, f) },
-          { label: 'Offer to partner (50/50 split)', note: 'Split the take and cool hostility', off: !!o.war || sim.state.hostility[f] >= 55, run: () => partnerHeist(sim, f) },
-        ] : []),
-      );
-    }
-    if (ex && exPerson) {
-      rows.push(
-        { p: `Exiled ${ex.role} ${sim.name(exPerson)} was forced out${ex.corner >= 0 ? ` and runs a splinter crew on ${sim.city.corners[ex.corner].name}` : ''}.` },
-        { label: `Back ${exPerson.first}'s comeback ($1,200)`, main: true, note: 'Restores them as Boss and wins their loyalty', off: sim.state.dirty < 1200, run: () => backExile(sim, f) },
-        { label: `Sell out ${exPerson.first} to current boss (+$800)`, note: 'Wins goodwill with the current boss', run: () => sellOutExile(sim, f) },
-      );
-    }
-    if (temper) rows.push({ tip: `${temper.label}: ${temper.note[0].toLowerCase()}${temper.note.slice(1)}.` });
-    const pitches = theirCorners(sim, f).length; if (pitches) rows.push({ p: `Sells ${SELL[wareOf(sim, f)].name.toLowerCase()} on ${pitches} ${pitches === 1 ? 'corner' : 'corners'}, which ${pitches === 1 ? 'turns' : 'turn'} ${SELL[wareOf(sim, f)].mood}.` });
-    const foes = GANGS.filter(q => q !== f && !outfitOf(sim, q).gone && fighting(sim, f, q)); if (foes.length) rows.push({ p: `Fighting ${foes.map(q => (knownGang(sim, q) ? low(sim, q) : 'a gang you have not met')).join(' and ')}.` });
-    rows.push(...bossRows(g, f), ...dealRows(sim, o), ...feelerRows(g, f));
+    const o = outfitOf(sim, f), boss = bossOf(o), p = boss && person(sim, boss), tone = sideTone(f); rows.push({ h: sim.factionName(f), tone, n: stance(sim, o) });
+    if (o.gone) { rows.push({ p: o.looted ? 'Nobody is left, and their corners are open.' : 'Nobody is left. Empty their safehouse before somebody else takes the name.' }); if (!o.looted) rows.push(o.found ? { label: 'Their safehouse', note: sim.lotName(o.lair), run: () => { mark(g, o.lair); return 'Marked on your map.'; } } : { p: 'You don\'t know where they slept.' }); continue; }
+    const metBoss = !!p?.met, ops = gangOpsOf(sim, f), acting = ops.actingBoss != null ? sim.state.people[ops.actingBoss] : null;
+    const onB = sim.state.x.nemesis.files.filter(q => q.gang === f && !q.dead && onBoard(sim, q)).length;
+    rows.push({ chips: [
+      { text: acting ? `Acting boss: ${sim.name(acting)}` : metBoss && p ? `Boss: ${sim.name(p)}` : 'Boss not met yet' },
+      ...(onB ? [{ text: `${onB} on your board` }] : []),
+      ...(o.war ? [{ text: o.score >= 45 ? 'They want out' : o.score > 10 ? 'War going your way' : 'War going nowhere', tone: 'bad' as const }] : []),
+    ] });
+    rows.push(...dealRows(sim, o), ...feelerRows(g, f));
     if (owedTo(sim, f)) rows.push({ label: 'Goods you owe them', main: true, note: owedText(sim, f), run: () => { markYard(g, owedTo(sim, f)!.lot); return 'Marked on your map.'; } });
     for (const d of r.drops.filter(q => q.gang === f)) rows.push({ label: `Collect ${d.n} ${ITEMS[d.item].name.toLowerCase()}`, note: `Behind ${sim.lotName(d.lot)} in ${Math.max(1, Math.ceil(d.at - now))}h`, run: () => { markYard(g, d.lot); return 'Marked on your map.'; } });
-    // How well they know the player, and how far word to the boss has come.
-    const face = tieOf(sim, f).face, way = progress(sim, f); rows.push({ meters: [{ label: 'How they see you', n: face, of: 100, value: faceWord(face), tone: face < CHAIN.known ? 'goal' : 'you' }] });
+    const way = progress(sim, f);
     if (r.talk?.gang !== f) rows.push(calling(sim, f) ? answer(g, f) : way.place >= 0 ? { label: 'Your way to the boss', main: true, note: way.text, run: () => { mark(g, way.place); return 'Marked on your map.'; } } : { p: `${way.text}.` });
     rows.push(o.found ? { label: 'Their safehouse', tone, note: `${sim.lotName(o.lair)} · fewest people by day`, run: () => { mark(g, o.lair); return 'Marked on your map.'; } } : { chips: [{ text: 'Safehouse unknown' }] });
   }
