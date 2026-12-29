@@ -11,6 +11,7 @@ import { keptAt, loseCash, pocketRoom, stow, takeKept, toFloor } from './cash';
 import { missingReport, rollCrook, troubleHour, type Crook } from './crooks';
 import { law } from './laws';
 import { paidOff } from './precinct';
+import { tierOutput } from './tiers';
 import type { Biz, Furn, Person, Result, Sim } from './sim';
 
 /**
@@ -76,7 +77,11 @@ export function levelLack(sim: Sim, lot: number, n: number): string | null {
 /** The level a house is running at tonight, which is what it has bought unless something is missing. */
 export function levelOf(sim: Sim, lot: number) { let n = sim.state.x.gambling.dens[lot]?.level ?? 0; while (n > 0 && levelLack(sim, lot, n)) n--; return n; }
 export const houseLevel = (sim: Sim, lot: number) => HOUSE_LEVELS[levelOf(sim, lot)];
-const betBoost = (sim: Sim, lot: number) => houseLevel(sim, lot).bet * (hasBar(sim, lot) ? BAR.bet : 1);
+const tableTierBoost = (sim: Sim, lot: number) => {
+  const ts = sim.state.furn.filter(f => f.lot === lot && (FURN[f.kind].game || f.kind === 'housebar'));
+  return ts.length ? ts.reduce((n, f) => n + tierOutput(f.kind, f.tier), 0) / ts.length : 1;
+};
+const betBoost = (sim: Sim, lot: number) => houseLevel(sim, lot).bet * (hasBar(sim, lot) ? BAR.bet : 1) * tableTierBoost(sim, lot);
 /** What the bartender and the other staff are paid for a night. */
 export const wages = (sim: Sim, lot: number) => houseLevel(sim, lot).wage + (hasBar(sim, lot) ? BAR.wage : 0);
 /** Pays for the next level out of your pockets and the cash kept in the house. */

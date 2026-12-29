@@ -95,6 +95,12 @@ function tierSummary(k: FurnKind, t: TechTier): string {
   if (k === 'drives') return `Holds footage for ${Math.round(3 * cap)} render nodes`;
   if (k === 'cooler') return `Cools ${Math.round(ONLINE.coolerCooling * cap)} rigs, nodes, or crystal tanks`;
   if (k === 'server') return `Auto-launders ${Math.round(out * 100)}% daily room cap`;
+  if (k === 'camera') return `Spots raids & catches cheats · ${Math.round(cap * 100)}% coverage`;
+  if (k === 'fobdoor') return `RFID wall lock · ${t === 3 ? 'hardened raid delay' : t === 1 ? 'basic latch' : 'standard security'}`;
+  if (k === 'scanner') return `RF tracker sweep · ${Math.round(cap * 100)}% signal range`;
+  if (k === 'duplicator') return `Covers ${cap >= 1.4 ? '2 computers' : '1 computer'} · zero bad burns`;
+  if (k === 'simcheck') return `SIM & IMEI tester · ${t === 3 ? '-35% bricked phones' : t === 1 ? 'basic check' : 'standard check'}`;
+  if (k === 'gamedesk' || k === 'arcade') return `Gaming den draw · ${Math.round(out * 100)}% table/coin fees`;
   return `${b.name} ${FURN[k].note}`;
 }
 

@@ -1,13 +1,14 @@
 import { clamp, type Rng } from '../core/rng';
 import { noteSold } from './tally';
 import { hiddenGoods, quiet } from './upgrades';
-import { CLUB, CLUB_SIZES, DOOR_PRICES, FURN, ITEMS, ITEM_KEYS, VENUES, type ClubKind, type ClubSize, type DoorPrice, type FurnKind, type Item, type Venue } from './data';
+import { CLUB, CLUB_SIZES, DOOR_PRICES, FURN, ITEMS, ITEM_KEYS, VENUES, type ClubKind, type ClubSize, type DoorPrice, type Item, type Venue } from './data';
 import { CREW, arrest, learn } from './crew';
 import type { Feature } from './features';
 import { around, comfort, knackOf, loseBank, managerOf, skillOf, tablesIn } from './gambling';
 import { contraband, law } from './laws';
 import { paidOff } from './precinct';
-import type { Biz, Result, Sim } from './sim';
+import type { Biz, Furn, Result, Sim } from './sim';
+import { tierCapacity, tierOutput } from './tiers';
 
 /**
  * Clubs, after the speakeasies of City of Gangsters: a room of your own that sells your goods for about twice what shops pay,
@@ -40,9 +41,13 @@ export function hallAt(sim: Sim, lot: number): Hall {
   return (sim.state.x.clubs.halls[lot] ??= { size: 0, venue: null, work: null, open: true, price: 'fair', till: 0, float: CLUB.startFloat, name: 30, shutUntil: 0, crowd: 0, seen: 0, thirst: 0, tonight: {}, took: 0, last: {}, made: 0, busy: 0, dry: false });
 }
 const pieces = (sim: Sim, lot: number, k: ClubKind) => sim.state.furn.reduce((n, f) => n + (f.lot === lot && f.kind === k ? 1 : 0), 0);
-const holdsOf = (k: FurnKind) => FURN[k].club?.holds ?? (k === 'sofa' ? 2 : 0);
+const holdsOf = (f: Furn) => Math.round((FURN[f.kind].club?.holds ?? (f.kind === 'sofa' ? 2 : 0)) * (FURN[f.kind].club ? tierCapacity(f.kind, f.tier) : 1));
 /** How many guests the furniture has room for. */
-export const holds = (sim: Sim, lot: number) => sim.state.furn.reduce((n, f) => n + (f.lot === lot ? holdsOf(f.kind) : 0), 0);
+export const holds = (sim: Sim, lot: number) => sim.state.furn.reduce((n, f) => n + (f.lot === lot ? holdsOf(f) : 0), 0);
+const clubTierBoost = (sim: Sim, lot: number) => {
+  const cs = sim.state.furn.filter(f => f.lot === lot && FURN[f.kind].club);
+  return cs.length ? cs.reduce((n, f) => n + tierOutput(f.kind, f.tier), 0) / cs.length : 1;
+};
 /** The best music in the room, as a share more guests. */
 export const music = (sim: Sim, lot: number) => sim.state.furn.reduce((n, f) => (f.lot === lot ? Math.max(n, FURN[f.kind].club?.music ?? 0) : n), 0);
 /** Most guests at once: what this size allows, what fits with some standing, and what one person can serve. */
@@ -72,7 +77,7 @@ export function draw(sim: Sim, lot: number) {
   const s = sim.state, h = hallAt(sim, lot), d = sim.district(lot), m = managerOf(sim, lot), near = sim.lot(sim.bizAt(lot)!).corner, beside = sim.city.corners[near].adj;
   // Clubs of yours close together split the same crowd.
   const others = clubLots(sim).filter(l => l !== lot && [near, ...beside].includes(sim.lot(sim.bizAt(l)!).corner)).length, choice = 0.7 + 0.12 * Math.min(4, inStock(sim, lot).length);
-  return around(sim.city, lot) * CLUB.draw * law(sim).nightlife * sim.bend('nightlife', undefined, lot) * s.wealth[d] * (1 - s.heat[d] / 160) * (0.4 + h.name / 100) * (1 + comfort(sim, lot) + music(sim, lot) + (m && knackOf(m) === 'host' ? skillOf(sim, m) * 0.1 : 0)) * choice * DOOR_PRICES[h.price].crowd * (h.venue ? VENUES[h.venue].crowd : 1) / (1 + others * 0.5);
+  return around(sim.city, lot) * CLUB.draw * law(sim).nightlife * sim.bend('nightlife', undefined, lot) * s.wealth[d] * (1 - s.heat[d] / 160) * (0.4 + h.name / 100) * (1 + comfort(sim, lot) + music(sim, lot) + (m && knackOf(m) === 'host' ? skillOf(sim, m) * 0.1 : 0)) * choice * DOOR_PRICES[h.price].crowd * (h.venue ? VENUES[h.venue].crowd : 1) * clubTierBoost(sim, lot) / (1 + others * 0.5);
 }
 
 // ---------- growing ----------

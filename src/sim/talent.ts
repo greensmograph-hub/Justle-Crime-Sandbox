@@ -1,6 +1,7 @@
 import { money } from '../core/money';
 import { Rng } from '../core/rng';
 import { FURN, TALENT, type FurnKind } from './data';
+import { tierOutput } from './tiers';
 import { stow } from './cash';
 import { arrivesKnowing, type Skill } from './crew';
 import type { Feature } from './features';
@@ -118,7 +119,7 @@ function hourly(sim: Sim) {
     if (whyClosed(sim, lot, v)) { s.crowd = 0; continue; }
     if (h === TALENT.opens[v]) arrive(sim, rng, lot, v);
     s.crowd = 0;
-    for (const f of inUse(sim, lot, v)) { const g = FURN[f.kind].hang!; for (let i = 0; i < g.seats; i++) if (rng.chance(Math.min(0.9, 0.55 + comfort(sim, lot)))) { s.crowd++; s.take += g.fee; } }
+    for (const f of inUse(sim, lot, v)) { const g = FURN[f.kind].hang!; for (let i = 0; i < g.seats; i++) if (rng.chance(Math.min(0.9, 0.55 + comfort(sim, lot)))) { s.crowd++; s.take += Math.round(g.fee * tierOutput(f.kind, f.tier)); } }
   }
 }
 function daily(sim: Sim) {

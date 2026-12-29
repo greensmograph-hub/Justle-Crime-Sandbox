@@ -23,7 +23,7 @@ import { noteMarket } from './unlocks';
 import { GROW, sow, tapWaterPlant } from './grow';
 import { tenantOf } from '../world/tenants';
 import { money } from '../core/money';
-import { isTieredTech, techLabel, tierOutput, tierPrice, type TechTier } from './tiers';
+import { isTieredTech, techLabel, tierCapacity, tierOutput, tierPrice, type TechTier } from './tiers';
 import { Rng, clamp, dist2, hashSeed } from '../core/rng';
 import { generateCity, lotFrame, lotOf, lotPoint, shopDepth, type City, vacant } from '../world/city';
 import { nameShops } from '../world/shopnames';
@@ -61,7 +61,7 @@ import { backing, groundOf, ringThem, squeeze } from './squeeze';
 import { collected, cornerNote, riskPay, type Manner, type Push } from './collect';
 import { crewBars, isHideout } from './rivals';
 import { lastTable, loseBank } from './gambling';
-import { loseCash, payFrom, safeCash, safeGoods, safesIn, emptyRackCash, lockGoods, takeKept, washable, pocketCash } from './cash';
+import { loseCash, payFrom, safeCash, safeGoods, safeUnits, emptyRackCash, lockGoods, takeKept, washable, pocketCash } from './cash';
 import { openAt } from './burglary';
 import { shuttered } from './rundown';
 import { SCHEDULE, crewFull, handsAt, onClock, shiftOf, startsOnDays, suits, working } from './schedule';
@@ -703,7 +703,7 @@ export class Sim {
   }
   furnIn(lot: number) { return this.state.furn.filter(f => f.lot === lot); }
   has(lot: number, kind: FurnKind) { return this.state.furn.some(f => f.lot === lot && f.kind === kind); }
-  storeRoom(b: Biz) { return Math.floor(this.state.furn.reduce((n, f) => n + (f.lot === b.lot ? FURN[f.kind].stores ?? 0 : 0), 0) * rackRoom(this, b.lot)) - ITEM_KEYS.reduce((n, k) => n + b.store[k], 0); }
+  storeRoom(b: Biz) { return Math.floor(this.state.furn.reduce((n, f) => n + (f.lot === b.lot && FURN[f.kind].stores ? Math.round(FURN[f.kind].stores! * tierCapacity(f.kind, f.tier)) : 0), 0) * rackRoom(this, b.lot)) - ITEM_KEYS.reduce((n, k) => n + b.store[k], 0); }
   /** Can this piece stand here? Rooms have walls, a counter and other furniture. */
   fits(lotId: number, kind: FurnKind, u: number, v: number, rot: number, ignore = -1): boolean {
     const b = this.bizAt(lotId);
@@ -734,10 +734,10 @@ export class Sim {
     const full = handsFull(this, { furn: f.kind }); if (full) return no(full);
     if (f.left > 0 || f.done > 0) return no('Empty it first.');
     if (lastTable(this, f)) return no('Take the money out of the bank first.');
-    if (f.kind === 'safe' && (safeCash(this, f.lot) > (safesIn(this, f.lot) - 1) * CASH.safe || safeGoods(this, f.lot) > (safesIn(this, f.lot) - 1) * CASH.safeGoods)) return no('Empty the safe first.');
+    if (f.kind === 'safe' && (safeCash(this, f.lot) > Math.round((safeUnits(this, f.lot) - tierCapacity('safe', f.tier)) * CASH.safe) || safeGoods(this, f.lot) > Math.round((safeUnits(this, f.lot) - tierCapacity('safe', f.tier)) * CASH.safeGoods))) return no('Empty the safe first.');
     if (inWork(this, f)) return no('It is being rebuilt. Wait until it is done, or call it off at the workbench.');
     // A club bar's stock can't be taken off it like a rack's, so say where the button is.
-    if (this.storeRoom(this.bizAt(f.lot)!) < Math.ceil((FURN[f.kind].stores ?? 0) * rackRoom(this, f.lot))) return no(f.kind === 'clubbar' ? 'The bar is still stocked. Run the club and choose Take the stock out first.' : 'Clear some stock off the racks first.');
+    if (this.storeRoom(this.bizAt(f.lot)!) < Math.ceil(Math.round((FURN[f.kind].stores ?? 0) * tierCapacity(f.kind, f.tier)) * rackRoom(this, f.lot))) return no(f.kind === 'clubbar' ? 'The bar is still stocked. Run the club and choose Take the stock out first.' : 'Clear some stock off the racks first.');
     s.furn = s.furn.filter(x => x !== f); s.hand = { item: null, furn: f.kind, n: 1, ...(f.av && { av: true }), ...(f.subs && { subs: f.subs }), ...(f.better && { better: true }), ...(f.tier && { tier: f.tier }) };
     settleHand(this); return ok(`${techLabel(f.kind, f.tier)} boxed up.`);
   }
@@ -853,7 +853,7 @@ export class Sim {
   private work(f: Furn, h: number) {
     const r = FURN[f.kind].recipe; if (!r || !hooked(this, f) || dark(this, f.lot)) return;
     if (f.left > 0) {
-      f.left -= progress(this, f, h) * skillPace(this, f.kind) * workPace(this, f.lot) * (f.kind === 'burner' ? tierOutput('burner', f.tier) : 1);
+      f.left -= progress(this, f, h) * skillPace(this, f.kind) * workPace(this, f.lot) * (r.clicks ? 1 : tierOutput(f.kind, f.tier));
       if (f.left <= 1e-6 && r.clicks) { f.left = 0; const n = Math.round(r.clicks * betterBy(this, f) * tierOutput('phonewall', f.tier)); this.state.online.clicks += n; noteMade(this, f.lot, {}, 0, n); }
       else if (f.left <= 1e-6) {
         const had = yieldOf(f), cash = cashOf(f), extra = f.extra ?? 0;

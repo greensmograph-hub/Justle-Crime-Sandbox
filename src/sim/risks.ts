@@ -21,6 +21,7 @@ import { pestsAt } from './pests';
 import { cooled, finishTank, lit } from './sparkle';
 import { wiring } from './hardware';
 import { drawAt } from './power';
+import { tierCapacity, tierRisk } from './tiers';
 import type { Biz, Furn, Sim, State } from './sim';
 
 export interface Risks {
@@ -44,8 +45,12 @@ export const HAZARDS: Hazard[] = [
   { risk: 'audits', guard: ['books'], machines: ['server'] },
 ];
 export const hazardOf = (k: FurnKind) => HAZARDS.find(h => h.machines.includes(k));
-const count = (sim: Sim, lot: number, k: FurnKind) => sim.state.furn.reduce((n, f) => n + (f.lot === lot && f.kind === k ? 1 : 0), 0);
+const count = (sim: Sim, lot: number, k: FurnKind) => sim.state.furn.reduce((n, f) => n + (f.lot === lot && f.kind === k ? tierCapacity(k, f.tier) : 0), 0);
 const has = (sim: Sim, lot: number, k: FurnKind) => count(sim, lot, k) > 0;
+const guardRisk = (sim: Sim, lot: number, k: FurnKind) => {
+  const gs = sim.state.furn.filter(f => f.lot === lot && f.kind === k);
+  return gs.length ? Math.min(...gs.map(f => tierRisk(k, f.tier))) : 1;
+};
 const dice = (sim: Sim, what: string) => new Rng(hashSeed(`${what} ${sim.city.seed} ${sim.state.x.risks.n++}`));
 
 /** Whether this disc tower burns through a duplicator: each computer takes one. */
@@ -60,13 +65,14 @@ export function duplicated(sim: Sim, f: Furn) {
 export const inkFlaw = (tank: number) => RISK.ink[Math.max(0, Math.min(RISK.ink.length - 1, tank))];
 /** The chance that each thing in a batch comes out spoiled. */
 export function flawChance(sim: Sim, f: Furn): number {
+  const m = tierRisk(f.kind, f.tier);
   switch (f.kind) {
-    case 'burner': return duplicated(sim, f) ? 0 : RISK.burn;
-    case 'lab': return has(sim, f.lot, 'simcheck') ? RISK.checked : RISK.brick;
-    case 'crucible': case 'setter': case 'dome': return has(sim, f.lot, 'scope') ? RISK.checked : RISK.defect;
-    case 'jeanssew': case 'bagsew': return has(sim, f.lot, 'stitchlamp') ? RISK.checked : RISK.defect;
-    case 'bikestand': return has(sim, f.lot, 'wheelstand') ? RISK.checked : RISK.defect;
-    case 'press': return f.flaw ?? inkFlaw(f.load.ink ?? 0);
+    case 'burner': return duplicated(sim, f) ? 0 : RISK.burn * m;
+    case 'lab': return (has(sim, f.lot, 'simcheck') ? RISK.checked * guardRisk(sim, f.lot, 'simcheck') : RISK.brick) * m;
+    case 'crucible': case 'setter': case 'dome': return (has(sim, f.lot, 'scope') ? RISK.checked * guardRisk(sim, f.lot, 'scope') : RISK.defect) * m;
+    case 'jeanssew': case 'bagsew': return (has(sim, f.lot, 'stitchlamp') ? RISK.checked * guardRisk(sim, f.lot, 'stitchlamp') : RISK.defect) * m;
+    case 'bikestand': return (has(sim, f.lot, 'wheelstand') ? RISK.checked * guardRisk(sim, f.lot, 'wheelstand') : RISK.defect) * m;
+    case 'press': return (f.flaw ?? inkFlaw(f.load.ink ?? 0)) * m;
     default: return 0;
   }
 }
@@ -79,7 +85,7 @@ export function finishRisk(sim: Sim, f: Furn): string {
   if (hazardOf(f.kind)?.risk === 'fire') {
     const rng = dice(sim, 'fire'), vent = has(sim, f.lot, 'vent');
     const still = f.kind === 'still';
-    if (!rng.chance((still ? SHINE.fire.odds : RISK.fire) * (vent ? RISK.vented : 1))) return '';
+    if (!rng.chance((still ? SHINE.fire.odds : RISK.fire) * (vent ? RISK.vented * guardRisk(sim, f.lot, 'vent') : 1) * tierRisk(f.kind, f.tier))) return '';
     if (has(sim, f.lot, 'extinguisher') && rng.chance(RISK.put_out)) { sim.say(`A small fire at the ${name} at ${at}. The extinguisher put it out.`, 'good'); return ''; }
     f.done = Math.max(0, f.done - 1); f.load = {}; f.care = undefined; if (f.shake) f.shake = Math.min(f.shake, f.done * (FURN[f.kind].recipe!.out.hooch ?? 0));
     sim.crime(sim.district(f.lot), 6);

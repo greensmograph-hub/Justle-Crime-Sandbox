@@ -2,6 +2,14 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.84.9
+
+- **SupplyNet 98 Manufacturers & Full Equipment Tier System**: added three distinct industrial/craft brands with pixel-art logos, per-product tier pickers, real simulation scaling, and distinct 3D materials/accents across all SupplyNet production machines, storage racks, safes, safeguards, gambling tables, club gear, and pool hall equipment:
+  - **ThriftCraft (Tier 1 · Surplus · 0.7× price)**: cheaper early entry (`0.8×` speed/stakes, `0.75×` rack/safe/safeguard capacity, `+25%` flaw/fire risk) with weathered pale wood, tan surplus steel, and amber lamps.
+  - **IronLine (Tier 2 · Commercial · 1.0× price)**: classic shop-grade baseline (default for existing saves).
+  - **Sovereign Pro (Tier 3 · Industrial · 2.2× price)**: `1.45×` production speed & venue stakes/draw, `1.5×` rack/safe/club/safeguard capacity (up to 90-unit racks and $30k/45-good safes), `-35%` flaw/fire risk, `-15%` kW draw, with dark walnut/obsidian steel, brass/gold trim, and cyan/emerald indicators.
+- Expanded **Circuit Shack**'s 3-tier brands (**ValueByte**, **GateWayz**, **Apex Silicon**) to cover all remaining placeable tech gear (`camera`, `fobdoor`, `scanner`, `duplicator`, `simcheck`, `gamedesk`, `arcade`) with matching 3D tier styling.
+
 ## 0.84.8
 
 - **Circuit Shack & 3-Tier Tech Manufacturers**: renamed the tech superstore computer app to **Circuit Shack · BYOPC 99** and added three hardware manufacturers with pixel-art brand logos and per-product tier pickers across all core tech hardware (`computer`, `netrack`, `drives`, `server`, `rig`, `node`, `phonewall`, `burner`, `cooler`):

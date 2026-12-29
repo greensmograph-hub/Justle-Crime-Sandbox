@@ -4,6 +4,7 @@ import { CASH, FURN, ITEMS, ITEM_KEYS, TRUST_TO_WASH, isJewelry, type Item } fro
 import type { Feature } from './features';
 import { isStraight } from './straight';
 import { money } from '../core/money';
+import { tierCapacity } from './tiers';
 import type { Biz, Crate, Person, Result, Sim } from './sim';
 
 /**
@@ -38,11 +39,13 @@ export function floorCrates(sim: Sim, lot: number): Crate[] {
 }
 export const onFloor = (sim: Sim, lot: number) => floorCrates(sim, lot).reduce((n, c) => n + c.n, 0);
 export const safesIn = (sim: Sim, lot: number) => sim.state.furn.filter(f => f.lot === lot && f.kind === 'safe').length;
+/** Total safe capacity in standard-safe units (ThriftCraft 0.75, IronLine 1.0, Sovereign Pro 1.5). */
+export const safeUnits = (sim: Sim, lot: number) => sim.state.furn.reduce((n, f) => n + (f.lot === lot && f.kind === 'safe' ? tierCapacity('safe', f.tier) : 0), 0);
 export const safeOf = (sim: Sim, lot: number): Safe => C(sim).safe[lot] ?? { cash: 0, goods: {} };
 export const safeCash = (sim: Sim, lot: number) => safeOf(sim, lot).cash;
 export const safeGoods = (sim: Sim, lot: number) => Object.values(safeOf(sim, lot).goods).reduce((a, b) => a + b, 0);
-export const safeRoom = (sim: Sim, lot: number) => Math.max(0, safesIn(sim, lot) * CASH.safe - safeCash(sim, lot));
-export const safeGoodsRoom = (sim: Sim, lot: number) => Math.max(0, safesIn(sim, lot) * CASH.safeGoods - safeGoods(sim, lot));
+export const safeRoom = (sim: Sim, lot: number) => Math.max(0, Math.round(safeUnits(sim, lot) * CASH.safe) - safeCash(sim, lot));
+export const safeGoodsRoom = (sim: Sim, lot: number) => Math.max(0, Math.round(safeUnits(sim, lot) * CASH.safeGoods) - safeGoods(sim, lot));
 /** All the cash kept at a place. */
 export const keptAt = (sim: Sim, lot: number) => onFloor(sim, lot) + safeCash(sim, lot);
 /** All the cash that is not in your pockets or the bank: duffels anywhere, and safes. */
