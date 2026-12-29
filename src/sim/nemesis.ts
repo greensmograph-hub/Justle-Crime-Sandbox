@@ -6,6 +6,7 @@ import type { Feature } from './features';
 import { atPeace, borders, bossOf, die, memberBy, outfitOf, person, type CornerCrew, type Member, type Outfit } from './rivals';
 import type { Person, Result, Sim } from './sim';
 import { lotOf } from '../world/city';
+import { revealGangOps } from './gangops';
 import { knownGang, seeGang } from './unlocks';
 
 /**
@@ -83,8 +84,9 @@ export const WEAK: Record<Weak, { label: string; note: string }> = {
   coward: { label: 'Coward', note: 'Runs once they are hurt' }, knee: { label: 'Bad knee', note: 'Slow on their feet' },
   drinker: { label: 'Drinks', note: 'Shaky and easy to put down after 6 PM' }, greedy: { label: 'Can be bought', note: 'Talks about the others for money' },
 };
-export type Fact = 'name' | 'job' | 'post' | 'gun' | 'strong' | 'weak';
+export type Fact = 'name' | 'job' | 'post' | 'gun' | 'strong' | 'weak' | 'code';
 export const FACTS: Fact[] = ['name', 'job', 'post', 'gun', 'strong', 'weak'];
+const factsFor = (sim: Sim, f: File): Fact[] => (isBoss(sim, f) || f.job === 'right' ? [...FACTS, 'code'] : FACTS);
 export interface File {
   who: number; gang: Gang; job: Job | null; /** 1 to 5. Harder to beat with each. */ level: number; strong: Strong; weak: Weak;
   /** Personal code of conduct (governs gang rackets when Boss or Right Hand). */ principle?: Principle;
@@ -130,6 +132,7 @@ export function factText(sim: Sim, f: File, k: Fact): string {
   if (k === 'job') return isBoss(sim, f) ? `${n} runs the ${sim.factionName(f.gang)}` : f.job ? `${n} is their ${JOBS[f.job].label.toLowerCase()}` : `${n} is only a soldier`;
   if (k === 'post') return m && m.post >= 0 && !m.boss ? `${n} spends the day outside ${sim.lotName(m.post)}` : m?.boss ? `${n} stays in their safehouse` : `${n} minds their safehouse`;
   if (k === 'gun') return m?.gun ? `${n} carries a ${WEAPONS[m.gun].name.toLowerCase()}` : `${n} goes unarmed`;
+  if (k === 'code') { const pr = PRINCIPLES[principleOf(sim, f)]; return `${n} lives by "${pr.motto}" (${pr.label.toLowerCase()} — ${pr.forbids.toLowerCase()})`; }
   return k === 'strong' ? `${n}: ${STRONG[f.strong].label.toLowerCase()}. ${STRONG[f.strong].note}` : `${n}: ${WEAK[f.weak].label.toLowerCase()}. ${WEAK[f.weak].note}`;
 }
 
@@ -178,7 +181,9 @@ function fill(sim: Sim, g: Gang): File | null {
 // ---------- finding out ----------
 /** Notes something down. Returns the news as a sentence, or null if it was known already. */
 export function learn(sim: Sim, f: File, k: Fact): string | null {
-  seeGang(sim, f.gang); f.seen = true; if (known(sim, f, k)) return null; f.know.push(k); return factText(sim, f, k);
+  seeGang(sim, f.gang); f.seen = true; if (known(sim, f, k)) return null; f.know.push(k);
+  if (k === 'code') revealGangOps(sim, f.gang);
+  return factText(sim, f, k);
 }
 /** Came close enough to know the face again. Says whether it was new. */
 export function spot(sim: Sim, who: number, at: number): boolean {
@@ -189,9 +194,9 @@ export function spot(sim: Sim, who: number, at: number): boolean {
 export function dig(sim: Sim, g: Gang, n: number, skip = -1, rng = sim.rng): string[] {
   const out: string[] = [];
   while (out.length < n) {
-    const left = filesOf(sim, g).filter(f => f.who !== skip && FACTS.some(k => !known(sim, f, k))); if (!left.length) break;
+    const left = filesOf(sim, g).filter(f => f.who !== skip && factsFor(sim, f).some(k => !known(sim, f, k))); if (!left.length) break;
     // A name comes before anything else about somebody.
-    const f = rng.weighted(left.map(q => [q, q.seen ? 3 : 1] as const)), k = known(sim, f, 'name') ? rng.pick(FACTS.filter(q => !known(sim, f, q))) : 'name', t = learn(sim, f, k); if (t) out.push(t);
+    const f = rng.weighted(left.map(q => [q, q.seen ? 3 : 1] as const)), k = known(sim, f, 'name') ? rng.pick(factsFor(sim, f).filter(q => !known(sim, f, q))) : 'name', t = learn(sim, f, k); if (t) out.push(t);
   }
   return out;
 }
@@ -214,7 +219,7 @@ export function buyOut(sim: Sim, f: File): Result {
   sim.state.dirty -= cost; learn(sim, f, 'weak'); return ok(`"You didn't hear it from me." ${told(got)}`);
 }
 /** Whether the player knows there is nothing more to find out about a gang. */
-export const allKnown = (sim: Sim, g: Gang) => filesOf(sim, g).every(f => FACTS.every(k => known(sim, f, k)));
+export const allKnown = (sim: Sim, g: Gang) => filesOf(sim, g).every(f => factsFor(sim, f).every(k => known(sim, f, k)));
 
 // ---------- fights ----------
 const note = (sim: Sim, f: File, text: string) => { f.past.unshift(`Day ${sim.state.day}: ${text}`); f.past.length = Math.min(f.past.length, 4); };

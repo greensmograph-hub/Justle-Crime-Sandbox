@@ -3,6 +3,7 @@ import { clamp } from '../core/rng';
 import { shortOf, goodWorth } from './barter';
 import { GANGS, ITEMS, type Gang, type Item } from './data';
 import type { Feature } from './features';
+import { revealGangOps } from './gangops';
 import { JOBS as DUTIES, fileOf, learn, working, type Job } from './nemesis';
 import { askTalk, atPeace, bossOf, low, outfitOf, person, posts, the, type Member } from './rivals';
 import type { Person, Result, Sim } from './sim';
@@ -94,7 +95,9 @@ export function payUp(sim: Sim, g: Gang, item?: Item): Result {
 /** Leaves cash with the right hand, who gives it back when the player turns up to the meeting. */
 export function deposit(sim: Sim, g: Gang): Result {
   const t = tieOf(sim, g); if (t.step !== 'right') return no('"What for?"'); if (sim.state.dirty < CHAIN.deposit) return no(`You need ${money(CHAIN.deposit)}.`);
-  sim.state.dirty -= CHAIN.deposit; t.held = CHAIN.deposit; decide(sim, t); return ok('"You get it back at the table. If you don\'t show, I keep it. The boss will be in touch."');
+  sim.state.dirty -= CHAIN.deposit; t.held = CHAIN.deposit;
+  const rf = fileOf(sim, t.who); if (rf) learn(sim, rf, 'code');
+  decide(sim, t); return ok('"You get it back at the table. If you don\'t show, I keep it. The boss will be in touch."');
 }
 /** Whether the boss has asked to see the player, for whatever reason. */
 export const calling = (sim: Sim, g: Gang) => tieOf(sim, g).step === 'called' || !!outfitOf(sim, g).wants;
@@ -104,7 +107,9 @@ export function accept(sim: Sim, g: Gang): Result {
 }
 /** The player has taken their chair. Returns the deposit. */
 export function greeted(sim: Sim, g: Gang) {
-  const t = tieOf(sim, g), boss = bossOf(outfitOf(sim, g)); if (boss) t.boss = boss.who; t.face = Math.max(t.face, 50); if (!t.held) return;
+  const t = tieOf(sim, g), boss = bossOf(outfitOf(sim, g)); if (boss) { t.boss = boss.who; const bf = fileOf(sim, boss.who); if (bf) learn(sim, bf, 'code'); }
+  revealGangOps(sim, g);
+  t.face = Math.max(t.face, 50); if (!t.held) return;
   sim.state.dirty += t.held; sim.say(`You get your ${money(t.held)} back`, 'good'); t.held = 0;
 }
 /** Where things stand, as a sentence, and the place to go when there is one. */

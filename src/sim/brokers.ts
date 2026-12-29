@@ -13,16 +13,17 @@ import { Rng, hashSeed } from '../core/rng';
 import { makeNamer } from '../world/names';
 import { lotOf } from '../world/city';
 import { planOf, unitOf } from '../world/interior';
-import { BIZ, ITEMS } from './data';
+import { BIZ } from './data';
 import { clubLots, hallAt } from './clubs';
 import { MOTIVES, nameOfSleuth, sleuths } from './detective';
 import { clue, fieldOffice, gangFedFile, stageOf, STAGES } from './feds';
 import { flash } from './flash';
+import { gangOpsOf, revealGangOps } from './gangops';
+import { PRINCIPLES, RACKETS, bossPrinciple, fileOf, learn } from './nemesis';
 import { revealSecret, secretOf } from './leverage';
 import { homeOf, nameOf, running, wards } from './politics';
 import { POSTED, TEMPERS, officerOf, rankName, sergeantPost } from './precinct';
-import { isHideout, outfitOf } from './rivals';
-import { marks } from './sabotage';
+import { bossOf, isHideout, outfitOf } from './rivals';
 import { within } from './schedule';
 import { STORIES, contents, saleWhen, unitName as storageUnitName, worthOf } from './storage';
 import { knownCop, knownCrew, knownGang, knowsHeat, seeCop, seeCrew, seeGang } from './unlocks';
@@ -248,8 +249,12 @@ export function buyGangWord(sim: Sim): Result {
   const why = charge(sim, b, BROKER_CONF[1].prices.gang); if (why) return no(why);
   const g = unknown[0] ?? active[sim.state.day % active.length];
   seeGang(sim, g, false);
+  revealGangOps(sim, g);
+  const bf = bossOf(outfitOf(sim, g)); if (bf) { const f = fileOf(sim, bf.who); if (f) learn(sim, f, 'code'); }
   const shops = sim.state.biz.filter(q => q.faction === g && q.status !== 'shut').length;
-  const text = `${sim.factionName(g)} hold ${shops} shops and sit on about ${money(sim.state.gangCash[g] ?? 0)}.`;
+  const ops = gangOpsOf(sim, g), bp = PRINCIPLES[bossPrinciple(sim, g)];
+  const rackets = ops.rackets.map(r => RACKETS[r].label.toLowerCase()).join(', ');
+  const text = `${sim.factionName(g)} hold ${shops} shops, sit on about ${money(sim.state.gangCash[g] ?? 0)}, run ${rackets}, and live by "${bp.motto}".`;
   record(sim, b, text); return ok(text);
 }
 
@@ -304,10 +309,10 @@ export function buyRivalRacks(sim: Sim): Result {
   if (!outfits.length) return no('No rival gang hideouts left to uncover.');
   const pick = outfits.find(o => !o.found) ?? outfits[0];
   const why = charge(sim, b, BROKER_CONF[2].prices.racks); if (why) return no(why);
-  seeGang(sim, pick.gang, false); pick.found = true;
-  const gMarks = marks(sim).filter(m => m.key === `g${pick.gang}`);
-  const selling = gMarks.length ? [...new Set(gMarks.map(m => ITEMS[m.good].name.toLowerCase()))].join(', ') : 'street stock';
-  const text = `${sim.factionName(pick.gang)} are moving ${selling} (${money(sim.state.gangCash[pick.gang] ?? 0)} on hand). Their racks & lair are at ${sim.lotName(pick.lair)}.`;
+  seeGang(sim, pick.gang, false); pick.found = true; revealGangOps(sim, pick.gang);
+  const ops = gangOpsOf(sim, pick.gang);
+  const selling = ops.rackets.map(r => RACKETS[r].label.toLowerCase()).join(', ');
+  const text = `${sim.factionName(pick.gang)} are running ${selling} (${money(sim.state.gangCash[pick.gang] ?? 0)} on hand). Their racks & lair are at ${sim.lotName(pick.lair)}.`;
   record(sim, b, text, pick.lair); return ok(text);
 }
 
