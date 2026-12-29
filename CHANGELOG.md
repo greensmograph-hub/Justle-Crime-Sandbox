@@ -2,6 +2,18 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.85.0
+
+- **Physical Building Breakers & *Circuit Bypass* Mini-Game** (SS13 Milestone Part 1):
+  - Added physical **Main Breaker Panels** in every building's basement utility/electrical room (or shop backroom) with **4 difficulty tiers** matching lockpicking (`Old fuse panel`, `Building breaker`, `Commercial switchgear`, `High-security distribution panel`).
+  - **Stealth approach**: open the breaker (`E`) and play **Circuit Bypass**—flip each switch off when its load drops into the green safe zone to cut power silently for 8 hours.
+  - **Loud approach**: smash the breaker with a **crowbar, bat, or firearm** to blow it out in a shower of sparks—instantly cutting power for 5 hours with no mini-game, at the cost of alerting nearby witnesses/police.
+  - Cutting a building's breaker physically takes shop cameras, laser beams, alarm keypads, and key-fob door readers/lifts offline.
+- **Forensics, Gloves & Backroom CCTV DVRs with *Tape Degausser* Mini-Game** (SS13 Milestone Part 2):
+  - Added a new **`Gloves`** clothing slot (`Work gloves` $25 at Corner/Garden, `Tactical gloves` $120 under the counter at trusted Pawn shops with +15% mini-game steadiness) that prevents leaving fingerprint traces on locks, breakers, and DVRs.
+  - Added physical **Backroom CCTV DVRs** in camera-equipped businesses with **4 difficulty tiers** (`VHS tape deck`, `Dual-reel CCTV recorder`, `Digital DVR unit`, `Encrypted security server`). Wipe them silently via the new **Tape Degausser** mini-game (`E`) or smash them loudly with a crowbar/bat to destroy recorded footage.
+  - Physical crime-scene traces (fingerprints, spent casings, blood drops) appear in 3D space and can be picked up/wiped (`E`) before overnight forensics feeds them into the Federal case file and district heat.
+
 ## 0.84.11
 
 - **Bulletproof Vests (`Armor` slot) & Under-the-Counter Tactical Gear**:

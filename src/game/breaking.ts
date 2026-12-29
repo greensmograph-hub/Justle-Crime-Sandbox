@@ -6,6 +6,7 @@ import { inTheOpen } from '../sim/dolly';
 import { contraband } from '../sim/laws';
 import { POLICING, policed } from '../world/precinct';
 import { maskBonus } from '../sim/needs';
+import { cutBuildingPower, leavePrint, wipeBackroomDvr } from '../sim/infra';
 import { bustText, checkBusts } from '../sim/bust';
 import { lotFrame, lotOf, lotPoint } from '../world/city';
 import { placeY } from '../world/interior';
@@ -107,11 +108,29 @@ export function swingAt(g: Game, reach: number, amount: number, x: number, y: nu
 
 /** Damage done by the player, and everything that follows at street level. False if there was nothing left to hurt. */
 export function strike(g: Game, q: Hittable, amount: number): boolean {
+  const at = { x: (q.x0 + q.x1) / 2, y: q.y0 + (q.y1 - q.y0) * 0.7, z: (q.z0 + q.z1) / 2 };
+  if ((q.site as string) === 'breaker') {
+    cutBuildingPower(g.sim, q.id, true);
+    leavePrint(g.sim, q.id, { x: at.x, y: g.player.y, z: at.z });
+    puff(g, at, 'spark');
+    g.sfx('crash', 0.9, at);
+    ring(g, at);
+    g.hooks.toast('Main breaker smashed! Power is out across the building (loud).', 'bad');
+    return true;
+  }
+  if ((q.site as string) === 'dvr') {
+    const had = wipeBackroomDvr(g.sim, q.id, true);
+    leavePrint(g.sim, q.id, { x: at.x, y: g.player.y, z: at.z });
+    puff(g, at, 'spark');
+    g.sfx('crash', 0.9, at);
+    ring(g, at);
+    g.hooks.toast(had ? 'Backroom DVR smashed! Security footage destroyed (loud).' : 'Backroom DVR smashed! Cameras here won\'t log footage.', 'bad');
+    return true;
+  }
   const ownCrate = q.site === 'crate' && g.sim.state.crates.find(c => c.id === q.id)?.fromShop === undefined;
   const ownFurn = q.site === 'furn' && g.sim.bizAt(g.sim.state.furn.find(f => f.id === q.id)?.lot ?? -1)?.faction === 0;
   const blow = damage(g.sim, q.site as SiteKind, q.id, q.i, amount, 'player'); if (!blow) return false;
   if (q.site === 'furn' && blow.destroyed) g.syncRooms(true);
-  const at = { x: (q.x0 + q.x1) / 2, y: q.y0 + (q.y1 - q.y0) * 0.7, z: (q.z0 + q.z1) / 2 };
   const fx = q.site === 'crate' ? 'paper' : 'spark';
   puff(g, at, fx);
   if (blow.destroyed) { g.sfx('crash', 0.8, at); if (q.site !== 'crate') g.sfx('glass', 0.8, at); } else g.sfx('hit', 0.9, at);

@@ -2,6 +2,7 @@ import { fobCabinet, fobFloor } from '../world/fobs';
 import { lotFrame, onLot } from '../world/city';
 import { levelAt, planOf, type Lock } from '../world/interior';
 import { floorOpen, giveFob, hasFob } from '../sim/fobs';
+import { isPowerCut } from '../sim/infra';
 import { homeOf, wards } from '../sim/politics';
 import { startPick } from './pick';
 import { picksLeft } from '../sim/picks';
@@ -16,7 +17,7 @@ import { stashOpen } from './stash';
 
 /** `sim/fobs.ts` knows most reasons to be let in. These few are only known out in the street. */
 export function admitted(g: Game, lot: number, n: number): boolean {
-  if (floorOpen(g.sim, lot, n)) return true;
+  if (floorOpen(g.sim, lot, n) || isPowerCut(g.sim, lot)) return true;
   const sim = g.sim, d = sim.district(lot), w = wards(sim)[d];
   return [...planOf(g.city, lot).units.values()].some(u => {
     if (u.level !== n) return false;

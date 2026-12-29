@@ -1,5 +1,6 @@
 import { SELLERS, picksOf, snapPick } from '../sim/picks';
-import { dexterity } from '../sim/needs';
+import { dexterity, glovesBonus } from '../sim/needs';
+import { leavePrint } from '../sim/infra';
 import { LockPick } from '../ui/lockpick';
 import type { Game } from './game';
 import { shaky, type Grade } from './lockpick';
@@ -11,6 +12,13 @@ export const noPicks = (way?: string) => `You're out of lock picks. ${way ? `${w
 export function startPick(g: Game, grade: Grade, place: string, done: (o: Outcome) => void, way?: string): boolean {
   if (g.mini) return false;
   if (!picksOf(g.sim)) { g.sfx('tick'); g.hooks.toast(noPicks(way), 'bad'); return false; }
-  g.startMini(new LockPick(shaky(grade, dexterity(g.sim)), place, n => g.sfx(n), () => picksOf(g.sim), () => snapPick(g.sim)), o => { if (o !== 'quit') g.hooks.save(); done(o); });
+  g.startMini(new LockPick(shaky(grade, dexterity(g.sim) * glovesBonus(g.sim).steady), place, n => g.sfx(n), () => picksOf(g.sim), () => snapPick(g.sim)), o => {
+    if (o !== 'quit') {
+      const here = g.interiors.at(g.player.x, g.player.z);
+      if (here) leavePrint(g.sim, here.plan.lot.id, { x: g.player.x, y: g.player.y, z: g.player.z });
+      g.hooks.save();
+    }
+    done(o);
+  });
   return true;
 }

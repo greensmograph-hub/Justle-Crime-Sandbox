@@ -5,14 +5,14 @@ import { harmRows } from './damage';
 import { callCar, carFromGarage, keepRide } from '../game/needs';
 import { SPECS, type CarKind } from '../game/carPhysics';
 import type { Game } from '../game/game';
-import { ARRESTS, CAR_STYLE, COFFEE, DISH_KEYS, ENERGY, HAIRCUT, HAIRCUT_STYLE, armorBonus, dish, eatTakeout, fedOn, maskBonus, takeAway, takeout, TAKEOUT, warmFor, PIECE_KEYS, REST, SHOWROOM, SLOTS, TRADE_IN, valetCost, WASH, buyPiece, coffee, fatigue, haircut, me, meal, owns, piece, rank, ridePrice, style, wash, wear, wearGoods, type PieceId, type Slot } from '../sim/needs';
+import { ARRESTS, CAR_STYLE, COFFEE, DISH_KEYS, ENERGY, HAIRCUT, HAIRCUT_STYLE, armorBonus, dish, eatTakeout, fedOn, glovesBonus, maskBonus, takeAway, takeout, TAKEOUT, warmFor, PIECE_KEYS, REST, SHOWROOM, SLOTS, TRADE_IN, valetCost, WASH, buyPiece, coffee, fatigue, haircut, me, meal, owns, piece, rank, ridePrice, style, wash, wear, wearGoods, type PieceId, type Slot } from '../sim/needs';
 import { money } from '../sim/sim';
 import { flash, level, standsOut } from '../sim/flash';
 import type { Screen } from './features';
 import { flashRows, flashShown } from './flash';
 import type { Action, Row } from './panel';
 
-const SLOT_NAME: Record<Slot, string> = { mask: 'Mask', armor: 'Armor', top: 'Top', shoes: 'Shoes', bag: 'Bag', chain: 'Chain', watch: 'Watch' };
+const SLOT_NAME: Record<Slot, string> = { mask: 'Mask', armor: 'Armor', gloves: 'Gloves', top: 'Top', shoes: 'Shoes', bag: 'Bag', chain: 'Chain', watch: 'Watch' };
 const pct = (n: number) => `${Math.round((n - 1) * 100)}%`;
 const share = (n: number) => (n === 1 ? 'as usual' : n > 1 ? `${pct(n)} more` : `${pct(2 - n)} less`);
 const name = (kind: string) => { const n = SPECS[kind as CarKind].name; return n[0].toUpperCase() + n.slice(1); };
@@ -35,7 +35,7 @@ function you(g: Game): Row[] {
     { tip: r.gain === 1 ? 'People take you as they find you. A haircut, clean clothes and a good car nearby raise your style.' : `People warm to you ${share(r.gain)} and hold ${r.loss < 1 ? 'less' : 'more'} against you.` },
     ...flashRows(g),
     { h: 'Wearing', tone: 'goal' },
-    ...SLOTS.filter(slot => sim.state.x.unlocks.all || s.worn[slot]).map((slot): Row => { const id = s.worn[slot]; return id ? { icon: slot, label: piece(id).name, note: `${SLOT_NAME[slot]}${piece(id).perk ? ` · ${piece(id).perk}` : ` · style ${piece(id).style}`}${slot === 'chain' || slot === 'watch' || slot === 'mask' || slot === 'bag' || slot === 'armor' ? ' · take off' : ''}`, off: slot === 'top' || slot === 'shoes', run: () => wear(sim, id) } : { icon: slot, label: `No ${SLOT_NAME[slot].toLowerCase()}`, note: slot === 'armor' ? 'Under the counter at trusted pawn shops' : slot === 'mask' || slot === 'bag' ? 'Streetwear and pawn shops' : 'Jewelry stores and pawn shops', off: true, run: () => {} }; }),
+    ...SLOTS.filter(slot => sim.state.x.unlocks.all || s.worn[slot]).map((slot): Row => { const id = s.worn[slot]; return id ? { icon: slot, label: piece(id).name, note: `${SLOT_NAME[slot]}${piece(id).perk ? ` · ${piece(id).perk}` : ` · style ${piece(id).style}`}${slot === 'chain' || slot === 'watch' || slot === 'mask' || slot === 'bag' || slot === 'armor' || slot === 'gloves' ? ' · take off' : ''}`, off: slot === 'top' || slot === 'shoes', run: () => wear(sim, id) } : { icon: slot, label: `No ${SLOT_NAME[slot].toLowerCase()}`, note: slot === 'armor' ? 'Under the counter at trusted pawn shops' : slot === 'gloves' ? 'Corner stores, garden supply, or pawn under the counter' : slot === 'mask' || slot === 'bag' ? 'Streetwear and pawn shops' : 'Jewelry stores and pawn shops', off: true, run: () => {} }; }),
     ...(s.closet.length || goods.length || held.length ? [{ h: 'Closet and pockets', tone: 'bank' } as Row] : []),
     ...[...s.closet, ...held].map((id): Action => ({ icon: piece(id).item ?? piece(id).slot, label: `Wear the ${piece(id).name.toLowerCase()}`, note: versus(g, id), run: () => wear(sim, id) })),
     ...goods.map((id): Action => ({ icon: piece(id).item ?? piece(id).slot, label: `Keep a ${piece(id).name.toLowerCase()} for yourself`, note: `${versus(g, id)} · uses one you carry`, run: () => wearGoods(sim, id) })),
@@ -58,8 +58,8 @@ export function takeoutRows(g: Game): Row[] {
 /** Fatigue, style, and how hard arrests hit. */
 export const needsScreen: Screen = {
   tab: { name: 'You', tone: 'you', rows: you },
-  hud(g) { const f = fedOn(g.sim), w = warmFor(g.sim), mb = maskBonus(g.sim), ab = armorBonus(g.sim); const loud = flashShown(g) && level(g.sim).from > 0, over = loud && standsOut(g.sim, g.corner().district) > 0;
-    return [...(ab.name ? [{ text: `${ab.name} · -${Math.round((1 - ab.dmg) * 100)}% dmg`, tone: 'you' as const }] : []), ...(mb.name ? [{ text: `${mb.name} · +${Math.round((mb.delay - 1) * 100)}% alert time`, tone: 'you' as const }] : []), ...(loud ? [{ text: `${level(g.sim).name} · ${flash(g.sim)}${over ? ' · stands out' : ''}`, tone: over ? 'bad' as const : 'cash' as const }] : []), ...(f ? [{ text: `${dish(f.id).boost} · ${Math.ceil(f.left)}h`, tone: 'you' as const }] : []), ...(w ? [{ text: `Warmed up · ${Math.ceil(w)}h`, tone: 'you' as const }] : [])]; },
+  hud(g) { const f = fedOn(g.sim), w = warmFor(g.sim), mb = maskBonus(g.sim), ab = armorBonus(g.sim), gb = glovesBonus(g.sim); const loud = flashShown(g) && level(g.sim).from > 0, over = loud && standsOut(g.sim, g.corner().district) > 0;
+    return [...(ab.name ? [{ text: `${ab.name} · -${Math.round((1 - ab.dmg) * 100)}% dmg`, tone: 'you' as const }] : []), ...(mb.name ? [{ text: `${mb.name} · +${Math.round((mb.delay - 1) * 100)}% alert time`, tone: 'you' as const }] : []), ...(gb.name ? [{ text: `${gb.name} · no prints`, tone: 'you' as const }] : []), ...(loud ? [{ text: `${level(g.sim).name} · ${flash(g.sim)}${over ? ' · stands out' : ''}`, tone: over ? 'bad' as const : 'cash' as const }] : []), ...(f ? [{ text: `${dish(f.id).boost} · ${Math.ceil(f.left)}h`, tone: 'you' as const }] : []), ...(w ? [{ text: `Warmed up · ${Math.ceil(w)}h`, tone: 'you' as const }] : [])]; },
   shop(g, b) {
     const { sim } = g, k = sim.kind(b), s = me(sim), cash = sim.state.dirty, rows: Row[] = [];
     if (k === 'diner' || k === 'corner') {

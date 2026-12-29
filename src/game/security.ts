@@ -6,6 +6,7 @@ import type { Cache } from '../interiors/build';
 import { Rng, clamp, wrapAngle } from '../core/rng';
 import { streetShopMesh, Surfaces } from './surfaces';
 import { dexterity, maskBonus } from '../sim/needs';
+import { isPowerCut, recordCameraFootage } from '../sim/infra';
 import { type Ware, hush, isQuiet, markTaken, ownedIn, ownerOf, pocketWare, securityOf, shelfStock, whose, type Owned, type Tier, type Unit, FURNISHING, RESTOCK, SEARCH_TIME, hasOwed, isLocked, isOf, markSearched, search, stashKey, stashStock, worthOf, type Stash } from '../sim/burglary';
 import { collecting, seize } from '../sim/seize';
 import { BIZ, ITEMS } from '../sim/data';
@@ -55,7 +56,7 @@ export function systemOf(g: Game, b: Biz): System | null {
   };
 }
 /** Whether the devices are watching: after hours, in somebody else's business, and not switched off. */
-export const armed = (g: Game, b: Biz) => b.status !== 'shut' && b.faction !== 0 && g.sim.afterHours(b) && !isQuiet(g.sim, b.lot);
+export const armed = (g: Game, b: Biz) => b.status !== 'shut' && b.faction !== 0 && g.sim.afterHours(b) && !isQuiet(g.sim, b.lot) && !isPowerCut(g.sim, lotOf(b.lot));
 export const cameraYaw = (c: Camera, t: number, lot: number) => c.yaw + Math.sin(((t + lot) / PERIOD) * Math.PI * 2) * SWEEP;
 
 type Searchable = Cache & { stash: Stash };
@@ -122,7 +123,7 @@ function watch(g: Game, dt: number) {
   if (g.mini?.game instanceof KeypadView) return;
   if (onCamera(g, sys)) {
     if (!s.seen) { g.sfx('tick'); g.hooks.toast('The camera is on you', 'bad'); }
-    if ((s.seen += dt) >= SPOT * maskBonus(g.sim).delay) { const mb = maskBonus(g.sim), p = ownerOf(g.sim, sys.biz.lot); if (p && !mb.hideId) g.sim.feel(p, -10, 'Their camera caught you inside'); alarm(g, sys, mb.hideId ? 'The camera spotted an intruder.' : 'The camera saw you.'); }
+    if ((s.seen += dt) >= SPOT * maskBonus(g.sim).delay) { const mb = maskBonus(g.sim), p = ownerOf(g.sim, sys.biz.lot); if (p && !mb.hideId) g.sim.feel(p, -10, 'Their camera caught you inside'); recordCameraFootage(g.sim, sys.biz.lot); alarm(g, sys, mb.hideId ? 'The camera spotted an intruder.' : 'The camera saw you.'); }
   } else s.seen = Math.max(0, s.seen - dt);
 }
 
