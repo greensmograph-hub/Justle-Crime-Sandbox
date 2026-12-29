@@ -4,6 +4,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
+- Added eight reusable apartment models, including a twin bed, two matching sofa and armchair sets, a nightstand and two lamps.
+
 ## 0.84.5
 
 - Smaller Found inventory & wearable Backpacks: base `Found` capacity is now 12 (smaller than base `Pockets` 24). Added wearable `Bag` clothing pieces sold at Streetwear and Pawn shops — Canvas backpack (+8 Pockets / +6 Found), Street sling pack (+12 / +10), and Designer backpack (+18 / +16) — shown on the Me screen with straps on the character silhouette.
