@@ -27,8 +27,9 @@ export const CARTELS = {
 } satisfies Record<string, CartelSpec>;
 export type CartelId = keyof typeof CARTELS;
 export const CARTEL = {
-  /** What a player new to salts has to have earned, beside owning a shop or club, before they are approached. */ notice: 5000,
-  /** What the Brick people want to see a player with somebody selling on a corner has earned. */ corner: 2500,
+  /** What a player new to salts has to have earned (plus day 14+, 2+ properties & 3+ crew) before they are approached. */ notice: 20000,
+  /** What the Brick people want to see a player with 2+ corner pitches & 2+ crew (day 10+) has earned. */ corner: 12000,
+  /** Earliest day each cartel will reach out to a rising player. */ brickDay: 10, sparkleDay: 14,
   /** The grace after the first missed date. */ grace: 24,
   /** Hours they will not deal after the player has turned on them. */ cold: 96,
   /** Days between favors, and hours an offer stands. */ favor: [4, 6] as [number, number], stands: 24,
@@ -70,11 +71,15 @@ export function inLine(sim: Sim, id: CartelId) {
   const c = CARTELS[id], s = sim.state;
   return (id === 'brick' && !!s.x.brick?.homemade) || c.line.some(k => s.bag[k as Item] > 0 || s.biz.some(b => b.faction === 0 && b.store[k as Item] > 0)) || s.furn.some(f => (c.machines as string[]).includes(f.kind));
 }
-/** Whether the player is worth their while: a shop or club and money for salts, a corner being worked and money for Brick. */
+/** Whether the player is worth their while: real turf, crew, days in the game, and serious earnings. */
 function big(sim: Sim, id: CartelId) {
-  const earned = sim.state.stats.earned ?? 0;
-  if (id === 'brick') return earned >= CARTEL.corner && Object.keys(sim.state.x.corners.pitches).length > 0;
-  return earned >= CARTEL.notice && sim.owned().some(b => sim.kind(b) !== 'home' || sim.has(b.lot, 'clubbar'));
+  const earned = sim.state.stats.earned ?? 0, crew = sim.crew().length;
+  if (id === 'brick') {
+    return sim.state.day >= CARTEL.brickDay && earned >= CARTEL.corner && Object.keys(sim.state.x.corners.pitches).length >= 2 && crew >= 2;
+  }
+  const nonHome = sim.owned().filter(b => sim.kind(b) !== 'home').length;
+  const hasClub = sim.owned().some(b => sim.has(b.lot, 'clubbar'));
+  return sim.state.day >= CARTEL.sparkleDay && earned >= CARTEL.notice && (nonHome >= 2 || (hasClub && nonHome >= 1)) && crew >= 3;
 }
 /** Where to look for a contact, to go after "Look for them" and the like. */
 export const whereIs = (sim: Sim, id: CartelId) => `${id === 'brick' ? 'in the back office at' : venueAt(sim, meetLot(sim, id))?.says ?? 'at'} ${building(sim, meetLot(sim, id))}`;

@@ -77,7 +77,7 @@ function cast(kind: Doing, n: number, r: Rng): Role[] {
     case 'hustle': return [{ u: 0, v: 0, work: true, items: ['cards'], title: 'the card dealer', dress: ['sharp'] }, ...round(n - 1, 1.35, P * 0.25, P * 0.5, { title: 'the onlooker' }).map(q => ({ ...q, clip: talk() }))];
     case 'preach': return [{ u: 0, v: 0, aim: true, items: ['horn'], clip: 'argue', title: 'the street preacher', dress: ['preacher'] }, ...(r.chance(0.6) ? [{ u: 0.5, v: 2.4, to: [0, 0] as [number, number], clip: 'wait' as const, title: 'the listener' }] : [])];
     case 'fish': return [{ u: 0, v: 0, work: true, items: ['rod', 'bucket'], title: 'the angler', dress: ['angler'] }];
-    case 'haul': return Array.from({ length: n }, (_, i): Role => ({ u: i * 1.4, v: i * 1.2, title: 'the loader', dress: ['dock', 'hivis', 'bluecollar'] }));
+    case 'haul': return Array.from({ length: n }, (_, i): Role => ({ u: i ? 0.55 : -0.35, v: i ? 3.45 : 0.95, title: 'the loader', dress: ['dock', 'hivis', 'bluecollar'] }));
     case 'dig': return ([{ u: 3.2, v: 5.4, to: [1.5, 4.4], clip: 'argue', phone: true, title: 'the foreman', dress: ['hivis'], wears: { hatColor: 0xf4f4f0 } }, { u: 1.6, v: 4.2, to: [1.6, 3], work: true, items: ['shovel'], title: 'the builder', dress: ['hivis'] }, { u: -1.8, v: 4.6, to: [-1.8, 3], work: true, items: ['shovel'], title: 'the builder', dress: ['hivis'] }, { u: -4, v: 5.2, to: [0, 5.2], items: ['tablet'], work: true, title: 'the builder', dress: ['hivis'] }] as Role[]).slice(0, n);
     case 'garden': return [{ u: 0, v: 0, work: true, items: ['can'], title: 'the gardener', dress: ['gardener'] }];
     case 'mural': return [{ u: 0, v: 0, aim: true, items: ['spray', 'bucket'], title: 'the painter', dress: ['muralist'] }];
@@ -188,8 +188,12 @@ function act(g: Game, s: Scene, dt: number) {
     if (h.role.sips) a.pose!.upper = (s.t + i * 3.7 + s.id) % 11 < 3 ? 'drink' : undefined;
     if (roams(k)) { const way = ring(g, s.spot.x, s.spot.z), q = way[h.corner]; if (walk(g, a, q, k === 'jog' ? 2.9 : 1.15 + (i % 2) * 0.15, dt)) h.corner = (h.corner + 1) % 4; }
     else if (k === 'haul') {
-      // Between two stacks: loaded one way, empty the other.
-      const e = out(s.spot, h.role.u, h.role.v + (h.carry ? 6.5 : 0)); a.working = h.t > 0; a.carries = h.carry && h.t <= 0 ? 'carton' : undefined; if (h.t <= 0) { if (walk(g, a, e, 1.25, dt)) { h.carry = !h.carry; h.t = 1.6; } else if (g.walls.resolve(a, 0.28, a.y)) { h.t = 1.2; h.carry = !h.carry; } }
+      // Between the real pallet at v = 0 and the crate stack at v = 4.4: loaded one way, empty the other.
+      const e = out(s.spot, h.role.u, h.carry ? 3.55 : 0.85);
+      a.working = h.t > 0; a.carries = h.carry && h.t <= 0 ? 'carton' : undefined;
+      if (h.t > 0) { const stack = out(s.spot, 0, h.carry ? 0 : 4.4); a.rest = a.yaw = toward(a, stack); }
+      else if (walk(g, a, e, 1.25, dt)) { h.carry = !h.carry; h.t = 1.6; }
+      else if (g.walls.resolve(a, 0.28, a.y)) { h.t = 0.8; }
     } else if (k === 'sweep') { const e = out(s.spot, Math.sin(s.t * 0.22 + s.id) * 2, 0); a.x = e.x; a.z = e.z; }
     else if (k === 'stretch') { const c = (s.t / 7) % 1; a.pose!.raise = c < 0.5 ? 1 : 0; a.pose!.aim = c > 0.65; }
     else if (k === 'protest' && i) a.pose!.raise = 0.7 + 0.3 * Math.sin(s.t * 4 + i);

@@ -83,10 +83,32 @@ export function enliven(rng: Rng, c: Ground): { props: Prop[]; life: Life } {
     const before = (p: Prop, d: number): [number, number] => { const [nx, nz] = ([[0, -1], [0, 1], [-1, 0], [1, 0]] as const)[p.face ?? 0]; return [p.x + nx * d, p.z + nz * d]; };
     const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
 
+    /** Places a two-stack loading bay (pallet + crate stack 4.4 m apart on a clear lane) and spawns loaders between them. */
+    const placeHaul = (tries: number, margin: number, fixedYaw?: number): boolean => {
+      const len = 4.4;
+      for (let t = 0; t < tries; t++) {
+        const x0 = rng.range(b.x0 + SIDEWALK + margin, b.x1 - SIDEWALK - margin);
+        const z0 = rng.range(b.z0 + SIDEWALK + margin, b.z1 - SIDEWALK - margin);
+        const face = (fixedYaw !== undefined ? undefined : rng.int(0, 3) as Facing);
+        const yaw = fixedYaw ?? yawOf(face!);
+        const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+        const x1 = x0 + fx * len, z1 = z0 + fz * len;
+        if (x1 < b.x0 + SIDEWALK + 1.5 || x1 > b.x1 - SIDEWALK - 1.5 || z1 < b.z0 + SIDEWALK + 1.5 || z1 > b.z1 - SIDEWALK - 1.5) continue;
+        // Require start prop, end prop, and the entire walking lane between them to be completely clear.
+        if (!free(x0, z0, 1.1) || !free(x1, z1, 1.1)) continue;
+        if (!free(x0 + fx * 1.4, z0 + fz * 1.4, 0.8) || !free(x0 + fx * 2.2, z0 + fz * 2.2, 0.8) || !free(x0 + fx * 3.0, z0 + fz * 3.0, 0.8)) continue;
+        const p0 = put('pallet', x0, z0, 0.9, face ?? 0);
+        const p1 = p0 ? put('crate', x1, z1, 0.9, face ?? 0) : null;
+        if (p0 && p1) { spot('haul', x0, z0, yaw, 2); return true; }
+      }
+      return false;
+    };
+
     if (b.kind === 'dock') {
       const pier = c.dock.piers.find(p => p.block === b.id), on = c.dock.side < 2;
       if (pier) for (const t of [0.35, 0.6, 0.78]) { const e = rng.chance(0.5) ? 1 : -1, x = on ? (pier.x0 + pier.x1) / 2 + e * 2.6 : pier.x0 + (pier.x1 - pier.x0) * t, z = on ? pier.z0 + (pier.z1 - pier.z0) * t : (pier.z0 + pier.z1) / 2 + e * 2.6; spot('fish', x, z, on ? (e > 0 ? -Math.PI / 2 : Math.PI / 2) : e > 0 ? Math.PI : 0); }
-      const s = shoreRect({ roadX: c.roadX, roadZ: c.roadZ }, c.dock.side, on ? cx : cz, DOCK_DEPTH - 4, on ? cx : cz, DOCK_DEPTH - 4); beast('gulls', s.x0, s.z0, 7); spot('haul', cx, cz, yawOf(c.dock.side), 2);
+      const s = shoreRect({ roadX: c.roadX, roadZ: c.roadZ }, c.dock.side, on ? cx : cz, DOCK_DEPTH - 4, on ? cx : cz, DOCK_DEPTH - 4); beast('gulls', s.x0, s.z0, 7);
+      placeHaul(16, 2, yawOf(c.dock.side)) || placeHaul(12, 2);
       if (rng.chance(0.6)) beast('cat', cx + 6, cz); beast('rats', cx - 5, cz + 1, 2); continue;
     }
     if (b.kind === 'park') {
@@ -132,7 +154,7 @@ export function enliven(rng: Rng, c: Ground): { props: Prop[]; life: Life } {
     for (let n = kind === 'downtown' ? 2 : kind === 'industrial' ? 1 : rng.int(0, 1); n > 0; n--) kerb('vent', 0.5);
     if (kind === 'projects') { const h = inside('hoop', 3, 14, 14); if (h) spot('hoop', h.x, h.z, yawOf(h.face!), 4); if (rng.chance(0.4)) inside('wreck', 2.4, 13); const q = inside('grill', 1.6, 13); if (q) spot('cookout', q.x, q.z, yawOf(q.face!), 4); inside('washline', 1.5, 13); }
     if (kind === 'rowhouse') { for (const k of ['washline', 'grill', 'shed'] as const) { const q = inside(k, 1.4, 13); if (q && k === 'grill') spot('cookout', q.x, q.z, yawOf(q.face!), 3); } for (const l of mine) if (!l.biz && rng.chance(0.12)) { const f = lotFrame(l); spot('sweep', ...f.at(f.w * 0.7, -0.9), yawOf(l.face), 1); } }
-    if (kind === 'industrial') { spot('haul', cx, cz, 0, 2); const q = inside('firebarrel', 1.3, 13); if (q) spot('camp', q.x, q.z, 0, 3); if (rng.chance(0.4)) kerb('portaloo', 0.8); }
+    if (kind === 'industrial') { placeHaul(14, 4); const q = inside('firebarrel', 1.3, 13); if (q) spot('camp', q.x, q.z, 0, 3); if (rng.chance(0.4)) kerb('portaloo', 0.8); }
     for (const p of here) {
       if (p.kind === 'busstop') spot('bus', p.x, p.z, p.face === undefined ? 0 : yawOf(p.face), 4);
       if (p.kind === 'payphone' && rng.chance(0.35)) spot('payphone', ...before(p, -0.75), yawOf(p.face ?? 0), 1);

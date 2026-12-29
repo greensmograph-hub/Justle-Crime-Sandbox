@@ -2,6 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.90.4
+
+- **Hotfixes** ([cartel.ts](file:///c:/Games/Justle-Gemini/src/sim/cartel.ts), [variety.ts](file:///c:/Games/Justle-Gemini/src/world/variety.ts), [life.ts](file:///c:/Games/Justle-Gemini/src/game/life.ts)):
+  - **Better Cartel Supplier Gating**: The **Brick supplier** now requires Day `10+`, `\$12,000+` earned, `2+` active corner pitches, and `2+` crew members (was `\$2,500` + `1` pitch); the **Glint salt (Sparkle) contact** now requires Day `14+`, `\$20,000+` earned, `2+` non-home properties (or a club + another property), and `3+` crew members (was `\$5,000` + `1` shop).
+  - **Grounded Dock & Industrial Loaders**: Loaders no longer spawn at arbitrary industrial block centers or pop boxes out of thin air—they now only spawn along verified clear lanes anchored between real **pallets** and **crate stacks** (`4.4 m` apart), turning to load/unload at the physical stacks at each end.
+
 ## 0.90.3
 
 - **Hotfixes** ([vendor.ts](file:///c:/Games/Justle-Gemini/src/ui/vendor.ts), [life.ts](file:///c:/Games/Justle-Gemini/src/game/life.ts), [data.ts](file:///c:/Games/Justle-Gemini/src/sim/data.ts), [bigmap.ts](file:///c:/Games/Justle-Gemini/src/ui/bigmap.ts), [discover.ts](file:///c:/Games/Justle-Gemini/src/game/discover.ts), [politics.ts](file:///c:/Games/Justle-Gemini/src/ui/politics.ts), [craft.ts](file:///c:/Games/Justle-Gemini/src/game/craft.ts), [game.ts](file:///c:/Games/Justle-Gemini/src/game/game.ts)):
