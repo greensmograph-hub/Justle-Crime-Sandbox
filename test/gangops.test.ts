@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { GANGS } from '../src/sim/data';
-import { gangOpsOf, gangops } from '../src/sim/gangops';
+import {
+  RACKET_MACHINE,
+  checkPrincipleOffense,
+  gangOpsOf,
+  gangops,
+  sabotageGangMachine,
+} from '../src/sim/gangops';
 import {
   PRINCIPLES,
   RACKETS,
@@ -92,5 +98,36 @@ describe('autonomous gang rackets, operations roles, and boss principles', () =>
     const rackets = gangOpsOf(s, 1).rackets;
     expect(rackets.every(r => PRINCIPLES.hustler.allows.includes(r))).toBe(true);
     expect(rackets).not.toContain('moonshine');
+  });
+
+  it('spawns physical racket machines in gang safehouses and pauses that line when smashed', () => {
+    const s = new Sim(23);
+    const o = outfitOf(s, 1);
+    const racket = gangOpsOf(s, 1).rackets[0];
+    const kind = RACKET_MACHINE[racket];
+    expect(s.state.furn.some(f => f.lot === o.lair && f.kind === kind)).toBe(true);
+
+    sabotageGangMachine(s, 1, kind);
+    expect(gangOpsOf(s, 1).pausedUntil?.[racket]).toBeGreaterThan(s.state.day);
+    expect(s.state.hostility[1]).toBeGreaterThan(0);
+  });
+
+  it('reacts angrily when hard drugs are pushed on an Old-School gang turf and squeezes revenue under high district heat', () => {
+    const s = new Sim(23);
+    const o = outfitOf(s, 1);
+    const shop = shopsOf(s, 1)[0];
+    fileOf(s, bossOf(o)!.who)!.principle = 'oldschool';
+    const hostBefore = s.state.hostility[1];
+
+    checkPrincipleOffense(s, s.district(shop.lot), s.lot(shop).corner, 'hard_drug');
+    expect(s.state.hostility[1]).toBeGreaterThan(hostBefore);
+
+    // High district heat squeezes gang racket revenue compared to a cool district.
+    const sCool = new Sim(23), sHot = new Sim(23);
+    sCool.state.gangCash[1] = 100; sHot.state.gangCash[1] = 100;
+    sCool.state.heat.fill(0); sHot.state.heat.fill(95);
+    sCool.state.day++; gangops.day!(sCool);
+    sHot.state.day++; gangops.day!(sHot);
+    expect(gangOpsOf(sHot, 1).earnedToday).toBeLessThan(gangOpsOf(sCool, 1).earnedToday);
   });
 });

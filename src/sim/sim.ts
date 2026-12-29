@@ -1,3 +1,4 @@
+import { checkPrincipleOffense } from './gangops';
 import { noteGangCrime } from './infra';
 import { placeStorage } from '../world/storage';
 import { retireHomemade } from './brick';
@@ -540,6 +541,7 @@ export class Sim {
     b.dealDay = this.state.day; if (isWeed(item)) this.bump('weedShop'); soured(this, b, item);
     if (supply) soldTo(this, b, total);
     if (contraband(this, item)) this.crime(this.district(b.lot), 1.5 * heatOf(item), this.keeper(b));
+    if (item === 'brick' || item === 'chip' || item === 'sparkle') checkPrincipleOffense(this, this.district(b.lot), b.lot < 1000 ? this.lot(b).corner : -1, 'hard_drug');
     return ok(`Sold ${n} for ${money(total)}.${dealt(this, item, n) ? ' Federal agents will hear about it.' : ''}`);
   }
   /** A few small goods to somebody in the street, once a day each. */

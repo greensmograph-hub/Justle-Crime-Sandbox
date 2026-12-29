@@ -1,4 +1,6 @@
 import { atmSite } from './atm';
+import { sabotageGangMachine } from './gangops';
+import { lairAt } from './rivals';
 import { FURN, ITEMS, type FurnKind } from './data';
 import { hush, securityOf } from './burglary';
 import type { Feature } from './features';
@@ -45,7 +47,7 @@ export function creditBust(sim: Sim, lot: number, value: number) {
 /** Placed gambling, club, and hangout equipment that can be physically smashed. */
 export const smashableFurn = (kind: FurnKind) => {
   const spec = FURN[kind];
-  return spec.h > 0.1 && (!!spec.game || !!spec.club || !!spec.hang || kind === 'housebar');
+  return spec.h > 0.1 && (!!spec.game || !!spec.club || !!spec.hang || !!spec.recipe || kind === 'housebar');
 };
 
 /** Global breakable crates: any non-cash crate in the world can be smashed by fists, weapons, or gunfire. */
@@ -130,6 +132,8 @@ export const furnSite: Site = {
     const [f] = sim.state.furn.splice(i, 1);
     delete of(sim)?.sites[`furn:${id}`];
     creditBust(sim, f.lot, FURN[f.kind].cost);
+    const lair = lairAt(sim, f.lot);
+    if (lair) sabotageGangMachine(sim, lair.gang, f.kind);
   },
 };
 

@@ -7,6 +7,7 @@ import { BIZ, GLUT, ITEMS, TIERS, type Item, type Tier } from './data';
 import { dealt } from './feds';
 import { CORNER_WEED, heatOf, packOf } from './packaging';
 import type { Feature } from './features';
+import { checkPrincipleOffense } from './gangops';
 import { contraband } from './laws';
 import { POLICE } from './options';
 import { isRack } from './posts';
@@ -224,6 +225,7 @@ function sell(sim: Sim, corner: number, q: Pitch, p: Person, from: Biz) {
     from.store[item] -= n; x.had[corner] = Math.min(1, (x.had[corner] ?? 0) + n / mostOf(sim, corner, k)); sim.glut(d, item, n * CORNERS.push); s.dirty += took; q.today.n += n; if (k !== q.good) q.also = (q.also ?? 0) + n; q.today.took += took;
     noteSold(sim, from.lot, item, n, took); sim.bump('sales'); sim.bump('earned', took); sim.bump('cornerSales', n); sim.bump('cornerCash', took); learn(sim, p, CREW.learn.sale, 'sales');
     if (contraband(sim, item)) sim.crime(d, S.heat * heatOf(item), p); dealt(sim, item, n);
+    if (item === 'brick' || item === 'chip' || item === 'sparkle') checkPrincipleOffense(sim, d, corner, 'hard_drug');
   }
 }
 /** Somebody who left, moved on to other work or lost the corner is not coming back to it. */

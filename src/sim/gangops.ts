@@ -1,11 +1,13 @@
 import { money } from '../core/money';
 import { Rng, clamp } from '../core/rng';
 import { remember } from './bosses';
-import { GANGS, ITEMS, type Gang, type Item } from './data';
+import { GANGS, ITEMS, type FurnKind, type Gang, type Item } from './data';
+import { noteGangBackedRetaliation } from './detective';
 import { bumpGangFed, gangFedFile } from './feds';
 import type { Feature } from './features';
 import { backExileReply, sellOutReply, snitchTipQuote } from './gangflavor';
-import { noteGangCrime } from './infra';
+import { markCrimeScene, noteGangCrime } from './infra';
+import { mainRoom } from '../world/interior';
 import {
   PRINCIPLES,
   RACKETS,
@@ -22,7 +24,7 @@ import {
   type Principle,
   type Racket,
 } from './nemesis';
-import { bossOf, die, low, outfitOf, person, posts, shopsOf, spawnSplinterCrew, the, type Member } from './rivals';
+import { borders, bossOf, die, low, outfitOf, person, posts, shopsOf, spawnSplinterCrew, the, type Member } from './rivals';
 import type { Result, Sim } from './sim';
 import { seeCrew } from './unlocks';
 
@@ -54,7 +56,22 @@ export interface GangChain {
   actingBoss?: number | null;
   /** An exiled Boss or Underboss pushed out of this outfit (may start a splinter crew & seek comeback). */
   exiled?: ExiledLeader | null;
+  /** Rackets temporarily shut down (by day) after the player physically smashed their safehouse machines. */
+  pausedUntil?: Partial<Record<Racket, number>>;
+  /** Last day this gang already reacted to a player principle offense (prevents toast spam). */
+  offendedDay?: number;
 }
+
+/** Physical 3D production machine spawned in a gang's safehouse for each active racket. */
+export const RACKET_MACHINE: Record<Racket, FurnKind> = {
+  weed: 'planter',
+  moonshine: 'still',
+  counterfeit: 'press',
+  phones: 'lab',
+  bills: 'printer',
+  brick: 'cutting',
+  sparkle: 'dome',
+};
 
 export interface GangOps {
   byGang: Partial<Record<Gang, GangChain>>;
@@ -369,6 +386,82 @@ function stepSnitches(sim: Sim, g: Gang, c: GangChain): void {
   }
 }
 
+/** Places/updates physical 3D production machines inside a gang's safehouse matching their active rackets. */
+export function syncLairMachines(sim: Sim, g: Gang): void {
+  const o = outfitOf(sim, g), c = gangOpsOf(sim, g);
+  const s = sim.state;
+  if (o.gone || o.lair < 0) return;
+  const r = mainRoom(sim.city, o.lair);
+  const paused = c.pausedUntil ?? {};
+  const desired = c.rackets.filter(k => (paused[k] ?? 0) <= s.day).map(k => RACKET_MACHINE[k]);
+  // Remove stale gang-lair machines no longer matching active rackets.
+  const keep = new Set<FurnKind>(desired);
+  s.furn = s.furn.filter(f => f.lot !== o.lair || !Object.values(RACKET_MACHINE).includes(f.kind) || keep.has(f.kind));
+  const uSpan = Math.max(1.2, r.u1 - r.u0 - 1.6);
+  desired.forEach((kind, idx) => {
+    if (s.furn.some(f => f.lot === o.lair && f.kind === kind)) return;
+    const u = r.u0 + 0.9 + ((idx + 0.5) / Math.max(1, desired.length)) * uSpan;
+    const v = r.v0 + 0.9;
+    s.furn.push({ id: s.nextId++, kind, lot: o.lair, u, v, rot: 0, load: {}, left: 0, done: 0 });
+  });
+}
+
+/** Called when the player physically smashes a production machine inside a rival gang's safehouse. */
+export function sabotageGangMachine(sim: Sim, g: Gang, kind: FurnKind): void {
+  const c = gangOpsOf(sim, g), o = outfitOf(sim, g);
+  const racket = (Object.keys(RACKET_MACHINE) as Racket[]).find(r => RACKET_MACHINE[r] === kind);
+  if (racket) {
+    (c.pausedUntil ??= {})[racket] = sim.state.day + 3;
+    const item = RACKETS[racket].item;
+    if (c.stock[item]) c.stock[item] = Math.floor(c.stock[item]! * 0.5);
+  }
+  stirFriction(sim, g, 12);
+  sim.state.hostility[g] = clamp(sim.state.hostility[g] + 20, 0, 100);
+  remember(sim, g, 'robbed');
+  noteGangBackedRetaliation(sim, g);
+  if (o.lair >= 0) markCrimeScene(sim, o.lair, 12);
+  sim.say(`You wrecked the ${sim.factionName(g)}'s ${racket ? RACKETS[racket].label.toLowerCase() : 'equipment'} — that line is shut down for 3 days.`, 'good');
+}
+
+/**
+ * Checks whether a player action (selling hard drugs or wrecking a shop) violates an Old-School
+ * or Keep-the-Block gang's Principles on/near their turf, rippling into gang anger, local ped trust,
+ * and crooked-detective retaliation.
+ */
+export function checkPrincipleOffense(sim: Sim, district: number, corner: number, kind: 'hard_drug' | 'wreck_shop'): void {
+  const s = sim.state;
+  for (const g of GANGS) {
+    const o = outfitOf(sim, g);
+    if (o.gone) continue;
+    const c = gangOpsOf(sim, g);
+    if (c.offendedDay === s.day) continue;
+    const pr = activePrinciple(sim, g);
+    const onTurf = corner >= 0 ? borders(sim, corner, g) : shopsOf(sim, g).some(b => sim.district(b.lot) === district);
+    if (!onTurf) continue;
+
+    if (kind === 'hard_drug' && (pr === 'oldschool' || pr === 'neighborhood')) {
+      c.offendedDay = s.day;
+      s.hostility[g] = clamp(s.hostility[g] + 10, 0, 100);
+      remember(sim, g, 'poached');
+      noteGangBackedRetaliation(sim, g);
+      if (pr === 'neighborhood' && corner >= 0) {
+        for (const b of s.biz) {
+          if (b.lot < 1000 && b.owner >= 0 && sim.lot(b).corner === corner && s.people[b.owner].job !== 'gone') {
+            sim.feel(s.people[b.owner], -2, 'You flooded their block with hard drugs');
+          }
+        }
+      }
+      sim.say(`${the(sim, g)} heard you pushing hard drugs on their turf — their ${PRINCIPLES[pr].label.toLowerCase()} boss won't let that slide.`, 'bad');
+    } else if (kind === 'wreck_shop' && pr === 'neighborhood') {
+      c.offendedDay = s.day;
+      s.hostility[g] = clamp(s.hostility[g] + 12, 0, 100);
+      remember(sim, g, 'shookdown');
+      noteGangBackedRetaliation(sim, g);
+      sim.say(`${the(sim, g)} heard you wrecked a shop in their ward.`, 'bad');
+    }
+  }
+}
+
 function stepGang(sim: Sim, g: Gang): void {
   const o = outfitOf(sim, g), c = gangOpsOf(sim, g);
   c.producedToday = 0;
@@ -399,10 +492,12 @@ function stepGang(sim: Sim, g: Gang): void {
     }
   }
 
-  // 1. Production (Operator required; Manager doubles efficiency from 0.5x to 1.0x; power struggle skims 25%).
+  // 1. Production (Operator required; Manager doubles efficiency from 0.5x to 1.0x; power struggle skims 25%; smashed lines pause).
   const mult = (hasMgr ? 1 : 0.5) * ((c.friction ?? 0) >= 70 ? 0.75 : 1);
+  const paused = c.pausedUntil ?? {};
+  const activeRackets = c.rackets.filter(r => (paused[r] ?? 0) <= sim.state.day);
   if (hasOp) {
-    for (const r of c.rackets) {
+    for (const r of activeRackets) {
       const spec = RACKETS[r];
       const made = Math.max(1, Math.round(spec.units * mult));
       c.stock[spec.item] = Math.min(48, (c.stock[spec.item] ?? 0) + made);
@@ -411,10 +506,15 @@ function stepGang(sim: Sim, g: Gang): void {
     }
   }
 
-  // 2. Distribution & Sales (Runner required to move stock into storefronts & corners).
+  // 2. Distribution & Sales (Runner required; scaled by district street heat and district wealth/demand).
   const shops = shopsOf(sim, g).filter(b => b.status !== 'shut' && !sim.isClosed(b));
   const corners = sim.corners(g);
   const reach = Math.max(1, shops.length + Math.floor(corners / 2));
+  const dists = shops.length ? shops.map(b => sim.district(b.lot)) : [0];
+  const avgHeat = dists.reduce((sum, d) => sum + (sim.state.heat[d] ?? 0), 0) / dists.length;
+  const kindWealth = (k?: string) => (k === 'downtown' || k === 'upscale' ? 1.5 : k === 'industrial' || k === 'docks' || k === 'oldtown' ? 0.7 : 1);
+  const avgWealth = dists.reduce((sum, d) => sum + kindWealth(sim.city.districts[d]?.kind), 0) / dists.length;
+  const heatMult = clamp(1.1 - avgHeat / 120, 0.35, 1.05);
 
   if (hasRunner) {
     for (const r of c.rackets) {
@@ -428,14 +528,26 @@ function stepGang(sim: Sim, g: Gang): void {
         shop.store[spec.item] = Math.min(18, (shop.store[spec.item] ?? 0) + drop);
       }
 
-      const sellQty = Math.min(avail, Math.max(2, Math.round(spec.units * 0.65 * Math.min(2.2, 0.7 + reach * 0.25))));
+      // Rich districts pay a premium for upscale/white-collar/sparkle goods; rough districts move more street staples.
+      const upscale = r === 'sparkle' || r === 'bills' || r === 'phones' || r === 'counterfeit';
+      const demandMult = upscale ? clamp(0.85 + avgWealth * 0.2, 0.85, 1.25) : clamp(1.2 - avgWealth * 0.12, 0.9, 1.2);
+      const sellQty = Math.min(avail, Math.max(1, Math.round(spec.units * 0.65 * Math.min(2.2, 0.7 + reach * 0.25) * heatMult)));
       c.stock[spec.item] = Math.max(0, avail - sellQty);
-      const rev = Math.round(sellQty * spec.value * 0.65);
+      const rev = Math.round(sellQty * spec.value * 0.65 * demandMult);
       sim.state.gangCash[g] += rev;
       c.soldToday += sellQty;
       c.earnedToday += rev;
     }
   }
+
+  // Booming illegal production in an already-hot district draws local police & Fed attention.
+  if (c.producedToday >= 10 && avgHeat >= 40) {
+    const hotD = dists[0];
+    sim.state.heat[hotD] = clamp(sim.state.heat[hotD] + 1.5, 0, 100);
+    bumpGangFed(sim, g, 1.5);
+  }
+
+  syncLairMachines(sim, g);
 
   if (!hasOp) c.status = 'no_operator';
   else if (!hasRunner) c.status = 'no_runner';
@@ -448,7 +560,7 @@ function stepGang(sim: Sim, g: Gang): void {
 export const gangops: Feature<GangOps> = {
   fresh: (): GangOps => ({ byGang: {} }),
   ready(sim) {
-    for (const g of GANGS) if (!outfitOf(sim, g).gone) gangOpsOf(sim, g);
+    for (const g of GANGS) if (!outfitOf(sim, g).gone) { gangOpsOf(sim, g); syncLairMachines(sim, g); }
   },
   day(sim) {
     for (const g of GANGS) stepGang(sim, g);

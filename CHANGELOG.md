@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.86.5
+
+- **Physical Gang Production Machines, Principle Offenses & Heat/Demand Scaling** ([gangops.ts](file:///c:/Games/Justle-Gemini/src/sim/gangops.ts), [breaking.ts](file:///c:/Games/Justle-Gemini/src/sim/breaking.ts), [corners.ts](file:///c:/Games/Justle-Gemini/src/sim/corners.ts), [sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts)):
+  - **Physical Safehouse Machines**: Rival gang safehouses now physically spawn their active racket's 3D machines (`planter`, `still`, `press`, `lab`, `printer`, `cutting`, `dome`). Smashing them shuts down that racket for 3 days, destroys half its stock, spikes internal friction, and triggers crooked-detective retaliation if the gang has one on payroll.
+  - **Principle Offense Reactions**: Selling hard drugs (`brick`, `chip`, `sparkle`) on an `Old-school` or `Keep the block` gang's turf—or wrecking a shop in a `Keep the block` ward—now triggers gang hostility, boss memory, crooked-detective retaliation, and local shopkeeper trust loss.
+  - **District Heat & Demand Scaling**: Gang racket sales now scale down under high district heat (up to `-65%`) and respond to district wealth/demand, while booming illegal production in hot districts feeds local heat and gang Federal files.
+
 ## 0.86.4
 
 - **Tiered Equipment 3D Models (PR 280)**:

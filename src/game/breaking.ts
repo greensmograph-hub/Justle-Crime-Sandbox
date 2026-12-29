@@ -6,6 +6,7 @@ import { inTheOpen } from '../sim/dolly';
 import { contraband } from '../sim/laws';
 import { POLICING, policed } from '../world/precinct';
 import { maskBonus } from '../sim/needs';
+import { checkPrincipleOffense } from '../sim/gangops';
 import { cutBuildingPower, leavePrint, noteMajorIncident, wipeBackroomDvr } from '../sim/infra';
 import { bustText, checkBusts } from '../sim/bust';
 import { lotFrame, lotOf, lotPoint } from '../world/city';
@@ -149,7 +150,13 @@ export function strike(g: Game, q: Hittable, amount: number): boolean {
     } else if (blow.destroyed) g.commit(BREAKING.more, undefined, () => ring(g, at));
   }
   if (blow.destroyed) {
-    if (!ownCrate && !ownFurn) noteMajorIncident(g.sim, 'damage', q.site === 'furn' ? 2 : 1, q.id);
+    if (!ownCrate && !ownFurn) {
+      noteMajorIncident(g.sim, 'damage', q.site === 'furn' ? 2 : 1, q.id);
+      if (q.site === 'shop') {
+        const d = g.sim.district(q.id), c = q.id < 1000 ? g.city.lots[q.id].corner : -1;
+        checkPrincipleOffense(g.sim, d, c, 'wreck_shop');
+      }
+    }
     g.body.kick(0.03); puff(g, { x: at.x, y: q.y0 + 0.2, z: at.z }, fx);
     g.hooks.toast(q.site === 'crate' ? `Smashed the ${blow.piece.name}` : `You wrecked the ${blow.piece.name}`, blow.all ? 'good' : 'info');
     for (const j of checkBusts(g.sim)) g.hooks.toast(bustText(g.sim, j), 'good');
