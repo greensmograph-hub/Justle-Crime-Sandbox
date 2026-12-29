@@ -2,8 +2,9 @@ import './board.css';
 import type { Game } from '../game/game';
 import { looksOf } from '../render/board';
 import { GANGS, type Gang } from '../sim/data';
-import { JOBS, PRINCIPLES, RACKETS, STRONG, WEAK, boardName, bossPrinciple, haunt, isBoss, jobName, known, markFile, onBoard, principleOf, underbossPrinciple, type File } from '../sim/nemesis';
-import { gangOpsOf, knowsGangOps, opsStatusText } from '../sim/gangops';
+import { money } from '../core/money';
+import { JOBS, PRINCIPLES, RACKETS, STRONG, WEAK, boardName, bossPrinciple, flipPrice, flipSnitch, haunt, isBoss, jobName, known, markFile, onBoard, principleOf, underbossPrinciple, type File } from '../sim/nemesis';
+import { activePrinciple, backExile, frictionLabel, gangFriction, gangOpsOf, knowsGangOps, opsStatusText, sellOutExile } from '../sim/gangops';
 import { WEAPONS } from '../sim/arms';
 import { memberBy, outfitOf } from '../sim/rivals';
 import type { Sim } from '../sim/sim';
@@ -54,6 +55,16 @@ function card(g: Game, f: File): Row[] {
   const pr = PRINCIPLES[principleOf(sim, f)];
   rows.push({ pairs: [['Job', q(known(sim, f, 'job'), `${jobName(sim, f)}${f.job && !isBoss(sim, f) ? `. ${JOBS[f.job].note}` : ''}`)], ...(isBoss(sim, f) || f.job === 'right' ? [['Code', q(showPrinciple, `${pr.label} ("${pr.motto}"). ${pr.forbids}`)] as [string, string]] : []), ['Found', f.dead ? 'In the ground' : f.hurt ? 'In hospital' : m && m.cell > sim.now() ? 'In a cell' : h?.text ?? 'Unknown'], ['Carries', q(known(sim, f, 'gun'), m?.gun ? WEAPONS[m.gun].name : 'Nothing')],
       ['Good at', q(known(sim, f, 'strong'), `${STRONG[f.strong].label}. ${STRONG[f.strong].note}`)], ['Weak spot', q(known(sim, f, 'weak'), `${WEAK[f.weak].label}. ${WEAK[f.weak].note}`)]] });
+  if (!f.dead && !isBoss(sim, f)) {
+    const fric = gangFriction(sim, f.gang);
+    if (f.snitch === 'player') {
+      rows.push({ chips: [{ text: 'Your informant', tone: 'cash' }] });
+    } else if (f.snitch === 'cops' && knowsGangOps(sim, f.gang)) {
+      rows.push({ chips: [{ text: 'Suspected police snitch', tone: 'bad' }] });
+    } else if ((known(sim, f, 'weak') && (f.weak === 'greedy' || f.weak === 'coward')) || fric >= 40) {
+      rows.push({ label: `Flip as informant (${money(flipPrice(f))})`, note: 'Uncovers their lair, codes, rackets, and feeds live intel', off: sim.state.dirty < flipPrice(f), run: () => flipSnitch(sim, f, fric) });
+    }
+  }
   if (f.grudge >= 30 && !f.dead) rows.push({ chips: [{ text: 'Has it in for you', tone: 'bad' }] });
   if (f.past.length) rows.push({ h: 'Between you and them' }, ...f.past.map(p => ({ p: `${p}.` })));
   return rows;
@@ -65,15 +76,27 @@ export function openBoard(g: Game, panel: Panel) {
     const gangs = GANGS.filter(q => knownGang(sim, q) && sim.state.x.nemesis.files.some(f => f.gang === q && onBoard(sim, f))), now = at.get(g) ?? { gang: gangs[0], who: -1 }; if (!gangs.includes(now.gang)) now.gang = gangs[0]; at.set(g, now);
     if (!gangs.length) return { title: 'Murder board', rows: [{ p: 'Nothing on it yet. Walk through a gang\'s turf and get a look at its people.' }] };
     const files = sim.state.x.nemesis.files.filter(f => f.gang === now.gang && onBoard(sim, f)), f = files.find(q => q.who === now.who) ?? files.find(q => isBoss(sim, q)) ?? files[0], o = outfitOf(sim, now.gang), n = files.filter(q => !q.dead).length;
-    const opsKnown = knowsGangOps(sim, now.gang), ops = gangOpsOf(sim, now.gang), bp = PRINCIPLES[bossPrinciple(sim, now.gang)], upKey = underbossPrinciple(sim, now.gang), up = upKey ? PRINCIPLES[upKey] : null;
+    const opsKnown = knowsGangOps(sim, now.gang), ops = gangOpsOf(sim, now.gang), fric = gangFriction(sim, now.gang), bp = PRINCIPLES[activePrinciple(sim, now.gang)], upKey = underbossPrinciple(sim, now.gang), up = upKey ? PRINCIPLES[upKey] : null;
+    const acting = ops.actingBoss != null ? sim.state.people[ops.actingBoss] : null;
+    const ex = ops.exiled, exPerson = ex ? sim.state.people[ex.who] : null;
     const opsRows: Row[] = o.gone ? [] : opsKnown
       ? [{ h: 'Racket & code', tone: sideTone(now.gang) }, { pairs: [
-          ['Boss code', `${bp.label} ("${bp.motto}") · ${bp.forbids}`],
-          ...(up ? [['Underboss code', `${up.label} ("${up.motto}")${upKey !== bossPrinciple(sim, now.gang) ? ' — clashes with Boss' : ''}`] as [string, string]] : []),
+          [acting ? 'Acting boss' : 'Boss code', `${acting ? `${sim.name(acting)} · ` : ''}${bp.label} ("${bp.motto}") · ${bp.forbids}`],
+          ...(up && !acting ? [['Underboss code', `${up.label} ("${up.motto}")${upKey !== bossPrinciple(sim, now.gang) ? ' — clashes with Boss' : ''}`] as [string, string]] : []),
+          ['Internal friction', frictionLabel(fric)],
           ['Active rackets', ops.rackets.map(r => RACKETS[r].label).join(', ')],
           ['Operations', opsStatusText(ops)],
         ] }]
       : [{ h: 'Racket & code', tone: sideTone(now.gang) }, { p: 'Unknown. Meet their boss, uncover two of their jobs, or locate their safehouse to learn their rackets and code.' }];
+    if (!o.gone && ex && exPerson) {
+      const cornerTxt = ex.corner >= 0 ? ` running a splinter crew on ${sim.city.corners[ex.corner].name}` : '';
+      opsRows.push(
+        { h: `Exiled ${ex.role}: ${sim.name(exPerson)}`, tone: 'goal' },
+        { p: `${sim.name(exPerson)} was forced out of the ${sim.factionName(now.gang)}${cornerTxt} and wants the chair back.` },
+        { label: `Back ${exPerson.first}'s comeback ($1,200)`, main: true, note: 'Ousts the current boss, restores their code, and earns their loyalty', off: sim.state.dirty < 1200, run: () => backExile(sim, now.gang) },
+        { label: `Sell out ${exPerson.first} to current boss (+$800)`, note: 'Eliminates the exile and wins goodwill with the current boss', run: () => sellOutExile(sim, now.gang) },
+      );
+    }
     return { title: 'Murder board', tone: sideTone(now.gang), sub: `The ${sim.factionName(now.gang)} · ${o.gone ? 'nobody left' : `${n} ${n === 1 ? 'person' : 'people'} you know of`}`, tabs: gangs.map(q => ({ name: sim.factionName(q), tone: sideTone(q), on: q === now.gang, go: () => { now.gang = q; now.who = -1; } })),
       rows: [{ banner: cork(g, now.gang, f.who, who => { now.who = who; show(); }) }, ...opsRows, ...card(g, f), { h: 'Finding out more', tone: 'goal' }, { p: 'Get close to them, or fly a drone over their shops. Search the ones you put down.' }, { p: 'Ask shopkeepers near their turf who owe you, pay a corner crew, or find the one who can be bought.' }, { p: 'Shopkeepers there who trust you pass on what they see.' }] };
   };
