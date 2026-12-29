@@ -23,6 +23,8 @@ it('gives each motive and rank three cuts in three stable palettes without chang
       expect(k.face).toEqual(lookFor(who).face);
       expect(k).toEqual(lookFor(input));
       expect(k.prop).toBe('pistol');
+      const badge = { take: undefined, crusader: 'belt', climber: 'chain', crew: 'chain' } as const;
+      expect(k.badge).toBe(signature.rank === 'detective' ? badge[signature.code] : undefined);
       if (cop) expect(k.bag).toBe('holster');
       else expect(k.hat).toBe('watchcap');
       outfits.add(k.top + ':' + k.topColor);
@@ -47,4 +49,13 @@ it('uses the individual detective, boss and right hand files at spawn, including
   expect(spawn(right.who, false)).toEqual({ rank: 'underboss', code: principleOf(g.sim, { ...right }) });
   expect(right.principle).toBeUndefined();
   expect(spawn(files.find(f => f !== chief && f !== right)!.who, false)).toBeUndefined();
+});
+
+it('shows the fallback detective shield without affecting uniformed police or civilian lanyards', () => {
+  for (const role of ['detective', 'gumshoe']) {
+    const k = lookFor({ seed: 73, kind: 'cop', role });
+    expect(k.badge).toBe('chain');
+    expect(k.neckwear).not.toBe('lanyard');
+  }
+  for (const kind of ['cop', 'civ']) expect(lookFor({ seed: 73, kind }).badge).toBeUndefined();
 });

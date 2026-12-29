@@ -77,6 +77,11 @@ export function lookFor({ seed, kind, role = '', gang = 0, first, at = {} }: Who
   }
   if (goon && gang > 0 && female) { delete wears.hairKind; delete wears.beard; }
   if (person.shape.heavy && person.shape.heavy > 0.55) { if (wears.bottom === 'leggings' && c.chance(0.5)) wears.bottom = 'jeans'; if (wears.top === 'bra' || wears.top === 'crop') wears.top = 'tee'; }
+  // Plainclothes officers without a named detective's motive still show a shield.
+  if (cop && (role === 'detective' || role === 'gumshoe') && !at.signature) {
+    wears.badge = 'chain';
+    if (wears.neckwear !== 'tie') wears.neckwear = 'none';
+  }
   // Separate stream so a change of rank or palette never rerolls the person's face.
   if (at.signature) Object.assign(wears, signatureClothes(at.signature, gang, female, dice(root ^ 0x1b43d571)));
   const look = { ...BASE, ...person, ...wears, prop: cop || rough ? 'pistol' : 'phone' } as Look; if (female) look.beard = 0;

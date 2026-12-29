@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.6
+
+- **Updated Detective Looks (PR #282)**: Crusaders clip a brass shield to their belt. Climbers and detectives who run a crew wear theirs on a chain. Detectives on the take conceal their badge and wear darker clothes.
+
 ## 0.91.5
 
 - **Airport Arrivals: Stone Contact & Arms Contact** ([arrivals.ts](file:///c:/Games/Justle-Gemini/src/sim/arrivals.ts), [airport.ts](file:///c:/Games/Justle-Gemini/src/sim/airport.ts), [game/airport.ts](file:///c:/Games/Justle-Gemini/src/game/airport.ts), [ui/airport.ts](file:///c:/Games/Justle-Gemini/src/ui/airport.ts), [owners.ts](file:///c:/Games/Justle-Gemini/src/sim/owners.ts), [county.ts](file:///c:/Games/Justle-Gemini/src/ui/county.ts), [alerts.ts](file:///c:/Games/Justle-Gemini/src/sim/alerts.ts)):

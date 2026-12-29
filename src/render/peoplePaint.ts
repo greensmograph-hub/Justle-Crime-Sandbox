@@ -18,6 +18,7 @@ export function paint(k: Look, seed: number, d: Float32Array, at: number, points
   rgb(16, k.makeup, k.makeup ? 1 : 0); rgb(17, k.gloves, k.gloves ? 1 : 0); rgb(18, k.bagColor, BAGS.indexOf(k.bag)); rgb(19, k.mask, k.mask ? 1 : 0); rgb(20, k.dye, k.dye ? 1 : 0); row(21, k.freckles, k.scar, k.watch, k.jewel);
   row(22, s.fold === 'top' ? 1 : s.fold ? 2 : 0, k.hat === 'hood' ? 3 : hat.made ? 2 : hair.crown ? 1 : 0, k.mouth === 'cigar' ? 1 : k.mouth === 'cigarette' ? 2 : 3, k.turn);
   // Where parts of their own take over from the body: the ends of sleeves, and the hem of a closed top.
-  row(26, sleeveEnds(k.top) ? cut.sleeve - (cut.sleeve > 0.9 ? 0.18 : 0.16) : 9, cut.hem < 0.9 && !skirted(k.bottom) && !s.open && k.top !== 'apron' ? 1.04 : 0, 0, 0);
+  row(26, sleeveEnds(k.top) ? cut.sleeve - (cut.sleeve > 0.9 ? 0.18 : 0.16) : 9, cut.hem < 0.9 && !skirted(k.bottom) && !s.open && k.top !== 'apron' ? 1.04 : 0,
+    k.badge === 'belt' ? 1 : k.badge === 'chain' ? 2 : 0, cut.hem < 0.95 ? 1.098 : 0.981);
   ['thighL', 'shinL', 'footL'].forEach((n, i) => { const b = bone(n) * 3; row(LEGS + i, points[b], points[b + 1], points[b + 2], points[LEGR + i]); });
 }

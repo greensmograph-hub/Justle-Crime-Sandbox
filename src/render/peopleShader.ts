@@ -399,6 +399,28 @@ export function peopleMaterial(shape: THREE.Texture, pose: THREE.Texture, face: 
               float drop = nw == 6 ? 1.225 : nw == 7 ? 1.255 : nw == 14 ? 1.345 : 1.30, r = abs(length(vec2(ax * 1.05, max(0.0, y - drop) * 0.52 - 0.075) ) - 0.075), wide = nw == 6 ? 0.0062 : nw == 14 ? 0.0048 : 0.0030;
               if ((nw >= 5 && nw <= 7 || nw == 14) && y < 1.415) { if (r < wide && y > drop - 0.004) { float link = 0.62 + 0.55 * step(0.45, fract(atan(ax, y - drop - 0.14) * (nw == 6 ? 18.0 : 30.0))); col = K.rgb * link; spec = 0.9; tight = 24.0; isSkin = 0.0; deep = vec2(0.0); } if (nw == 7 && ax < 0.011 && abs(y - drop + 0.006) < 0.015 || nw == 6 && length(vec2(ax, y - drop + 0.012)) < 0.019) { col = K.rgb * (1.05 - 0.5 * step(0.6, noise(vec3(x, y, 0.0) * 240.0, 240.0))); spec = 0.9; isSkin = 0.0; deep = vec2(0.0); } }
             }
+            // J.z selects the detective's belt clip or chain. Use the same cloth coordinates as ties.
+            if (J.z > 0.5 && y > 0.90 && y < 1.42) {
+              bool chain = J.z > 1.5;
+              vec2 p = vec2(abs(x + (chain ? 0.0 : 0.069)), y - (chain ? 1.198 : J.w));
+              if (!chain && abs(p.y) < 0.022) { col = vec3(0.11, 0.082, 0.061); isSkin = 0.0; }
+              if (front) {
+                float linkEdge = abs(p.x - (p.y - 0.027) * 0.41);
+                if (chain && p.y > 0.028 && linkEdge < 0.007) {
+                  col = linkEdge > 0.0045 ? vec3(0.16, 0.12, 0.08) : vec3(0.94, 0.81, 0.52) * (0.69 + 0.48 * step(0.48, fract(p.y * 88.0)));
+                  spec = 0.8; isSkin = 0.0; deep = vec2(0.0);
+                }
+                // Pointed leather holder, raised brass edge, navy seal and a bright top bar.
+                float rim = max(max(p.x, p.y - 0.007), max(0.64 * p.x - p.y - 0.012, p.x + p.y - 0.034));
+                if (rim < 0.045) {
+                  col = rim > 0.037 ? vec3(0.08, 0.065, 0.05) : rim > 0.031 ? vec3(1.0, 0.87, 0.47) : vec3(0.91, 0.59, 0.13);
+                  if (abs(p.y - 0.021) < 0.004 && p.x < 0.022) col = vec3(1.0, 0.94, 0.68);
+                  float seal = length(vec2(p.x, p.y + 0.005));
+                  if (seal < 0.016) col = seal < 0.008 ? vec3(1.0, 0.85, 0.42) : vec3(0.09, 0.15, 0.25);
+                  spec = 0.55; isSkin = 0.0; deep = vec2(0.0);
+                }
+              }
+            }
             if (y > 0.99) {
               if (bag == 1 && abs(ax - 0.088) < 0.018 && y > (front ? 1.10 : 1.24) && y < 1.41) { col = row(18).rgb * 0.75; isSkin = 0.0; }
               if ((bag == 2 || bag == 3) && abs((front ? x : -x) * 0.85 + (y - 1.21) * 0.62) < 0.014 && y < 1.41) { col = row(18).rgb * 0.7; isSkin = 0.0; }

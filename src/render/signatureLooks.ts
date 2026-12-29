@@ -15,12 +15,12 @@ const gold = 0xe2b252, silver = 0xb9c6cd, ink = 0x20212a, cream = 0xf2e3c7, wine
 // A coordinated change of cloth, shirt and trim independent of the cut.
 const detectives: Record<Motive, Collection> = {
   take: {
-    colors: [[0x633825, cream, ink, 0xae8360], [0x271f26, 0xc68b68, 0x413437, 0x64505a], [0x782639, ink, 0x262638, 0xb67568]],
+    colors: [[0x141417, 0x383437, 0x1b1b20, 0x3a3532], [0x222530, 0x101116, 0x171822, 0x454658], [0x2e1d24, 0x161418, 0x211e23, 0x553442]],
     cuts: [cut('leather', 'slacks', 'loafer', 'chain', 'plain', 1), cut('camp', 'chinos', 'loafer', 'pendant', 'paisley', 4), cut('blazer', 'jeans', 'boot', 'chain', 'check', 1)],
   },
   crusader: {
     colors: [[0x53604b, cream, 0x363932, 0xb7b498], [0x34475b, 0xcdd9da, ink, 0x92a4b0], [0x907458, 0xe6d9c0, 0x423730, 0xcdb892]],
-    cuts: [cut('fieldJacket', 'cargo', 'combat', 'lanyard'), cut('peacoat', 'jeans', 'boot', 'lanyard'), cut('braces', 'slacks', 'dress', 'tie')],
+    cuts: [cut('fieldJacket', 'cargo', 'combat', 'none'), cut('peacoat', 'jeans', 'boot', 'none'), cut('braces', 'slacks', 'dress', 'tie')],
   },
   climber: {
     colors: [[0x24345b, 0xf5f5ec, 0x454955, wine], [0x454655, 0xc5dbea, ink, 0x295780], [0x695750, cream, 0x372f2f, 0x295950]],
@@ -28,7 +28,7 @@ const detectives: Record<Motive, Collection> = {
   },
   crew: {
     colors: [[0x274f50, 0xc2c9bd, 0x28313e, 0xaab1af], [0x465479, cream, 0x222734, 0x959fba], [0x734332, 0xeee0ce, 0x38322e, 0xd6ae80]],
-    cuts: [cut('bomber', 'jeans', 'hightop', 'lanyard', 'plain', 4), cut('windbreaker', 'cargo', 'boot', 'lanyard', 'panels'), cut('denimJacket', 'chinos', 'sneaker', 'lanyard', 'yoke', 1)],
+    cuts: [cut('bomber', 'jeans', 'hightop', 'none', 'plain', 4), cut('windbreaker', 'cargo', 'boot', 'none', 'panels'), cut('denimJacket', 'chinos', 'sneaker', 'none', 'yoke', 1)],
   },
 };
 
@@ -63,11 +63,12 @@ export function signatureClothes(style: Signature, gang: number, female: boolean
   const outfit = d.pick(cuts), [topColor, under, bottomColor, trim] = d.pick(colors);
   const metal = style.rank === 'boss' || style.code === 'take' || style.code === 'hustler' ? gold : silver;
   const neckColor = outfit.neckwear === 'tie' || outfit.neckwear === 'scarf' ? trim
-    : outfit.neckwear === 'roll' ? under : outfit.neckwear === 'lanyard' ? gold : metal;
+    : outfit.neckwear === 'roll' ? under : metal;
   return {
     ...outfit, topColor, under, bottomColor, trim, neckColor, watch: metal, jewel: metal,
     shoes: outfit.shoe === 'hightop' || outfit.shoe === 'sneaker' ? cream : 0x231f20,
     hat: 'none', turn: 0, legPrint: 'plain', word: '', gloves: 0, mouth: 'none', mask: 0,
+    badge: !det || style.code === 'take' ? undefined : style.code === 'crusader' ? 'belt' : 'chain',
     bag: det ? 'holster' : 'none', bagColor: 0x281f1c,
     // Keep the crew's identifying piece even when it replaces a tie or chain.
     ...(!det && gang > 0 ? choose(wearOf(gang).mark, female, d) : {}),
