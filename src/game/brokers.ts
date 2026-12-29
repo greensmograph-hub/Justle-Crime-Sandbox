@@ -3,7 +3,7 @@ import { dist2 } from '../core/rng';
 import { angerBroker, brokerName, brokerPlace, killBroker, of as brokersOf, type BrokerTier } from '../sim/brokers';
 import type { Body } from '../render/people';
 import type { RackName } from '../render/wardrobe';
-import { lotOf, lotPoint } from '../world/city';
+import { lotFrame, lotOf, lotPoint } from '../world/city';
 import { placeLevel, placeY, roomsOf, type Lock } from '../world/interior';
 import type { Actor } from './actors';
 import type { Play } from './features';
@@ -58,15 +58,41 @@ function sync(g: Game, s: Live) {
     }
     if (!loaded || s.at.has(b.tier)) continue;
     const l = sim.city.lots[lot], room = roomsOf(sim.city, place)[0]; if (!room) continue;
-    const y = placeY(sim.city, place), taken = g.crowd.list.filter(o => o.nest === `${lot}:${level}`);
+    const floor = g.interiors.active.get(lot)?.floors.get(level);
+    const y = placeY(sim.city, place), nest = `${lot}:${level}`;
+    const taken = g.crowd.list.filter(o => o.nest === nest);
+    const f = lotFrame(l), doorPt = lotPoint(l, 0);
+
+    // Prefer a real booth, barstool, or office chair (`s.seat > 0`) inside this room instead of standing in the middle of the floor.
+    const seatSpots = (floor?.people ?? [])
+      .filter(ps => (ps.seat ?? 0) > 0 && ps.role !== 'officer' && ps.u >= room.u0 && ps.u <= room.u1 && ps.v >= room.v0 && ps.v <= room.v1)
+      .map(ps => {
+        const [sx, sz] = f.at(ps.u, ps.v);
+        const syaw = Math.atan2(-(f.rx * ps.fu + f.nx * ps.fv), -(f.rz * ps.fu + f.nz * ps.fv));
+        const occupant = taken.find(o => Math.hypot(o.x - sx, o.z - sz) < 0.45);
+        return { x: sx, z: sz, y: ps.y, yaw: syaw, seat: ps.seat ?? 0, occupant };
+      })
+      .filter(sp => !sp.occupant || (sp.occupant.kind === 'resident' && sp.occupant.role !== 'clerk' && !sp.occupant.person?.crew))
+      // Prefer unoccupied seats first, then seats tucked further back from the street door.
+      .sort((a, b) => Number(!!a.occupant) - Number(!!b.occupant) || dist2(b.x, b.z, doorPt.x, doorPt.z) - dist2(a.x, a.z, doorPt.x, doorPt.z));
+
+    const chosenSeat = seatSpots[0];
     const need = b.tier === 3 ? 1 + BROKER_GUARD.n : 1;
-    const free = spotsIn(g, l, room, y, need + taken.length + 1).filter(pt => taken.every(o => Math.hypot(o.x - pt.x, o.z - pt.z) > 0.7));
-    const q = free[0]; if (!q) continue;
-    const o = lotPoint(l, 0), yaw = Math.atan2(-(o.x - q.x), -(o.z - q.z));
+    const free = spotsIn(g, l, room, y, need + taken.length + 2).filter(pt => taken.every(o => Math.hypot(o.x - pt.x, o.z - pt.z) > 0.7));
+    if (!chosenSeat && !free.length) continue;
+
+    // If claiming an occupied generic patron's seat, vacate that patron so the broker sits cleanly without clipping.
+    if (chosenSeat?.occupant) {
+      g.crowd.list = g.crowd.list.filter(o => o !== chosenSeat.occupant);
+    }
+
+    const q = chosenSeat ?? free[0];
+    const yaw = chosenSeat ? chosenSeat.yaw : Math.atan2(-(doorPt.x - q.x), -(doorPt.z - q.z));
+    const sy = chosenSeat ? chosenSeat.y : y;
     const st = STYLE[b.tier];
     const a = g.crowd.make('civ', q.x, q.z, null, lot);
     Object.assign(a, {
-      y, yaw, rest: yaw, look: b.look, nest: `${lot}:${level}`, place, role: 'broker',
+      y: sy, floor: sy, yaw, rest: yaw, seat: chosenSeat ? chosenSeat.seat : 0, look: b.look, nest, place, role: 'broker',
       title: brokerName(b), first: b.first, mode: 'stand', wears: st.wears, at: { ...a.at, dress: st.dress },
       ...(b.tier === 2 ? { arms: 'pistol' as const, hp: 115, full: 115, aim: 0.28, pace: 1.05 } : {}),
       ...(b.tier === 3 ? { hp: 140, full: 140 } : {}),
@@ -74,11 +100,16 @@ function sync(g: Game, s: Live) {
     tiers.set(a, b.tier); s.at.set(b.tier, { actor: a, place });
 
     if (b.tier === 3) {
-      s.guards = free.slice(1, 1 + BROKER_GUARD.n).map(pt => {
+      // Position bodyguards closest to the broker's booth/seat.
+      const guardPts = free
+        .filter(pt => Math.hypot(pt.x - q.x, pt.z - q.z) > 0.75)
+        .sort((p1, p2) => dist2(p1.x, p1.z, q.x, q.z) - dist2(p2.x, p2.z, q.x, q.z))
+        .slice(0, BROKER_GUARD.n);
+      s.guards = guardPts.map(pt => {
         const m = g.crowd.make('security', pt.x, pt.z, null, lot);
-        const gyaw = Math.atan2(-(o.x - pt.x), -(o.z - pt.z));
+        const gyaw = Math.atan2(-(doorPt.x - pt.x), -(doorPt.z - pt.z));
         return Object.assign(m, {
-          y, floor: y, nest: `${lot}:${level}`, role: 'brokerguard', title: 'Broker security',
+          y, floor: y, nest, role: 'brokerguard', title: 'Broker security',
           yaw: gyaw, rest: gyaw, arms: BROKER_GUARD.arms, hp: BROKER_GUARD.hp, full: BROKER_GUARD.hp,
           aim: BROKER_GUARD.aim, pace: 1.15, post: { x: pt.x, y, z: pt.z, yaw: gyaw },
         });

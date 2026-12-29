@@ -6,6 +6,11 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 - Detailed the county airfield with runway lights and markings, a control tower gallery, a pitched hangar roof, clearer terminal signs and a departures board.
 
+## 0.91.7
+
+- **Seated Information Brokers in Venues** ([brokers.ts](file:///c:/Games/Justle-Gemini/src/game/brokers.ts), [interiors.ts](file:///c:/Games/Justle-Gemini/src/game/interiors.ts)):
+  - Information brokers (Tier 1 in diners/bars, Tier 2 in offices, Tier 3 in supper clubs/lounges) now claim real booths, barstools, or office chairs (`PersonSpot` seats tucked toward the back of the room) instead of standing awkwardly in the middle of the floor, with Tier 3 bodyguards flanking their booth.
+
 ## 0.91.6
 
 - **Updated Detective Looks (PR #282)**: Crusaders clip a brass shield to their belt. Climbers and detectives who run a crew wear theirs on a chain. Detectives on the take conceal their badge and wear darker clothes.
