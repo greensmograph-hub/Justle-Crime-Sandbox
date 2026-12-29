@@ -177,7 +177,7 @@ export class CarLotView {
     }
     const seen = new Set<Car>();
     for (const c of all) {
-      const fit = (c.sale || c.unit !== undefined || (c.bought && c.rough?.todo !== undefined)) && WINDSHIELD[c.kind]; if (!fit || c.demo || c.mode !== 'parked' || !near(c, SEEN)) continue;
+      const fit = (c.sale || c.unit !== undefined) && WINDSHIELD[c.kind]; if (!fit || c.demo || c.mode !== 'parked' || !near(c, SEEN)) continue;
       seen.add(c);
       const cost = price(c);
       let t = this.tags.get(c);

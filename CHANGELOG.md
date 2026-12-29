@@ -2,6 +2,11 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.88.1
+
+- **Car Lot Windshield Price Sign Fix** ([carlots.ts](file:///c:/Games/Justle-Gemini/src/render/carlots.ts)):
+  - Removed the windshield sale-price sign from beaters the player has already bought—windshield price tags now only appear on cars actively for sale on a lot.
+
 ## 0.88.0
 
 - **Heat & Fed Survival Posture** ([gangops.ts](file:///c:/Games/Justle-Gemini/src/sim/gangops.ts), [rivals.ts](file:///c:/Games/Justle-Gemini/src/sim/rivals.ts)):
