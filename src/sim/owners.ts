@@ -302,6 +302,9 @@ export function ownerGate(sim: Sim, o: PropertyOwner): string | null {
     if ((sim.state.x.feds?.file ?? 0) >= 20 || sim.state.x.feds?.indicted) {
       return '"Word is federal agents have a file on you. I keep this block clean." (Federal file must be under 20)';
     }
+    if ((sim.state.x.finance?.accountant?.retainerUntil ?? -1) >= sim.state.day) {
+      return '"Word is you’ve got a crooked accountant cooking shell books for you. Drop that retainer before coming onto my block."';
+    }
   }
   if (kind === 'old_money') {
     if (sim.state.x.feds?.indicted) {

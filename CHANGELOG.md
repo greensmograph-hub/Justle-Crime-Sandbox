@@ -2,6 +2,16 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.0
+
+- **Financial Specialists: Private Banker (Clean) & Crooked Accountant (Dirty)** ([finance.ts](file:///c:/Games/Justle-Gemini/src/sim/finance.ts), [game/finance.ts](file:///c:/Games/Justle-Gemini/src/game/finance.ts), [ui/finance.ts](file:///c:/Games/Justle-Gemini/src/ui/finance.ts), [owners.ts](file:///c:/Games/Justle-Gemini/src/sim/owners.ts)):
+  - **Private Banker *(Clean Wealth Manager, 9 AM – 5 PM)***: Gated by clean introduction (Old Money, Block Steward, Hotel Manager, Jeweler, Bookkeeper past, or `\$10k` clean bank) and refuses clients with Federal file `>= 25` or an active warrant. Offers **low-interest clean bridge loans** (`\$5k–\$30k` into `state.bank`, 8% -> 5% at 16+ trust), **Preferred Client Retainer** (`+45%` daily bank deposit cap, `+8%` clean shop income, `-8%` property buyout cost), **Tax-Lien & Compliance Intel**, and **Old Money velvet-rope introductions** (`16+` trust).
+  - **Crooked Accountant *(Dirty Shell-Company Fixer, 10 AM – 6 PM)***: Gated by underground intro (Slumlord, Shark Developer, Laundromat/Print/Pawn, Cartel, Bookkeeper past, or `\$10k` earned / owning a front). Offers **Shell-LLC Bulk Laundering** (`\$2.5k–\$15k` cash into clean bank in 2 days at 15% -> 9% fee with minimal Fed exposure), **Fast Cash Juice Loans** (`\$4k–\$10k` dirty cash, 18% -> 14%), **Cooked Books Retainer** (`+30%` front laundering capacity, `-15%` owned-property heat), **Federal Paper-Trail Scrub** (`-12` Fed file at 18+ trust), **Federal Audit Exposure Scans**, and **Shark Developer + Tier 2 Broker intros**.
+  - **Real Trade-Offs & Cross-Web Friction**:
+    - **Clean vs Dirty Rivalry**: Retaining **Cooked Books** blocks **Private Banker** preferred status/loans and freezes out **Block Stewards** until cancelled.
+    - **Marked Heist Bills**: Trying to push marked bank-heist bills through the Crooked Accountant spooks them into a 4-day lockout (`-8` trust).
+    - **Default Fallout**: Defaulting on a Private Banker loan slashes bank deposit cap (`-40%`) and leaks `-10` trust to **Old Money & Block Stewards**; defaulting on a Crooked Accountant juice loan spikes district heat (`+12`) and sours **Shark Developers & Slumlords** (`-10` trust).
+
 ## 0.90.13
 
 - **Property Owner Cross-Networking Web, Archetype Specialization & Velvet-Rope Gating** ([owners.ts](file:///c:/Games/Justle-Gemini/src/sim/owners.ts), [ui/owners.ts](file:///c:/Games/Justle-Gemini/src/ui/owners.ts), [ui/cartel.ts](file:///c:/Games/Justle-Gemini/src/ui/cartel.ts), [ui/storage.ts](file:///c:/Games/Justle-Gemini/src/ui/storage.ts), [tenants.ts](file:///c:/Games/Justle-Gemini/src/world/tenants.ts)):
