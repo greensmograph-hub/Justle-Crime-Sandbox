@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Added ten reusable 1990s New York apartment models, including a denim sofa, a tube TV cabinet and a chrome breakfast set.
+
 ## 0.84.6
 
 - **Seers & Buck · HomeDirect 99**: added a new 90s department-store home furnishings app to the desktop computer, complete with satirical Sears-style blue sidebar departments, a `15%* OFF NOTHING` ("ends Thursday") hero banner, and a flaming `DEAL OF THE DAY` box.
