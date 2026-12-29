@@ -12,7 +12,7 @@ import { MACRO_FURN } from './macrocenter';
 import type { Panel } from './panel';
 
 /** Where it goes and which page of the site is open. The rest is only so a page knows when to load its pictures afresh. */
-export interface Shopping { lot: number; shelf: string; shown?: string; tiers?: Partial<Record<FurnKind, TechTier>>; bought?: { name: string; at: number } }
+export interface Shopping { lot: number; shelf: string; shown?: string; brand?: TechTier; tiers?: Partial<Record<FurnKind, TechTier>>; bought?: { name: string; at: number } }
 const GUARDS: FurnKind[] = ([...HAZARDS.flatMap(h => h.guard), 'safe'] as FurnKind[]).filter(k => !MACRO_FURN.includes(k));
 const SEERS_ONLY: FurnKind[] = ['twinbed', 'nightstand', 'railsofa', 'railchair', 'chsofa', 'chchair', 'denimsofa', 'recliner', 'ovaltable', 'vidconsole', 'stereorack', 'bftable', 'vinylchair', 'uplighter', 'phonestand', 'diamondrug', 'cerlamp', 'treelamp'];
 const lower = (k: Item) => ITEMS[k].name.toLowerCase();
@@ -69,7 +69,7 @@ function shelves(g: Game, at: Shopping): Record<string, { tip: string; goods: ()
   const { sim } = g, cash = sim.state.dirty, lot = at.lot;
   at.tiers ??= {};
   const of = (keys: FurnKind[], shelf: string) => () => keys.map((k): Product => {
-    const f = FURN[k], tiered = isTieredTech(k), tier: TechTier = tiered ? (at.tiers![k] ?? 2) : 2;
+    const f = FURN[k], tiered = isTieredTech(k), tier: TechTier = tiered ? (at.tiers![k] ?? at.brand ?? 2) : 2;
     const kw = drawOf(k, tier), risk = hazardOf(k), r = f.recipe, out = r && (Object.keys(r.out)[0] as Item | undefined);
     const stops = HAZARDS.filter(h => h.guard.includes(k)).map(h => h.risk);
     const price = tierPrice(k, tier);
@@ -136,7 +136,11 @@ export function shopPage(g: Game, at: Shopping, panel?: Panel): HTMLElement {
   meter.querySelector('i')!.style.width = `${Math.min(100, cap ? (used / cap) * 100 : 100)}%`;
   const brandsStrip = el('div', 'sn-brands', ...([1, 2, 3] as TechTier[]).map(t => {
     const b = SUPPLY_BRANDS[t], logo = el('img'); logo.src = SUPPLY_LOGO[t]; logo.alt = b.name;
-    return el('div', `sn-brand t${t}`, logo, el('div', '', el('b', '', `${b.name} · ${b.label}`), el('small', '', b.tagline)));
+    const active = (at.brand ?? 2) === t;
+    const btn = el('button', `sn-brand t${t}`, logo, el('div', '', el('b', '', b.name), el('small', '', `${b.label} · ${Math.round(b.cost * 100)}% price`)));
+    btn.type = 'button'; btn.setAttribute('aria-pressed', String(active));
+    btn.onclick = () => { g.sfx('click'); panel?.act(() => { at.brand = t; at.tiers = {}; }); };
+    return btn;
   }));
   const page = el('div', `shop${fresh ? ' loading' : ''}`,
     el('div', 'address', el('span', 'nav', '◀ ▶ ⟳'), el('span', 'url', `http://www.supplynet.com/${at.shelf.toLowerCase().replace(/[^a-z]+/g, '-')}`), el('span', 'bar', el('i'))),

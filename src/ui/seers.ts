@@ -64,12 +64,10 @@ export function seersPage(g: Game, state: SeersState, panel?: Panel): HTMLElemen
 
   const wrap = el('div', 'seers');
   wrap.append(
-    el('div', 'seers-top',
-      el('span', '', 'Seers & Buck Online · Est. 1893 · "Better Than Sitting on Milk Crates"'),
-      el('div', 'links', el('span', '', 'Seers Credit Card (Denied)'), el('span', '', 'Find a Store (Closed)'), el('span', '', 'Customer Service (Busy)'))),
+    el('div', 'address', el('span', 'nav', '◀ ▶ ⟳'), el('span', 'url', `http://www.seersandbuck.com/${state.dept.toLowerCase().replace(/[^a-z]+/g, '-')}`)),
     el('div', 'seers-head',
       el('div', 'seers-logo', el('b', '', 'SEERS & BUCK'), el('small', '', 'Life. Adequately Furnished.')),
-      el('div', 'seers-note', el('div', '', 'Cash on Curb-Drop Delivery · ', el('b', '', 'No Returns')), el('div', '', `Cash on hand: ${money(sim.state.dirty)}`))),
+      el('div', 'seers-note', 'Curb-Drop · ', el('b', '', 'No Returns'), ` · Cash: ${money(sim.state.dirty)}`)),
   );
 
   // Blue deliver-to bar with orange GO button
@@ -114,7 +112,6 @@ export function seersPage(g: Game, state: SeersState, panel?: Panel): HTMLElemen
   }
 
   const list = state.dept === 'All Furnishings' ? ITEMS : ITEMS.filter(q => q.dept === state.dept);
-  const grid = el('div', 'seers-grid');
   for (const it of list) {
     const spec = FURN[it.kind], canAfford = sim.state.dirty >= spec.cost;
     const img = el('img'); img.src = it.pic; img.alt = '';
@@ -128,15 +125,11 @@ export function seersPage(g: Game, state: SeersState, panel?: Panel): HTMLElemen
         return r;
       });
     };
-    grid.append(el('div', 'seers-card',
-      el('div', 'top',
-        el('div', 'pic', img),
-        el('div', '', el('span', 'name', spec.name), el('span', 'sku', `Item #${it.sku} · ${it.dept}`), el('p', 'blurb', it.blurb))),
-      el('div', 'foot',
-        el('div', 'price', el('b', '', money(spec.cost)), el('s', '', money(it.fakeWas))),
-        buy)));
+    body.append(el('div', 'seers-card',
+      el('div', 'pic', img),
+      el('div', 'what', el('b', 'name', spec.name), el('small', 'sku', `Item #${it.sku} · ${it.dept}`), el('p', 'blurb', it.blurb)),
+      el('div', 'deal', el('b', 'price', money(spec.cost)), el('span', 'was', `Was ${money(it.fakeWas)}`), buy)));
   }
-  body.append(grid);
   wrap.append(el('div', 'seers-main', nav, body));
   return wrap;
 }
