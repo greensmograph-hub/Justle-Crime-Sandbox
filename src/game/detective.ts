@@ -36,7 +36,7 @@ function fill(g: Game, s: Live) {
   for (const d of all) {
     const lot = whereIs(g, d); if (s.people.has(d.id) || lot === null) continue;
     const l = sim.city.lots[lotOf(lot)], q = standAt(l, -1); if (dist2(q.x, q.z, p.x, p.z) > NEAR * NEAR) continue;
-    const a = g.crowd.make('cop', q.x, q.z, null); Object.assign(a, { look: d.look, yaw: outwardYaw(l), rest: outwardYaw(l), role: 'gumshoe', title: nameOfSleuth(d), first: d.first }); ids.set(a, d.id); s.people.set(d.id, a);
+    const a = g.crowd.make('cop', q.x, q.z, null); Object.assign(a, { look: d.look, yaw: outwardYaw(l), rest: outwardYaw(l), role: 'gumshoe', at: { ...a.at, signature: { rank: 'detective', code: d.motive } }, title: nameOfSleuth(d), first: d.first }); ids.set(a, d.id); s.people.set(d.id, a);
   }
 }
 function meetings(g: Game, s: Live) {

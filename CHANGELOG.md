@@ -4,6 +4,8 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## 0.88.1
 
+- **Signature Detective & Gang Leader Outfits (PR 281)**:
+  - City detectives now dress for their motives, and gang bosses and right hands wear distinct outfits based on their personal codes, with three cuts and three palettes per role and code ([signatureLooks.ts](file:///c:/Games/Justle-Gemini/src/render/signatureLooks.ts)).
 - **Car Lot Windshield Price Sign Fix** ([carlots.ts](file:///c:/Games/Justle-Gemini/src/render/carlots.ts)):
   - Removed the windshield sale-price sign from beaters the player has already bought—windshield price tags now only appear on cars actively for sale on a lot.
 

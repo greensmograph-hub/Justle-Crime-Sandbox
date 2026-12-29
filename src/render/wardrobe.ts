@@ -8,7 +8,7 @@ import type { Look } from './peopleWear';
  * racks are open to them. Everybody in the city is a grown adult, and gangs are told apart by how they dress.
  */
 export type District = DistrictKind; export type Trade = BizKind; export type Room = RoomKind;
-export interface Scene { district?: District; /** Hour of the day. */ hour?: number; /** The business they work at or visit. */ trade?: Trade; room?: Room; /** What they came out to do, when it takes its own clothes. One of these is picked. */ dress?: readonly RackName[]; /** Out in the county, where the law is the sheriff's. */ county?: boolean }
+export interface Scene { signature?: import('./signatureLooks').Signature; district?: District; /** Hour of the day. */ hour?: number; /** The business they work at or visit. */ trade?: Trade; room?: Room; /** What they came out to do, when it takes its own clothes. One of these is picked. */ dress?: readonly RackName[]; /** Out in the county, where the law is the sheriff's. */ county?: boolean }
 type Pieces = { [K in keyof Look]?: Look[K] | readonly Look[K][] };
 /** `f` and `m` replace pieces for women and men. `also` adds more, each with its odds. */
 export interface Rack extends Pieces { f?: Pieces; m?: Pieces; also?: readonly (readonly [number, Pieces])[] }
