@@ -2,6 +2,7 @@ import type { Game } from '../game/game';
 import { BRIBE, DEPOSIT_CAP, FEDS } from '../sim/data';
 import { STAGES, accuse, burnFile, clue, evidence, evidenceAt, fieldOffice, fileThere, gangFedFile, payLawyer, stageOf } from '../sim/feds';
 import { knowsFeds } from '../sim/brokers';
+import { knownGang } from '../sim/unlocks';
 import { standing } from '../sim/war';
 import { money, type Person } from '../sim/sim';
 import { lotOf, lotPoint, onLot } from '../world/city';
@@ -33,7 +34,7 @@ export const fedsScreen: Screen = {
       else if (!clear) rows.push({ p: 'Exact file score, surveillance target, informant status, and rival gang cases are hidden until you get a federal leak or pull the file.' });
       if (clear) {
         const hotGangs = standing(sim).filter(q => gangFedFile(sim, q) >= 35).sort((a, b) => gangFedFile(sim, b) - gangFedFile(sim, a));
-        if (hotGangs.length) rows.push({ h: 'Other gangs on their desk', tone: 'you' }, ...hotGangs.map(q => ({ p: `${sim.factionName(q)}: federal file ${gangFedFile(sim, q)} / 100` })));
+        if (hotGangs.length) rows.push({ h: 'Other gangs on their desk', tone: 'you' }, ...hotGangs.map(q => ({ p: `${knownGang(sim, q) ? sim.factionName(q) : 'Unidentified outfit'}: federal file ${gangFedFile(sim, q)} / 100` })));
       }
       rows.push({ h: 'Fight back', tone: 'goal' }, { label: f.indicted ? 'Get the warrant thrown out' : 'Pay a lawyer', note: s.day < f.lawyer ? `Before the judge until day ${f.lawyer}` : `${money(f.indicted ? L.trialCost : L.cost)} from the bank · takes ${f.indicted ? L.trialOff : L.off} off the file`, off: s.day < f.lawyer || !stage, run: () => payLawyer(sim) });
       if (s.hand?.item === 'file') { const l = g.city.lots[lotOf(office)], near = onLot(l, g.player.x, g.player.z); rows.push({ label: 'Burn the case file', tone: 'cash', note: near ? 'Not in their own building' : `Takes ${FEDS.file.off} off the file`, off: near, run: () => burnFile(sim) }); }

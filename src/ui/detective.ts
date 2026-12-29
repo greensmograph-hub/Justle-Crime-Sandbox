@@ -1,16 +1,14 @@
 /** Talking to a detective, and what the phone and the City Hall clerk say about them. */
-import { sleuthIdOf, whereIs } from '../game/detective';
+import { sleuthIdOf } from '../game/detective';
 import type { Game } from '../game/game';
-import { CASE, MOTIVES, askAbout, canExpose, clean, complain, enemies, expose, handOverSnitch, hitOdds, nameOfSleuth, outbidGang, partners, payOff, recover, refuse, sellWord, sendAfter, setAgainst, setCount, sleuth, sleuths, sore, takeJob, thefts, wanted, type Sleuth } from '../sim/detective';
+import { CASE, MOTIVES, askAbout, canExpose, clean, complain, enemies, expose, handOverSnitch, nameOfSleuth, outbidGang, partners, payOff, recover, refuse, sellWord, setAgainst, sleuth, sleuths, sore, takeJob, thefts, wanted, type Sleuth } from '../sim/detective';
 import { detTalkLine } from '../sim/detectiveflavor';
 import type { Gang } from '../sim/data';
 import { filesOf } from '../sim/nemesis';
 import { knowsGangOps } from '../sim/gangops';
 import { outfitOf } from '../sim/rivals';
-import { crewsFor, handsFor, wont } from '../sim/scores';
 import { money } from '../sim/sim';
 import { knownGang } from '../sim/unlocks';
-import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
 import type { Row, View } from './panel';
 
@@ -50,24 +48,19 @@ function view(g: Game, d: Sleuth): View {
   if (others.length) rows.push({ h: 'The others', tone: 'net' }, ...others.map((o): Row => ({ label: `Tell them something about ${o.last}`, note: d.known && o.known ? (partners(sim, d).includes(o) ? 'Partners. Money you gave one could split them' : 'Rivals. They can call the other off') : 'You do not know how they stand', run: () => setAgainst(sim, d.id, o.id) })));
   return { title: nameOfSleuth(d), tone: 'bad', sub: `${d.first} ${d.last} · city detective · trust ${signed(d.rel)}`, rows };
 }
-/** The rows for one on the City page: where they are, and the ways to be rid of them. */
+/** The rows for one on the City page: only what you have actually learned in person (no live GPS or remote hit buttons). */
 function phoneRows(g: Game, d: Sleuth): Row[] {
-  const { sim } = g, lot = whereIs(g, d);
-  const gangNote = d.focusGang ? ` · Hunting ${sim.factionName(d.focusGang)}` : d.known && d.backedBy ? ` · Paid by ${sim.factionName(d.backedBy)}` : '';
-  const rows: Row[] = [{ label: `${nameOfSleuth(d)}${d.known ? `, ${MOTIVES[d.motive].label.toLowerCase()}` : ''}`, note: `${mood(d)}${gangNote}${sides(g, d) ? ` · ${sides(g, d)}` : ''} · ${lot === null ? 'Off the street until 11 AM' : 'Mark on the map'}`, off: lot === null, run: () => { g.waypoint = { ...lotPoint(g.city.lots[lotOf(lot!)], -1), label: nameOfSleuth(d) }; return `${nameOfSleuth(d)} is marked on your map.`; } }];
+  const { sim } = g;
+  const distName = g.city.districts[d.district]?.name ?? 'City';
+  const gangNote = d.known && d.focusGang && knownGang(sim, d.focusGang) ? ` · Hunting ${sim.factionName(d.focusGang)}` : d.known && d.backedBy && knownGang(sim, d.backedBy) ? ` · Paid by ${sim.factionName(d.backedBy)}` : '';
+  const rows: Row[] = [{ p: `${nameOfSleuth(d)}${d.known ? ` (${MOTIVES[d.motive].label})` : ''} — ${distName} beat · ${mood(d)}${gangNote}${sides(g, d) ? ` · ${sides(g, d)}` : ''}.` }];
   if (MOTIVES[d.motive].crooked && d.proof.length) rows.push({ label: 'Take it to the papers', note: `${Math.min(CASE.proof, d.proof.length)} of ${CASE.proof} things against ${d.last} · Ends their career, without a shot`, off: !canExpose(d), run: () => expose(sim, d.id) });
   if (d.hit) rows.push({ p: `Your people are on their way to ${d.last}.` });
-  else {
-    const crews = crewsFor(sim).filter(c => !wont(sim, c)), mine = handsFor(sim).slice(0, 2);
-    rows.push(...crews.map((c): Row => ({ label: `Have ${sim.name(sim.state.people[c.boss])}'s crew take ${d.last} out`, tone: 'bad', note: `${money(CASE.hit)} · ${Math.round(hitOdds(0) * 100)}% · Brings every officer in the city`, off: sim.state.dirty < CASE.hit, run: () => sendAfter(sim, d.id, c.corner) })));
-    if (mine.length) rows.push({ label: `Send ${mine.map(p => p.first).join(' and ')} after ${d.last}`, tone: 'bad', note: `${Math.round(hitOdds(mine.length) * 100)}% · Brings every officer in the city`, run: () => sendAfter(sim, d.id, -1, mine.map(p => p.id)) });
-  }
   return rows;
 }
 export function detectiveRows(g: Game): Row[] {
   const { sim } = g, x = sim.state.x.detective, n = wanted(sim), met = sleuths(sim).filter(d => d.met || d.visit);
-  return [{ h: n > 1 ? 'Detectives' : 'Detective', tone: 'bad' }, ...(met.length ? met.flatMap(d => phoneRows(g, d)) : [{ p: x.due.length ? `Nobody is on the desk. A replacement is due on day ${Math.min(...x.due)}.` : 'Nobody has introduced themselves yet.' } as Row]),
-    { p: 'How many work this city:' }, { row: [1, 2, 3].map(k => ({ label: ['One', 'Two', 'Three'][k - 1], on: n === k, run: () => { setCount(sim, k); } })) }];
+  return [{ h: n > 1 ? 'Detectives' : 'Detective', tone: 'bad' }, ...(met.length ? met.flatMap(d => phoneRows(g, d)) : [{ p: x.due.length ? `Nobody is on the desk. A replacement is due on day ${Math.min(...x.due)}.` : 'Nobody has introduced themselves yet.' } as Row])];
 }
 
 export const detectiveScreen: Screen = {

@@ -165,7 +165,7 @@ function feds(g: Game, hooks: WorldHooks): Folder {
     ...(stage >= 2 ? [{ k: 'Bank', v: `Takes ${money(sim.depositCap())} of ${money(DEPOSIT_CAP)} a day`, level: 'bank' as const }] : []),
     ...(s.day < f.lawyer ? [{ k: 'Lawyer', v: `Until day ${f.lawyer}`, level: 'cash' as const }] : []),
     ...(!clear ? [{ k: 'File details', v: 'Unknown — need a federal leak or the file room' }] : f.proof.map(v => ({ k: 'They have', v }))),
-    ...hotGangs.map(q => ({ k: 'Targeting gang', v: `${sim.factionName(q)} (${gangFedFile(sim, q)} / 100)`, level: (gangFedFile(sim, q) >= 65 ? 'bad' : 'bank') as Level })),
+    ...hotGangs.map(q => ({ k: 'Targeting gang', v: `${knownGang(sim, q) ? sim.factionName(q) : 'Unidentified outfit'} (${gangFedFile(sim, q)} / 100)`, level: (gangFedFile(sim, q) >= 65 ? 'bad' : 'bank') as Level })),
   ];
   return { cards: [{ id: 'feds', name: 'Federal case file', side: STAGES[stage], tone: stage ? 'bad' : 'you', facts, clock: clear ? { n: ticks(f.file, 100), level: stage >= 3 ? 'bad' : stage ? 'bank' : 'you', label: `File ${Math.round(f.file)} / 100` } : undefined }],
     bar: { name: STAGES[stage], sub: `${money(f.indicted ? L.trialCost : L.cost)} from the bank for a lawyer`, acts: [
@@ -183,7 +183,7 @@ function city(g: Game): Folder {
     const level: Level = heat >= 60 ? 'bad' : heat >= 30 ? 'bank' : 'cash';
     return { id: `d${d.id}`, name: d.name, side: cop ? rankName(officers(sim)[d.id]) : undefined, tone: show ? level : 'you',
       clock: show ? { n: ticks(heat, 100), level, label: `Heat ${Math.round(heat)}` } : undefined,
-      facts: [{ k: 'Seat', v: running(sim) ? (w.back >= 0 ? `You back ${nameOf(w.field[w.back])}` : 'Up for grabs') : nameOf(w.seat), level: running(sim) && w.back < 0 ? 'bank' : undefined }, ...(!running(sim) && w.loyal ? [{ k: 'Favor', v: 'Owes you', level: 'cash' as const }] : []), ...(!running(sim) && w.gangSeat && knownGang(sim, w.gangSeat) ? [{ k: 'Gang seat', v: sim.factionName(w.gangSeat), level: 'bad' as const }] : []), ...(cop && paidOff(sim, d.id) ? [{ k: 'Officer', v: 'Paid off', level: 'cash' as const }] : cop && gPaid && knownGang(sim, gPaid) ? [{ k: 'Officer', v: `Paid by ${sim.factionName(gPaid)}`, level: 'bad' as const }] : [])] };
+      facts: [{ k: 'Seat', v: running(sim) ? (w.back >= 0 ? `You back ${nameOf(w.field[w.back])}` : 'Up for grabs') : nameOf(w.seat), level: running(sim) && w.back < 0 ? 'bank' : undefined }, ...(!running(sim) && w.loyal ? [{ k: 'Favor', v: 'Owes you', level: 'cash' as const }] : []), ...(!running(sim) && w.gangSeat && knownGang(sim, w.gangSeat) ? [{ k: 'Gang seat', v: sim.factionName(w.gangSeat), level: 'bad' as const }] : []), ...(cop && paidOff(sim, d.id) ? [{ k: 'Officer', v: 'Paid off', level: 'cash' as const }] : cop && officers(sim)[d.id].met && gPaid && knownGang(sim, gPaid) ? [{ k: 'Officer', v: `Paid by ${sim.factionName(gPaid)}`, level: 'bad' as const }] : [])] };
   });
   return { cards: [laws, ...wardCards], bar: { name: 'City Hall', sub: running(sim) ? 'Election on' : 'Council sitting', acts: hall ? [{ label: '📍 Mark City Hall', main: true, run: () => markLot(g, hall.id, 'City Hall') }] : [] }, more: 'Wards, precincts & laws' };
 }
@@ -191,9 +191,9 @@ function city(g: Game): Folder {
 function smuggling(g: Game): Folder {
   const { sim } = g, x = sim.state.x.smuggling, now = seasonOf(sim.state.day);
   const cards = VIAS.map((via): Card => {
-    const open = x.open[via], h = coming(sim, via), who = holder(sim, via), chance = open ? Math.round(risk(sim, via) * 100) : 0, done = steps(sim, via), left = h ? h.due - sim.now() : 0;
-    const facts: Fact[] = [{ k: VIA[via].title, v: sim.name(contact(sim, via)) },
-      who === 0 ? { k: 'Corner', v: 'Your turf', level: 'cash' } : who > 0 ? { k: 'Corner', v: sim.factionName(who as Gang), level: 'bad' } : { k: 'Corner', v: "Nobody's turf" },
+    const open = x.open[via], h = coming(sim, via), who = holder(sim, via), chance = open ? Math.round(risk(sim, via) * 100) : 0, done = steps(sim, via), left = h ? h.due - sim.now() : 0, cp = contact(sim, via);
+    const facts: Fact[] = [{ k: VIA[via].title, v: open || cp.met ? sim.name(cp) : 'Unknown contact' },
+      who === 0 ? { k: 'Corner', v: 'Your turf', level: 'cash' } : who > 0 ? { k: 'Corner', v: knownGang(sim, who as Gang) ? sim.factionName(who as Gang) : 'Rival turf', level: 'bad' } : { k: 'Corner', v: "Nobody's turf" },
       ...(open ? [{ k: 'Police risk', v: `${chance}%`, level: (chance >= 30 ? 'bank' : 'cash') as Level }] : [{ k: 'Way in', v: `${done.filter(q => q.done).length} of ${done.length} steps` }]),
       ...(h ? [{ k: 'Load', v: h.until ? `${h.n} waiting` : `${h.n} on the way`, level: (h.until ? 'cash' : 'you') as Level }] : [])];
     return { id: via, name: via === 'rail' ? 'The station' : 'The docks', side: open ? 'Open' : 'Closed', tone: h?.until ? 'cash' : open ? 'you' : 'plain', facts,

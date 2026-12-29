@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.90.6
+
+- **Phone Menu Fog-of-War & Immersion Sweep** ([worldpage.ts](file:///c:/Games/Justle-Gemini/src/ui/worldpage.ts), [smuggling.ts](file:///c:/Games/Justle-Gemini/src/ui/smuggling.ts), [detective.ts](file:///c:/Games/Justle-Gemini/src/ui/detective.ts), [feds.ts](file:///c:/Games/Justle-Gemini/src/ui/feds.ts)):
+  - **Detectives on Phone**: Removed remote detective assassination buttons (with exact `%` hit odds), removed live GPS detective tracking from the phone, removed the meta `"How many work this city"` toggle from the City phone page, and gated gang-focus/payroll notes behind known gangs & uncovered motives.
+  - **Smuggling Fog of War**: Hidden smuggling contact names until you meet them or open their lane, and masked unknown rival gang turf names as `Rival turf`.
+  - **Precinct & Feds Fog of War**: Masked gang-paid precinct labels until you've met that sergeant, and masked unknown gang names on federal case files as `Unidentified outfit`.
+
 ## 0.90.5
 
 - **Phone Rivals Fog-of-War & Immersion Fix** ([worldpage.ts](file:///c:/Games/Justle-Gemini/src/ui/worldpage.ts), [rivals.ts](file:///c:/Games/Justle-Gemini/src/ui/rivals.ts)):

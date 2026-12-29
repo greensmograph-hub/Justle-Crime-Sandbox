@@ -2,7 +2,8 @@ import { armoryClock, atHand, startVisit } from '../game/smuggling';
 import { atPost } from '../game/hall';
 import { ROOMS, roomFor } from '../sim/hall';
 import type { Game } from '../game/game';
-import { ITEMS, SMUGGLING, type Item } from '../sim/data';
+import { ITEMS, SMUGGLING, type Gang, type Item } from '../sim/data';
+import { knownGang } from '../sim/unlocks';
 import { money, type Person } from '../sim/sim';
 import { ARMORY, SEASON_NAMES, VIA, armoryShut, cargo, closed, coming, contact, depots, exports, have, holder, imports, openUp, payPatrol, risk, runs, seasonOf, sendFor, sendOut, steps, swap, swapCost, type Shipment } from '../sim/smuggling';
 import { hasWeapon, WEAPONS } from '../sim/arms';
@@ -67,7 +68,7 @@ export const smugglingScreen: Screen = {
       for (const via of VIAS) {
         const x = sim.state.x.smuggling, p = contact(sim, via), h = coming(sim, via), who = holder(sim, via), open = x.open[via];
         rows.push({ h: via === 'rail' ? 'The station' : 'The docks', tone: open ? 'cash' : 'plain', n: open ? 'open' : 'closed' });
-        rows.push({ chips: [{ text: `${VIA[via].title}: ${sim.name(p)}` }, { text: ROOMS[via] }, who === 0 ? { text: 'Your turf', tone: 'cash' } : who > 0 ? { text: `${sim.factionName(who as 1 | 2)} +${Math.round((S.theirs - 1) * 100)}%`, tone: 'bad' } : { text: "Nobody's turf" }, ...(open && via === 'sea' ? [{ text: `Today: ${lower(cargo(day))}` }, { text: `Tomorrow: ${lower(cargo(day + 1))}` }] : [])] });
+        rows.push({ chips: [{ text: `${VIA[via].title}: ${open || p.met ? sim.name(p) : 'Unknown contact'}` }, { text: ROOMS[via] }, who === 0 ? { text: 'Your turf', tone: 'cash' } : who > 0 ? { text: `${knownGang(sim, who as Gang) ? sim.factionName(who as 1 | 2) : 'Rival turf'} +${Math.round((S.theirs - 1) * 100)}%`, tone: 'bad' } : { text: "Nobody's turf" }, ...(open && via === 'sea' ? [{ text: `Today: ${lower(cargo(day))}` }, { text: `Tomorrow: ${lower(cargo(day + 1))}` }] : [])] });
         if (!open) {
           rows.push(...steps(sim, via).map((q, i): Row => ({ mem: [q.done ? '✓' : `${i + 1}`, q.text] })));
           if (p.rel < sim.trustFor('deal', p)) rows.push({ tip: `Who can vouch for you: ${p.links.filter(l => l.good).slice(0, 4).map(l => { const q = sim.state.people[l.id]; return `${sim.name(q)} (${sim.lotName(q.lot)})`; }).join(', ')}.` });
