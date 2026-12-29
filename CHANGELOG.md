@@ -4,7 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
-- Reworked cellar clubs around the bar and show floor, with grouped booths, illuminated dance panels and balcony marquees.
+- Reworked cellar clubs around the bar and show floor, with grouped booths, illuminated dance panels, balcony marquees and distinct lighting for neon, industrial and art deco rooms.
 
 ## 0.91.12
 

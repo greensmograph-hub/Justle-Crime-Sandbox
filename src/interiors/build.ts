@@ -75,6 +75,7 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
 
   // Blown fuses put out every lamp, and a dead boiler is cold wherever it is drawn.
   const outOf = (kind: Hurt['kind']) => { const w = hurt?.find(q => q.kind === kind); return w ? stateOf(w) : undefined; }, fuses = outOf('fuses'), boiler = outOf('boiler');
+  let layoutOffset = 0;
   let area = level.rooms.reduce((n, r) => n + size(r), 0); const cabinet = fobCabinet(plan);
   // Wear goes on once everything else is in, so it takes nothing from the furniture and is the first to be left out of a crowded floor.
   const shopTrim: (() => void)[] = [];
@@ -170,10 +171,13 @@ export function buildLevel(city: City, plan: Plan, level: Level, owned: (place: 
       // The way from a back door to the hall stays clear.
       for (const o of level.openings) if (o.type === 'back' && o.u > r.u0 && o.u < r.u1 && r.v1 >= k.back - 0.01) { const u = o.u - r.u0, c = W / 2; kit.claim(u - 0.6, 0, u + 0.6, D); kit.claim(Math.min(u, c) - 0.5, 0, Math.max(u, c) + 0.5, 1); m.quad(P(o.u - o.w / 2, y + 0.02, r.v1 + HALF), R(o.w), N(WALL - HALF), 0.6, 0.2, { tex: 'panel', color: 0x8a867c, glow: glow * 0.9 }); }
       // Each room gets its share of the floor's detail by size, and what one leaves over goes to the next.
-      kit.limit = m.triangles + (Math.max(0, (l.mark === 'cityhall' || isStation(l) ? GRAND : FULL) - m.triangles) * size(r)) / area; area -= size(r);
+      // Keep the same furnishing budget in later rooms when a decorator trades mesh detail for trim.
+      kit.layoutOffset = layoutOffset;
+      kit.limit = kit.drawn + (Math.max(0, (l.mark === 'cityhall' || isStation(l) ? GRAND : FULL) - kit.drawn) * size(r)) / area; area -= size(r);
       // Where nobody has moved in there are bare rooms, apart from what is built in, under one plain lamp.
       const bare = r.place >= 0 && vacant(l, r.place) && !owned(r.place) && r.kind !== 'kitchen' && r.kind !== 'bath';
       const from = m.mark; kit.glow = glow; if (r.barn) barnShell(kit); kit.skin = theme && !CLUB_THEMES.some(t => t.wall === theme.wall) ? base : skin; if (lookUp) fittings(r); if (bare) { if (!r.barn) kit.lamp(); } else { const found = holding(() => (look === 'barn' ? (kit.bare ? undefined : barnClutter) : (DECOR as Partial<Record<string, Decorator>>)[look])?.(kit)); if (!l.mark && !NOT_SEARCHED.includes(r.kind)) keepCaches(r, found); if (r.kind === 'shop' && r.place === l.id && l.biz && !vacant(l, r.place)) shopCaches(r, kit); } lamps.push(...kit.lamps); busted.push(...kit.busted); cars.push(...kit.cars); sinks.push(...kit.sinks); // Nobody at City Hall comes to work in a hard hat.
+      layoutOffset = kit.layoutOffset;
       people.push(...kit.people.filter(p => within(l, p.u, p.v, WALL + 0.3)).map(p => (l.mark === 'cityhall' && p.role === 'worker' ? { ...p, role: 'staff' as const } : p)));
       // Draw after decorating so the stools do not spend the shop’s prop budget.
       if (r.kind === 'shop' && r.place === l.id && l.biz === 'diner' && !vacant(l, l.id)) {

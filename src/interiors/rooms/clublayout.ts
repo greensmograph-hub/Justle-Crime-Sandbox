@@ -1,3 +1,4 @@
+import { boothPanel, cellarLights, columnLights, counterLights, shelfBottle } from './cellarLights';
 import { Shape } from '../../render/shape';
 import { letters } from '../../render/sights';
 import * as M from '../../render/models';
@@ -16,11 +17,11 @@ import { lotFrame, type Lot } from '../../world/city';
  * A cellar club, in any of its looks: a long bar, a roped platform for the big spenders, a corner of sofas, and at the far
  * end a DJ with a dance floor, a live band, a cabaret or a card room. The trim on the walls goes with the theme.
  */
-export interface Style { trim: number; lights: number[]; seat: number; leather: number; rope: number; post: number; carpet: number; wood: number }
+export interface Style { look: Theme['id']; trim: number; lights: number[]; seat: number; leather: number; rope: number; post: number; carpet: number; wood: number }
 const STYLES: Record<Theme['id'], Style> = {
-  neon: { trim: 0x30a0ff, lights: [0xff4a70, 0x40c0ff, 0x8050ff], seat: 0x5a1c24, leather: 0x6a1426, rope: 0xa01830, post: 0xd8b050, carpet: 0x34141e, wood: 0x5a2c24 },
-  deco: { trim: 0xc89c48, lights: [0xffc060, 0xffe0a0, 0xff9840], seat: 0x6a1420, leather: 0x6a0c18, rope: 0x8c1020, post: 0xd8b050, carpet: 0x2c0c14, wood: 0x3a241a },
-  rave: { trim: 0xc040ff, lights: [0xd040ff, 0x30e0ff, 0x70ff40], seat: 0x26242c, leather: 0x1c1a22, rope: 0x8a30c8, post: 0xb0b4bc, carpet: 0x22202a, wood: 0x34323c },
+  neon: { look: 'neon', trim: 0x30a0ff, lights: [0xff4a70, 0x40c0ff, 0x8050ff], seat: 0x5a1c24, leather: 0x6a1426, rope: 0xa01830, post: 0xd8b050, carpet: 0x34141e, wood: 0x5a2c24 },
+  deco: { look: 'deco', trim: 0xc89c48, lights: [0xffc060, 0xffe0a0, 0xff9840], seat: 0x6a1420, leather: 0x6a0c18, rope: 0x8c1020, post: 0xd8b050, carpet: 0x2c0c14, wood: 0x3a241a },
+  rave: { look: 'rave', trim: 0xc040ff, lights: [0xd040ff, 0x30e0ff, 0x70ff40], seat: 0x26242c, leather: 0x1c1a22, rope: 0x8a30c8, post: 0xb0b4bc, carpet: 0x22202a, wood: 0x34323c },
 };
 export type Guests = (n: number) => number;
 const WALLS: Side[] = ['front', 'back', 'left', 'right'];
@@ -92,6 +93,12 @@ function djBooth(k: Kit, s: Spot, look: Theme['id'], q: Style, high: number) {
   if (k.plan.lot.nightspot === 'warehouse') { piece(s, 'djBooth', s.w / 2, 1.05, 2.24, 1.1, 0.92); s.person(s.w / 2, 0.35, 'staff'); return; }
   const m = s.w / 2, a = s.art, black = k.flat(0x1c1a22), front = look === 'deco' ? k.flat(0x1c140e) : look === 'rave' ? k.paint('crate', 0x6a6a74) : black;
   s.box(m - 0.9, 0, 0.75, m + 0.9, 1.02, 1.35, front, black);
+  if (!k.plan.lot.nightspot && look !== 'deco') k.trim.push(() => {
+    for (let i = -5; i <= 5; i++) {
+      const x = m + i * 0.14, h = 0.12 + (5 - Math.abs(i)) * 0.08;
+      s.face(x - 0.046, 0.57 - h / 2, x + 0.046, 0.57 + h / 2, 1.4, k.flat(q.lights[Math.abs(i) % 2], 1));
+    }
+  });
   if (look === 'deco') { for (let i = -3; i <= 3; i++) a.tube(m, 0.14, 1.37, m + i * 0.24, 0.85 - Math.abs(i) * 0.06, 1.37, 0.014, k.flat(q.trim, 0.9), 0.006, 4); s.face(m - 0.9, 0.95, m + 0.9, 1.02, 1.37, k.flat(q.trim, 1)); }
   else s.face(m - 0.85, 0.12, m + 0.85, 0.18, 1.37, k.flat(q.lights[0], 1));
   for (const x of [m - 0.7, m + 0.25]) { a.block(x, 1.02, 0.85, x + 0.45, 1.08, 1.27, k.flat(0x2a2a30)); a.lathe(x + 0.2, 1.08, [[0.15, 1.08], [0.15, 1.095], [0.05, 1.095], [0, 1.1]], [black, k.flat(0x101014), k.flat(q.lights[1], 1), black], 12); }
@@ -275,7 +282,7 @@ function dancePanels(k: Kit, q: Style, u: number, v: number, w: number, d: numbe
     const x = u + i * w, z = v + j * d;
     if (!k.free(x, z, x + w, z + d)) continue;
     const light = lit && (i + j) % 2 === 0;
-    const p = light ? k.flat(q.lights[(i * 2 + j) % 3], 0.86) : k.paint('grain', (i + j) % 2 ? q.wood : q.carpet, 1.2, 0.68);
+    const p = light ? k.flat(q.lights[(i + j * 2) % 3], 1) : k.paint('grain', (i + j) % 2 ? q.wood : q.carpet, 1.2, 0.86);
     panel(x + 0.1, z + 0.1, x + w - 0.1, z + d - 0.1, p);
     if (i === 0) panel(x, z + 0.08, x + 0.065, z + d - 0.08, trim);
     if (i === nx - 1) panel(x + w - 0.065, z + 0.08, x + w, z + d - 0.08, trim);
@@ -315,11 +322,13 @@ function bar(k: Kit, s: Spot, q: Style, guests: Guests) {
   }
   s.box(0, 0, 1.3, w, 1.08, 1.85, k.paint('grain', q.wood), k.paint('grain', q.wood));
   if (!kind) {
-    const brass = k.flat(q.post, 0.9);
+    // Reuse the five brass dividers as the trim between backlit panels.
     for (let i = 0; i < 5; i++) {
-      const x = (i + 0.5) * w / 5;
-      s.face(x - 0.04, 0.26, x + 0.04, 0.91, 1.895, brass);
+      const x = 0.08 + i * (w - 0.16) / 5;
+      s.face(x - 0.018, 0.24, x + 0.018, 0.91, 1.89, k.flat(q.post, 0.9));
     }
+    k.trim.push(() => counterLights(s, q.look, q));
+    const brass = k.flat(q.post, 0.9);
     for (const x of [0.35, w - 0.35]) {
       const top = k.room.deck ? k.room.deck - 0.16 : k.ceil;
       s.art.box(x - 0.024, 2.08, 1.54, x + 0.024, top, 1.59, brass);
@@ -329,7 +338,17 @@ function bar(k: Kit, s: Spot, q: Style, guests: Guests) {
   }
   for (const y of [0.15, 0.98]) s.face(0.05, y, w - 0.05, y + 0.05, 1.87, lit);
   s.box(0, 0, 0, w, 0.9, 0.35, top); s.face(0.05, 0.95, w - 0.05, 2.1, 0.04, k.paint('bottles', 0xffffff, 1.2, 1));
-  for (let i = 0; i < Math.min(8, w * 2); i++) M.bottle(s.art, 0.25 + i * 0.45, 0.9, 0.2, k.rng.pick([0x2f6a3c, 0xb87830, 0xd0e0e0, 0x7a2a20, 0x3050a0]), 0xe8e0c8, 0.28);
+  for (let i = 0; i < Math.min(8, w * 2); i++) {
+    const color = k.rng.pick([0x2f6a3c, 0xb87830, 0xd0e0e0, 0x7a2a20, 0x3050a0]);
+    if (kind) M.bottle(s.art, 0.25 + i * 0.45, 0.9, 0.2, color, 0xe8e0c8, 0.28);
+    else {
+      // A standard bottle has 13 triangles per side. Give its savings to the
+      // lights only after all budget-sensitive tables and guests are placed.
+      const before = k.drawn;
+      shelfBottle(s.art, 0.25 + i * 0.45, color);
+      k.layoutOffset += 13 * (s.art.lite ? 6 : 7) - (k.drawn - before);
+    }
+  }
   s.face(0, 2.1, w, 2.18, 0.08, lit); if (q === STYLES.deco) for (const [x, h] of [[0.5, 0.1], [0.3, 0.2], [0.12, 0.28]]) s.face(w / 2 - x, 2.1 + h, w / 2 + x, 2.18 + h, 0.07, lit);
   for (let x = 0.4; x < w - 0.3; x += 0.85) M.stool(s.art, x, 2.1, 0.74, q.seat);
   s.person(w * 0.3, 0.8, 'staff'); if (w > 4) s.person(w * 0.75, 0.8, 'staff');
@@ -372,6 +391,10 @@ function vipPlatform(k: Kit, u0: number, u1: number, depth: number, side: 'front
   k.box(u0, 0, v0, u1, h, v0 + depth, k.flat(0x141218), k.paint('cloth', q.carpet, 1.5), true);
   const up = k.upstairs(h), n = w >= 4.8 ? 2 : 1, cell = w / n;
   for (let i = 0; i < n; i++) sofas(up, up.frame(side, u0 + i * cell + (cell - 2.2) / 2, 0, 2.2, 1.5), look, q, guests);
+  if (!k.plan.lot.nightspot) k.trim.push(() => {
+    for (let i = 0; i < n; i++) boothPanel(up.frame(side, u0 + i * cell + (cell - 2.2) / 2, 0, 2.2, 1.5).art, look, q);
+    k.frame(side, u0, 0, w, depth).face(0.04, 0.06, w - 0.04, 0.13, depth + 0.04, k.flat(q.trim, 1));
+  });
   // Ropes along the front and both ends, open in the middle of the front.
   rope(k, q, u0 + 0.1, edge, u0 + w / 2 - 0.55, edge, h); rope(k, q, u0 + w / 2 + 0.55, edge, u1 - 0.1, edge, h);
   for (const u of [u0 + 0.08, u1 - 0.08]) rope(k, q, u, Math.min(edge, wall), u, Math.max(edge, wall), h);
@@ -473,7 +496,15 @@ export function CLUB(k: Kit) {
   const court = k.plan.lot.salt && !k.plan.lot.nightspot && !k.bare ? saltLounge(k) : undefined;
   const two = !!k.room.deck;
   // Structural columns down the middle of the big ones. A large warehouse keeps its floor open.
-  if (k.w > 13 && !hall) for (const u of [k.w / 3, (k.w * 2) / 3]) { const v = k.d * 0.5; if (!k.free(u - 0.2, v - 0.2, u + 0.2, v + 0.2)) continue; k.claim(u - 0.2, v - 0.2, u + 0.2, v + 0.2); k.box(u - 0.2, 0, v - 0.2, u + 0.2, k.ceil, v + 0.2, theme.id === 'deco' ? k.paint('grain', 0x2a1c14) : k.paint('blockwork', 0x58545e, 1.6), undefined, true); for (const y of theme.id === 'deco' ? [0, k.ceil - 0.2] : [1.3]) k.box(u - 0.23, y, v - 0.23, u + 0.23, y + 0.1, v + 0.23, k.flat(q.trim, 1)); }
+  if (k.w > 13 && !hall) for (const u of [k.w / 3, (k.w * 2) / 3]) {
+    const v = k.d * 0.5;
+    if (!k.free(u - 0.2, v - 0.2, u + 0.2, v + 0.2)) continue;
+    k.claim(u - 0.2, v - 0.2, u + 0.2, v + 0.2);
+    const deco = theme.id === 'deco';
+    k.box(u - 0.2, 0, v - 0.2, u + 0.2, k.ceil, v + 0.2, deco ? k.paint('grain', 0x2a1c14) : k.paint('blockwork', 0x58545e, 1.6), undefined, true);
+    for (const y of deco ? [0, k.ceil - 0.2] : [1.3]) k.box(u - 0.23, y, v - 0.23, u + 0.23, y + 0.1, v + 0.23, k.flat(q.trim, 1));
+    if (!spot && !k.bare) k.trim.push(() => columnLights(k, u, v, q));
+  }
   trim(k, theme.id, q);
   for (let i = 0; i < 6; i++) k.lamp((((i % 3) + 0.5) * k.w) / 3, k.d * (i < 3 ? 0.28 : 0.72), 0.3, 0.3, q.lights[i % 3]);
   if (door) { const e = k.frame('back', way - 0.5, 0, 1, 0.05); e.face(0.2, 2.25, 0.8, 2.45, 0.05, k.flat(0x40e070, 1)); }
@@ -565,9 +596,19 @@ export function CLUB(k: Kit) {
   if (!court && (show === 'dj' || (show === 'live' && k.drawn < 10600)))
     tables(k, q, Math.round((k.w * k.d) / 60) + 1, guests);
   court?.();
+
   if (!spot && k.drawn < 10400) {
     // The suspended table lamps occupy this sight line in card rooms.
     if (show !== 'cards') marquee(k, q, show);
     wallLights(k, q);
+  }
+  if (!spot) {
+    const layoutCost = k.drawn;
+    k.layoutOffset = 0;
+    if (k.drawn < 11000) {
+      cellarLights(k, theme.id, q);
+      for (const finish of k.trim) finish();
+    }
+    k.layoutOffset = layoutCost - k.drawn;
   }
 }
