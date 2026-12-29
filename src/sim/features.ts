@@ -22,6 +22,7 @@ import { fronts } from './fronts';
 import { rivals } from './rivals';
 import { barter } from './barter';
 import { nemesis } from './nemesis';
+import { gangops } from './gangops';
 import { chain } from './chain';
 import { outreach } from './outreach';
 import { clubs } from './clubs';
@@ -155,7 +156,7 @@ export const FEATURES = {
   missions,
   crew, schedule, wellbeing, orders,
   fronts,
-  rivals, barter, nemesis, chain, outreach,
+  rivals, barter, nemesis, gangops, chain, outreach,
   clubs, nightlife,
   routes, rough, scores,
   smuggling, hall, rare, tied,

@@ -1,7 +1,7 @@
 import { money } from '../core/money';
 import { Rng, clamp } from '../core/rng';
 import { WEAPONS } from './arms';
-import { GANGS, NEMESIS, type Gang } from './data';
+import { GANGS, NEMESIS, type Gang, type Item } from './data';
 import type { Feature } from './features';
 import { atPeace, borders, bossOf, die, memberBy, outfitOf, person, type CornerCrew, type Member, type Outfit } from './rivals';
 import type { Person, Result, Sim } from './sim';
@@ -14,16 +14,65 @@ import { knownGang, seeGang } from './unlocks';
  * player down makes a name for themselves. What the player has found out about each of them is kept here too, for the
  * corkboard. src/sim/rivals.ts has the gangs themselves, and src/game/nemesis.ts the street.
  */
-export type Job = 'right' | 'enforcer' | 'hirer' | 'money' | 'armorer';
+export type Job = 'right' | 'enforcer' | 'operator' | 'runner' | 'manager' | 'hirer' | 'money' | 'armorer';
 /** What each of them does, in the order the jobs are filled, and what the gang is short of while nobody has it. */
 export const JOBS: Record<Job, { label: string; note: string; lost: string }> = {
-  right: { label: 'Right hand', note: 'Takes over if the boss dies, and leads the war that follows', lost: 'If the boss dies now, nobody is ready to avenge them' },
+  right: { label: 'Right hand', note: 'Takes over if the boss dies or gets locked up, and leads the war that follows', lost: 'If the boss goes down now, nobody is ready to avenge them' },
   enforcer: { label: 'Enforcer', note: 'Leads their ambushes and raids', lost: 'Ambushes are smaller, and raids fewer' },
+  operator: { label: 'Operator', note: 'Runs their grow rooms, stills, and workbenches', lost: 'Active production batches stalled out' },
+  runner: { label: 'Runner', note: 'Moves finished stock from production to their shops and corners', lost: 'Their shops and corners are running dry of stock' },
+  manager: { label: 'Manager', note: 'Oversees their production chains and supply efficiency', lost: 'Their production output dropped in half' },
   hirer: { label: 'Recruiter', note: 'Finds the gang new people', lost: 'The gang hires far more slowly' },
   money: { label: 'Money man', note: 'Carries a lot of cash, and knows where the rest is', lost: 'A quarter of their savings went missing' },
   armorer: { label: 'Armorer', note: 'Gets guns for new people', lost: 'New people come without guns' },
 };
 const JOB_KEYS = Object.keys(JOBS) as Job[];
+
+/** Production rackets a rival gang can set up and run autonomously. */
+export type Racket = 'weed' | 'moonshine' | 'counterfeit' | 'phones' | 'bills' | 'brick' | 'sparkle';
+export const RACKETS: Record<Racket, { label: string; item: Item; setupCost: number; units: number; value: number; hard?: boolean }> = {
+  weed: { label: 'Weed grow', item: 'weed', setupCost: 350, units: 8, value: 26 },
+  moonshine: { label: 'Moonshine still', item: 'hooch', setupCost: 420, units: 7, value: 32 },
+  counterfeit: { label: 'Counterfeit clothes', item: 'knockoffs', setupCost: 500, units: 6, value: 42 },
+  phones: { label: 'Burner phones', item: 'burners', setupCost: 560, units: 5, value: 52 },
+  bills: { label: 'Printed bills', item: 'sheets', setupCost: 700, units: 4, value: 78 },
+  brick: { label: 'Brick cutting', item: 'brick', setupCost: 650, units: 4, value: 95, hard: true },
+  sparkle: { label: 'Sparkle lab', item: 'sparkle', setupCost: 780, units: 4, value: 110, hard: true },
+};
+
+/** Boss & Underboss principles: what rackets a leader will run and what lines they refuse to cross. */
+export type Principle = 'oldschool' | 'hustler' | 'whitecollar' | 'neighborhood';
+export const PRINCIPLES: Record<Principle, { label: string; motto: string; allows: Racket[]; forbids: string; note: string }> = {
+  oldschool: {
+    label: 'Old-school',
+    motto: 'No hard stuff',
+    allows: ['weed', 'moonshine', 'counterfeit'],
+    forbids: 'Refuses Brick and Sparkle',
+    note: 'Sticks to weed, moonshine, and knockoffs; hates anyone flooding their turf with hard drugs.',
+  },
+  hustler: {
+    label: 'Money talks',
+    motto: 'No limits',
+    allows: ['brick', 'sparkle', 'weed'],
+    forbids: 'No lines they won\'t cross',
+    note: 'Pushes high-margin Brick and Sparkle aggressively, even if it brings the Feds.',
+  },
+  whitecollar: {
+    label: 'Clean fronts',
+    motto: 'Keep it quiet',
+    allows: ['counterfeit', 'phones', 'bills'],
+    forbids: 'Avoids street drug corners',
+    note: 'Runs counterfeits, burner phones, and fake bills through quiet storefronts to stay off the radar.',
+  },
+  neighborhood: {
+    label: 'Keep the block',
+    motto: 'Protect the ward',
+    allows: ['weed', 'moonshine', 'counterfeit'],
+    forbids: 'Won\'t wreck home-ward shops or push Brick',
+    note: 'Lives off weed, hooch, and protection while keeping their own neighborhood intact.',
+  },
+};
+export const PRINCIPLE_KEYS = Object.keys(PRINCIPLES) as Principle[];
 export type Strong = 'tough' | 'quick' | 'deadeye' | 'guarded';
 export const STRONG: Record<Strong, { label: string; note: string }> = {
   tough: { label: 'Tough', note: 'Takes a lot more to put down' }, quick: { label: 'Fast', note: 'Runs you down' },
@@ -38,6 +87,7 @@ export type Fact = 'name' | 'job' | 'post' | 'gun' | 'strong' | 'weak';
 export const FACTS: Fact[] = ['name', 'job', 'post', 'gun', 'strong', 'weak'];
 export interface File {
   who: number; gang: Gang; job: Job | null; /** 1 to 5. Harder to beat with each. */ level: number; strong: Strong; weak: Weak;
+  /** Personal code of conduct (governs gang rackets when Boss or Right Hand). */ principle?: Principle;
   /** The player knows this person exists, and what else they know. */ seen: boolean; know: Fact[];
   /** Times they lived through it, and times they put the player down. */ scars: number; wins: number; /** 0 to 100. They come looking for the player when it is high. */ grudge: number;
   /** In hospital. */ hurt: boolean; /** What people call them since. */ alias: string; /** The day they died, or 0. */ dead: number; /** What happened between them and the player, newest first. */ past: string[];
@@ -83,11 +133,32 @@ export function factText(sim: Sim, f: File, k: Fact): string {
   return k === 'strong' ? `${n}: ${STRONG[f.strong].label.toLowerCase()}. ${STRONG[f.strong].note}` : `${n}: ${WEAK[f.weak].label.toLowerCase()}. ${WEAK[f.weak].note}`;
 }
 
+/** Deterministic principle for any gang member (backfills older saves seamlessly). */
+export function principleOf(sim: Sim, f: File): Principle {
+  if (f.principle) return f.principle;
+  const p = sim.state.people[f.who];
+  f.principle = PRINCIPLE_KEYS[Math.abs((p?.look ?? f.who) ^ (f.gang * 2654435761)) % PRINCIPLE_KEYS.length];
+  return f.principle;
+}
+/** Active principle of a gang's current Boss (defaults to oldschool if gone). */
+export function bossPrinciple(sim: Sim, g: Gang): Principle {
+  const b = bossOf(outfitOf(sim, g));
+  const f = b && fileOf(sim, b.who);
+  return f ? principleOf(sim, f) : 'oldschool';
+}
+/** Principle of a gang's Right Hand (Underboss), or null if vacant. */
+export function underbossPrinciple(sim: Sim, g: Gang): Principle | null {
+  const r = working(sim, g, 'right') ?? outfitOf(sim, g).members.find(m => fileOf(sim, m.who)?.job === 'right');
+  const f = r && fileOf(sim, r.who);
+  return f ? principleOf(sim, f) : null;
+}
+
 // ---------- setting up ----------
 function open(sim: Sim, o: Outfit, m: Member): File {
   const p = person(sim, m), rng = new Rng(p.look ^ Math.imul(m.who + 1, 0x2f6e2b1)), strong = rng.pick(Object.keys(STRONG) as Strong[]);
   const weak = rng.pick((Object.keys(WEAK) as Weak[]).filter(w => !(strong === 'quick' && w === 'knee')));
-  return { who: m.who, gang: o.gang, job: null, level: m.boss ? 3 : rng.int(1, 2), strong, weak, seen: false, know: p.met ? ['name'] : [], scars: 0, wins: 0, grudge: 0, hurt: false, alias: '', dead: 0, past: [] };
+  const principle = PRINCIPLE_KEYS[(o.gang - 1 + (m.boss ? 0 : rng.int(0, PRINCIPLE_KEYS.length - 1))) % PRINCIPLE_KEYS.length];
+  return { who: m.who, gang: o.gang, job: null, level: m.boss ? 3 : rng.int(1, 2), strong, weak, principle, seen: false, know: p.met ? ['name'] : [], scars: 0, wins: 0, grudge: 0, hurt: false, alias: '', dead: 0, past: [] };
 }
 /** Everybody in a gang gets a file. At the start of a game every job is taken by somebody. Later an empty one waits for `fill`. */
 function enroll(sim: Sim, all: boolean) {

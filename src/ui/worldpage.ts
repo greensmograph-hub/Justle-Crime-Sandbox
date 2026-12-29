@@ -7,7 +7,8 @@ import type { Game } from '../game/game';
 import { money, type Person } from '../sim/sim';
 import { NOTICES, markRead, toneOf, unread, when } from '../sim/notices';
 import { DEPOSIT_CAP, FEDS, GANGS, SMUGGLING, type Gang } from '../sim/data';
-import { onBoard } from '../sim/nemesis';
+import { PRINCIPLES, RACKETS, bossPrinciple, onBoard } from '../sim/nemesis';
+import { gangOpsOf, knowsGangOps } from '../sim/gangops';
 import { knownCop, knownGang, knowsHeat } from '../sim/unlocks';
 import { officers, paidOff, rankName } from '../sim/precinct';
 import { calling } from '../sim/chain';
@@ -129,7 +130,8 @@ function rivals(g: Game, panel: Panel): Folder {
     const o = outfitOf(sim, f), boss = bossOf(o), p = boss ? person(sim, boss) : null, anger = Math.round(sim.state.hostility[f]), shops = shopsOf(sim, f), level: Level = o.war || anger > 60 ? 'bad' : anger > 35 ? 'bank' : 'cash';
     if (o.gone) return { id: `g${f}`, name: sim.factionName(f), side: stance(sim, o), tone: 'plain', facts: [{ k: 'Shops', v: `${shops.length} left` }], bar: { sub: 'Nobody left', acts: o.found && !o.looted ? [{ label: '📍 Mark safehouse', main: true, run: () => markLot(g, o.lair, sim.directions(o.lair)) }] : [] } };
     const temper = p?.met || o.war || o.treaties.length ? GANG_TEMPERS[o.temper].label : null, known = sim.state.x.nemesis.files.filter(q => q.gang === f && !q.dead && onBoard(sim, q)).length;
-    const facts: Fact[] = [...(p ? [{ k: 'Boss', v: sim.name(p) }] : []), ...(temper ? [{ k: 'Temper', v: temper }] : []), { k: 'Shops', v: `${shops.length}` }, { k: 'Corners', v: `${sim.corners(f)}` }, { k: 'Known', v: `${known}` },
+    const opsKnown = knowsGangOps(sim, f), ops = gangOpsOf(sim, f), bp = PRINCIPLES[bossPrinciple(sim, f)];
+    const facts: Fact[] = [...(p ? [{ k: 'Boss', v: sim.name(p) }] : []), ...(temper ? [{ k: 'Temper', v: temper }] : []), ...(opsKnown ? [{ k: 'Code', v: bp.label }, { k: 'Rackets', v: ops.rackets.map(q => RACKETS[q].label).join(', ') }] : []), { k: 'Shops', v: `${shops.length}` }, { k: 'Corners', v: `${sim.corners(f)}` }, { k: 'Known', v: `${known}` },
       ...(o.war ? [{ k: 'War', v: o.score >= 45 ? 'They want out' : o.score > 10 ? 'Going your way' : 'Going nowhere', level: (o.score > 10 ? 'cash' : 'bad') as Level }] : []),
       ...(calling(sim, f) ? [{ k: 'Boss', v: 'Waiting on you', level: 'bank' as const }] : []), ...(r.talk?.gang === f ? [{ k: 'Sit-down', v: 'Arranged', level: 'you' as const }] : []), ...(owedTo(sim, f) ? [{ k: 'Goods', v: 'You owe them', level: 'bad' as const }] : []), ...(r.drops.some(q => q.gang === f) ? [{ k: 'Goods', v: 'Ready to collect', level: 'cash' as const }] : []),
       { k: 'Safehouse', v: o.found ? 'Known' : 'Unknown', level: o.found ? 'cash' : undefined }];

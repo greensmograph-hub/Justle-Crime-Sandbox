@@ -478,7 +478,7 @@ export const GANGS = [1, 2, 3, 4] as const;
 export type Gang = (typeof GANGS)[number];
 /** Rival gangs, treaties, wars and corner crews. Hours and days are in-game. */
 export const RIVALS = {
-  /** People each gang starts with besides its boss, and the most it ever has. */ start: [4, 4, 3, 3], most: 8,
+  /** People each gang starts with besides its boss, and the most it ever has. */ start: [5, 5, 4, 4], most: 10,
   /** Chance each morning to open somewhere new, and to hire, and what those cost. */ grow: 0.24, growCost: 600, hire: 0.18, hireCost: 400,
   /** Chance each morning to go for another gang's shop, and to push a corner crew out. */ clash: 0.14, oust: 0.05,
   /** Anger that can start a war, the chance each morning that it does, and the raid chance while one is on. */ warAt: 90, warOdds: 0.35, warRaid: 0.32, /** Days after which a war burns out. */ warDays: 12,

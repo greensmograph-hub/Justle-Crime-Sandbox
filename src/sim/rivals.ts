@@ -19,6 +19,7 @@ import { roomAt } from './hall';
 import { wholesaleAt } from './wholesale';
 import { isTied } from './tied';
 import { buried, crowned, fileOf, heir, livesOn, working } from './nemesis';
+import { gangLootItems } from './gangops';
 import { chill } from './chain';
 import { listener } from './outreach';
 import type { Biz, Faction, Person, Result, Sim } from './sim';
@@ -283,7 +284,7 @@ export function askLair(sim: Sim, p: Person, g: Gang): Result { if (p.favors < 1
 export function emptyLair(sim: Sim, o: Outfit): { boxes: number; goods: { item: Item; n: number }[]; gun: WeaponId | null } {
   const s = sim.state, r = of(sim), { rng } = sim, shops = shopsOf(sim, o.gang).map(b => b.lot), take = Math.min(Math.round(s.gangCash[o.gang] * RIVALS.share), RIVALS.box * 3), boxes = Math.max(1, Math.ceil(take / RIVALS.box));
   s.gangCash[o.gang] -= take; for (let i = 0; i < boxes; i++) r.boxes.push(Math.round(take / boxes)); sim.bump('lairs');
-  const goods = Array.from({ length: rng.int(1, 2) }, () => { const item = rng.pick(['hot', 'weed', 'burners', 'hooch', 'vapes'] as Item[]); return { item, n: Math.max(1, Math.round(ITEMS[item].crate * rng.range(0.3, 0.7))) }; });
+  const goods = gangLootItems(sim, o.gang, rng);
   if (o.gone) { o.looted = true; o.found = false; scatter(sim, o); remember(sim, o.gang, 'robbed'); fallen(sim, o.gang, shops); }
   else {
     const rng2 = new Rng(s.seed ^ (s.day * 7919 + o.gang)); o.score += 25; o.found = false; const left = o.lair; o.lair = -1; const next = hideout(sim, rng2, shopsOf(sim, o.gang)[0]?.lot ?? left, true); o.lair = next >= 0 ? next : left; for (const m of o.members) person(sim, m).lot = o.lair;

@@ -2,6 +2,16 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.86.0
+
+- **Boss & Underboss Principles (Code of Conduct)**:
+  - Every gang's Boss and Right Hand (Underboss) now carry an independent **Principle** (`Old-school`, `Money talks`, `Clean fronts`, `Keep the block`) governing which rackets they will run and what lines they refuse to cross.
+  - When a Boss falls and the Right Hand takes over, the gang's active principles and production chains pivot to match the new Boss's code.
+- **Autonomous Gang Production Chains & Operations Roles**:
+  - Rival gangs now autonomously invest `gangCash` into real production chains (`Weed grow`, `Moonshine still`, `Counterfeit clothes`, `Burner phones`, `Printed bills`, `Brick cutting`, `Sparkle lab`), produce stock daily, move real inventory into their controlled storefronts and safehouses, and earn revenue from selling it.
+  - Added 3 new operations roles to the **Murder Board** ([board.ts](file:///c:/Games/Justle-Gemini/src/ui/board.ts)): **Manager** (efficiency), **Operator** (runs production), and **Runner** (distributes stock to shops & corners). Taking out any of these roles directly stalls or chokes the rival gang's economy.
+  - Added a **Racket & Code** intel section on the Murder Board and Rivals cards showing each gang's Boss/Underboss principles, active rackets, and live operations status once uncovered.
+
 ## 0.85.3
 
 - **Symmetric Crime Scenes & Forensic Escalation for Rival Gangs & Corner Crews**:
