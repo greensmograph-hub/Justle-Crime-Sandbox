@@ -12,21 +12,22 @@ const solid = (k: Kit, u0: number, y0: number, v0: number, u1: number, y1: numbe
 /** A walled washroom in the corner by the way in: two stalls, a basin and a mirror, with a doorway in its side wall. */
 function washroom(k: Kit, r: Rect, way: number) {
   const h = Math.min(2.7, k.ceil), wall = k.paint('plaster', 0x5a5064, 3), tile = k.paint('tiles', 0xc0d8d8, 0.8), gap0 = r.v1 - 1.25, gap1 = r.v1 - 0.3, x = r.u1;
-  k.claim(r.u0, r.v0, r.u1 + WALL, r.v1); // Nothing stands between its doorway and the way in.
-  k.claim(r.u1, gap0 - 0.2, Math.max(r.u1 + 1.1, way), r.v1);
-  solid(k, r.u0, 0, r.v0 - WALL, x + WALL, h, r.v0, wall);
-  solid(k, x, 0, r.v0, x + WALL, h, gap0, wall); solid(k, x, 0, gap1, x + WALL, h, r.v1, wall); solid(k, x, DOOR, gap0, x + WALL, h, gap1, wall);
+  k.claim(r.u0, r.v0 - WALL, r.u1 + WALL + 0.05, r.v1); // Nothing stands between its doorway and the way in.
+  k.claim(r.u1, gap0 - 0.25, Math.max(r.u1 + 1.15, way), r.v1);
+  // Inset slightly from the club's outer left/back walls so partition geometry never Z-fights with exterior walls.
+  solid(k, r.u0 + 0.01, 0, r.v0 - WALL, x + WALL, h, r.v0, wall);
+  solid(k, x, 0, r.v0, x + WALL, h, gap0, wall); solid(k, x, 0, gap1, x + WALL, h, r.v1 - 0.01, wall); solid(k, x, DOOR, gap0, x + WALL, h, gap1, wall);
   // Where the room goes on up past it, it has a ceiling of its own.
-  if (k.ceil > h + 0.01) solid(k, r.u0, h - 0.1, r.v0 - WALL, x + WALL, h, r.v1, wall);
-  k.box(r.u0, 0.02, r.v0, x, 0.03, r.v1, tile);
+  if (k.ceil > h + 0.01) solid(k, r.u0 + 0.01, h - 0.1, r.v0 - WALL, x + WALL, h, r.v1 - 0.01, wall);
+  k.box(r.u0 + 0.01, 0.02, r.v0 + 0.01, x - 0.01, 0.03, r.v1 - 0.01, tile);
   // Stalls along the side wall of the club.
-  const s = k.frame('left', r.v0 + 0.05, 0, 2.9, 1.4), green = k.paint('wood', 0x708a80, 1.5), white = k.flat(0xe8e8e0);
-  for (const a of [0, 0.95, 1.9]) s.box(a, 0.1, 0, a + 0.05, 2.05, 1.4, green);
+  const s = k.frame('left', r.v0 + 0.05, 0.02, 2.9, 1.4), green = k.paint('wood', 0x708a80, 1.5), white = k.flat(0xe8e8e0);
+  for (const a of [0, 0.95, 1.9]) s.box(a, 0.1, 0, a + 0.05, 2.05, 1.38, green);
   for (const a of [0.27, 1.22]) { M.toilet(s.art.at(a, 0, 0.02), white); s.solid(a, 0, 0, a + 0.42, 0.42, 0.66); }
-  M.basin(s.art.at(2.12, 0, 0), 0.6, 0.44, white); s.sink?.(2.42, 0.22, 'bath'); s.solid(2.1, 0, 0, 2.75, 0.85, 0.42); s.face(2.1, 1.15, 2.75, 1.85, 0.04, k.flat(0xa8c4d0, 0.9));
+  M.basin(s.art.at(2.12, 0, 0), 0.6, 0.44, white); s.sink?.(2.42, 0.22, 'bath'); s.solid(2.1, 0, 0, 2.75, 0.85, 0.42); s.face(2.1, 1.15, 2.75, 1.85, 0.03, k.flat(0xa8c4d0, 0.9));
   k.light((r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2, h - 0.35, 0.8); k.box((r.u0 + r.u1) / 2 - 0.25, h - 0.14, (r.v0 + r.v1) / 2 - 0.25, (r.u0 + r.u1) / 2 + 0.25, h - 0.11, (r.v0 + r.v1) / 2 + 0.25, k.flat(0xfff4dc, 1));
   // The sign over the doorway.
-  k.box(x + WALL, 2.22, gap0 + 0.2, x + WALL + 0.03, 2.42, gap1 - 0.2, k.flat(0x40c0ff, 1));
+  k.box(x + WALL + 0.005, 2.22, gap0 + 0.2, x + WALL + 0.03, 2.42, gap1 - 0.2, k.flat(0x40c0ff, 1));
 }
 
 /**
@@ -36,12 +37,12 @@ function washroom(k: Kit, r: Rect, way: number) {
 export function vipRoom(k: Kit, u0: number, u1: number, d: number, door: 'left' | 'right', guests: (n: number) => number) {
   const h = Math.min(2.6, k.ceil), wall = k.paint('cloth', 0x5a1830, 0.8), gold = k.flat(0xd8b050, 1), x = door === 'left' ? u0 : u1 - WALL, far = door === 'left' ? u1 - WALL : u0;
   k.claim(u0, 0, u1, d); k.claim(door === 'left' ? u0 - 0.8 : u1, d - 1.5, door === 'left' ? u0 : u1 + 0.8, d);
-  solid(k, far, 0, 0, far + WALL, h, d, wall);
-  solid(k, x, 0, 0, x + WALL, h, d - 1.3, wall); solid(k, x, 0, d - 0.25, x + WALL, h, d, wall); solid(k, x, DOOR, d - 1.3, x + WALL, h, d - 0.25, wall);
-  solid(k, u0, 0, d, u1, 1.05, d + WALL, wall); solid(k, u0, 2, d, u1, h, d + WALL, wall);
-  for (const u of [u0, (u0 + u1) / 2 - 0.04, u1 - 0.08]) solid(k, u, 1.05, d, u + 0.08, 2, d + WALL, wall);
-  k.box(u0, 1.05, d - 0.01, u1, 1.09, d + WALL + 0.01, gold); k.box(x - 0.01, DOOR, d - 1.3, x + WALL + 0.01, DOOR + 0.07, d - 0.25, gold);
-  if (k.ceil > h + 0.01) solid(k, u0, h - 0.08, 0, u1, h, d + WALL, wall);
+  solid(k, far, 0, 0.01, far + WALL, h, d, wall);
+  solid(k, x, 0, 0.01, x + WALL, h, d - 1.3, wall); solid(k, x, 0, d - 0.25, x + WALL, h, d, wall); solid(k, x, DOOR, d - 1.3, x + WALL, h, d - 0.25, wall);
+  solid(k, u0 + 0.01, 0, d, u1 - 0.01, 1.05, d + WALL, wall); solid(k, u0 + 0.01, 2, d, u1 - 0.01, h, d + WALL, wall);
+  for (const u of [u0 + 0.01, (u0 + u1) / 2 - 0.04, u1 - 0.09]) solid(k, u, 1.05, d, u + 0.08, 2, d + WALL, wall);
+  k.box(u0 + 0.01, 1.05, d - 0.01, u1 - 0.01, 1.09, d + WALL + 0.01, gold); k.box(x - 0.01, DOOR, d - 1.3, x + WALL + 0.01, DOOR + 0.07, d - 0.25, gold);
+  if (k.ceil > h + 0.01) solid(k, u0 + 0.01, h - 0.08, 0.01, u1 - 0.01, h, d + WALL, wall);
   k.light((u0 + u1) / 2, d / 2, h - 0.4, 0.8); k.box((u0 + u1) / 2 - 0.15, h - 0.12, d / 2 - 0.15, (u0 + u1) / 2 + 0.15, h - 0.09, d / 2 + 0.15, k.flat(0xffc880, 1));
   if (k.bare) return;
   const c = k.frame('front', (u0 + u1) / 2 - 0.95, 0.02, 1.9, 1.2); booth(k, c, 0x8a2a48, 0x2a2630);

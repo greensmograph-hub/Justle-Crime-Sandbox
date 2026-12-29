@@ -28,6 +28,8 @@ interface Role { u: number; v: number; /** Hands on something: a guitar, or two 
 const HANDS_ON = {
   guitar: { look: 0.3, beat: 2.6, at: (s: number): [Reach, Reach] => [{ x: 0.1, y: 0.99 + Math.sin(s * Math.PI * 2) * 0.045, z: -0.27, w: 1 }, { x: -0.37, y: 1.125, z: -0.215, w: 1, d: [-0.95, 0.31, 0], close: 0.75, r: 0.024 }] },
   decks: { look: 0.45, beat: 1.53, at: (s: number): [Reach, Reach] => [{ x: 0.3 + Math.sin(s * Math.PI * 2) * 0.05, y: 1.0, z: -0.42, w: 1 }, { x: -0.3, y: 1.0 + Math.max(0, Math.sin(s * Math.PI)) * 0.04, z: -0.42, w: 1 }] },
+  camera: { look: 0.05, beat: 0.45, at: (s: number): [Reach, Reach] => { const dy = Math.sin(s * Math.PI * 2) * 0.012; return [{ x: 0.105, y: 1.49 + dy, z: -0.32, w: 1, d: [0, 1, 0], close: 0.72, r: 0.032 }, { x: -0.105, y: 1.485 + dy, z: -0.33, w: 1, d: [0, 1, 0], close: 0.72, r: 0.032 }]; } },
+  horn: { look: 0, beat: 1.1, at: (s: number): [Reach, Reach] => [{ x: 0.02, y: 1.38, z: -0.3, w: 1, d: [0, -1, 0.15], close: 0.85, r: 0.022 }, { x: -0.26, y: 1.16 + Math.sin(s * Math.PI * 2) * 0.13, z: -0.25, w: 0.85 }] },
 };
 function play(a: Actor, hands: keyof typeof HANDS_ON, t: number) { const h = HANDS_ON[hands]; a.trade = { clip: 'idle', t, low: false, reach: h.at(t * h.beat), look: h.look }; }
 interface Hand { a: Actor; role: Role; /** Where they are going next, and how long until they think again. */ to: { x: number; z: number } | null; t: number; carry: boolean; corner: number }
@@ -72,10 +74,10 @@ function cast(kind: Doing, n: number, r: Rng): Role[] {
     case 'stretch': return Array.from({ length: n }, (_, i): Role => ({ u: (i % 3) * 1.5 - 1.5, v: Math.floor(i / 3) * 1.8, items: ['mat'], raise: 1, title: 'the yoga class', dress: ['yoga'] }));
     case 'sweep': return [{ u: 0, v: 0, work: true, items: ['broom'], title: 'the neighbor', dress: ['home', 'casual', 'oldworld'] }];
     case 'carwash': return [{ u: 0, v: 0, work: true, items: ['bucket'], title: 'the neighbor', dress: ['home'] }];
-    case 'photo': return [{ u: 0, v: 2.3, to: [0, 0], aim: true, items: ['camera'], title: 'the tourist', dress: ['tourist'] }, ...Array.from({ length: n - 1 }, (_, i): Role => ({ u: (i - (n - 2) / 2) * 0.7, v: 0, to: [0, 2.3], raise: i ? 0.7 : 0, clip: 'idle', title: 'the tourist', dress: ['tourist'] }))];
+    case 'photo': return [{ u: 0, v: 2.3, to: [0, 0], hands: 'camera', items: ['camera'], title: 'the tourist', dress: ['tourist'] }, ...Array.from({ length: n - 1 }, (_, i): Role => ({ u: (i - (n - 2) / 2) * 0.7, v: 0, to: [0, 2.3], raise: i ? 0.7 : 0, clip: 'idle', title: 'the tourist', dress: ['tourist'] }))];
     case 'payphone': return [{ u: 0, v: 0, phone: true, title: 'the caller' }];
     case 'hustle': return [{ u: 0, v: 0, work: true, items: ['cards'], title: 'the card dealer', dress: ['sharp'] }, ...round(n - 1, 1.35, P * 0.25, P * 0.5, { title: 'the onlooker' }).map(q => ({ ...q, clip: talk() }))];
-    case 'preach': return [{ u: 0, v: 0, aim: true, items: ['horn'], clip: 'argue', title: 'the street preacher', dress: ['preacher'] }, ...(r.chance(0.6) ? [{ u: 0.5, v: 2.4, to: [0, 0] as [number, number], clip: 'wait' as const, title: 'the listener' }] : [])];
+    case 'preach': return [{ u: 0, v: 0, hands: 'horn', items: ['horn'], title: 'the street preacher', dress: ['preacher'] }, ...(r.chance(0.6) ? [{ u: 0.5, v: 2.4, to: [0, 0] as [number, number], clip: 'wait' as const, title: 'the listener' }] : [])];
     case 'fish': return [{ u: 0, v: 0, work: true, items: ['rod', 'bucket'], title: 'the angler', dress: ['angler'] }];
     case 'haul': return Array.from({ length: n }, (_, i): Role => ({ u: i ? 0.55 : -0.35, v: i ? 3.45 : 0.95, title: 'the loader', dress: ['dock', 'hivis', 'bluecollar'] }));
     case 'dig': return ([{ u: 3.2, v: 5.4, to: [1.5, 4.4], clip: 'argue', phone: true, title: 'the foreman', dress: ['hivis'], wears: { hatColor: 0xf4f4f0 } }, { u: 1.6, v: 4.2, to: [1.6, 3], work: true, items: ['shovel'], title: 'the builder', dress: ['hivis'] }, { u: -1.8, v: 4.6, to: [-1.8, 3], work: true, items: ['shovel'], title: 'the builder', dress: ['hivis'] }, { u: -4, v: 5.2, to: [0, 5.2], items: ['tablet'], work: true, title: 'the builder', dress: ['hivis'] }] as Role[]).slice(0, n);
@@ -97,7 +99,7 @@ function cast(kind: Doing, n: number, r: Rng): Role[] {
     case 'vendor': return [{ u: 0, v: 0, clip: 'talk', title: 'the street vendor', dress: ['vendor', 'oldworld', 'artist'] }, { u: -1.2, v: 0.75, to: [-1.1, 0], clip: 'wait', title: 'the shopper' }];
     case 'oils': return [{ u: 0, v: 0, clip: 'argue', title: 'the perfume oil man', dress: ['sharp', 'preacher'] }, { u: 1, v: 0.75, to: [0, 0], clip: 'wait', title: 'the shopper' }];
     case 'loiter': return Array.from({ length: n }, (_, i): Role => ({ u: i * 0.75, v: 0, to: i ? [0, 0] : [-0.8, 0], clip: i ? 'wait' : 'idle', title: 'somebody with nowhere to be', dress: ['drifter'] }));
-    case 'protest': return Array.from({ length: n }, (_, i): Role => ({ u: (i % 4) * 0.95 - 1.4, v: Math.floor(i / 4) * -1.1, items: [i ? 'placard' : 'horn'], aim: !i, raise: i ? 0.85 : 0, clip: 'argue', title: i ? 'the protester' : 'the organizer', dress: ['marcher', 'marcher', 'punk', 'casual'] }));
+    case 'protest': return Array.from({ length: n }, (_, i): Role => ({ u: (i % 4) * 0.95 - 1.4, v: Math.floor(i / 4) * -1.1, items: [i ? 'placard' : 'horn'], hands: !i ? 'horn' : undefined, raise: i ? 0.85 : 0, clip: i ? 'argue' : undefined, title: i ? 'the protester' : 'the organizer', dress: ['marcher', 'marcher', 'punk', 'casual'] }));
   }
 }
 const SAYS: Partial<Record<Doing, string[]>> = {

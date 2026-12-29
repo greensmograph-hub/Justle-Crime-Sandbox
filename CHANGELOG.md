@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.90.9
+
+- **Batch 2 Visual & Club Interior Polish** ([life.ts](file:///c:/Games/Justle-Gemini/src/game/life.ts), [creatures.ts](file:///c:/Games/Justle-Gemini/src/render/creatures.ts), [interior.ts](file:///c:/Games/Justle-Gemini/src/world/interior.ts), [clubrooms.ts](file:///c:/Games/Justle-Gemini/src/interiors/rooms/clubrooms.ts), [clublayout.ts](file:///c:/Games/Justle-Gemini/src/interiors/rooms/clublayout.ts)):
+  - **Street Preacher & Tourist Hand Rigs**: Replaced the pistol-aim pose with dedicated two-hand IK grips (`HANDS_ON.horn` and `HANDS_ON.camera`). Street preachers and protest organizers now grip the bullhorn handle up to their mouth while gesturing with their free hand; tourists now hold their camera with both hands at eye level (with viewfinder and shutter detail).
+  - **Club Exterior Bathroom Door & Wall-Clipping Fix**: Removed the duplicate exterior corridor/passage doors on large clubs (`bigClub`) that opened directly through the washroom wall into the stalls, and clamped standard club entrance doors clear of the washroom footprint.
+  - **Club Interior Geometry Polish**: Inset washroom and VIP room partition walls/tiles slightly from outer walls to prevent Z-fighting, made club wall trim/pilasters/sconces/light bars skip doorways and washroom walls, and kept club entrance staff clear of walls.
+
 ## 0.90.8
 
 - **Hotfix & Batch 1 Polish** ([security.ts](file:///c:/Games/Justle-Gemini/src/render/security.ts), [main.ts](file:///c:/Games/Justle-Gemini/src/main.ts), [needs.ts](file:///c:/Games/Justle-Gemini/src/sim/needs.ts), [mepage.ts](file:///c:/Games/Justle-Gemini/src/ui/mepage.ts), [infra.ts](file:///c:/Games/Justle-Gemini/src/sim/infra.ts), [map.ts](file:///c:/Games/Justle-Gemini/src/ui/map.ts), [bigmap.ts](file:///c:/Games/Justle-Gemini/src/ui/bigmap.ts), [hud.ts](file:///c:/Games/Justle-Gemini/src/ui/hud.ts)):

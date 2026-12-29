@@ -159,7 +159,7 @@ function plan(city: City, l: Lot): Plan {
     for (const r of level.rooms) if (r.kind === 'corridor') r.u1 = bx - 0.12;
     const back = room('club', bx, k.c0, R, k.back, id); back.annex = true; hall.open = true;
     door(null, (Math.max(bx, hall.u0) + R) / 2, front + 0.06, 'u', R - Math.max(bx, hall.u0) - 0.6, level.ceil - 0.25);
-    door('inner', bx - 0.06, (k.c0 + k.c1) / 2, 'v', 0.95);
+    door('inner', bx - 0.06, (k.c0 + k.c1) / 2, 'v', 0.95, DOOR_H, id);
   };
   /** The doors to the yard, on the ground floor. */
   const backWay = (to: Level) => { for (const q of backDoorsOf(city, l.id)) to.openings.push({ u: q.u, v: lotFrame(l).d - WALL / 2, along: 'u', w: BACK_W, h: DOOR_H, type: 'back', place: q.place, key: q.key }); };
@@ -215,7 +215,8 @@ function plan(city: City, l: Lot): Plan {
       const hall = room('club', WALL, WALL, R, front, unit('club', cellarClub(l.id)));
       // Some of the roomier ones go down two storeys, with a balcony round the back.
       if (!low.has(l) && R - WALL >= 10 && front - WALL >= 7 && own(l, 43) < 0.55) { level.y -= CLUB_DROP; hall.high = level.ceil + CLUB_DROP; hall.deck = DECK; }
-      intoHall(hall, 'inner', cellarClub(l.id), w * 0.62); intoHall(room('boiler', 2.87, k.s0, R, k.back), 'staff');
+      const clubDoorU = Math.min(hall.u1 - 0.75, Math.max(hall.u0 + WASH.w + 0.85, w * 0.62));
+      intoHall(hall, 'inner', cellarClub(l.id), clubDoorU); intoHall(room('boiler', 2.87, k.s0, R, k.back), 'staff');
     }
     else if (l.biz === 'bank') {
       // The strongroom takes the place of the storage cages. The numbers those had stay unused, so every flat upstairs keeps its own.
@@ -300,8 +301,8 @@ function plan(city: City, l: Lot): Plan {
       // A club has the ground floor, off the way in. A warehouse hall keeps its height.
       const id = unit('club', cellarClub(l.id)), hall = room('club', PASSAGE, WALL, R, front, id);
       if (shed === 'hall') hall.high = levelY(1) + 2.9 - level.y;
-      if (l.bigClub) { annex(hall, id); door('inner', PASSAGE - 0.06, front - 1.2, 'v', 1.2, id); }
-      else intoHall(hall, 'inner', id, hall.u0 + (hall.u1 - hall.u0) * 0.62);
+      if (l.bigClub) annex(hall, id);
+      else intoHall(hall, 'inner', id, Math.min(hall.u1 - 0.75, Math.max(hall.u0 + WASH.w + 0.85, hall.u0 + (hall.u1 - hall.u0) * 0.62)));
     } else if (up) lease(PASSAGE, R);
     else if (shed) {
       const units = shedUnits(l), office = shedOffice(l);
@@ -368,8 +369,8 @@ function plan(city: City, l: Lot): Plan {
     if (l.nightspot === 'supper' && n === supperFloor(l)) {
       // A supper club takes the whole floor, with its staff room behind the stairs.
       const id = unit('club', cellarClub(l.id)), hall = room('club', WALL, WALL, R, front, id);
-      if (l.bigClub) { annex(hall, id); intoHall(hall, 'inner', id, 2.2); }
-      else { intoHall(hall, 'inner', id, w * 0.62); intoHall(room('staff', bx, k.s0, R, k.back), 'staff'); }
+      if (l.bigClub) annex(hall, id);
+      else { intoHall(hall, 'inner', id, Math.min(hall.u1 - 0.75, Math.max(hall.u0 + WASH.w + 0.85, w * 0.62))); intoHall(room('staff', bx, k.s0, R, k.back), 'staff'); }
       continue;
     }
     const top = n === l.floors - 1 && n > 1, lofty = !!tall && n === l.floors - 2;

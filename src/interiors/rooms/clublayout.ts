@@ -1,5 +1,5 @@
 import * as M from '../../render/models';
-import { BALCONY } from '../../world/interior';
+import { BALCONY, clubFixed } from '../../world/interior';
 import type { Kit, Side, Spot } from '../kit';
 import { CLUB_THEMES, type Theme } from '../themes';
 import { clubRooms, vipRoom } from './clubrooms';
@@ -23,9 +23,37 @@ const STYLES: Record<Theme['id'], Style> = {
 export type Guests = (n: number) => number;
 const WALLS: Side[] = ['front', 'back', 'left', 'right'];
 
-/** What is fixed to the walls and ceiling. It takes no floor, so a player's own club keeps it. */
+/** What is fixed to the walls and ceiling. It takes no floor, so a player's own club keeps it. Skips doorways and the washroom corner so trim never clips across openings. */
 function trim(k: Kit, look: Theme['id'], q: Style) {
-  const H = k.ceil, len = (s: Side) => (s === 'front' || s === 'back' ? k.w : k.d), strip = (s: Side, y: number, t: number, c: number, z = 0.03) => k.frame(s, 0, 0, len(s), 0.05).face(0, y, len(s), y + t, z, k.flat(c, 1));
+  const H = k.ceil, len = (s: Side) => (s === 'front' || s === 'back' ? k.w : k.d);
+  const wash = clubFixed(k.plan.lot, k.room).wash;
+  const blocked = (s: Side, y0: number, y1: number): [number, number][] => {
+    const out: [number, number][] = [];
+    // Keep wall trim out of the washroom footprint on the left and back walls.
+    if (wash) {
+      if (s === 'left') out.push([wash.v0 - k.room.v0 - 0.16, k.d]);
+      else if (s === 'back') out.push([0, wash.u1 - k.room.u0 + 0.16]);
+    }
+    // Skip any doorway or open arch along this wall that overlaps [y0, y1].
+    for (const o of k.level.openings) {
+      if (y0 >= o.h) continue;
+      if (s === 'front' && o.along === 'u' && Math.abs(o.v - k.room.v0) < 0.35) out.push([o.u - o.w / 2 - k.room.u0 - 0.1, o.u + o.w / 2 - k.room.u0 + 0.1]);
+      else if (s === 'back' && o.along === 'u' && Math.abs(o.v - k.room.v1) < 0.35) out.push([o.u - o.w / 2 - k.room.u0 - 0.1, o.u + o.w / 2 - k.room.u0 + 0.1]);
+      else if (s === 'left' && o.along === 'v' && Math.abs(o.u - k.room.u0) < 0.35) out.push([o.v - o.w / 2 - k.room.v0 - 0.1, o.v + o.w / 2 - k.room.v0 + 0.1]);
+      else if (s === 'right' && o.along === 'v' && Math.abs(o.u - k.room.u1) < 0.35) out.push([o.v - o.w / 2 - k.room.v0 - 0.1, o.v + o.w / 2 - k.room.v0 + 0.1]);
+    }
+    return out.sort((a, b) => a[0] - b[0]);
+  };
+  const clear = (s: Side, a0: number, a1: number, y0: number, y1: number) => blocked(s, y0, y1).every(([b0, b1]) => a1 <= b0 || a0 >= b1);
+  const strip = (s: Side, y: number, t: number, c: number, z = 0.03) => {
+    const L = len(s), cuts = blocked(s, y, y + t);
+    let cur = 0.02;
+    for (const [b0, b1] of [...cuts, [L - 0.02, L] as [number, number]]) {
+      const end = Math.min(L - 0.02, b0);
+      if (end - cur > 0.25) k.frame(s, cur, 0, end - cur, 0.05).face(0, y, end - cur, y + t, z, k.flat(c, 1));
+      cur = Math.max(cur, b1);
+    }
+  };
   if (look === 'neon') {
     for (const s of WALLS) strip(s, Math.min(H, 2.7) - 0.3, 0.05, q.trim);
     for (let u = 2; u < k.w - 1; u += 3.6) for (let v = 1.6; v < k.d - 1; v += 3) k.box(u, H - 0.04, v, u + 0.45, H - 0.02, v + 0.09, k.flat(0xff3040, 1));
@@ -33,19 +61,27 @@ function trim(k: Kit, look: Theme['id'], q: Style) {
     const gold = k.flat(q.trim, 0.85), dark = k.paint('grain', 0x2a1c14);
     for (const s of WALLS) { strip(s, 0.02, 0.07, q.trim); strip(s, Math.min(H, 2.7) - 0.14, 0.09, q.trim); }
     // Coffered beams, gilt underneath.
-    for (let u = 3; u < k.w - 1; u += 3.4) { k.box(u - 0.11, H - 0.2, 0, u + 0.11, H - 0.01, k.d, dark); k.box(u - 0.04, H - 0.215, 0, u + 0.04, H - 0.2, k.d, gold); }
-    for (let v = 2.6; v < k.d - 1; v += 3) k.box(0, H - 0.17, v - 0.09, k.w, H - 0.01, v + 0.09, dark);
+    for (let u = 3; u < k.w - 1; u += 3.4) { k.box(u - 0.11, H - 0.2, 0.02, u + 0.11, H - 0.01, k.d - 0.02, dark); k.box(u - 0.04, H - 0.215, 0.02, u + 0.04, H - 0.2, k.d - 0.02, gold); }
+    for (let v = 2.6; v < k.d - 1; v += 3) k.box(0.02, H - 0.17, v - 0.09, k.w - 0.02, H - 0.01, v + 0.09, dark);
     for (const s of ['front', 'back'] as const) for (let a = 2.4; a < k.w - 2; a += 4.2) {
-      const f = k.frame(s, a, 0, 0.5, 0.1), y = Math.min(H, 2.7);
+      const y = Math.min(H, 2.7);
+      if (!clear(s, a, a + 0.5, 0.07, y - 0.26)) continue;
+      const f = k.frame(s, a, 0, 0.5, 0.1);
       f.face(0.1, 0.07, 0.4, y - 0.34, 0.035, k.paint('grain', 0x40301c)); for (const x of [0.15, 0.24, 0.33]) f.face(x, 0.2, x + 0.025, y - 0.46, 0.045, gold); for (const [x0, h, t] of [[0.02, y - 0.34, 0.08], [0.07, y - 0.42, 0.08]]) f.face(x0, h, 0.5 - x0, h + t, 0.05, gold);
     }
-    for (const s of ['front', 'back', 'left', 'right'] as const) for (let a = 0.9; a < len(s) - 1; a += 4.2) { const f = k.frame(s, a, 0, 0.3, 0.1); for (const [x, y, t] of [[0.02, 1.95, 0.07], [0.06, 1.86, 0.07], [0.1, 1.77, 0.07]]) f.face(x, y, 0.3 - x, y + t, 0.06, k.flat(0xffd890, 1)); }
+    for (const s of ['front', 'back', 'left', 'right'] as const) for (let a = 0.9; a < len(s) - 1; a += 4.2) {
+      if (!clear(s, a, a + 0.3, 1.77, 2.02)) continue;
+      const f = k.frame(s, a, 0, 0.3, 0.1); for (const [x, y, t] of [[0.02, 1.95, 0.07], [0.06, 1.86, 0.07], [0.1, 1.77, 0.07]]) f.face(x, y, 0.3 - x, y + t, 0.06, k.flat(0xffd890, 1));
+    }
   } else {
     const steel = k.paint('metal', 0x50505a, 1.5), duct = k.paint('steel', 0x9a9ca8, 1);
-    for (let u = 2.8; u < k.w - 1; u += 3.6) { k.box(u - 0.1, H - 0.24, 0, u + 0.1, H - 0.01, k.d, steel); k.box(u - 0.16, H - 0.26, 0, u + 0.16, H - 0.24, k.d, steel); }
-    k.box(0, H - 0.5, 0.35, k.w, H - 0.25, 0.75, duct); for (let u = 1; u < k.w; u += 1.8) k.box(u, H - 0.52, 0.33, u + 0.06, H - 0.23, 0.77, steel);
-    k.shape().tube(0, H - 0.34, k.d - 0.5, k.w, H - 0.34, k.d - 0.5, 0.045, k.flat(0x3a3a44), 0.045, 6);
-    for (const s of ['front', 'back'] as const) for (let a = 1.4, i = 0; a < k.w - 1; a += 3.6, i++) k.frame(s, a, 0, 0.2, 0.1).face(0.05, 1.05, 0.14, 2.05, 0.05, k.flat(i % 3 === 2 ? q.lights[1] : q.lights[0], 1));
+    for (let u = 2.8; u < k.w - 1; u += 3.6) { k.box(u - 0.1, H - 0.24, 0.02, u + 0.1, H - 0.01, k.d - 0.02, steel); k.box(u - 0.16, H - 0.26, 0.02, u + 0.16, H - 0.24, k.d - 0.02, steel); }
+    k.box(0.02, H - 0.5, 0.35, k.w - 0.02, H - 0.25, 0.75, duct); for (let u = 1; u < k.w - 0.2; u += 1.8) k.box(u, H - 0.52, 0.33, u + 0.06, H - 0.23, 0.77, steel);
+    k.shape().tube(0.02, H - 0.34, k.d - 0.5, k.w - 0.02, H - 0.34, k.d - 0.5, 0.045, k.flat(0x3a3a44), 0.045, 6);
+    for (const s of ['front', 'back'] as const) for (let a = 1.4, i = 0; a < k.w - 1; a += 3.6, i++) {
+      if (!clear(s, a, a + 0.2, 1.05, 2.05)) continue;
+      k.frame(s, a, 0, 0.2, 0.1).face(0.05, 1.05, 0.14, 2.05, 0.05, k.flat(i % 3 === 2 ? q.lights[1] : q.lights[0], 1));
+    }
   }
 }
 
@@ -314,7 +350,10 @@ export function CLUB(k: Kit) {
   if (door) { const e = k.frame('back', way - 0.5, 0, 1, 0.05); e.face(0.2, 2.25, 0.8, 2.45, 0.05, k.flat(0x40e070, 1)); }
   // Yours is an empty cellar with its lights on. The rest is up to you.
   if (k.bare) return;
-  if (door) k.person(way + 0.95, k.d - 0.45, 'staff', 0, -1);
+  if (door) {
+    const bu = Math.min(k.w - 0.55, way + 0.95);
+    if (bu > 0.55 && k.free(bu - 0.3, k.d - 0.85, bu + 0.3, k.d - 0.1)) k.person(bu, k.d - 0.45, 'staff', 0, -1);
+  }
   if (k.room.annex) { lounge(k, theme.id, q, guests); return; }
   // Where a large club opens through to its lounge, the way stays clear.
   if (k.room.open) k.claim(Math.max(0, staffRoom(k.plan.lot) - k.room.u0), k.d - 1.1, k.w, k.d);
