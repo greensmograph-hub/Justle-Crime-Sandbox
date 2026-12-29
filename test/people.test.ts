@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { DETAIL, MAX, MIDDLE, NEAR, PeopleView, type Body } from '../src/render/people';
 import { BODY, BONES, FIXED, LEGR, LODS, PARTS, PROP0, VERTS, bone, dress, point } from '../src/render/peopleBody';
 import { lookFor, riderLook, settle, wear } from '../src/render/peopleLooks';
+import { FEMALE_FIRST, MALE_FIRST } from '../src/world/names';
 import { BOTTOMS, HAIRS, HATS, SHOES, TOPS, type Look } from '../src/render/peopleWear';
 import { STREETWEAR, STREETWEAR_WOMEN } from '../src/render/streetwear';
 import { GANGWEAR, RACKS, nameGangs, racksFor, type District } from '../src/render/wardrobe';
@@ -358,5 +359,9 @@ describe('people', () => {
     expect(Math.hypot(phoneW[0] - palmW[0], phoneW[1] - palmW[1], phoneW[2] - palmW[2])).toBeLessThan(0.035);
     expect(antW[1]).toBeGreaterThan(phoneW[1] + 0.04);
     expect(antW[2]).toBeGreaterThan(phoneW[2] + 0.04);
+  });
+  it('matches every first name to the right gender', () => {
+    for (const first of MALE_FIRST) expect(lookFor({ seed: 7, kind: 'civ', first }).female, first).toBe(false);
+    for (const first of FEMALE_FIRST) expect(lookFor({ seed: 7, kind: 'civ', first }).female, first).toBe(true);
   });
 });

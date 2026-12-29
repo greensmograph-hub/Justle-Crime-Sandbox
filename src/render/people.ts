@@ -91,7 +91,9 @@ export class PeopleView {
     const r = dress(k, (this.shape.image.data as unknown as Float32Array).subarray(slot * n, slot * n + VERTS * 4)); s.points = r.points; s.tall = r.tall; s.legs = r.points[HIPS_BONE * 3 + 1] / 0.884; s.ready = true;
     this.shape.addLayerUpdate(slot); this.shape.needsUpdate = true; void renderer;
     const old = (k.shape.old ?? 0) > 0.28, tough = b.kind === 'goon' || b.kind === 'guard' || b.kind === 'security';
-    const walks: Clip[] = tough ? ['swagger', 'walk', 'walkBrisk'] : old ? ['stroll', 'walkCasual'] : ['walk', 'stroll', 'walkBrisk', 'walkCasual', 'swagger'];
+    const walks: Clip[] = k.female
+      ? tough ? ['walkBrisk', 'walk'] : old ? ['stroll', 'walkCasual'] : ['stroll', 'walkCasual', 'walkBrisk', 'stroll']
+      : tough ? ['swagger', 'walk', 'walkBrisk'] : old ? ['walk', 'walkCasual', 'stroll'] : ['walk', 'walkBrisk', 'swagger', 'walkCasual'];
     const idles: Clip[] = tough ? ['idleTough', 'idleTough', 'fidget'] : b.kind === 'cop' ? ['idleTough', 'idle', 'wait'] : k.female ? ['idleLady', 'idle', 'wait'] : ['idle', 'wait', 'fidget'];
     const talks: Clip[] = ['talk', 'talk2', 'talk3'];
     s.stride = walks[Math.floor(h * 97) % walks.length];

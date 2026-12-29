@@ -1,21 +1,27 @@
 import type { Rng } from '../core/rng';
 
-const FIRST = [
-  'Marcus', 'Dee', 'Rosa', 'Tyrell', 'Nadia', 'Vince', 'Keisha', 'Omar', 'Lena', 'Hector',
-  'Yusuf', 'Tasha', 'Paulie', 'Mei', 'Andre', 'Carmen', 'Ivan', 'Simone', 'Luis', 'Fatima',
-  'Reggie', 'Anya', 'Curtis', 'Jade', 'Mateo', 'Bianca', 'Dmitri', 'Alicia', 'Kwame', 'Sofia',
-  'Terrence', 'Priya', 'Eddie', 'Naomi', 'Silvio', 'Imani', 'Raj', 'Gloria', 'Desmond', 'Vera',
-  'Tito', 'Monique', 'Walt', 'Esme', 'Jamal', 'Ines', 'Bobby', 'Zora', 'Felix', 'Opal',
-  'Dante', 'Mireille', 'Sal', 'Aaliyah', 'Tariq', 'Celine', 'Ray', 'Marisol', 'Viktor', 'Daria',
-  'Malik', 'Nora', 'Gino', 'Sonia', 'Kieran', 'Yvette', 'Chico', 'Kendra', 'Benoit', 'Farah',
-  'Rocco', 'Tessa', 'Darius', 'Lourdes', 'Arjun', 'Mona', 'Lenny', 'Bridget', 'Samir', 'Valerie',
-  'Frankie', 'Amara', 'Cesar', 'helen', 'Devon', 'Mina', 'Artie', 'Paloma', 'Otis', 'Hana',
-  'Manny', 'Renee', 'Gabe', 'Talia', 'Vaughn', 'Beatriz', 'Jules', 'Sasha', 'Cedric', 'Lidia',
-  'Bennie', 'Nia', 'Tomas', 'Eileen', 'Quincy', 'Amina', 'Alvin', 'Giselle', 'Niko', 'Klara',
-  'Ramon', 'Wendy', 'Ernie', 'Zainab', 'Milo', 'Patty', 'Rashid', 'Sabrina', 'Lou', 'Estelle',
-  'Devin', 'Carina', 'Harvey', 'Laila', 'Gerry', 'Miriam', 'Troy', 'Yolanda', 'Soren', 'Chantal',
-  'cliff', 'Denise', 'Kofi', 'Gwen', 'Paco', 'Sylvie', 'Vernon', 'Tamika', 'Bram', 'Colette',
-].map(s => s[0].toUpperCase() + s.slice(1));
+export const MALE_FIRST = [
+  'Marcus', 'Tyrell', 'Vince', 'Omar', 'Hector', 'Yusuf', 'Paulie', 'Andre', 'Ivan', 'Luis',
+  'Reggie', 'Curtis', 'Mateo', 'Dmitri', 'Kwame', 'Terrence', 'Eddie', 'Silvio', 'Raj', 'Desmond',
+  'Tito', 'Walt', 'Jamal', 'Bobby', 'Felix', 'Dante', 'Sal', 'Tariq', 'Ray', 'Viktor',
+  'Malik', 'Gino', 'Kieran', 'Chico', 'Benoit', 'Rocco', 'Darius', 'Arjun', 'Lenny', 'Samir',
+  'Frankie', 'Cesar', 'Devon', 'Artie', 'Otis', 'Manny', 'Gabe', 'Vaughn', 'Jules', 'Cedric',
+  'Bennie', 'Tomas', 'Quincy', 'Alvin', 'Niko', 'Ramon', 'Ernie', 'Milo', 'Rashid', 'Lou',
+  'Devin', 'Harvey', 'Gerry', 'Troy', 'Soren', 'Cliff', 'Kofi', 'Paco', 'Vernon', 'Bram',
+] as const;
+
+export const FEMALE_FIRST = [
+  'Dee', 'Rosa', 'Nadia', 'Keisha', 'Lena', 'Tasha', 'Mei', 'Carmen', 'Simone', 'Fatima',
+  'Anya', 'Jade', 'Bianca', 'Alicia', 'Sofia', 'Priya', 'Naomi', 'Imani', 'Gloria', 'Vera',
+  'Monique', 'Esme', 'Ines', 'Zora', 'Opal', 'Mireille', 'Aaliyah', 'Celine', 'Marisol', 'Daria',
+  'Nora', 'Sonia', 'Yvette', 'Kendra', 'Farah', 'Tessa', 'Lourdes', 'Mona', 'Bridget', 'Valerie',
+  'Amara', 'Helen', 'Mina', 'Paloma', 'Hana', 'Renee', 'Talia', 'Beatriz', 'Sasha', 'Lidia',
+  'Nia', 'Eileen', 'Amina', 'Giselle', 'Klara', 'Wendy', 'Zainab', 'Patty', 'Sabrina', 'Estelle',
+  'Carina', 'Laila', 'Miriam', 'Yolanda', 'Chantal', 'Denise', 'Gwen', 'Sylvie', 'Tamika', 'Colette',
+] as const;
+
+export const WOMEN: ReadonlySet<string> = new Set(FEMALE_FIRST);
+const FIRST = [...MALE_FIRST, ...FEMALE_FIRST];
 
 const LAST = [
   'Okafor', 'Delgado', 'Petrov', 'Washington', 'Moretti', 'Nguyen', 'Brooks', 'Haddad', 'Kowalski', 'Reyes',

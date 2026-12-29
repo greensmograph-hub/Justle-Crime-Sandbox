@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.92.2
+
+- **Ped Name Gender Sync, Apartment Door Visits & Gendered Walk Gaits** ([names.ts](file:///c:/Games/Justle-Gemini/src/world/names.ts), [peopleLooks.ts](file:///c:/Games/Justle-Gemini/src/render/peopleLooks.ts), [visits.ts](file:///c:/Games/Justle-Gemini/src/game/visits.ts), [people.ts](file:///c:/Games/Justle-Gemini/src/render/people.ts)):
+  - **Male/Female Name Alignment**: Exported `MALE_FIRST`, `FEMALE_FIRST`, and `WOMEN` directly from [names.ts](file:///c:/Games/Justle-Gemini/src/world/names.ts) into [peopleLooks.ts](file:///c:/Games/Justle-Gemini/src/render/peopleLooks.ts) so all 70 female first names always generate female peds and all 70 male first names always generate male peds (fixing 45 newly added female names from `0.91.8` that were generating male bodies).
+  - **Apartment Doors Stay Closed Without Invite**: Knocking on a resident's apartment door to talk or sell weed no longer swings the door open automatically; the door now only opens once the resident actually invites you inside (`askIn`).
+  - **Gendered Walking Animations**: Split walking clip selection by gender in [people.ts](file:///c:/Games/Justle-Gemini/src/render/people.ts) so male peds use masculine strides (`swagger`, `walk`, `walkBrisk`, `walkCasual`) and female peds use lighter, more feminine gaits (`stroll`, `walkCasual`, `walkBrisk`, never `swagger`).
+
 ## 0.92.1
 
 - **42 New Radio Beats & Second Radio Session (PR #286)**: Added 42 original radio beats across seven stations ([audio.ts](file:///c:/Games/Justle-Gemini/src/audio.ts), [radioScores.ts](file:///c:/Games/Justle-Gemini/src/radioScores.ts)), including a second set with nine new instrumental voices (brass, mallets, guitar, strings) and a fresh drum kit, while keeping each station's original track.

@@ -71,7 +71,7 @@ export function knock(g: Game, d: Door) {
   const yaw = Math.atan2(-(d.x - at.x), -(d.z - at.z)), n = planOf(g.city, d.lot).levels.find(v => Math.abs(v.y - d.y) < 0.4)!;
   const a = actor ?? settle(g, p, d.lot, n.n, place, 'resident', at, n.y, yaw);
   Object.assign(a, at, { yaw, rest: yaw, seat: 0, visit: null, via: null, mode: 'stand', greet: 2.5 });
-  g.doors.set(d, true, g.player); d.closer = false; g.sfx('latch', 1, d);
+  // Keep the apartment door closed until the resident actually invites the player inside.
   visiting.set(g, { place, door: d.key, actor: a, invited: false, been: false, inside: 0, idle: 0 });
   const w = g.sim.state.x.visits.waiting[p.id]; if (w) w.seen = true;
   g.hooks.talk(a);
@@ -82,6 +82,8 @@ export function askIn(g: Game, p: Person): Result {
   const [from, to] = VISITS.late, h = g.sim.state.hour, need = (h >= from || h < to) ? VISITS.night : VISITS.invite;
   if (p.rel < need && !awaited(g.sim, p) && !p.crew) return { ok: false, text: '"I don\'t let strangers in. We can talk here."' };
   v.invited = true; v.inside = 0; g.unlocked.add(v.place);
+  const d = g.doors.all.get(v.door);
+  if (d && !d.open) { g.doors.set(d, true, g.player); d.closer = false; g.sfx('latch', 1, d); }
   return { ok: true, text: '"Come on in."' };
 }
 /** The visit is over: the door is shut again and locks as it did. */

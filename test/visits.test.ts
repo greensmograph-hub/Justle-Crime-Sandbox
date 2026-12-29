@@ -46,8 +46,8 @@ describe('knocking', () => {
     sim_expect(s.sim, p);
     const t = g.targets().find(k => k.label.startsWith('Knock'))!; expect(t.label).toContain(s.sim.name(p)); expect(t.alt?.label).toMatch(/Try the lock/);
     (g as unknown as { hooks: unknown }).hooks = new Proxy({} as Record<string, unknown>, { get: () => () => {} });
-    t.act(); const v = visitAt(g)!; expect(v.actor.person).toBe(p); expect(d.open).toBe(true); expect(isLocked(g, d)).toBe(true);
-    expect(askIn(g, p).ok).toBe(true); expect(isLocked(g, d)).toBe(false);
+    t.act(); const v = visitAt(g)!; expect(v.actor.person).toBe(p); expect(d.open).toBe(false); expect(isLocked(g, d)).toBe(true);
+    expect(askIn(g, p).ok).toBe(true); expect(d.open).toBe(true); expect(isLocked(g, d)).toBe(false);
     const f = lotFrame(s.lot), [x, z] = [v.actor.x - f.nx * -0.2, v.actor.z - f.nz * -0.2];
     Object.assign(g.player, { x, z }); expect(inPlace(s.sim, place, g.player)).toBe(true);
     run(g, 10); expect(g.wanted).toBe(0); expect(visitAt(g)).not.toBeNull();

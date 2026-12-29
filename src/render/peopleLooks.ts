@@ -1,3 +1,4 @@
+import { WOMEN } from '../world/names';
 import { signatureClothes } from './signatureLooks';
 import { HAIR, HAT, type Beard, type Feature, type Hair, type Look, type Shape } from './peopleWear';
 import { AGENTS, COPS, DEPUTIES, DETECTIVES, GUARDS, GUMSHOES, RACKS, SERGEANT, SHERIFF, choose, clothes, gangClothes, uniform, type Dice, type Rack, type Scene } from './wardrobe';
@@ -7,7 +8,6 @@ import { AGENTS, COPS, DEPUTIES, DETECTIVES, GUARDS, GUMSHOES, RACKS, SERGEANT, 
  * they do and where and when they were met. Everybody is an adult: the oldest are middle-aged.
  */
 export interface Who { seed: number; kind: string; role?: string; gang?: number; first?: string; at?: Scene }
-const WOMEN = new Set('Rosa,Nadia,Keisha,Lena,Tasha,Mei,Carmen,Simone,Fatima,Anya,Jade,Bianca,Alicia,Sofia,Priya,Naomi,Imani,Gloria,Vera,Monique,Esme,Ines,Zora,Opal,Dee'.split(','));
 /** Family backgrounds as parts of the three MakeHuman ones, with skin, eye and hair colours that go together. */
 const DARK = [0x17130f, 0x1f1712, 0x120f0e], BROWNS = [0x2a1c13, 0x3c2718, 0x4a3020], LIGHT = [0x5a3c22, 0x8a6638, 0xa88850, 0x6e2f1a, 0x9a4a22], GREYING = [0x4c4844, 0x3e3a37, 0x56514c], LIPS = [0xa83a44, 0x8c2f3c, 0xc05a5e, 0x6a2430, 0xb84a6a, 0x8a4a40], DYES = [0xb03a5a, 0x3a6ab0, 0x7a3a9a, 0x3a8a5a, 0xc8b078, 0xb04a24];
 const DARKEYES = [0x4a3020, 0x3a2416, 0x33221a], EYES = [0x4a3020, 0x5a6a48, 0x4a6078, 0x6a7a80, 0x5a4a28];
