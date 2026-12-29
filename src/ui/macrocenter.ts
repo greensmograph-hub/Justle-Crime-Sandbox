@@ -94,7 +94,7 @@ function tierSummary(k: FurnKind, t: TechTier): string {
 }
 
 export function macroCenterPage(g: Game, state: MacroState, panel?: Panel): HTMLElement {
-  const { sim } = g, cash = sim.state.dirty;
+  const { sim } = g, bank = sim.state.bank;
   const places = sim.owned().filter(b => b.status === 'owned');
   if (!places.some(b => b.lot === state.lot)) state.lot = sim.home().lot;
   if (!DEPTS.includes(state.dept as typeof DEPTS[number])) state.dept = 'All Tech';
@@ -156,7 +156,7 @@ export function macroCenterPage(g: Game, state: MacroState, panel?: Panel): HTML
   aisle.append(el('div', 'mc-hero',
     el('div', '',
       el('b', '', 'CHOOSE YOUR MANUFACTURER'),
-      el('p', '', 'Click a brand above to switch all gear, or pick per machine. Limit 1 per household (unless cash).'))));
+      el('p', '', 'Click a brand above to switch all gear, or pick per machine. Bank card & wire only · Limit 1 per household.'))));
 
   if (state.bought && performance.now() - state.bought.at < 8000) {
     aisle.append(el('div', 'mc-toast', `Receipt printed: ${state.bought.name} on its way to ${sim.lotName(state.lot)}.`));
@@ -172,7 +172,7 @@ export function macroCenterPage(g: Game, state: MacroState, panel?: Panel): HTML
       name = 'Camera drone';
       price = DRONE_COST;
       pic = item.pic;
-      off = sim.state.drone ? 'You own one' : cash < DRONE_COST ? 'Not enough cash' : undefined;
+      off = sim.state.drone ? 'You own one' : bank < DRONE_COST ? 'Not enough in bank' : undefined;
       buyRun = () => sim.buyDrone();
       tags.push({ text: 'carried gadget', good: true });
     } else {
@@ -190,7 +190,7 @@ export function macroCenterPage(g: Game, state: MacroState, panel?: Panel): HTML
       if (tiered && tier === 3 && kw) tags.push({ text: '-15% kW', good: true });
       if (risk) tags.push({ text: `⚠ ${risk.risk}` });
       for (const s of stops) tags.push({ text: `stops ${s}`, good: true });
-      off = cash < price ? 'Not enough cash' : undefined;
+      off = bank < price ? 'Not enough in bank' : undefined;
       buyRun = () => sim.order(k, state.lot, tiered ? tier : undefined);
     }
 

@@ -67,7 +67,7 @@ export function seersPage(g: Game, state: SeersState, panel?: Panel): HTMLElemen
     el('div', 'address', el('span', 'nav', '◀ ▶ ⟳'), el('span', 'url', `http://www.seersandbuck.com/${state.dept.toLowerCase().replace(/[^a-z]+/g, '-')}`)),
     el('div', 'seers-head',
       el('div', 'seers-logo', el('b', '', 'SEERS & BUCK'), el('small', '', 'Life. Adequately Furnished.')),
-      el('div', 'seers-note', 'Curb-Drop · ', el('b', '', 'No Returns'), ` · Cash: ${money(sim.state.dirty)}`)),
+      el('div', 'seers-note', 'Curb-Drop · ', el('b', '', 'No Returns'), ` · Bank: ${money(sim.state.bank)}`)),
   );
 
   // Blue deliver-to bar with orange GO button
@@ -113,9 +113,9 @@ export function seersPage(g: Game, state: SeersState, panel?: Panel): HTMLElemen
 
   const list = state.dept === 'All Furnishings' ? ITEMS : ITEMS.filter(q => q.dept === state.dept);
   for (const it of list) {
-    const spec = FURN[it.kind], canAfford = sim.state.dirty >= spec.cost;
+    const spec = FURN[it.kind], canAfford = sim.state.bank >= spec.cost;
     const img = el('img'); img.src = it.pic; img.alt = '';
-    const buy = el('button', 'buy', canAfford ? 'Order Now' : 'Need Cash');
+    const buy = el('button', 'buy', canAfford ? 'Order Now' : 'Need Bank');
     buy.type = 'button'; buy.disabled = !canAfford;
     buy.onclick = () => {
       panel?.act(() => {

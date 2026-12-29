@@ -889,9 +889,9 @@ export class Sim {
     if (lockedOut(this, lot)) return no('That place is chained up.');
     const t = isTieredTech(furn) && tier && tier !== 2 ? tier : undefined;
     const cost = tierPrice(furn, t);
-    if (this.state.dirty < cost) return no(`You need ${money(cost)}.`);
+    if (this.state.bank < cost) return no(`You need ${money(cost)} in the bank.`);
     if (this.state.orders.length >= 4) return no('Four deliveries are already on the way.');
-    this.state.dirty -= cost; this.bump('paidGear', cost); this.state.orders.push({ furn, lot, eta: 1, ...(t ? { tier: t } : {}) });
+    this.state.bank -= cost; this.bump('paidGear', cost); this.state.orders.push({ furn, lot, eta: 1, ...(t ? { tier: t } : {}) });
     return ok(`${techLabel(furn, t)} is on its way to ${this.lotName(lot)}.`);
   }
   /** Warehouses are priced by their floor space, since they come in every size. */
@@ -915,8 +915,8 @@ export class Sim {
   removePlace(lot: number) { this.state.biz = this.state.biz.filter(b => b.lot !== lot); this.bizByLot.delete(lot); }
   buyDrone(): Result {
     if (this.state.drone) return no('You already have one.');
-    if (this.state.dirty < DRONE_COST) return no(`You need ${money(DRONE_COST)}.`);
-    this.state.dirty -= DRONE_COST; this.state.drone = true;
+    if (this.state.bank < DRONE_COST) return no(`You need ${money(DRONE_COST)} in the bank.`);
+    this.state.bank -= DRONE_COST; this.state.drone = true;
     return ok('Drone bought. Press F to fly it.');
   }
 

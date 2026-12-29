@@ -13,7 +13,7 @@ const spare = (s: Sim) => s.city.lots.filter(l => !l.mark).flatMap(l => [...plan
 const sleep = (s: Sim, hours: number) => { for (let i = 0; i < hours; i++) s.advance(1); };
 /** A lamp ordered to home and dropped outside. */
 function order(s: Sim) {
-  s.state.dirty = 5000; expect(s.order('lamp', s.city.home).ok).toBe(true); sleep(s, 3);
+  s.state.bank = 5000; s.state.dirty = 5000; expect(s.order('lamp', s.city.home).ok).toBe(true); sleep(s, 3);
   return s.state.crates.find(c => c.porch)!;
 }
 

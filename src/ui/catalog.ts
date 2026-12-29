@@ -66,7 +66,7 @@ function supplyTierNote(k: FurnKind, t: TechTier): string {
 }
 
 function shelves(g: Game, at: Shopping): Record<string, { tip: string; goods: () => Product[] }> {
-  const { sim } = g, cash = sim.state.dirty, lot = at.lot;
+  const { sim } = g, bank = sim.state.bank, lot = at.lot;
   at.tiers ??= {};
   const of = (keys: FurnKind[], shelf: string) => () => keys.map((k): Product => {
     const f = FURN[k], tiered = isTieredTech(k), tier: TechTier = tiered ? (at.tiers![k] ?? at.brand ?? 2) : 2;
@@ -88,7 +88,7 @@ function shelves(g: Game, at: Shopping): Record<string, { tip: string; goods: ()
         ...(risk ? [{ text: `⚠ ${risk.risk}` }] : []),
         ...stops.map(t => ({ text: `stops ${t}`, good: true })),
       ],
-      off: cash < price ? 'Not enough cash' : undefined,
+      off: bank < price ? 'Not enough in bank' : undefined,
       buy: () => sim.order(k, lot, tiered ? tier : undefined),
     };
   });
