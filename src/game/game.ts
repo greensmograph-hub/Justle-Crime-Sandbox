@@ -408,7 +408,7 @@ export class Game {
     const dx = d.at.x + (circling ? Math.cos(a) * 9 : 0) - d.x, dz = d.at.z + (circling ? Math.sin(a) * 9 : 0) - d.z, l = Math.hypot(dx, dz) || 1, v = Math.min(spotted && l < 5 ? 0 : DRONE.speed, l / Math.max(dt, 1e-3)) * dt;
     d.x += (dx / l) * v; d.z += (dz / l) * v; d.yaw = Math.atan2(-dx, -dz); d.y = 9 + Math.sin(performance.now() / 700) * 0.4;
     if (spotted && this.wanted) this.seen();
-    if (spotted && inTheOpen(this.sim).some(h => h.item && contraband(this.sim, h.item))) { if ((d.see += dt) > 2.5) { d.see = 0; this.setWanted(1); } } else d.see = 0;
+    if (spotted && inTheOpen(this.sim).some(h => h.item && !h.covered && contraband(this.sim, h.item))) { if ((d.see += dt) > 2.5) { d.see = 0; this.setWanted(1); } } else d.see = 0;
     if (d.lost > DRONE.gives) { d.on = false; d.wait = 30; this.hooks.toast('The drone lost you', 'good'); }
     else if (this.wanted === 0 && this.localHeat() < 30) { d.on = false; d.wait = 30; }
   }

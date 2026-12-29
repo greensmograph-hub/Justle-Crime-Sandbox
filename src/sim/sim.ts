@@ -99,8 +99,8 @@ export interface Person {
   crew: Role | null; post: number;
 }
 /** A box you can carry, throw, stack or load: either goods or packed furniture. */
-export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer with a licence for anti-virus, and the levels it subscribes to. */ av?: boolean; subs?: number; /** The machine inside has been improved. */ better?: boolean; /** Manufacturer tier for Circuit Shack tech hardware (1 ValueByte, 2 GateWayz, 3 Apex Silicon). */ tier?: TechTier; /** Where it was dropped off for the player. It has a marker until it is moved. */ drop?: { x: number; z: number }; /** The hand truck it stands on, see dolly.ts. */ on?: number; /** Ordered and still waiting outside, see porch.ts. */ porch?: { lot: number; since: number; warned?: boolean }; /** Shop lot this crate was pulled from, if stolen/taken from a business stockroom. */ fromShop?: number; /** Hour a loose crate was left outdoors on public pavement, see porch.ts. */ outSince?: number }
-export type Held = Pick<Crate, 'item' | 'furn' | 'n' | 'av' | 'subs' | 'better' | 'tier' | 'fromShop'>;
+export interface Crate { id: number; item: Item | null; furn: FurnKind | null; n: number; x: number; y: number; z: number; /** A boxed computer with a licence for anti-virus, and the levels it subscribes to. */ av?: boolean; subs?: number; /** The machine inside has been improved. */ better?: boolean; /** Manufacturer tier for Circuit Shack tech hardware (1 ValueByte, 2 GateWayz, 3 Apex Silicon). */ tier?: TechTier; /** Draped with a canvas crate cover (tarp) to conceal contraband from police. */ covered?: boolean; /** Where it was dropped off for the player. It has a marker until it is moved. */ drop?: { x: number; z: number }; /** The hand truck it stands on, see dolly.ts. */ on?: number; /** Ordered and still waiting outside, see porch.ts. */ porch?: { lot: number; since: number; warned?: boolean }; /** Shop lot this crate was pulled from, if stolen/taken from a business stockroom. */ fromShop?: number; /** Hour a loose crate was left outdoors on public pavement, see porch.ts. */ outSince?: number }
+export type Held = Pick<Crate, 'item' | 'furn' | 'n' | 'av' | 'subs' | 'better' | 'tier' | 'covered' | 'fromShop'>;
 /** Placed furniture. u and v are metres inside the lot's room; quarter turns only. */
 export interface Furn { id: number; kind: FurnKind; lot: number; u: number; v: number; rot: number; load: Partial<Record<Item, number>>; left: number; done: number;
   /** Manufacturer tier for Circuit Shack tech hardware (1 ValueByte, 2 GateWayz, 3 Apex Silicon). */ tier?: TechTier;
@@ -665,26 +665,44 @@ export class Sim {
   /** Into your hands, or onto the floor when they are full. A hand truck you push takes it first, and so does one parked close by when you are shopping. True if one did. */
   give(c: Held, at: { x: number; y: number; z: number }, shopping = false): boolean {
     const t = handy(this, c, at, shopping); if (t) return board(this, t, c);
-    if (!pushed(this) && !this.state.hand) this.state.hand = { item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...(c.tier && { tier: c.tier }) };
-    else this.state.crates.push({ id: this.state.nextId++, item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...(c.tier && { tier: c.tier }), ...at });
+    if (!pushed(this) && !this.state.hand) this.state.hand = { item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...(c.tier && { tier: c.tier }), ...(c.covered && { covered: true }) };
+    else this.state.crates.push({ id: this.state.nextId++, item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...(c.tier && { tier: c.tier }), ...(c.covered && { covered: true }), ...at });
     return false;
   }
   pickUp(id: number): Result {
     const s = this.state, i = s.crates.findIndex(c => c.id === id);
     if (i < 0) return no('Gone.');
     const c = s.crates[i], full = handsFull(this, c); if (full) return no(full);
-    s.crates.splice(i, 1); s.hand = { item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...(c.better && { better: true }), ...(c.tier && { tier: c.tier }) };
+    s.crates.splice(i, 1); s.hand = { item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...(c.better && { better: true }), ...(c.tier && { tier: c.tier }), ...(c.covered && { covered: true }) };
     const name = this.heldName(s.hand); settleHand(this, { x: c.x, y: c.y, z: c.z, yaw: s.at?.yaw ?? 0 }); return ok(name);
   }
   drop(at: { x: number; y: number; z: number }): Crate | null {
     const h = this.state.hand; if (!h) return null;
-    const c = { id: this.state.nextId++, item: h.item, furn: h.furn, n: h.n, ...(h.av && { av: true }), ...(h.subs && { subs: h.subs }), ...(h.better && { better: true }), ...(h.tier && { tier: h.tier }), ...at };
+    const c = { id: this.state.nextId++, item: h.item, furn: h.furn, n: h.n, ...(h.av && { av: true }), ...(h.subs && { subs: h.subs }), ...(h.better && { better: true }), ...(h.tier && { tier: h.tier }), ...(h.covered && { covered: true }), ...at };
     this.state.crates.push(c); this.state.hand = null;
     // Old litter goes to make room, but never money.
     if (this.state.crates.length > 80) this.state.crates.splice(Math.max(0, this.state.crates.findIndex(q => q.item !== 'cash' && q.on === undefined)), 1);
     return c;
   }
-  heldName(h: Held) { return h.furn ? `${h.better ? `Improved ${techLabel(h.furn, h.tier).toLowerCase()}` : techLabel(h.furn, h.tier)} (boxed)` : h.item === 'cash' ? `${money(h.n)} in a duffel bag` : isSalvage(h.item) ? `${ITEMS[h.item!].name}, about ${money(h.n)}` : `${h.n} ${ITEMS[h.item!].name.toLowerCase()}`; }
+  /** Drapes a crate cover (tarp) over the crate in your hands or uncovered crates on your hand truck. */
+  coverCarried(): Result {
+    const s = this.state;
+    if ((s.bag.tarp ?? 0) < 1) return no('You need a crate cover (sold at corner stores and garden supply).');
+    if (s.hand && s.hand.item && !s.hand.covered) {
+      s.bag.tarp--; s.hand.covered = true;
+      return ok('Draped a cover over the crate. Police are far less likely to spot what is inside.');
+    }
+    const t = pushed(this);
+    if (t) {
+      const target = s.crates.find(c => c.on === t.id && c.item && !c.covered);
+      if (target) {
+        s.bag.tarp--; target.covered = true;
+        return ok('Draped a cover over a crate on your hand truck.');
+      }
+    }
+    return no('Hold an uncovered crate or push one on a hand truck first.');
+  }
+  heldName(h: Held) { return h.furn ? `${h.better ? `Improved ${techLabel(h.furn, h.tier).toLowerCase()}` : techLabel(h.furn, h.tier)} (boxed)` : h.item === 'cash' ? `${money(h.n)} in a duffel bag` : isSalvage(h.item) ? `${ITEMS[h.item!].name}, about ${money(h.n)}` : `${h.covered ? 'Covered ' : ''}${h.n} ${ITEMS[h.item!].name.toLowerCase()}`; }
   /** Move small goods from the crate in your hands into your pockets. */
   pocketHeld(): Result {
     const h = this.state.hand;

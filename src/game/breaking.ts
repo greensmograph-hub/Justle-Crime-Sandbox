@@ -39,13 +39,18 @@ export function ring(g: Game, at: { x: number; z: number }) {
 }
 function streetContraband(g: Game, dt: number) {
   const m = mem(g), p = g.player, s = g.sim.state;
-  const holdingHot = inTheOpen(g.sim).some(h => h.item && contraband(g.sim, h.item));
+  const open = inTheOpen(g.sim);
+  const holdingHot = open.some(h => h.item && !h.covered && contraband(g.sim, h.item));
+  const holdingCovered = !holdingHot && open.some(h => h.item && h.covered && contraband(g.sim, h.item));
   const copSeesPlayer = !g.roomAt(p.x, p.z, p.y) && g.crowd.list.some(a => a.kind === 'cop' && !a.role && a.mode !== 'down' && Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < 22 ** 2 && g.walls.clear(a.x, a.z, p.x, p.z, p.y));
-  if (holdingHot && copSeesPlayer) m.sawCarry = 4; else m.sawCarry = Math.max(0, m.sawCarry - dt);
+  const copClose = holdingCovered && !g.roomAt(p.x, p.z, p.y) && g.crowd.list.some(a => a.kind === 'cop' && !a.role && a.mode !== 'down' && Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < 5.5 ** 2 && g.walls.clear(a.x, a.z, p.x, p.z, p.y));
+  if (holdingHot && copSeesPlayer) m.sawCarry = 4;
+  else if (copClose && Math.random() < dt * 0.16) { m.sawCarry = 3; g.hooks.toast('An officer is eyeing your covered crate closely...', 'bad'); }
+  else m.sawCarry = Math.max(0, m.sawCarry - dt);
   // If the player just dropped a contraband crate while a cop had eyes on them carrying it, they saw you ditch it.
   if (s.crates.length > m.lastCount && m.sawCarry > 0 && !g.wanted) {
     const newest = s.crates[s.crates.length - 1];
-    if (newest?.item && contraband(g.sim, newest.item) && dist2(newest.x, newest.z, p.x, p.z) < 9) {
+    if (newest?.item && !newest.covered && contraband(g.sim, newest.item) && dist2(newest.x, newest.z, p.x, p.z) < 9) {
       m.sawCarry = 0;
       g.hooks.toast('An officer saw you ditching contraband!', 'bad');
       g.setWanted(1);
@@ -58,8 +63,10 @@ function streetContraband(g: Game, dt: number) {
   for (let i = s.crates.length - 1; i >= 0; i--) {
     const c = s.crates[i];
     if (c.on !== undefined || !c.item || !contraband(g.sim, c.item) || g.roomAt(c.x, c.z, c.y)) continue;
-    const cop = g.crowd.list.find(a => a.kind === 'cop' && a.mode !== 'down' && Math.abs(a.y - c.y) < 2 && dist2(a.x, a.z, c.x, c.z) < 14 ** 2 && g.walls.clear(a.x, a.z, c.x, c.z, c.y + 0.4));
+    const spotR = c.covered ? 5 : 14;
+    const cop = g.crowd.list.find(a => a.kind === 'cop' && a.mode !== 'down' && Math.abs(a.y - c.y) < 2 && dist2(a.x, a.z, c.x, c.z) < spotR ** 2 && g.walls.clear(a.x, a.z, c.x, c.z, c.y + 0.4));
     if (!cop) continue;
+    if (c.covered && Math.random() > 0.22) continue;
     s.crates.splice(i, 1);
     m.lastCount = s.crates.length;
     cop.mode = 'stand'; cop.hold = 12;

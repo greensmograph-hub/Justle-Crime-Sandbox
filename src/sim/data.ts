@@ -19,7 +19,7 @@ export type Item =
   | 'chip' // Brick broken small enough to pocket: see CHIPS
   | 'coffee' | 'sneakers' | 'processors' | 'silk' | 'scent' | 'vinyl' | 'designerbag' | 'designerglasses' // hall only too
   | 'handtruck' // folded up, in a trunk: see dolly.ts
-  | 'bugspray' | 'fert'
+  | 'bugspray' | 'tarp' | 'fert'
   | 'picks' // lock picks, see picks.ts
   | 'shake' // weed from a plant that was let go dry
   | 'drybags' // the same, bagged, which is the only way anybody in the street takes it
@@ -69,6 +69,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   designerbag: it('Designer bag', 950, true, 4, false, 0xc02858), designerglasses: it('Designer glasses', 620, true, 8, true, 0x40a8c8),
   handtruck: it('Hand truck', 60, false, 1, false, 0xd8483a),
   bugspray: it('Pest spray', 18, false, 6, true, 0x60c040),
+  tarp: it('Crate cover', 18, false, 12, true, 0x4e5c4a),
   picks: it('Lock picks', 15, false, 20, true, 0xaab4c0),
   fert: it('Fertilizer spray', 20, false, 6, true, 0x3fb8a0),
   shake: it('Dry weed', 9, true, 20, true, 0xa89a50), drybags: it('Bagged dry weed', 11, true, 20, true, 0xc0a860),
@@ -104,8 +105,8 @@ export const PRODUCTS = ITEM_KEYS.filter(k => ITEMS[k].illegal && !UNTRADED.incl
 
 export interface BizSpec { label: string; sells: Item[]; /** Of what it sells, the supplies it works with itself. It sells only what it can spare, see `economy` in sim.ts. */ uses?: Item[]; buys: Partial<Record<Item, number>>; value: number; income: number; launder: number; /** The machine this kind of shop runs a quarter faster. */ works?: FurnKind }
 export const BIZ: Record<BizKind, BizSpec> = {
-  corner: { label: 'Corner store', sells: ['snacks', 'sugar', 'sims', 'inhaler', 'bugspray', 'empties'], buys: { weed: 8, vapes: 8, bootlegs: 10, hooch: 6, cigars: 8, chip: 10 }, value: 2600, income: 90, launder: 500 },
-  garden: { label: 'Garden supply', sells: ['soil', 'seeds', 'water', 'fert', 'sugar', 'lumber', 'bricks', 'paint', 'tile', 'bugspray', 'propane', 'empties'], buys: { weed: 6, hooch: 6 }, value: 3000, income: 90, launder: 400 },
+  corner: { label: 'Corner store', sells: ['snacks', 'sugar', 'sims', 'inhaler', 'bugspray', 'tarp', 'empties'], buys: { weed: 8, vapes: 8, bootlegs: 10, hooch: 6, cigars: 8, chip: 10 }, value: 2600, income: 90, launder: 500 },
+  garden: { label: 'Garden supply', sells: ['soil', 'seeds', 'water', 'fert', 'sugar', 'lumber', 'bricks', 'paint', 'tile', 'bugspray', 'tarp', 'propane', 'empties'], buys: { weed: 6, hooch: 6 }, value: 3000, income: 90, launder: 400 },
   print: { label: 'Print shop', sells: ['paper', 'ink', 'cards', 'tees', 'dtgink', 'labels'], uses: ['paper', 'ink', 'cards', 'tees', 'dtgink'], buys: { edibles: 6, sheets: 4 }, value: 3400, income: 110, launder: 600 },
   gallery: { label: 'Art gallery', sells: [], buys: { whisky: 12, topshelf: 12, cigars: 9 }, value: 9000, income: 90, launder: 500 },
   bar: { label: 'Bar', sells: ['snacks'], buys: { hooch: 14, topshelf: 12, weed: 12, jars: 10, ids: 5, chains: 3, sparkle: 4, whisky: 10 }, value: 4800, income: 160, launder: 900 },

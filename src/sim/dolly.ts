@@ -39,7 +39,7 @@ export const rise = (c: { furn: unknown; item?: Item | null }) => (bagged(c) ? S
 export const filled = (sim: Sim, t: Dolly) => loadOf(sim, t).reduce((n, c) => n + spaces(c), 0);
 export const fitsOn = (sim: Sim, t: Dolly, c: { furn: unknown; item?: Item | null }) => c.item !== 'handtruck' && filled(sim, t) + spaces(c) <= DOLLY.holds;
 export const paceOf = (sim: Sim, t: Dolly) => DOLLY.pace - DOLLY.drag * filled(sim, t);
-const bare = (c: Held): Held => ({ item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...(c.better && { better: true }) });
+const bare = (c: Held): Held => ({ item: c.item, furn: c.furn, n: c.n, ...(c.av && { av: true }), ...(c.subs && { subs: c.subs }), ...(c.better && { better: true }), ...(c.tier && { tier: c.tier }), ...(c.covered && { covered: true }) });
 
 /** Keeps the crates where their hand truck is. */
 export function carryAlong(sim: Sim, t: Dolly) { let y = t.y + STACK.base; for (const c of loadOf(sim, t)) { c.x = t.x; c.z = t.z; c.y = y; y += rise(c); } }

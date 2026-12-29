@@ -5,9 +5,11 @@
 import type { Feature } from './features';
 import { evidence } from './feds';
 import { glovesBonus } from './needs';
+import { lotOf, lotPoint } from '../world/city';
 import type { Sim } from './sim';
 
 export interface Outage { until: number; loud?: boolean }
+export interface CrimeScene { lot: number; until: number; x: number; z: number }
 export type TraceKind = 'print' | 'casing' | 'blood';
 export interface Trace {
   id: number;
@@ -29,9 +31,27 @@ export interface Infra {
   nextTrace: number;
   /** Lots where camera footage recorded the player before the DVR was wiped. */
   filmed: Record<number, number>;
+  /** Active police-taped crime scenes where 1-2 investigating officers post up. */
+  scenes: Record<number, CrimeScene>;
 }
 
 const of = (sim: Sim): Infra => sim.state.x.infra;
+
+/** Marks a building as an active police crime scene for `hours` (default 10h). */
+export function markCrimeScene(sim: Sim, lot: number, hours = 10): void {
+  const base = lotOf(lot), l = sim.city.lots[base];
+  if (!l) return;
+  const pt = lotPoint(l, -1.5);
+  const x = of(sim);
+  x.scenes ??= {};
+  x.scenes[base] = { lot: base, until: Math.max(x.scenes[base]?.until ?? 0, sim.now() + hours), x: pt.x, z: pt.z };
+}
+
+export function activeScenes(sim: Sim): CrimeScene[] {
+  const x = of(sim), now = sim.now();
+  if (!x?.scenes) return [];
+  return Object.values(x.scenes).filter(s => s.until > now);
+}
 
 /** True while this building's main breaker is cut (stealth bypass or smashed). */
 export function isPowerCut(sim: Sim, lot: number): boolean {
@@ -43,7 +63,7 @@ export function isPowerCut(sim: Sim, lot: number): boolean {
 export function cutBuildingPower(sim: Sim, lot: number, loud: boolean): void {
   const hours = loud ? 5 : 8;
   of(sim).cut[lot] = { until: sim.now() + hours, loud };
-  if (loud) sim.crime(sim.district(lot), 6);
+  if (loud) { sim.crime(sim.district(lot), 6); markCrimeScene(sim, lot); }
   sim.bump('breakersCut');
 }
 
@@ -64,7 +84,7 @@ export function wipeBackroomDvr(sim: Sim, lot: number, loud: boolean): boolean {
   const x = of(sim), hadFootage = x.filmed[lot] !== undefined;
   x.dvr[lot] = sim.now() + 24;
   delete x.filmed[lot];
-  if (loud) sim.crime(sim.district(lot), 5);
+  if (loud) { sim.crime(sim.district(lot), 5); markCrimeScene(sim, lot); }
   sim.bump('dvrsWiped');
   return hadFootage;
 }
@@ -97,11 +117,12 @@ export function cleanTrace(sim: Sim, id: number): Trace | null {
 export const tracesOf = (sim: Sim): Trace[] => of(sim)?.traces ?? [];
 
 export const infra: Feature<Infra> = {
-  fresh: (): Infra => ({ cut: {}, dvr: {}, traces: [], nextTrace: 1, filmed: {} }),
+  fresh: (): Infra => ({ cut: {}, dvr: {}, traces: [], nextTrace: 1, filmed: {}, scenes: {} }),
   hour(sim) {
     const x = of(sim), now = sim.now();
     for (const lot of Object.keys(x.cut)) if (x.cut[+lot].until <= now) delete x.cut[+lot];
     for (const lot of Object.keys(x.dvr)) if (x.dvr[+lot] <= now) delete x.dvr[+lot];
+    if (x.scenes) for (const lot of Object.keys(x.scenes)) if (x.scenes[+lot].until <= now) delete x.scenes[+lot];
   },
   day(sim) {
     const x = of(sim), day = sim.state.day;
@@ -113,7 +134,7 @@ export const infra: Feature<Infra> = {
       const age = day - t.day;
       if (age >= 1 && age <= 2) {
         fedBump += t.kind === 'casing' ? 2.5 : t.kind === 'blood' ? 2.0 : 1.5;
-        if (t.lot >= 0) districts.add(sim.district(t.lot));
+        if (t.lot >= 0) { districts.add(sim.district(t.lot)); markCrimeScene(sim, t.lot, 12); }
       }
       if (age < 2) kept.push(t);
     }
@@ -126,6 +147,7 @@ export const infra: Feature<Infra> = {
         tapes++;
         fedBump += 4;
         districts.add(sim.district(lot));
+        markCrimeScene(sim, lot, 12);
         delete x.filmed[lot];
       }
     }

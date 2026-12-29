@@ -111,12 +111,13 @@ export function meView(g: Game, panel: Panel): HTMLElement {
   const slot = (on: boolean, key: string, name: string, note: string, pick: () => void, pic: Icon) => { const b = press(panel, 'gslot', pick, el('small', 'key', key), img(pic), el('b', '', name), el('small', '', note)); b.setAttribute('aria-pressed', String(on)); return b; };
   const weapons = [slot(g.weapon === 0, '[1]', 'Fists', 'Always', () => { g.weapon = 0; }, 'fist'), ...[...weaponsOwned(sim, 'melee'), ...weaponsOwned(sim, 'gun')].map(k => { const n = slotOf(k); return slot(g.weapon === n && inSlot(sim, n) === k, `[${n + 1}]`, WEAPONS[k].name, n === 2 ? `${s.weapons.ammo} rds` : WEAPONS[k].note, () => { choose(sim, k); g.weapon = n; }, k); })];
 
-  const h = s.hand, hand = h ? points(el('div', 'mebox goal mehand', el('span', '', el('small', '', 'In your hands'), el('b', '', h.item ? tagged(h.item, sim.heldName(h)) : sim.heldName(h))), press(panel, 'drop', () => { g.toss(0.5); }, 'Drop [G]')), 'hand') : null;
+  const h = s.hand, hand = h ? points(el('div', 'mebox goal mehand', el('span', '', el('small', '', 'In your hands'), el('b', '', h.item ? tagged(h.item, sim.heldName(h)) : sim.heldName(h))), ...(h.item && !h.covered && (s.bag.tarp ?? 0) > 0 ? [press(panel, 'drop', () => sim.coverCarried(), 'Cover')] : []), press(panel, 'drop', () => { g.toss(0.5); }, 'Drop [G]')), 'hand') : null;
 
   const cap = sim.pocketCap(), fcap = lootCap(sim), used = sim.pocketUsed(), strip = el('i'); strip.style.width = `${Math.min(100, (used / cap) * 100)}%`;
   const pockets = ITEM_KEYS.filter(k => s.bag[k] > 0).map(k => {
-    const wearable = PIECE_KEYS.find(id => piece(id).item === k), eat = k === 'snacks', does = eat ? () => chew(g, sim.eat()) : wearable ? () => wear(sim, wearable) : undefined;
-    const kids = [...(bad(k) ? [el('em', '', 'HOT')] : []), img(k), el('b', '', `×${s.bag[k]}`), el('small', '', `${tagged(k, ITEMS[k].name)}${eat ? ' · eat' : wearable ? ' · wear' : ''}`)];
+    const wearable = PIECE_KEYS.find(id => piece(id).item === k), eat = k === 'snacks', cover = k === 'tarp';
+    const does = eat ? () => chew(g, sim.eat()) : cover ? () => sim.coverCarried() : wearable ? () => wear(sim, wearable) : undefined;
+    const kids = [...(bad(k) ? [el('em', '', 'HOT')] : []), img(k), el('b', '', `×${s.bag[k]}`), el('small', '', `${tagged(k, ITEMS[k].name)}${eat ? ' · eat' : cover ? ' · cover crate' : wearable ? ' · wear' : ''}`)];
     const cls = `pslot${bad(k) ? ' hot' : ''}${eat ? ' eat' : ''}`, tile = does ? press(panel, cls, does, ...kids) : el('div', cls, ...kids);
     if (wearable) tile.title = versus(g, wearable); return tile;
   });

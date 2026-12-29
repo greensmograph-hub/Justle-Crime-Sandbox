@@ -8,8 +8,11 @@ import * as THREE from 'three';
 import { lotFrame, lotOf, type Lot } from '../world/city';
 import { levelAt, planOf, type Room } from '../world/interior';
 import { securityOf } from '../sim/burglary';
-import { cutBuildingPower, isDvrWiped, isPowerCut, leavePrint, tracesOf, cleanTrace, wipeBackroomDvr } from '../sim/infra';
-import { dexterity, glovesBonus } from '../sim/needs';
+import { activeScenes, cutBuildingPower, isDvrWiped, isPowerCut, leavePrint, tracesOf, cleanTrace, wipeBackroomDvr } from '../sim/infra';
+import { dexterity, glovesBonus, maskBonus } from '../sim/needs';
+import { contraband } from '../sim/laws';
+import { inTheOpen } from '../sim/dolly';
+import { say } from './chatter';
 import { BREAKER_GRADES, CircuitRules } from './circuit';
 import { DVR_GRADES, DegausserRules } from './degausser';
 import { CircuitView } from '../ui/circuit';
@@ -136,9 +139,91 @@ function syncVisuals(g: Game) {
   }
 }
 
+interface SceneWatch {
+  linger: Map<number, number>;
+  warned: Map<number, number>;
+}
+const sceneMem = new WeakMap<Game, SceneWatch>();
+const sceneWatch = (g: Game) => {
+  let w = sceneMem.get(g);
+  if (!w) sceneMem.set(g, (w = { linger: new Map(), warned: new Map() }));
+  return w;
+};
+
+/** Spawns 1-2 investigating police officers at active crime scenes and reacts if the player returns. */
+function stepCrimeScenes(g: Game, dt: number) {
+  const scenes = activeScenes(g.sim);
+  const p = g.player, w = sceneWatch(g), hereLot = g.interiors.at(p.x, p.z)?.plan.lot.id ?? -1;
+
+  // Release cops from expired or far-away scenes.
+  for (const a of g.crowd.list) {
+    if (!a.kept?.startsWith('scene:')) continue;
+    const lot = +a.kept.slice(6);
+    const sc = scenes.find(s => s.lot === lot);
+    if (!sc || Math.hypot(sc.x - p.x, sc.z - p.z) > 58) {
+      a.kept = undefined; a.role = '';
+      if (a.mode !== 'down' && a.mode !== 'fight') g.crowd.walkOff(a, lot);
+    }
+  }
+
+  for (const sc of scenes) {
+    const dist = Math.hypot(sc.x - p.x, sc.z - p.z);
+    if (dist > 44) { w.linger.delete(sc.lot); continue; }
+    const key = `scene:${sc.lot}`;
+    const cops = g.crowd.list.filter(a => a.kept === key && a.mode !== 'down');
+    if (cops.length < 2) {
+      const f = lotFrame(g.city.lots[sc.lot]);
+      for (let i = cops.length; i < 2; i++) {
+        const off = i === 0 ? -1.1 : 1.1;
+        const cop = g.crowd.make('cop', sc.x + f.rx * off, sc.z + f.rz * off, null, sc.lot);
+        cop.kept = key; cop.role = 'scene'; cop.mode = 'stand';
+        cop.yaw = Math.atan2(-f.nx, -f.nz); cop.rest = cop.yaw;
+      }
+    }
+    if (g.wanted > 0 || !cops.length) continue;
+    const lead = cops[0];
+    const insideScene = hereLot === sc.lot;
+    const closeOutside = dist < 8.5 && Math.abs(p.y - lead.y) < 2;
+    if (!insideScene && !closeOutside) {
+      w.linger.set(sc.lot, Math.max(0, (w.linger.get(sc.lot) ?? 0) - dt));
+      continue;
+    }
+
+    // Face the player and track how long they hang around or trespass inside.
+    lead.greet = 1.5;
+    const prevWarn = w.warned.get(sc.lot) ?? -99;
+    const now = g.sim.now();
+    const masked = !!maskBonus(g.sim).name;
+    const hot = inTheOpen(g.sim).some(h => h.item && !h.covered && contraband(g.sim, h.item));
+
+    if (insideScene || dist < 5.5) {
+      const t = (w.linger.get(sc.lot) ?? 0) + dt * (insideScene ? 1.6 : 1);
+      w.linger.set(sc.lot, t);
+      if ((masked || hot) && t > 1.2) {
+        say(g, lead, 'Hold it! You match the description — freeze!', 'alarm');
+        g.hooks.toast('Investigating officers at the crime scene spotted you!', 'bad');
+        g.setWanted(1);
+        w.linger.set(sc.lot, 0);
+      } else if (t > 2.2 && now - prevWarn > 0.08) {
+        w.warned.set(sc.lot, now);
+        say(g, lead, insideScene ? 'Hey! You can’t come back in here — active crime scene!' : 'Police line — step back, active crime scene.', 'alarm');
+      } else if (t > 5.5) {
+        say(g, lead, 'I told you to clear the scene! Hands up!', 'alarm');
+        g.hooks.toast('You lingered at an active crime scene and drew police attention!', 'bad');
+        g.setWanted(1);
+        w.linger.set(sc.lot, 0);
+      }
+    } else if (now - prevWarn > 0.15) {
+      w.warned.set(sc.lot, now);
+      say(g, lead, 'Keep moving — officers are working a crime scene here.', 'alarm');
+    }
+  }
+}
+
 export const infraPlay: Play = {
-  step(g) {
+  step(g, dt) {
     syncVisuals(g);
+    stepCrimeScenes(g, dt);
   },
   targets(g, near, out) {
     const p = g.player, here = g.interiors.at(p.x, p.z);

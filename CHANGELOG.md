@@ -2,6 +2,16 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.85.1
+
+- **Crate Covers (`tarp`) for Concealing Contraband**:
+  - Added pocketable **Crate covers** ($18 at Corner stores & Garden supply) that you can drape over a carried crate or hand-truck crate (from Pockets or the `Cover` button on the Me screen).
+  - Covered crates render as plain wrapped cartons, are hidden from police drones and Fed surveillance cameras, and dramatically reduce patrol cop detection (officers only have a small close-range inspection chance instead of instant suspicion).
+- **Active Crime Scene Police Presence**:
+  - Alarms, loud breaker/DVR smashes, and overnight forensics now mark the building as an active crime scene for 10–12 hours, posting **2 investigating police officers** outside the entrance.
+  - Returning to an active crime scene draws warnings from the officers; lingering, trespassing back inside, or showing up masked / carrying uncovered contraband escalates straight into a police response.
+- **Physical Pocketable Tactical Gear**: masks, bulletproof vests, and gloves now work identically to jewelry—taking them off puts them in your pockets so you can stash them on racks or inside safes.
+
 ## 0.85.0
 
 - **Physical Building Breakers & *Circuit Bypass* Mini-Game** (SS13 Milestone Part 1):
