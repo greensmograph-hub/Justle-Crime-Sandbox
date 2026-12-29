@@ -50,11 +50,11 @@ export const carriedLongGun = (sim: Sim): WeaponId | null => weaponsOwned(sim, '
 export const trunkWeapons = (sim: Sim): WeaponId[] => sim.state.x.arms.trunk ?? [];
 export const lotWeapons = (sim: Sim, lot: number): WeaponId[] => sim.state.x.arms.stash?.[lot] ?? [];
 
-/** Moves a carried weapon into the car trunk so it is hidden from street view. */
+/** Moves a carried weapon into the car trunk (shares the 8 trunk slots) so it is hidden from street view. */
 export function stashWeaponInTrunk(sim: Sim, id: WeaponId): Result {
   if (!hasWeapon(sim, id)) return { ok: false, text: `You aren't carrying a ${WEAPONS[id].name.toLowerCase()}.` };
   const a = sim.state.x.arms; a.trunk ??= [];
-  if (a.trunk.length >= 6) return { ok: false, text: 'No room left for weapons in the trunk.' };
+  if (sim.state.trunk.length + a.trunk.length >= 8) return { ok: false, text: 'The trunk is full.' };
   dropWeapon(sim, id);
   a.trunk.push(id);
   return { ok: true, text: `Stowed ${WEAPONS[id].name.toLowerCase()} in the trunk.` };

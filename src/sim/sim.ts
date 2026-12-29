@@ -981,7 +981,7 @@ export class Sim {
   /** Load what you're holding into the car you last drove. */
   toTrunk(): Result {
     if (!this.state.hand) return no('Nothing in your hands.');
-    if (this.state.trunk.length >= 8) return no('The trunk is full.');
+    if (this.state.trunk.length + (this.state.x.arms.trunk?.length ?? 0) >= 8) return no('The trunk is full.');
     this.state.trunk.push(this.state.hand); this.state.hand = null;
     return ok('In the trunk.');
   }

@@ -281,19 +281,19 @@ export class Screens {
     const { sim } = this.g;
     this.panel.open(() => {
       const stowed = trunkWeapons(sim);
+      const used = sim.state.trunk.length + stowed.length;
       const carried = [...weaponsOwned(sim, 'gun'), ...weaponsOwned(sim, 'melee')];
       return {
         title: 'Trunk',
-        sub: 'Carry a crate to the car to load it, or stow bulky weapons out of sight',
+        sub: 'Carry a crate to the car to load it, or stow bulky weapons in an open slot',
         rows: [
-          { h: 'Crates', n: `${sim.state.trunk.length} / 8` },
+          { h: 'Trunk', n: `${used} / 8` },
           ...(grade(this.g.lastCar?.tune, 'stash') ? [{ tip: `The hidden compartment keeps ${TUNE.hidden[grade(this.g.lastCar?.tune, 'stash')]} crates from the police, the most illegal first.` } as Row] : []),
-          { slots: sim.state.trunk.map((c, i) => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: `${c.item ? tagged(c.item, sim.heldName(c)) : sim.heldName(c)}${banned(sim, c.item)}. Click to take it out.`, run: () => sim.fromTrunk(i) })), room: 8 },
-          ...(stowed.length || carried.length ? [
-            { h: 'Weapons in trunk', tone: 'bad' as const, n: `${stowed.length} / 6` },
-            ...(stowed.length ? [{ slots: stowed.map((k, i) => ({ icon: k, tone: isLongGun(k) ? 'bad' as const : undefined, label: `${WEAPONS[k].name}. Click to take it out.`, run: () => takeWeaponFromTrunk(sim, i) })), room: 6 } as Row] : [{ p: 'No weapons stowed in the trunk.' } as Row]),
-            ...carried.map(k => ({ icon: k, label: `Stow ${WEAPONS[k].name}`, note: isLongGun(k) ? 'Long gun — visible on foot even when holstered' : 'Hide it in the trunk', run: () => { const r = stashWeaponInTrunk(sim, k); if (r.ok && this.g.weapon > 0 && !inSlot(sim, this.g.weapon)) this.g.weapon = 0; return r; } })),
-          ] : []),
+          { slots: [
+            ...sim.state.trunk.map((c, i) => ({ icon: (c.item ?? 'boxed') as 'boxed' | Item, tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: `${c.item ? tagged(c.item, sim.heldName(c)) : sim.heldName(c)}${banned(sim, c.item)}. Click to take it out.`, run: () => sim.fromTrunk(i) })),
+            ...stowed.map((k, i) => ({ icon: k, tone: isLongGun(k) ? 'bad' as const : undefined, label: `${WEAPONS[k].name}. Click to take it out.`, run: () => takeWeaponFromTrunk(sim, i) })),
+          ], room: 8 },
+          ...carried.map(k => ({ icon: k, label: `Stow ${WEAPONS[k].name}`, off: used >= 8, note: used >= 8 ? 'Trunk is full' : isLongGun(k) ? 'Long gun — visible on foot even when holstered' : 'Keep it in the trunk', run: () => { const r = stashWeaponInTrunk(sim, k); if (r.ok && this.g.weapon > 0 && !inSlot(sim, this.g.weapon)) this.g.weapon = 0; return r; } })),
         ],
       };
     });
@@ -365,7 +365,7 @@ export class Screens {
       { slots: held.map(k => ({ icon: k, tone: risk(sim, k), n: s.bag[k], label: k === 'snacks' ? `Snacks, ${s.bag[k]}. Click to eat one.` : k === 'tarp' ? `Crate cover, ${s.bag[k]}. Click to drape over a carried crate.` : `${tagged(k, ITEMS[k].name)}${banned(sim, k)}, ${s.bag[k]}${worn(k) ? '. Click to put it on.' : ''}`, run: k === 'snacks' ? () => chew(this.g, sim.eat()) : k === 'tarp' ? () => sim.coverCarried() : worn(k) ? () => wear(sim, worn(k)!) : undefined })), room: 12 },
       ...takeoutRows(this.g), ...lootRows(this.g), { h: 'Weapons', tone: 'bad' }, { slots: [{ icon: 'fist', key: '1', label: 'Fists', on: this.g.weapon === 0, run: () => { this.g.weapon = 0; } }, ...[...weaponsOwned(sim, 'melee'), ...weaponsOwned(sim, 'gun')].map(k => { const n = slotOf(k); return { icon: k, key: String(n + 1), n: n === 2 ? w.ammo : undefined, label: `${WEAPONS[k].name}. ${WEAPONS[k].note}.${n === 2 ? ` ${w.ammo} rounds for all your guns.` : ''}`, on: this.g.weapon === n && inSlot(sim, n) === k, run: () => { choose(sim, k); this.g.weapon = n; } }; })], room: 6 },
       ...(s.x.unlocks.all || s.hand ? [{ h: 'In your hands', tone: 'plain' } as Row, { p: s.hand ? (s.hand.item ? tagged(s.hand.item, sim.heldName(s.hand)) : sim.heldName(s.hand)) : 'Nothing. Crates and furniture are carried here.' }] : []),
-      ...(s.x.unlocks.all || s.trunk.length ? [{ h: 'Trunk', n: `${s.trunk.length} / 8` } as Row, { slots: s.trunk.map(c => ({ icon: c.item ?? 'boxed', tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: (c.item ? tagged(c.item, sim.heldName(c)) : sim.heldName(c)) + banned(sim, c.item) })), room: 8 } as Row] : [])];
+      ...(s.x.unlocks.all || s.trunk.length || trunkWeapons(sim).length ? [{ h: 'Trunk', n: `${s.trunk.length + trunkWeapons(sim).length} / 8` } as Row, { slots: [...s.trunk.map(c => ({ icon: (c.item ?? 'boxed') as 'boxed' | Item, tone: risk(sim, c.item), n: c.furn ? undefined : c.n, label: (c.item ? tagged(c.item, sim.heldName(c)) : sim.heldName(c)) + banned(sim, c.item) })), ...trunkWeapons(sim).map(k => ({ icon: k, tone: isLongGun(k) ? 'bad' as const : undefined, label: WEAPONS[k].name }))], room: 8 } as Row] : [])];
   }
   /** A quick view of the online account. The same pages are on every computer's desktop. */
   private online(): Row[] {
