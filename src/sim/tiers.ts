@@ -2,6 +2,7 @@
  * Manufacturer tiers for both Circuit Shack (tech/surveillance/gaming) and SupplyNet 98 (craft/storage/safeguards/venues).
  * Existing saves without a `tier` field default to Tier 2 (Standard) so nothing regresses.
  */
+import { hashSeed, Rng } from '../core/rng';
 import { FURN, SLOTS_PER_COMPUTER, type FurnKind } from './data';
 
 export type TechTier = 1 | 2 | 3;
@@ -103,3 +104,26 @@ export const tierHack = (t?: TechTier) => TECH_BRANDS[tierOf(t)].hack;
 export const tierRisk = (k: FurnKind, t?: TechTier) => (isTieredTech(k) ? brandOf(t, k).risk : 1);
 export const techLabel = (k: FurnKind, t?: TechTier) =>
   isTieredTech(k) && t && t !== 2 ? `${brandOf(t, k).name} ${FURN[k].name}` : FURN[k].name;
+
+/** Starter essentials that never go out of stock online so the player is never soft-locked. */
+const ALWAYS_IN_STOCK: ReadonlySet<FurnKind> = new Set(['planter', 'bagger', 'computer', 'shelf', 'bed']);
+
+/**
+ * Deterministic daily check for whether an online catalog SKU is temporarily out of stock (~12% chance,
+ * rotating every 1–2 days). Never blocks starter essentials and never blocks Tier 1 + Tier 2 + Tier 3 simultaneously.
+ */
+export function onlineOutOfStock(seed: number, day: number, k: FurnKind, tier?: TechTier): { out: boolean; backDay: number } {
+  if (ALWAYS_IN_STOCK.has(k)) return { out: false, backDay: day };
+  const t = tierOf(tier);
+  const window = Math.floor((day - 1) / 2);
+  const rng = new Rng(hashSeed(`stockout:${seed}:${window}:${k}:${t}`));
+  if (rng.next() >= 0.12) return { out: false, backDay: day };
+  // For tiered items, never let all 3 tiers be out at the same time (Tier 1 stays available as fallback if T2 & T3 are both out).
+  if (isTieredTech(k) && t === 1) {
+    const r2 = new Rng(hashSeed(`stockout:${seed}:${window}:${k}:2`)).next() < 0.12;
+    const r3 = new Rng(hashSeed(`stockout:${seed}:${window}:${k}:3`)).next() < 0.12;
+    if (r2 && r3) return { out: false, backDay: day };
+  }
+  const backDay = (window + 1) * 2 + 1;
+  return { out: true, backDay };
+}

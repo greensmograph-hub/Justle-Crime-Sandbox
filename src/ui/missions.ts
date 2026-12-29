@@ -58,7 +58,12 @@ export function jobRows(g: Game, panel: Panel, p: Person, lot: number): Row[] {
     if (j.kind === 'collect') rows.push(...collectRows(g, panel, j));
     else if (j.kind === 'deliver') rows.push({ label: 'Hand over the parcel', note: money(j.pay), run: () => sim.finishJob(j) });
     else if (j.kind === 'errand' && !j.got) rows.push({ label: `Pick up ${giver}'s parcel`, note: `Bring back to ${giver} for ${money(j.pay)}`, tone: 'goal', run: () => { const r = sim.stepJob(j); if (r.ok) mark(g, sim.state.people[j.giver].lot); return r; } });
-    else if (j.kind === 'scout' && !j.got) rows.push({ label: `Size up the place for ${giver}`, note: `Report back to ${giver} for ${money(j.pay)}`, tone: 'goal', run: () => { const r = sim.stepJob(j); if (r.ok) mark(g, sim.state.people[j.giver].lot); return r; } });
+    else if (j.kind === 'scout' && !j.got) rows.push(
+      { h: `Size up for ${giver}`, tone: 'goal' },
+      { label: 'Chat casually & inspect the counter', note: `Safe cover · +1 trust with owner · ${money(j.pay)}`, run: () => { const r = sim.stepJob(j, 'chat'); if (r.ok) mark(g, sim.state.people[j.giver].lot); return r; } },
+      { label: 'Check the back door, cameras & locks', note: `Thorough recon · +$35 bonus & +3 giver trust (small suspicion risk if hot)`, tone: 'goal', run: () => { const r = sim.stepJob(j, 'locks'); if (r.ok) mark(g, sim.state.people[j.giver].lot); return r; } },
+      { label: 'Time foot traffic, turf & police patrols', note: `Discreet intel · +$15 bonus (+$25 with pocket camera)`, run: () => { const r = sim.stepJob(j, 'traffic'); if (r.ok) mark(g, sim.state.people[j.giver].lot); return r; } },
+    );
     else if (j.kind === 'tab') rows.push({ label: `Cover ${giver}'s ${money(j.n)} tab`, note: `Pays ${money(j.pay)} (${money(j.pay - j.n)} profit)`, off: sim.state.dirty < j.n, run: () => { const r = sim.finishJob(j); if (r.ok) g.sfx('cash'); return r; } });
     else if (j.kind === 'warn') rows.push({ label: `Deliver ${giver}'s warning`, note: `${money(j.pay)} · they won't like it`, tone: 'bad', run: () => { const r = sim.finishJob(j); if (r.ok) g.sfx('cash'); return r; } });
     else if (j.kind === 'fix') rows.push({ label: `Fix ${REPAIR_NAMES[j.fault ?? 'fuses'].toLowerCase()}`, note: `${severityLabel(j.sev ?? 1)} · ${money(j.pay)} · zero heat`, tone: 'goal', run: () => { panel.close(); startFixJob(g, j); } });

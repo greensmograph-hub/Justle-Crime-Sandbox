@@ -106,8 +106,32 @@ const look: Signal = m => {
 
 const heat: Signal = m => {
   const n = m.sim.state.heat[m.district] ?? 0, paid = (m.sim.state.bribedUntil[m.district] ?? 0) > m.sim.now();
+  const dName = m.sim.city.districts[m.district]?.name ?? 'this district';
   if (m.kind === 'cop') return paid ? of(2, words('heat.cop.paid')) : n > 40 ? of(3, words('heat.cop.hot'), 'Warning') : of(0, words('heat.cop.quiet'));
-  return n > 60 ? town(of(3, words('heat.high'), 'Warning')) : n > 35 && town(of(1, words('heat.warm'), 'Heads up'));
+  if (n > 60) {
+    return of(3, [
+      ...words('heat.high'),
+      `Sirens haven't stopped in ${dName} all day. Every corner has a cruiser crawling past.`,
+      `Place is practically on lockdown in ${dName}—keep your head down and your pockets clean.`,
+    ], 'Warning');
+  }
+  if (n > 35) {
+    return of(2, [
+      ...words('heat.warm'),
+      `Police have been sweeping ${dName} heavy lately. Twice as many beat cops as last week.`,
+      `Heat is up around ${dName}. Folks are keeping their blinds shut.`,
+    ], 'Heads up');
+  }
+  if (n >= 15) {
+    return town(of(1, [
+      `Saw a couple extra patrol cars circling ${dName} today.`,
+      `Cops are starting to sniff around ${dName}—nothing crazy yet, just eyes open.`,
+    ]));
+  }
+  return town(of(0, [
+    `Nice and quiet in ${dName} lately—hardly seen a patrol car all week.`,
+    `No police heat to speak of around ${dName} right now.`,
+  ]));
 };
 
 /** The morning's headlines, as somebody would pass them on. */

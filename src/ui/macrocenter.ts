@@ -7,7 +7,7 @@ import { DRONE_COST, FURN, ITEMS, ONLINE, type FurnKind, type Item } from '../si
 import { drawOf, powerCap, powerShort, powerUsed } from '../sim/power';
 import { HAZARDS, hazardOf } from '../sim/risks';
 import { money, type Result } from '../sim/sim';
-import { brandOf, isTieredTech, TECH_BRANDS, techLabel, tierCapacity, tierOutput, tierPrice, tierSlots, type TechTier } from '../sim/tiers';
+import { brandOf, isTieredTech, onlineOutOfStock, TECH_BRANDS, techLabel, tierCapacity, tierOutput, tierPrice, tierSlots, type TechTier } from '../sim/tiers';
 import type { Game } from '../game/game';
 import { el } from './hubdom';
 import { icon } from './icons';
@@ -186,11 +186,13 @@ export function macroCenterPage(g: Game, state: MacroState, panel?: Panel): HTML
       price = tierPrice(k, tier);
       pic = out ? icon(out) : item.pic;
       specLine = tiered ? tierSummary(k, tier) : (r ? `${goods(r.needs)} → ${r.clicks ? `${r.clicks} clicks` : r.cash ? money(r.cash) : goods(r.out)}` : f.note);
+      const stock = onlineOutOfStock(sim.state.seed, sim.state.day, k, tiered ? tier : undefined);
+      if (stock.out) tags.push({ text: `Out of stock · back day ${stock.backDay}`, bad: true });
       if (kw) tags.push({ text: powerShort(sim, state.lot, k, tier) ? `${kw} kW, too much for here` : `${kw} kW`, bad: !!powerShort(sim, state.lot, k, tier) });
       if (tiered && tier === 3 && kw) tags.push({ text: '-15% kW', good: true });
       if (risk) tags.push({ text: `⚠ ${risk.risk}` });
       for (const s of stops) tags.push({ text: `stops ${s}`, good: true });
-      off = bank < price ? 'Not enough in bank' : undefined;
+      off = stock.out ? `Out of stock (Day ${stock.backDay})` : bank < price ? 'Not enough in bank' : undefined;
       buyRun = () => sim.order(k, state.lot, tiered ? tier : undefined);
     }
 
@@ -221,7 +223,7 @@ export function macroCenterPage(g: Game, state: MacroState, panel?: Panel): HTML
       el('div', 'pic', img),
       el('div', 'what',
         el('b', 'name', name),
-        el('small', 'aisle', `● In Stock · ${item.aisle}`),
+        el('small', 'aisle', off && off.startsWith('Out of stock') ? `○ ${off} · ${item.aisle}` : `● In Stock · ${item.aisle}`),
         ...(tierRow ? [tierRow] : []),
         ...(specLine ? [el('small', 'spec', specLine)] : []),
         el('p', 'blurb', item.blurb),

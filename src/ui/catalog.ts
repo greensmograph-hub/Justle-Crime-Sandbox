@@ -4,7 +4,7 @@ import { CASH, CLUB_KEYS, FURN, FURN_KEYS, GAME_KEYS, ITEMS, type FurnKind, type
 import { money, type Result } from '../sim/sim';
 import { drawOf, powerCap, powerShort, powerUsed } from '../sim/power';
 import { HAZARDS, hazardOf } from '../sim/risks';
-import { isTieredTech, SUPPLY_BRANDS, techLabel, tierCapacity, tierOutput, tierPrice, type TechTier } from '../sim/tiers';
+import { isTieredTech, onlineOutOfStock, SUPPLY_BRANDS, techLabel, tierCapacity, tierOutput, tierPrice, type TechTier } from '../sim/tiers';
 import type { Game } from '../game/game';
 import { el } from './hubdom';
 import { icon } from './icons';
@@ -73,6 +73,7 @@ function shelves(g: Game, at: Shopping): Record<string, { tip: string; goods: ()
     const kw = drawOf(k, tier), risk = hazardOf(k), r = f.recipe, out = r && (Object.keys(r.out)[0] as Item | undefined);
     const stops = HAZARDS.filter(h => h.guard.includes(k)).map(h => h.risk);
     const price = tierPrice(k, tier);
+    const stock = onlineOutOfStock(sim.state.seed, sim.state.day, k, tiered ? tier : undefined);
     return {
       kind: k,
       name: tiered ? `${SUPPLY_BRANDS[tier].name} ${f.name}` : f.name,
@@ -83,12 +84,13 @@ function shelves(g: Game, at: Shopping): Record<string, { tip: string; goods: ()
       tiered,
       tier,
       tags: [
+        ...(stock.out ? [{ text: `Out of stock · back day ${stock.backDay}`, bad: true }] : []),
         ...(kw ? [{ text: powerShort(sim, lot, k, tier) ? `${kw} kW, too much for here` : `${kw} kW`, bad: !!powerShort(sim, lot, k, tier) }] : []),
         ...(tiered && tier === 3 && kw ? [{ text: '-15% kW', good: true }] : []),
         ...(risk ? [{ text: `⚠ ${risk.risk}` }] : []),
         ...stops.map(t => ({ text: `stops ${t}`, good: true })),
       ],
-      off: bank < price ? 'Not enough in bank' : undefined,
+      off: stock.out ? `Out of stock (Day ${stock.backDay})` : bank < price ? 'Not enough in bank' : undefined,
       buy: () => sim.order(k, lot, tiered ? tier : undefined),
     };
   });
