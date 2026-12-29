@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Game, Input } from '../src/game/game';
 import { enterCar } from '../src/game/drive';
 import { drive, laneAt, lengthOf, pointOn, yawOf } from '../src/game/lanes';
-import { cabFor, doorOf, getIn, holdUp, passing, payUp, quote, rideKeys, runOff, setOff, skip, stopHere, wave } from '../src/game/taxi';
+import { cabFor, cancelTaxi, doorOf, getIn, holdUp, passing, payUp, quote, rideKeys, runOff, setOff, skip, stopHere, wave } from '../src/game/taxi';
 import { add, board } from '../src/sim/dolly';
 import { ITEM_KEYS } from '../src/sim/data';
 import { SHOWROOM } from '../src/sim/needs';
@@ -113,6 +113,26 @@ describe('a taxi in the street', () => {
   });
   it('keeps an empty hand truck in the trunk', () => {
     const g = outside(3), t = add(g.sim, g.player); callTaxi(g.sim, g.player); run(g, 90, () => !!cabFor(g)?.here); t.by = 'you'; getIn(g, cabFor(g)!.car); expect(g.riding).not.toBeNull(); setOff(g, to(g, shops(g)[25])); skip(g); payUp(g, 'exact'); expect(Math.hypot(t.x - g.player.x, t.z - g.player.z)).toBeLessThan(2); expect(t.y).toBeGreaterThanOrEqual(0);
+  });
+  it('recalibrates when a called taxi despawns and lets the player cancel an active cab', () => {
+    const g = outside(3);
+    callTaxi(g.sim, g.player);
+    taxis(g.sim).call!.due = g.sim.now() + 0.0001;
+    run(g, 2, () => !!cabFor(g));
+    const first = cabFor(g)!.car;
+    expect(first).toBeTruthy();
+
+    // Simulate the cab despawning before arriving: dispatch automatically sends a replacement.
+    g.traffic.cars = g.traffic.cars.filter(c => c !== first);
+    run(g, 0.5);
+    expect(cabFor(g)).not.toBeNull();
+    expect(cabFor(g)!.car).not.toBe(first);
+
+    // Cancelling an active incoming/waiting cab releases it cleanly.
+    const msg = cancelTaxi(g);
+    expect(msg).toMatch(/cancel/i);
+    expect(cabFor(g)).toBeNull();
+    expect(taxis(g.sim).call).toBeNull();
   });
 });
 const quoteLong = (q: { long: number }) => q.long;

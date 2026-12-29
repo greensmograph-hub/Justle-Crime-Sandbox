@@ -22,11 +22,12 @@ interface Live {
   /** Ones the player has just left, until they pull out. */ off: { c: Car; t: number }[];
   /** Metres of this ride in all, seconds until the driver says something, and the last sum on the meter. */ total: number; talk: number; shown: number;
   /** The last thing the driver said by the way. */ said?: string; /** The view: leaning into turns, and nodding when the car brakes. */ lean: number; nod: number; was: number;
+  /** Recalibration tracking for an incoming called/waved taxi. */ driver: number; stuck: number; recal: number; lastX: number; lastZ: number;
 }
 const games = new WeakMap<Game, Live>();
-const live = (g: Game) => { let l = games.get(g); if (!l) games.set(g, (l = { cab: null, here: false, t: 0, off: [], total: 1, talk: 3, shown: 0, lean: 0, nod: 0, was: 0 })); return l; };
-/** How far off a taxi can be waved down, how near one has to be to get in, and how long one may take to arrive before it is simply there. */
-const WAVE = 32, DOOR = 4.2, LATEST = 60;
+const live = (g: Game) => { let l = games.get(g); if (!l) games.set(g, (l = { cab: null, here: false, t: 0, off: [], total: 1, talk: 3, shown: 0, lean: 0, nod: 0, was: 0, driver: -1, stuck: 0, recal: 0, lastX: 0, lastZ: 0 })); return l; };
+/** How far off a taxi can be waved down, how near one has to be to get in, stuck recalibration threshold, and max arrival time before snapping to the curb. */
+const WAVE = 32, DOOR = 4.2, STUCK_SECS = 5, RECAL_SECS = 16, LATEST = 35;
 
 /** The taxi that is waiting for the player at the curb, or still on its way. */
 export const cabFor = (g: Game) => { const l = live(g); return l.cab && l.cab !== g.riding ? { car: l.cab, here: l.here } : null; };
@@ -111,13 +112,50 @@ export function wave(g: Game, c: Car) {
   if (why) { c.cab!.taken = true; says(g, why, 'bad', c.cab!.driver); return; }
   taxis(g.sim).call = null; hold(g, c); l.t = 0; headFor(g, c, stop); g.hooks.toast('The taxi pulls over', 'good');
 }
-function hold(g: Game, c: Car) { const l = live(g); c.cab!.held = true; l.cab = c; l.here = false; }
+function hold(g: Game, c: Car) { const l = live(g); c.cab!.held = true; l.cab = c; l.here = false; l.driver = c.cab!.driver; l.stuck = 0; l.lastX = c.x; l.lastZ = c.z; }
+/** Finds a same-side street spawn point near `at`, widening its search and falling back to the pickup street so a taxi always spawns. */
+function spawnPointFor(g: Game, at: Spot, stop: { lane: Lane; out: number }): Spot & { yaw: number } {
+  const p = g.player, rural = outOfTown(g.city, at.x);
+  const scan = (lo: number, hi: number) => g.city.corners.flatMap(a => {
+    if (outOfTown(g.city, a.x) !== rural) return [];
+    const d = Math.hypot(a.x - at.x, a.z - at.z);
+    if (d < lo || d > hi) return [];
+    return roadsAt(a).map(b => {
+      const B = g.city.corners[b];
+      const s = laneOf(g.city, { x: a.x + (B.x - a.x) * 0.2, z: a.z + (B.z - a.z) * 0.2, yaw: Math.atan2(-(B.x - a.x), -(B.z - a.z)) });
+      const q = pointOn(s), c = { ...q, yaw: yawOf(s) }, long = lengthOf(c, drive(g.city, c, stop.lane, stop.out));
+      return { c, long, seen: dist2(q.x, q.z, p.x, p.z) < 100 ** 2 && g.walls.clear(p.x, p.z, q.x, q.z, 0) };
+    });
+  }).filter(w => Number.isFinite(w.long) && w.long > 0 && w.long < 900);
+  const ways = scan(45, 190);
+  const pool = ways.length ? ways : scan(18, 320);
+  if (pool.length) return pool.sort((a, b) => Number(a.seen) - Number(b.seen) || Math.abs(a.long - 90) - Math.abs(b.long - 90))[0].c;
+  // Last-resort fallback: spawn directly up the pickup street so the cab never fails to appear.
+  const along = Math.max(stopRange(stop.lane)[0], stop.lane.along - 24);
+  const q = pointOn(stop.lane, along, LANE);
+  return { x: q.x, z: q.z, yaw: yawOf(stop.lane) };
+}
 /** The one that was called sets off from a few streets away, where nobody sees it appear. */
-function dispatch(g: Game) {
-  const t = taxis(g.sim), at = t.call!, l = live(g), p = g.player; t.call = null;
-  const stop = pullUp(g, null, laneAt(g.city, at)), ways = g.city.corners.flatMap(a => { const d = Math.hypot(a.x - at.x, a.z - at.z); return d < 45 || d > 190 ? [] : roadsAt(a).map(b => { const B = g.city.corners[b], s = laneOf(g.city, { x: a.x + (B.x - a.x) * 0.2, z: a.z + (B.z - a.z) * 0.2, yaw: Math.atan2(-(B.x - a.x), -(B.z - a.z)) }), q = pointOn(s), c = { ...q, yaw: yawOf(s) }; return { c, long: lengthOf(c, drive(g.city, c, stop.lane, stop.out)), seen: dist2(q.x, q.z, p.x, p.z) < 100 ** 2 && g.walls.clear(p.x, p.z, q.x, q.z, 0) }; }); });
-  const best = ways.sort((a, b) => Number(a.seen) - Number(b.seen) || Math.abs(a.long - 90) - Math.abs(b.long - 90))[0], c = g.traffic.addCab(best.c.x, best.c.z, best.c.yaw, at.driver);
-  hold(g, c); l.t = 0; c.speed = 6; headFor(g, c, stop);
+function dispatch(g: Game, atOverride?: Spot, driverOverride?: number) {
+  const t = taxis(g.sim), at = atOverride ?? t.call!, l = live(g);
+  const driver = driverOverride ?? t.call?.driver ?? -1;
+  if (!atOverride) t.call = null;
+  const stop = pullUp(g, null, laneAt(g.city, at)), best = spawnPointFor(g, at, stop);
+  const c = g.traffic.addCab(best.x, best.z, best.yaw, driver);
+  hold(g, c); l.t = 0; l.recal = 0; c.speed = 6; headFor(g, c, stop);
+}
+/** Cancels either a pending phone call or an already-dispatched/waiting taxi and sends it back into traffic. */
+export function cancelTaxi(g: Game): string {
+  const t = taxis(g.sim), l = live(g);
+  if (l.cab && l.cab !== g.riding) {
+    const c = l.cab;
+    l.here = false; l.t = 0; l.recal = 0; l.stuck = 0;
+    sendOff(g, c, 0);
+    t.call = null;
+    return '"Suit yourself. Cab cancelled."';
+  }
+  if (t.call) { t.call = null; return '"Suit yourself."'; }
+  return 'No taxi on the way.';
 }
 /** Puts a taxi waiting at the curb by the player, or a free one driving toward them down the street. For the test tour. */
 export function bringCab(g: Game, waiting: boolean): Car {
@@ -227,12 +265,57 @@ function rideOn(g: Game, dt: number) {
   }
   if ((l.talk -= dt) <= 0) { l.talk = 11 + Math.random() * 8; l.said = chatter(g.sim, t, g.corner().district, l.said); says(g, l.said); }
 }
-/** The one that is coming, or waiting. */
+/** The one that is coming, or waiting. Recalibrates route or respawns nearby if stuck, despawned, or taking too long. */
 function expect(g: Game, dt: number) {
   const l = live(g), c = l.cab!, p = g.player, leave = (why: string) => { sendOff(g, c); g.hooks.toast(why, 'bad'); };
-  if (!g.traffic.cars.includes(c) || !c.cab || c.mode === 'player') { l.cab = null; return; }
+  if (!c.cab || c.mode === 'player') { l.cab = null; return; }
+  if (!g.traffic.cars.includes(c)) {
+    l.cab = null;
+    if (!l.here && !g.wanted && l.recal < 2) {
+      const prevRecal = l.recal;
+      dispatch(g, { x: p.x, z: p.z }, l.driver);
+      l.recal = prevRecal + 1;
+      g.hooks.toast('Dispatch sent a closer taxi', 'info');
+    }
+    return;
+  }
   l.t += dt; if (g.wanted) { leave('The taxi sees the police and drives off'); return; }
-  if (!l.here) { if (c.mode !== 'parked' && l.t < LATEST) return; if (c.mode !== 'parked') setDown(g, c); l.here = true; l.t = 0; g.sfx('horn', 0.35, { x: c.x, z: c.z }); g.hooks.toast('Your taxi is here', 'good'); return; }
+  if (!l.here) {
+    if (c.mode === 'parked') { l.here = true; l.t = 0; l.stuck = 0; g.sfx('horn', 0.35, { x: c.x, z: c.z }); g.hooks.toast('Your taxi is here', 'good'); return; }
+    // Track movement progress to detect stalled/blocked pathfinding early.
+    if (dist2(c.x, c.z, l.lastX, l.lastZ) > 1.5 ** 2) { l.lastX = c.x; l.lastZ = c.z; l.stuck = 0; }
+    else l.stuck += dt;
+    const tooLong = l.t >= RECAL_SECS && l.recal === 0 && dist2(c.x, c.z, p.x, p.z) > 22 ** 2;
+    const stalled = l.stuck >= STUCK_SECS || c.knocked;
+    if ((stalled || tooLong) && l.t < LATEST) {
+      const stop = pullUp(g, c, laneAt(g.city, p));
+      if (l.recal === 0) {
+        // First recalibration: re-plan a clean route from current position to the player's current curb.
+        l.recal = 1; l.stuck = 0; c.knocked = false; c.speed = Math.max(c.speed, 4);
+        headFor(g, c, stop);
+      } else if (l.recal === 1) {
+        // Second recalibration: relocate cleanly around the nearest block / up the pickup street and drive straight in.
+        l.recal = 2; l.stuck = 0;
+        const fresh = spawnPointFor(g, { x: p.x, z: p.z }, stop);
+        Object.assign(c, { x: fresh.x, z: fresh.z, y: g.ground(fresh.x, fresh.z), yaw: fresh.yaw, speed: 6, vx: 0, vz: 0, spin: 0, steer: 0, knocked: false });
+        headFor(g, c, stop);
+        l.lastX = c.x; l.lastZ = c.z;
+      } else {
+        // Still blocked after relocating: pull it straight to the curb so the player is never softlocked waiting.
+        headFor(g, c, stop);
+        setDown(g, c);
+        l.here = true; l.t = 0; l.stuck = 0; g.sfx('horn', 0.35, { x: c.x, z: c.z }); g.hooks.toast('Your taxi is here', 'good');
+        return;
+      }
+    }
+    if (l.t >= LATEST) {
+      const stop = pullUp(g, c, laneAt(g.city, p));
+      headFor(g, c, stop);
+      setDown(g, c);
+      l.here = true; l.t = 0; l.stuck = 0; g.sfx('horn', 0.35, { x: c.x, z: c.z }); g.hooks.toast('Your taxi is here', 'good');
+    }
+    return;
+  }
   if (l.t > TAXI.stays || (l.t > 15 && dist2(c.x, c.z, p.x, p.z) > 90 ** 2)) leave('The taxi got tired of waiting');
 }
 export const taxiPlay: Play = {

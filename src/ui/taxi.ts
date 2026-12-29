@@ -1,7 +1,7 @@
 import type { Side } from './features';
 import { crossingOf, outOfTown } from '../world/country';
 import type { Game } from '../game/game';
-import { cabFor, clockText, doorOf, holdUp, payUp, quote, runOff, setOff } from '../game/taxi';
+import { cabFor, cancelTaxi, clockText, doorOf, holdUp, payUp, quote, runOff, setOff } from '../game/taxi';
 import { lengthOf } from '../game/lanes';
 import { route } from '../game/route';
 import { bigPlace, bigSpot } from '../sim/missions';
@@ -73,8 +73,15 @@ function openPay(g: Game, panel: Panel) {
 export function taxiSide(g: Game): Side | null {
   const { sim } = g, t = taxis(sim), cab = cabFor(g), head = 'Taxi';
   if (g.riding) return null;
-  if (cab) return { head, notes: [cab.here ? `Your taxi is waiting, ${Math.round(Math.hypot(cab.car.x - g.player.x, cab.car.z - g.player.z))} m away.` : 'Your taxi is on its way.'], acts: [] };
-  if (t.call) return { head, notes: ['Your taxi is on its way.'], acts: [{ label: 'Call it off', run: () => cancelCall(sim) }] };
+  if (cab) {
+    const dist = Math.round(Math.hypot(cab.car.x - g.player.x, cab.car.z - g.player.z));
+    return {
+      head,
+      notes: [cab.here ? `Your taxi is waiting, ${dist} m away.` : `Your taxi is on its way (${dist} m away).`],
+      acts: [{ label: 'Cancel taxi', run: () => cancelTaxi(g) }],
+    };
+  }
+  if (t.call) return { head, notes: ['Your taxi is on its way.'], acts: [{ label: 'Cancel taxi', run: () => cancelCall(sim) }] };
   return { head, notes: [`${money(TAXI.start)} and up${isLate(sim) ? ', night fare' : ''}. ${outOfTown(g.city, g.player.x) ? 'It has to come out from town, so give it a while.' : 'Or wave one down when its roof sign is lit.'}`], acts: [{ label: '🚕 Call a taxi', off: !!g.driving, run: () => callTaxi(sim, { x: g.player.x, z: g.player.z }, g.wanted > 0) }] };
 }
 

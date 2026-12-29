@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.14
+
+- **Call Taxi Pathfinding Recalibration, Reliable Spawning & Map Cancel Button** ([taxi.ts](file:///c:/Games/Justle-Gemini/src/game/taxi.ts), [taxi.ts (UI)](file:///c:/Games/Justle-Gemini/src/ui/taxi.ts)):
+  - **Guaranteed Same-Side Spawning**: `dispatch()` now filters spawn candidates to the player's side of the bridge/tunnel, widens its search radius if needed, and falls back to spawning directly up the pickup street so called taxis never fail to spawn in outer blocks or Haskell County.
+  - **Stuck, Slow & Despawn Recovery**: Incoming taxis now track movement progress; if a cab stalls for 5s, gets knocked off-route, or takes too long (> 16s), it automatically recalibrates its route to the player's current curb, relocates to a cleaner nearby street if still blocked, and pulls in cleanly by 35s max. If a dispatched cab despawns before arriving, dispatch automatically sends a replacement.
+  - **Map Cancel Button**: Added a `Cancel taxi` button in the city map sidebar even after the cab has spawned or pulled up (alongside live distance to your incoming taxi).
+
 ## 0.91.13
 
 - **Clearer Planter Visual States** ([furniture.ts](file:///c:/Games/Justle-Gemini/src/render/furniture.ts)):
