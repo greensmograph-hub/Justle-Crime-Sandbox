@@ -2,6 +2,14 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.90.1
+
+- **Weapons & War Tactics — Part 2: Physical Crew Arming & Street Concealment Rules** ([grade.ts](file:///c:/Games/Justle-Gemini/src/sim/grade.ts), [ui/grade.ts](file:///c:/Games/Justle-Gemini/src/ui/grade.ts), [breaking.ts](file:///c:/Games/Justle-Gemini/src/game/breaking.ts)):
+  - **Physical Crew Arming from Gun Stock**: Guards can now be issued pistols directly from your physical `guns` crate stock (in your hands, at their post, or on your home racks) via the guard kit menu, and returning a duplicate handgun stores it back into `guns` stock instead of discarding it.
+  - **Weapon-Tier Guard Combat Scaling**: Guard combat effectiveness now scales by the tier of weapon they carry (`1.85x` for long guns & `.357 Magnum`, `1.6x` for handguns, `1.35x` for machete/crowbar, `1.25x` for bat/blade).
+  - **Long-Gun Open-Carry Enforcement**: Walking outdoors on foot with a drawn long gun (`shotgun`, `smg`, `rifle`, `carbine`) now panics nearby civilians (`12 m`) and immediately draws police Wanted response (`26 m` line of sight) unless stowed or transported in a vehicle trunk.
+  - **Uncovered Handgun Crate Heat**: Carrying an uncovered crate of `guns` in view of a patrol officer now triggers immediate Wanted escalation, and unattended loose `guns` crates confiscated outdoors draw double district heat (`+12`) and `2x` Federal contraband weight.
+
 ## 0.90.0
 
 - **Weapons & War Tactics — Part 1: Expanded Arsenal, True NPC Weapon Physics & County Hardware** ([arms.ts](file:///c:/Games/Justle-Gemini/src/sim/arms.ts), [held.ts](file:///c:/Games/Justle-Gemini/src/render/held.ts), [ballistics.ts](file:///c:/Games/Justle-Gemini/src/game/ballistics.ts), [actors.ts](file:///c:/Games/Justle-Gemini/src/game/actors.ts), [county.ts](file:///c:/Games/Justle-Gemini/src/sim/county.ts)):

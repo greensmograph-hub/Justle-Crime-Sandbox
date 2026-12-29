@@ -1,4 +1,4 @@
-import { WEAPONS, dropWeapon, hasWeapon, type WeaponId } from './arms';
+import { WEAPONS, dropWeapon, hasWeapon, isLongGun, type WeaponId } from './arms';
 import { CREW, memberOf, type Skill } from './crew';
 import type { Feature } from './features';
 import type { Person, Result, Role, Sim } from './sim';
@@ -36,13 +36,42 @@ export const gradeWord = (n: number) => (n < 0.55 ? 'Green' : n < 0.8 ? 'Solid' 
 export const payShare = (job: Role, n: number) => { const G = GRADED[job]; return G ? G.pay + (n - G.base) * G.rise : 1; };
 
 /** What the player has that can be handed over. */
-export const spare = (sim: Sim, p: Person) => (Object.keys(WEAPONS) as WeaponId[]).filter(k => k !== 'cutters' && hasWeapon(sim, k) && kitOf(sim, p) !== k);
-/** Takes back what somebody carries. */
+export const spare = (sim: Sim, p: Person) => (Object.keys(WEAPONS) as WeaponId[]).filter(k => k !== 'cutters' && k !== 'shovel' && hasWeapon(sim, k) && kitOf(sim, p) !== k);
+/** How many loose handguns (`guns` item) are available in player's hands/pockets, the guard's post, or home racks. */
+export function gunsInStock(sim: Sim, p: Person): number {
+  const post = p.post >= 0 ? sim.bizAt(p.post) : undefined;
+  const home = sim.bizAt(sim.city.home);
+  return sim.carrying('guns') + (post?.store.guns ?? 0) + (home && home !== post ? home.store.guns ?? 0 : 0);
+}
+/** Takes back what somebody carries (stores extra handguns in `guns` stock instead of discarding duplicates). */
 export function takeBack(sim: Sim, p: Person): Result {
-  const had = kitOf(sim, p); if (!had) return no(`${p.first} has nothing of yours.`); delete of(sim).held[p.id]; back(sim, had);
+  const had = kitOf(sim, p); if (!had) return no(`${p.first} has nothing of yours.`); delete of(sim).held[p.id]; back(sim, had, p.post);
   return ok(`${p.first} hands back the ${WEAPONS[had].name.toLowerCase()}.`);
 }
-function back(sim: Sim, id: WeaponId) { const w = sim.state.weapons; if (hasWeapon(sim, id)) return; if (id === 'bat') w.bat = true; else if (id === 'pistol') w.pistol = true; else sim.state.x.arms.own.push(id); }
+function back(sim: Sim, id: WeaponId, postLot = -1) {
+  const w = sim.state.weapons;
+  if (hasWeapon(sim, id)) {
+    if (WEAPONS[id].slot === 'gun' && !isLongGun(id)) {
+      const b = (postLot >= 0 ? sim.bizAt(postLot) : undefined) ?? sim.bizAt(sim.city.home);
+      if (b && b.faction === 0) b.store.guns = (b.store.guns ?? 0) + 1;
+    }
+    return;
+  }
+  if (id === 'bat') w.bat = true; else if (id === 'pistol') w.pistol = true; else sim.state.x.arms.own.push(id);
+}
+/** Equips a guard directly from your physical `guns` stock (hands, post rack, or home rack) without needing a personal pistol. */
+export function equipFromStock(sim: Sim, p: Person): Result {
+  if (!p.crew || !GRADED[p.crew]) return no(`${p.first} has no use for it.`);
+  const post = p.post >= 0 ? sim.bizAt(p.post) : undefined;
+  const home = sim.bizAt(sim.city.home);
+  if (sim.carrying('guns') >= 1) sim.spend('guns', 1);
+  else if (post && (post.store.guns ?? 0) >= 1) post.store.guns -= 1;
+  else if (home && (home.store.guns ?? 0) >= 1) home.store.guns -= 1;
+  else return no('No handguns in stock. Get a crate of guns from the rail armory, docks, or county bikers first.');
+  if (kitOf(sim, p)) takeBack(sim, p);
+  of(sim).held[p.id] = 'pistol';
+  return ok(`${p.first} takes a pistol from your stock.`);
+}
 /** Hands somebody one of the player's own weapons. */
 export function equip(sim: Sim, p: Person, id: WeaponId): Result {
   if (!p.crew || !GRADED[p.crew]) return no(`${p.first} has no use for it.`);
@@ -56,10 +85,12 @@ export function equip(sim: Sim, p: Person, id: WeaponId): Result {
 export const grade = {
   fresh: (): Kit => ({ held: {} }),
   /** Somebody who leaves hands it back. The dead take it with them. */
-  hour(sim) { for (const k of Object.keys(of(sim).held)) { const p = sim.state.people[+k]; if (p.crew) continue; const had = of(sim).held[p.id]; delete of(sim).held[p.id]; if (p.job !== 'gone') back(sim, had); } },
+  hour(sim) { for (const k of Object.keys(of(sim).held)) { const p = sim.state.people[+k]; if (p.crew) continue; const had = of(sim).held[p.id]; delete of(sim).held[p.id]; if (p.job !== 'gone') back(sim, had, p.post); } },
   bend(sim, what, p) {
     const G = p?.crew && GRADED[p.crew]; if (!p || !G || (what !== 'wage' && what !== 'fight')) return 1;
     if (what === 'wage') return payShare(p.crew!, gradeOf(sim, p));
-    const k = kitOf(sim, p); return (1 + G.hit * (Math.min(memberOf(sim, p).level, CREW.top) - 1)) * (k ? G.fight[WEAPONS[k].slot] ?? 1 : 1);
+    const k = kitOf(sim, p);
+    const wMult = !k ? 1 : (isLongGun(k) || k === 'magnum') ? 1.85 : WEAPONS[k].slot === 'gun' ? (G.fight.gun ?? 1.6) : (k === 'machete' || k === 'crowbar') ? 1.35 : (G.fight.melee ?? 1.25);
+    return (1 + G.hit * (Math.min(memberOf(sim, p).level, CREW.top) - 1)) * wMult;
   },
 } satisfies Feature<Kit>;

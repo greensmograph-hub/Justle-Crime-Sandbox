@@ -1,5 +1,6 @@
 import { dist2 } from '../core/rng';
 import type { Breakable } from '../interiors/build';
+import { WEAPONS, inSlot, isLongGun } from '../sim/arms';
 import { BREAKING, damage, smashableFurn, stageOf, type SiteKind } from '../sim/breaking';
 import { FURN, ITEMS } from '../sim/data';
 import { inTheOpen } from '../sim/dolly';
@@ -40,11 +41,38 @@ export function ring(g: Game, at: { x: number; z: number }) {
 }
 function streetContraband(g: Game, dt: number) {
   const m = mem(g), p = g.player, s = g.sim.state;
+  const outdoors = !g.roomAt(p.x, p.z, p.y);
+  // Carrying a long gun (shotgun, SMG, rifle, carbine) openly on foot outdoors draws immediate police response and civilian panic.
+  if (outdoors && !g.driving && g.weapon === 2) {
+    const heldGun = inSlot(g.sim, 2);
+    if (isLongGun(heldGun)) {
+      if (!g.wanted) {
+        const spotCop = g.crowd.list.find(a => a.kind === 'cop' && !a.role && a.mode !== 'down' && Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < 26 ** 2 && g.walls.clear(a.x, a.z, p.x, p.z, p.y));
+        if (spotCop) {
+          g.hooks.toast(`An officer spotted your ${WEAPONS[heldGun!].name.toLowerCase()} in the open!`, 'bad');
+          g.sim.crime(g.corner().district, 8);
+          g.setWanted(1);
+        }
+      }
+      for (const a of g.crowd.list) {
+        if (a.kind !== 'civ' || a.mode === 'down' || a.mode === 'flee') continue;
+        if (Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < 12 ** 2 && g.walls.clear(a.x, a.z, p.x, p.z, p.y)) {
+          a.mode = 'flee'; a.hold = 6;
+        }
+      }
+    }
+  }
   const open = inTheOpen(g.sim);
   const holdingHot = open.some(h => h.item && !h.covered && contraband(g.sim, h.item));
+  const holdingUncoveredGuns = open.some(h => h.item === 'guns' && !h.covered);
   const holdingCovered = !holdingHot && open.some(h => h.item && h.covered && contraband(g.sim, h.item));
-  const copSeesPlayer = !g.roomAt(p.x, p.z, p.y) && g.crowd.list.some(a => a.kind === 'cop' && !a.role && a.mode !== 'down' && Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < 22 ** 2 && g.walls.clear(a.x, a.z, p.x, p.z, p.y));
-  const copClose = holdingCovered && !g.roomAt(p.x, p.z, p.y) && g.crowd.list.some(a => a.kind === 'cop' && !a.role && a.mode !== 'down' && Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < 5.5 ** 2 && g.walls.clear(a.x, a.z, p.x, p.z, p.y));
+  const copSeesPlayer = outdoors && g.crowd.list.some(a => a.kind === 'cop' && !a.role && a.mode !== 'down' && Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < 22 ** 2 && g.walls.clear(a.x, a.z, p.x, p.z, p.y));
+  const copClose = holdingCovered && outdoors && g.crowd.list.some(a => a.kind === 'cop' && !a.role && a.mode !== 'down' && Math.abs(a.y - p.y) < 2 && dist2(a.x, a.z, p.x, p.z) < 5.5 ** 2 && g.walls.clear(a.x, a.z, p.x, p.z, p.y));
+  if (holdingUncoveredGuns && copSeesPlayer && !g.wanted) {
+    g.hooks.toast('An officer spotted an uncovered crate of handguns!', 'bad');
+    g.sim.crime(g.corner().district, 10);
+    g.setWanted(1);
+  }
   if (holdingHot && copSeesPlayer) m.sawCarry = 4;
   else if (copClose && Math.random() < dt * 0.16) { m.sawCarry = 3; g.hooks.toast('An officer is eyeing your covered crate closely...', 'bad'); }
   else m.sawCarry = Math.max(0, m.sawCarry - dt);
@@ -72,10 +100,12 @@ function streetContraband(g: Game, dt: number) {
     m.lastCount = s.crates.length;
     cop.mode = 'stand'; cop.hold = 12;
     const d = g.city.corners[g.city.corners.reduce((best, k, idx) => (dist2(k.x, k.z, c.x, c.z) < dist2(g.city.corners[best].x, g.city.corners[best].z, c.x, c.z) ? idx : best), 0)].district;
-    g.sim.crime(d, 6);
-    // Repeated contraband found right outside a player-owned building raises Fed attention on the pattern.
+    const isGuns = c.item === 'guns';
+    g.sim.crime(d, isGuns ? 12 : 6);
+    // Repeated contraband found right outside a player-owned building raises Fed attention on the pattern; loose guns draw double Fed weight.
     const nearOwn = s.biz.some(b => { if (b.faction !== 0) return false; const q = lotPoint(g.city.lots[lotOf(b.lot)], 0); return dist2(q.x, q.z, c.x, c.z) < 18 ** 2; });
-    noteMajorIncident(g.sim, 'contraband', nearOwn ? Math.ceil(c.n * 1.5) : c.n);
+    const fedWeight = isGuns ? (nearOwn ? Math.ceil(c.n * 2.5) : c.n * 2) : (nearOwn ? Math.ceil(c.n * 1.5) : c.n);
+    noteMajorIncident(g.sim, 'contraband', fedWeight);
     g.sfx('pickup', 0.4);
     g.hooks.toast(`Police confiscated an unattended crate of ${ITEMS[c.item].name.toLowerCase()} in the street`, 'bad');
   }
