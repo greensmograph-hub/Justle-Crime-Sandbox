@@ -129,7 +129,7 @@ export function glovesBonus(sim: Sim): { noPrints: boolean; steady: number; name
 }
 
 /** What a car says about whoever steps out of it. A stolen one says a little less, and dents say something else. */
-export const CAR_STYLE: Record<string, number> = { limo: 25, coupe: 18, vintage: 15, offroad: 12, cruiser: 10, pickup: 7, sedan: 6, wagon: 4, hatch: 3, van: 1, taxi: 1, roadster: 8, sportbike: 16, steambike: 14, gt: 22, luxsuv: 18, lowrider: 16, compact: 10, trail: 8, hearse: 5, minivan: 3, armored: 4, tow: 2, ambulance: 2, boxtruck: 1 };
+export const CAR_STYLE: Record<string, number> = { limo: 25, coupe: 18, vintage: 15, offroad: 12, cruiser: 10, pickup: 7, sedan: 6, wagon: 4, hatch: 3, van: 1, taxi: 1, roadster: 8, sportbike: 16, steambike: 14, gt: 22, luxsuv: 18, lowrider: 16, compact: 10, trail: 8, hearse: 5, minivan: 3, armored: 4, tow: 2, ambulance: 2, boxtruck: 1, wedge: 22, executive: 18, roundback: 6 };
 export const carStyle = (kind: string, damage: number, bought: boolean) => (CAR_STYLE[kind] ?? 0) * (1 - Math.min(1, damage)) * (bought ? 1 : 0.6);
 /** Cars that can be bought with clean money at a garage. */
 export const SHOWROOM: { kind: string; cost: number }[] = [{ kind: 'roadster', cost: 900 }, { kind: 'cruiser', cost: 2200 }, { kind: 'steambike', cost: 2600 }, { kind: 'lowrider', cost: 2800 }, { kind: 'offroad', cost: 2900 }, { kind: 'vintage', cost: 3400 }, { kind: 'compact', cost: 3600 }, { kind: 'sportbike', cost: 3800 }, { kind: 'coupe', cost: 4600 }, { kind: 'luxsuv', cost: 6200 }, { kind: 'gt', cost: 7200 }, { kind: 'limo', cost: 8800 }];

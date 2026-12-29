@@ -102,7 +102,7 @@ def pack(faces, at=(0, 0, 0)):
 # Here dimensions are game metres, with the nose at negative z.
 WORK = ('tow', 'boxtruck', 'ambulance', 'armored')
 
-STREET = ('lowrider', 'compact', 'gt', 'minivan', 'hearse', 'trail', 'luxsuv')
+STREET = ('lowrider', 'compact', 'gt', 'minivan', 'hearse', 'trail', 'luxsuv', 'wedge', 'executive', 'roundback')
 
 def variants(data):
     from copy import deepcopy
@@ -593,6 +593,105 @@ def variants(data):
         f += box(x * .695 - .028, 1.911, -.353, x * .695 + .028, 1.974, 1.393, dark)
     trim(k, f)
 
+    # Raised twin lamps on a low wedge. Pull the coupe's bumper inside
+    # the new wraparound lip, leaving the wheel arches at full height.
+    def wedge(x, y, z):
+        if z < -1.72:
+            drop = min(1, (-z - 1.72) * 2.4)
+            y -= drop * max(0, y - .28) * .47
+            z = max(z, -2.21 + .17*x*x)
+        return x, y, z
+
+    k = fit('wedge', 'coupe', width=1.075, lift=-.055, roof=.79, rake=.26,
+            radius=.345, colors=[black_gt, red_gt], contour=wedge)
+    k['body'][2] -= 6 * 12 * 3  # replace the coupe's six accessory boxes
+    k['head'] = [.649,.745,-2.039,.353,.115]
+    chin = [(0,.176,-2.37),(.58,.176,-2.35),(.89,.18,-2.23),(.957,.218,-2.02),(.917,.24,-1.72)]
+    lip = [(x,y+.066,z+.04) for x,y,z in chin]
+    belt = [(0,.475,-2.32),(.58,.475,-2.30),(.89,.497,-2.19),(.957,.52,-2.02),(.917,.56,-1.72)]
+    brow = [(0,.549,-2.29),(.58,.563,-2.258),(.879,.575,-2.138),(.94,.608,-2.01),(.917,.65,-1.72)]
+    hood = [(0,.85,-1.39),(.58,.85,-1.39),(.901,.85,-1.39),(.939,.78,-1.39)]
+    f = strip(lip, chin, smoke) + strip(belt, lip, coat) + strip(brow, belt, coat) + strip(hood, brow, coat)
+    f += [flat([brow[3],hood[3],brow[4]], coat),
+          flat([(0,.253,-2.345),(0,.442,-2.343),(.54,.44,-2.324),(.48,.253,-2.33)], smoke),
+          flat([(.56,.483,-2.327),(.56,.537,-2.296),(.837,.553,-2.192),(.837,.5,-2.236)], ivory)]
+    f += slope(.435,.557,-2.014,.86,.823,-1.72,.015,.012,smoke)
+    f += slope(.424,.811,-2.035,.869,.854,-1.695,.018,.02,coat)
+    for x in [.471,.657]:
+        f += box(x,.687,-2.036,x+.17,.799,-1.99,lamp)[1:2]
+    f += box(.88,.174,-.826,.977,.336,.608,coat)
+    trim(k, f + mirror(f))
+    for part in k['parts'][:-1]:
+        duct = [flat([(.981,.406,.22),(.981,.387,.535),(.981,.798,.535),(.981,.716,.34)], smoke)]
+        duct += beam(.979,.401,.217,.979,.725,.344,.021,coat)
+        on_door(part, duct if part['side'] > 0 else mirror(duct))
+    # Swept pylons and the raised blade ride on the deck lid.
+    wing = box(0,1.219,1.935,.903,1.285,2.172,coat)
+    del wing[3]
+    for face in wing:
+        for p in face:
+            if p[0] > .8:
+                p[1] -= .054
+                p[2] -= .129
+    wing += slope(.575,.804,1.61,.729,1.202,1.995,.032,.23,coat)
+    wing += beam(.665,1.166,1.925,.88,1.2,1.925,.044,coat)
+    on_door(k['parts'][-1], wing + mirror(wing))
+    k['tall'] = 1.285
+
+    # Formal saloon with a raised bonnet, satin grille and two-tone skirts.
+    def formal(x, y, z):
+        return x, y + max(0, -z - 1) * max(0, y - .55) * .17, z
+
+    k = fit('executive', 'cruiser', length=.932, width=1.04, lift=-.024,
+            colors=[31,16,17,15], contour=formal)
+    k['head'] = [.599,.764,-2.431,.361,.211]
+    # Wrap the valances back to the wheel openings, under the bright trim.
+    f = slope(-.934,.222,-2.55,.934,.566,-1.979,.009,.021,smoke)
+    f += box(-.916,.236,1.681,.916,.415,2.463,smoke)
+    f += box(-.915,.498,-2.57,.915,.539,-2.515,chrome)
+    f += box(-.394,.571,-2.467,.394,.973,-2.29,chrome)
+    f += box(-.355,.602,-2.486,.355,.937,-2.462,black)[1:2]
+    for i in range(5):
+        y = .642 + i*.059
+        f += box(-.352,y,-2.505,.352,y+.017,-2.48,chrome)[1:2]
+    side = box(.398,.61,-2.41,.862,.894,-2.211,chrome)
+    for x,X,uv in [(.418,.624,lamp),(.641,.778,ivory),(.781,.852,px(5,115))]:
+        side += box(x,.651,-2.43,X,.873,-2.406,uv)[1:2]
+    side += box(.589,.272,-2.568,.774,.354,-2.54,ivory)[1:2]
+    side += box(.834,.193,-1.102,.956,.329,.814,smoke)
+    side += box(.933,.207,-1.095,.967,.246,.811,chrome)
+    trim(k, f + side + mirror(side))
+    for part in k['parts'][:-1]:
+        a,b = (.19,.799) if part['row'] else (-.89,.18)
+        panel = box(.891,.302,a,.949,.553,b,smoke)
+        panel += box(.944,.527,a,.962,.561,b,chrome)
+        on_door(part, panel if part['side'] > 0 else mirror(panel))
+
+    # Round off the family sedan at both ends and arch its greenhouse.
+    def roundback(x, y, z):
+        crown = max(0, y - 1.08)
+        y -= crown * (.32*(z-.21)**2 + .155*x*x)
+        end = min(1, max(0, abs(z)-1.7)*1.8)
+        y -= end * max(0, y-.5) * (.35 if z < 0 else .17)
+        z -= math.copysign(end*.18*x*x, z)
+        return x*(1-.07*end), y, z
+
+    k = fit('roundback','sedan', roof=.88, rake=.16, lift=-.018,
+            colors=[5,6,7], contour=roundback)
+    k['head'] = [.523,.651,-2.394,.389,.087]
+    k['tail'] = [.57,.771,2.254,.36,.153]
+    enamel, rubber, lens = px(84,24), px(67,29), px(3,108)
+    # Rounded bumper sections, narrow divided grille and wraparound lenses.
+    def arc(y, depth):
+        return [(x,y,z+depth) for x,z in [(0,-2.431),(.335,-2.405),(.723,-2.308),(.822,-2.154),(.853,-1.741)]]
+    base, belt, rim, light, cap = arc(.274,.079), arc(.451,0), arc(.584,.009), arc(.706,.071), arc(.767,.165)
+    f = strip(belt,base,enamel) + strip(rim,belt,rubber) + strip(light,rim,enamel) + strip(cap,light,enamel)
+    f += strip(arc(.51,-.014),arc(.485,-.014),enamel)
+    f += strip(arc(.691,.038)[1:3],arc(.612,-.006)[1:3],lens)
+    f += strip(arc(.691,.038)[2:4],arc(.612,-.006)[2:4],px(37,109))
+    f += [flat([(.14,.612,-2.433),(.176,.69,-2.386),(.309,.69,-2.374),(.309,.612,-2.416)],rubber)]
+    trim(k, f + mirror(f))
+
     def indices(mesh):
         return mesh[2] + (mesh[6] if len(mesh) == 7 else 0)
 
@@ -601,12 +700,59 @@ def variants(data):
         count = (indices(k['body']) + sum(indices(p['mesh']) for p in k['parts']) + 4 * data['wheels'][str(k['wheel'])][2]) // 3
         print(name, count, 'triangles with wheels')
 
+# Put like columns together for deflate. Each run records its stream and
+# length so unpacking needs no knowledge of shared or clipped donor meshes.
+def by_column(data):
+    meshes = {}
+    def collect(m):
+        if not m: return
+        start, n, size = m[:3]
+        # A coupe with its spoiler removed references a shorter index list.
+        meshes[start] = max(meshes.get(start, (0, 0)), (n, size))
+        if len(m) == 7: collect(m[4:])
+    for k in data['kinds'].values():
+        collect(k['body'])
+        collect(k['inside'])
+        for p in k['parts']: collect(p['mesh'])
+    for m in data['wheels'].values(): collect(m)
+    collect(data['crate'])
+    streams = [bytearray() for _ in range(8)]
+    runs = []
+    pos = 0
+    def take(col, size):
+        nonlocal pos
+        if size:
+            runs.append((size << 3) | col)
+            streams[col].extend(blob[pos:pos+size])
+            pos += size
+    for start, (n, size) in sorted(meshes.items()):
+        take(7, start-pos)
+        for axis in range(5): take(axis, 2*n)
+        take(5, n+n%2)
+        take(6, size*2)
+    take(7, len(blob)-pos)
+    return np.array([len(runs), *runs], dtype='<u4').tobytes() + b''.join(streams)
+
+def unpack_columns(raw):
+    count = int.from_bytes(raw[:4], 'little')
+    runs = np.frombuffer(raw, '<u4', count, 4).tolist()
+    sizes = [0]*8
+    for r in runs: sizes[r & 7] += r >> 3
+    offsets = np.cumsum([4*(count+1), *sizes]).tolist()
+    out = bytearray()
+    for r in runs:
+        col, size = r & 7, r >> 3
+        start = offsets[col]
+        out.extend(raw[start:start+size])
+        offsets[col] += size
+    return out
+
 def write_cars(meta_all, TYPES):
     variants(meta_all)
-    z = zlib.compressobj(9, zlib.DEFLATED, -15); shapes = z.compress(bytes(blob)) + z.flush()
+    z = zlib.compressobj(9, zlib.DEFLATED, -15); shapes = z.compress(by_column(meta_all)) + z.flush()
     with open(os.path.join(HERE, '../src/render/carData.ts'), 'w') as out:
         out.write('// Made by tools/build-cars.py from PSX Style Cars by GGBot (CC0, https://ggbot.itch.io/psx-style-cars). Do not edit by hand.\n')
-        out.write(TYPES + f'export const META: Meta = {json.dumps(meta_all, separators=(",", ":"))};\n/** Every shape and skin, deflated. */\nexport const DATA = \'{base64.b64encode(shapes).decode()}\';\n')
+        out.write(TYPES + f'export const META: Meta = {json.dumps(meta_all, separators=(",", ":"))};\n/** Every shape and skin, column packed and deflated. */\nexport const DATA = \'{base64.b64encode(shapes).decode()}\';\n')
     print('deflated', len(shapes), 'bytes')
 
 if PACK == '--from-game':
@@ -617,6 +763,7 @@ if PACK == '--from-game':
     data = json.loads(rest.split(';', 1)[0])
     start, n, size = data['crate']
     raw = zlib.decompress(base64.b64decode(rest.split("DATA = '")[1].split("'")[0]), -15)
+    if 'column packed' in rest: raw = unpack_columns(raw)
     blob.extend(raw[:start + n * 11 + n % 2 + size * 2])
     types = header[header.index('/** Where a mesh'):].replace(" | 'leaf';", " | 'leaf' | 'roll';")
     types = types.replace('type Mesh = [number, number, number];', 'type Mesh = [number, number, number, ...number[]];')

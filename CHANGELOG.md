@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.19
+
+- **Three New Street Vehicles (PR #285)**: Added three vehicle models with working doors and trunks to the traffic, car lot, and showroom pools—a winged street coupe, a skirted executive sedan, and a rounded budget sedan.
+
 ## 0.91.18
 
 - **Ped Cellphone Hand Placement & Angle Fix** ([peopleBody.ts](file:///c:/Games/Justle-Gemini/src/render/peopleBody.ts)):

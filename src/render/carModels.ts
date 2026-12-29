@@ -14,8 +14,26 @@ export interface Shape {
 export const SKIN = 128, UNIT = 1 / 2000;
 
 const unpack = (data: string) => new Response(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+// Inverse of by_column in build-cars.py. Restore the original offsets once
+// at load time. The low three bits select a stream, the rest give byte count.
+function unpackColumns(buffer: ArrayBuffer) {
+  const count = new DataView(buffer).getUint32(0, true);
+  const runs = new Uint32Array(buffer, 4, count), src = new Uint8Array(buffer, 4 + 4 * count);
+  const offset = new Uint32Array(9), out = new Uint8Array(src.length);
+  for (const r of runs) offset[(r & 7) + 1] += r >>> 3;
+  for (let i = 1; i < offset.length; i++) offset[i] += offset[i - 1];
+  let pos = 0;
+  for (const r of runs) {
+    const col = r & 7, size = r >>> 3, start = offset[col];
+    out.set(src.subarray(start, start + size), pos);
+    offset[col] += size;
+    pos += size;
+  }
+  return out.buffer;
+}
+
 export async function loadCars(): Promise<CarModels> {
-  const [raw, bikes] = await Promise.all([unpack(DATA), unpack(BIKE_DATA)]);
+  const [raw, bikes] = await Promise.all([unpack(DATA).then(unpackColumns), unpack(BIKE_DATA)]);
   const read = ([at, n, count, offset = -1, ...extra]: Mesh, raw: ArrayBuffer): THREE.BufferGeometry => {
     const src = new Int16Array(raw, at, n * 5), light = new Uint8Array(raw, at + n * 10, n), pos = new Int16Array(n * 4), uv = new Uint16Array(n * 2), steps = new Int16Array(raw, at + n * 11 + (n % 2), count), idx = new Uint16Array(count);
     for (let c = 0; c < 5; c++) { let v = 0; for (let i = 0; i < n; i++) { v += src[c * n + i]; if (c < 3) pos[i * 4 + c] = v; else uv[i * 2 + c - 3] = v; } }
@@ -54,7 +72,7 @@ export async function loadCars(): Promise<CarModels> {
   return { kinds, crate: read(META.crate, raw), skins, layers: layers.length + BIKE_META.layers.length, coat: findPaint(skins, layers.map(l => l[0]), layers.length + BIKE_META.layers.length) };
 }
 /** Which car of the pack a kind was made from, and where the windows are on each one's skin: corners in pixels, clockwise. */
-const BASE: Record<string, keyof typeof GLASS> = { wagon: 1, offroad: 1, sedan: 2, hatch: 3, van: 4, cruiser: 5, taxi: 5, police: 5, coupe: 5, pickup: 5, limo: 5, vintage: 7, truck: 8, riot: 8, icecream: 8, tow: 5, boxtruck: 8, ambulance: 4, armored: 8, lowrider: 5, compact: 3, gt: 5, minivan: 4, hearse: 1, trail: 5, luxsuv: 1 };
+const BASE: Record<string, keyof typeof GLASS> = { wagon: 1, offroad: 1, sedan: 2, hatch: 3, van: 4, cruiser: 5, taxi: 5, police: 5, coupe: 5, pickup: 5, limo: 5, vintage: 7, truck: 8, riot: 8, icecream: 8, tow: 5, boxtruck: 8, ambulance: 4, armored: 8, lowrider: 5, compact: 3, gt: 5, minivan: 4, hearse: 1, trail: 5, luxsuv: 1, wedge: 5, executive: 5, roundback: 2 };
 const box = (x0: number, y0: number, x1: number, y1: number) => [x0, y0, x1, y0, x1, y1, x0, y1];
 const GLASS = {
   1: [[35, 95, 47, 74, 106, 74, 117, 95], box(67, 2, 85, 38), box(89, 0, 105, 28)], 2: [[41, 103, 58, 86, 93, 86, 106, 103], box(33, 48, 54, 78), box(96, 48, 111, 77)],

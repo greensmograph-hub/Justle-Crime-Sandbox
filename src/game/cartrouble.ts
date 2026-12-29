@@ -39,7 +39,7 @@ export function signs(g: Game, c: Car): { text: string; tone: 'info' | 'good' | 
   if (fills(g.sim, c.kind, c.mark)) return { text: `The ${nameOf(c)} on the list. ${c.damage > 0.02 ? 'A few marks on it' : 'Not a scratch on it'}`, tone: 'good' };
   return { text: 'Locked, a parking ticket on the glass, crumbs on the seat. Just somebody\'s car', tone: 'info' };
 }
-const LOOK: CarKind[] = ['coupe', 'offroad', 'limo', 'sportbike', 'vintage', 'steambike', 'gt', 'luxsuv'];
+const LOOK: CarKind[] = ['coupe', 'offroad', 'limo', 'sportbike', 'vintage', 'steambike', 'gt', 'luxsuv', 'wedge', 'executive'];
 /** Whether the front of this car has a job of its own to do, so that standing there offers that and not the door. */
 export const nose = (c: Car) => (c.bought || c.sale || c.unit !== undefined || c.mode !== 'parked' ? false : c.hot ? c.mark?.tracker !== 'dead' && c.mark?.tracker !== 'none' : !c.stolen && (LOOK.includes(c.kind) || (!!c.mark && !c.mark.sprung)));
 
