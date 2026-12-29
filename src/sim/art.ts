@@ -5,6 +5,7 @@ import { lotOf } from '../world/city';
 import { replan } from '../world/interior';
 import { payFrom, washable } from './cash';
 import { camerasIn, guardsAt } from './crooks';
+import { playerInside } from './risks';
 import { BIZ, ITEM_KEYS } from './data';
 import type { Feature } from './features';
 import { around } from './gambling';
@@ -84,7 +85,7 @@ export function guestsOf(sim: Sim, lot: number) {
   return Math.round(around(sim.city, lot) * ART.draw * sim.state.wealth[sim.district(lot)] * show * share * (hasBar(sim, lot) ? 1.25 : 1) * sim.bend('nightlife', undefined, lot));
 }
 export const upkeepOf = (sim: Sim, lot: number) => Math.round(ART.upkeep + collection(sim, lot) * ART.insure + (hasBar(sim, lot) ? ART.barWage : 0));
-export const theftRisk = (sim: Sim, lot: number) => ART.theft * Math.max(0, 1 - Math.min(2, camerasIn(sim, lot)) * ART.camera) * Math.max(0, 1 - Math.min(2, guardsAt(sim, lot)) * ART.guard);
+export const theftRisk = (sim: Sim, lot: number) => (playerInside(sim, lot) ? 0 : ART.theft * Math.max(0, 1 - Math.min(2, camerasIn(sim, lot)) * ART.camera) * Math.max(0, 1 - Math.min(2, guardsAt(sim, lot)) * ART.guard));
 
 function daily(sim: Sim) {
   const s = sim.state;

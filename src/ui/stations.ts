@@ -12,7 +12,7 @@ import { pestsAt, sendPestControl } from '../sim/pests';
 import { HACK, addAntivirus, avBill, avLevel, hackRisk, installed, riskText } from '../sim/hacking';
 import { slotsUsed } from '../sim/hardware';
 import { cooling } from '../sim/online';
-import { hazardOf, threats } from '../sim/risks';
+import { hazardOf, playerInside, threats } from '../sim/risks';
 import { onFloor, safeCash, safesIn } from '../sim/cash';
 import { rackRoom, bookPace } from '../sim/upgrades';
 import { drawOf } from '../sim/power';
@@ -145,10 +145,15 @@ export function stations(g: Game, panel: Panel, b: Biz, doors: Doors): Station[]
       ['bad', bugs.rats ? 'Rats' : 'Roaches'], [...hands.map(p => ({ label: `Send ${p.first}`, run: () => sendPestControl(sim, p, lot) })), { label: 'Mark on map', run: () => markPlace(g, lot) }]);
   }
 
-  const bare = open.filter(t => !t.covered), cameras = of('camera').length, watch = onDuty(sim, lot).filter(p => p.crew === 'guard').length;
+  const bare = open.filter(t => !t.covered), cameras = of('camera').length, watch = onDuty(sim, lot).filter(p => p.crew === 'guard').length, present = playerInside(sim, lot);
   if (here.length || bare.length) {
-    add('security', '🚨', 'Security', [{ label: 'Cameras', value: String(cameras), tone: 'you' }, { label: 'Guards on', value: String(watch), tone: 'you' }, ...bare.map(t => ({ label: t.risk, value: t.fix, tone: 'bank' as Level })), ...(open.length > bare.length ? [{ label: 'Covered', value: `${open.length - bare.length} of ${open.length}`, tone: 'cash' as Level }] : [])],
-      bare.length ? ['bank', !cameras && !watch ? 'Unwatched' : 'At risk'] : ['cash', 'Covered'], [...(!cameras ? [orderAct(g, 'camera', lot)] : [])]);
+    add('security', '🚨', 'Security', [
+      { label: 'Cameras', value: String(cameras), tone: 'you' },
+      { label: 'Guards on', value: String(watch), tone: 'you' },
+      ...(present ? [{ label: 'Presence', value: 'You (here)', tone: 'you' as Level }] : []),
+      ...bare.map(t => ({ label: t.risk, value: t.fix, tone: 'bank' as Level })),
+      ...(open.length > bare.length ? [{ label: 'Covered', value: `${open.length - bare.length} of ${open.length}`, tone: 'cash' as Level }] : []),
+    ], bare.length ? ['bank', !cameras && !watch && !present ? 'Unwatched' : 'At risk'] : !cameras && !watch && present ? ['you', 'You are here'] : ['cash', 'Covered'], [...(!cameras ? [orderAct(g, 'camera', lot)] : [])]);
   }
 
   if (crew.length) {

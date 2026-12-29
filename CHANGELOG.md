@@ -6,6 +6,9 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 - **Ped Cellphone Hand Placement & Angle Fix** ([peopleBody.ts](file:///c:/Games/Justle-Gemini/src/render/peopleBody.ts)):
   - Re-seated the ped cellphone handset squarely inside the right palm instead of floating past the fingertips, angled it naturally ear-to-mouth along the cheek during calls, and added a classic late-1990s stubby top antenna using the second prop box.
+- **Player-Presence Interior Security Buff** ([risks.ts](file:///c:/Games/Justle-Gemini/src/sim/risks.ts), [art.ts](file:///c:/Games/Justle-Gemini/src/sim/art.ts), [crooks.ts](file:///c:/Games/Justle-Gemini/src/sim/crooks.ts), [game.ts](file:///c:/Games/Justle-Gemini/src/game/game.ts), [stations.ts](file:///c:/Games/Justle-Gemini/src/ui/stations.ts)):
+  - Being physically inside one of your own interiors now blocks off-screen break-ins, ripe-crop thefts, gallery painting thefts, and table-thief pilfering while you're there, and adds a softer crook-spotting presence bonus (`+0.072`, below a dedicated guard or camera).
+  - The Security station card now shows `Presence: You (here)` / `You are here` while you're on-site instead of `Unwatched`, and only flags `Unwatched` when you are away with no camera or assigned guard.
 
 ## 0.91.17
 

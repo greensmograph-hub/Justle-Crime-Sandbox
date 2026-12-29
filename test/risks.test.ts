@@ -3,7 +3,8 @@ import { FURN, INK_TANK, RISK, type FurnKind } from '../src/sim/data';
 import { yieldOf } from '../src/sim/craft';
 import { wiring } from '../src/sim/hardware';
 import { powerCap, powerUsed } from '../src/sim/power';
-import { breakInHome, burglaryChance, duplicated, exposed, finishRisk, flawChance, inkFlaw, trackedCar } from '../src/sim/risks';
+import { breakInHome, burglaryChance, duplicated, exposed, finishRisk, flawChance, inkFlaw, playerInside, trackedCar } from '../src/sim/risks';
+import { spotChance } from '../src/sim/crooks';
 import { loot } from '../src/sim/risks';
 import { payDay, settle, tillOf } from '../src/sim/fronts';
 import { onFloor, toFloor } from '../src/sim/cash';
@@ -60,6 +61,26 @@ describe('production risks', () => {
     const bare = burglaryChance(s, home.lot); expect(exposed(s, home).join()).toContain('burglars');
     put(s, home.lot, 'camera'); const g = s.state.people.find(p => p.job === 'street')!; s.assign(g, 'guard', home.lot); expect(burglaryChance(s, home.lot)).toBeLessThan(bare / 5);
     breakInHome(s, home); expect(home.store.weed).toBe(0); expect(onFloor(s, home.lot)).toBe(0); expect(s.state.x.cash.safe[home.lot]).toEqual({ cash: 500, goods: { weed: 10 } });
+  });
+  it('blocks burglary while the player is inside and gives a softer crook-spotting presence buff than a guard', () => {
+    const s = new Sim(3), home = s.home();
+    home.store.weed = 12;
+    expect(playerInside(s, home.lot)).toBe(false);
+    expect(burglaryChance(s, home.lot)).toBeGreaterThan(0);
+    expect(exposed(s, home).join()).toContain('burglars');
+
+    const baseSpot = spotChance(s, home.lot, 0);
+    s.state.x.risks.here = home.lot;
+    expect(playerInside(s, home.lot)).toBe(true);
+    expect(burglaryChance(s, home.lot)).toBe(0);
+    expect(exposed(s, home).join()).not.toContain('burglars');
+
+    const presentSpot = spotChance(s, home.lot, 0);
+    expect(presentSpot).toBeGreaterThan(baseSpot);
+    s.state.x.risks.here = -1;
+    const g = s.state.people.find(p => p.job === 'street')!;
+    s.assign(g, 'guard', home.lot);
+    expect(spotChance(s, home.lot, 0)).toBeGreaterThan(presentSpot);
   });
 });
 

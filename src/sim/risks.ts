@@ -27,7 +27,10 @@ import type { Biz, Furn, Sim, State } from './sim';
 export interface Risks {
   /** Rolls made so far, so that each batch gets its own. */ n: number;
   /** Power a place already drew before there was a limit, by lot. */ allow: Record<number, number>;
+  /** Place id the player is physically inside right now, or -1 when outside/in shared halls. */ here?: number;
 }
+/** Whether the player is physically inside `lot` right now. */
+export const playerInside = (sim: Sim, lot: number) => (sim.state.x?.risks?.here ?? -1) === lot;
 export interface Hazard { /** What can happen. */ risk: string; /** Equipment that protects against it, any of them. */ guard: FurnKind[]; machines: FurnKind[] }
 export const HAZARDS: Hazard[] = [
   { risk: 'smell complaints', guard: ['filter'], machines: ['planter', 'bagger', 'dryer', 'oven', 'vaper', 'cutting', 'mashbarrel'] },
@@ -134,8 +137,12 @@ const stashed = (sim: Sim, lot: number) => {
 };
 /** What burglars could carry off right now: anything that is not locked in a safe. */
 export const loot = (sim: Sim, b: Biz) => onFloor(sim, b.lot) + Math.max(0, tillOf(sim, b.lot)) + ITEM_KEYS.reduce((n, k) => n + (ITEMS[k].illegal ? b.store[k] * ITEMS[k].price : 0), 0) + stashed(sim, b.lot).reduce((n, c) => n + c.n * ITEMS[c.item!].price, 0);
-/** Burglars come at night, so it is whoever works nights that keeps them away. A guard does it best, but anybody about is better than nobody. */
-export const burglaryChance = (sim: Sim, lot: number) => { const { guards, others } = nightWatch(sim, lot); return RISK.burgle * (has(sim, lot, 'camera') ? RISK.camera : 1) * (has(sim, lot, 'fobdoor') ? RISK.fob : 1) * RISK.guard ** Math.min(2, guards) * (others ? SCHEDULE.staffed : 1); };
+/** Burglars come at night, so it is whoever works nights that keeps them away. Nobody breaks in while the player is physically inside. */
+export const burglaryChance = (sim: Sim, lot: number) => {
+  if (playerInside(sim, lot)) return 0;
+  const { guards, others } = nightWatch(sim, lot);
+  return RISK.burgle * (has(sim, lot, 'camera') ? RISK.camera : 1) * (has(sim, lot, 'fobdoor') ? RISK.fob : 1) * RISK.guard ** Math.min(2, guards) * (others ? SCHEDULE.staffed : 1);
+};
 export function breakInHome(sim: Sim, b: Biz) {
   const envelopes = stealEnvelopes(sim, b.lot), cash = loseCash(sim, b.lot) + envelopes; let goods = 0, room = RISK.haul;
   for (const k of ITEM_KEYS.filter(k => ITEMS[k].illegal && b.store[k] > 0).sort((x, y) => ITEMS[y].price - ITEMS[x].price)) { const n = Math.min(b.store[k], room); b.store[k] -= n; room -= n; goods += n; }
@@ -160,11 +167,11 @@ export function threats(sim: Sim, b: Biz): Threat[] {
   }
   if (here.some(f => f.kind === 'planter') && pestsAt(sim, b.lot)) out.push({ risk: 'pests eating the plants', covered: false, fix: 'spray and clean the place' });
   if (dirtAt(sim, b.lot) >= DIRT.warnAt) out.push({ risk: 'filth drawing pests', covered: false, fix: 'clean with a broom or mop' });
-  if (here.filter(f => f.kind === 'planter').length >= GROW.farm) out.push({ risk: 'thieves after the crop', covered: here.some(f => f.kind === 'camera') || !!nightWatch(sim, b.lot).guards, fix: 'no camera or guard at night' });
+  if (here.filter(f => f.kind === 'planter').length >= GROW.farm) out.push({ risk: 'thieves after the crop', covered: here.some(f => f.kind === 'camera') || !!nightWatch(sim, b.lot).guards || playerInside(sim, b.lot), fix: 'no camera or guard at night' });
   if (lampsAt(sim, b.lot) > GROW.lamps) out.push({ risk: 'police noticing the power', covered: false, fix: `over ${GROW.lamps} grow lights in one place` });
   if (here.some(f => f.kind === 'trap')) { out.push({ risk: 'warm tanks', covered: cooled(sim, b.lot), fix: 'not enough air conditioners' }, { risk: 'light spoiling crystals', covered: !lit(sim, b.lot), fix: 'a lamp, TV or grow light in the room' }); }
   if (here.some(f => f.kind === 'press')) out.push({ risk: 'misprints', covered: !here.some(f => f.kind === 'press' && (f.load.ink ?? 0) <= 1), fix: 'a DTG printer is low on ink' });
-  if (isBackroom(sim, b) && loot(sim, b) > 0) out.push({ risk: 'burglars', covered: here.some(f => f.kind === 'camera' || f.kind === 'fobdoor') || !!nightWatch(sim, b.lot).guards, fix: 'no camera, fob lock or guard at night' });
+  if (isBackroom(sim, b) && loot(sim, b) > 0) out.push({ risk: 'burglars', covered: here.some(f => f.kind === 'camera' || f.kind === 'fobdoor') || !!nightWatch(sim, b.lot).guards || playerInside(sim, b.lot), fix: 'no camera, fob lock or guard at night' });
   return out;
 }
 /** What is unprotected in a place, one line for each kind of trouble. */

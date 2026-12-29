@@ -3,6 +3,7 @@ import { floorCrates, safeOf, safeCash, safesIn, takeKept, stow } from './cash';
 import { BAR, HOUSE, ITEMS, ITEM_KEYS } from './data';
 import type { Den, Gambler } from './gambling';
 import { money } from '../core/money';
+import { playerInside } from './risks';
 import type { Result, Sim } from './sim';
 
 /**
@@ -14,13 +15,14 @@ const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): 
 
 export const camerasIn = (sim: Sim, lot: number) => sim.state.furn.filter(f => f.lot === lot && f.kind === 'camera').length;
 export const guardsAt = (sim: Sim, lot: number) => { const b = sim.bizAt(lot); return b ? sim.guards(b).length : 0; };
-/** Chance in an hour that somebody who is up to something is spotted. */
-export const spotChance = (sim: Sim, lot: number, eye: number) => Math.min(0.85, HOUSE.spot + Math.min(2, camerasIn(sim, lot)) * HOUSE.camera + Math.min(2, guardsAt(sim, lot)) * HOUSE.guard + eye * 0.25);
+/** Chance in an hour that somebody who is up to something is spotted. Player presence helps, though less than a guard or camera. */
+export const spotChance = (sim: Sim, lot: number, eye: number) => Math.min(0.85, HOUSE.spot + Math.min(2, camerasIn(sim, lot)) * HOUSE.camera + Math.min(2, guardsAt(sim, lot)) * HOUSE.guard + (playerInside(sim, lot) ? HOUSE.guard * 0.6 : 0) + eye * 0.25);
 /** Rolls what kind of customer a new regular really is. */
 export function rollCrook(rng: Rng): Crook | null { const r = rng.next(); return r < HOUSE.thieves ? 'thief' : r < HOUSE.thieves + HOUSE.cheats ? 'cheat' : null; }
 
 /** What a thief got away with this hour, or nothing. Cash in the open goes first; a safe is very rarely opened. */
 function steal(sim: Sim, rng: Rng, lot: number, g: Gambler): void {
+  if (playerInside(sim, lot)) return;
   if (!rng.chance(HOUSE.steals * (g.exposed ? 0.5 : 1) * Math.max(0.25, 1 - guardsAt(sim, lot) * 0.3))) return;
   const b = sim.bizAt(lot)!, floor = floorCrates(sim, lot).reduce((n, c) => n + c.n, 0), goods = ITEM_KEYS.filter(k => ITEMS[k].illegal && b.store[k] > 0);
   const take = rng.int(...HOUSE.take);
