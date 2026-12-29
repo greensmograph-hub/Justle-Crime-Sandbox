@@ -7,8 +7,9 @@ import type { Game } from '../game/game';
 import { money, type Person } from '../sim/sim';
 import { NOTICES, markRead, toneOf, unread, when } from '../sim/notices';
 import { DEPOSIT_CAP, FEDS, GANGS, SMUGGLING, type Gang } from '../sim/data';
-import { PRINCIPLES, RACKETS, bossPrinciple, onBoard } from '../sim/nemesis';
-import { gangOpsOf, knowsGangOps } from '../sim/gangops';
+import { PRINCIPLES, RACKETS, onBoard } from '../sim/nemesis';
+import { activePrinciple, frictionLabel, gangFriction, gangOpsOf, knowsGangOps, opsStatusText } from '../sim/gangops';
+import { openBoard } from './board';
 import { knownCop, knownGang, knowsHeat } from '../sim/unlocks';
 import { officers, paidOff, rankName } from '../sim/precinct';
 import { calling } from '../sim/chain';
@@ -130,13 +131,25 @@ function rivals(g: Game, panel: Panel): Folder {
     const o = outfitOf(sim, f), boss = bossOf(o), p = boss ? person(sim, boss) : null, anger = Math.round(sim.state.hostility[f]), shops = shopsOf(sim, f), level: Level = o.war || anger > 60 ? 'bad' : anger > 35 ? 'bank' : 'cash';
     if (o.gone) return { id: `g${f}`, name: sim.factionName(f), side: stance(sim, o), tone: 'plain', facts: [{ k: 'Shops', v: `${shops.length} left` }], bar: { sub: 'Nobody left', acts: o.found && !o.looted ? [{ label: '📍 Mark safehouse', main: true, run: () => markLot(g, o.lair, sim.directions(o.lair)) }] : [] } };
     const temper = p?.met || o.war || o.treaties.length ? GANG_TEMPERS[o.temper].label : null, known = sim.state.x.nemesis.files.filter(q => q.gang === f && !q.dead && onBoard(sim, q)).length;
-    const opsKnown = knowsGangOps(sim, f), ops = gangOpsOf(sim, f), bp = PRINCIPLES[bossPrinciple(sim, f)];
-    const facts: Fact[] = [...(p ? [{ k: 'Boss', v: sim.name(p) }] : []), ...(temper ? [{ k: 'Temper', v: temper }] : []), ...(opsKnown ? [{ k: 'Code', v: bp.label }, { k: 'Rackets', v: ops.rackets.map(q => RACKETS[q].label).join(', ') }] : []), { k: 'Shops', v: `${shops.length}` }, { k: 'Corners', v: `${sim.corners(f)}` }, { k: 'Known', v: `${known}` },
+    const opsKnown = knowsGangOps(sim, f), ops = gangOpsOf(sim, f), fric = gangFriction(sim, f), bp = PRINCIPLES[activePrinciple(sim, f)];
+    const acting = ops.actingBoss != null ? sim.state.people[ops.actingBoss] : null;
+    const ex = ops.exiled, exPerson = ex ? sim.state.people[ex.who] : null;
+    const facts: Fact[] = [
+      ...(acting ? [{ k: 'Acting boss', v: sim.name(acting), level: 'bank' as const }] : p ? [{ k: 'Boss', v: sim.name(p) }] : []),
+      ...(temper ? [{ k: 'Temper', v: temper }] : []),
+      ...(opsKnown ? [
+        { k: 'Code', v: `${bp.label} ("${bp.motto}")` },
+        { k: 'Rackets', v: ops.rackets.map(q => RACKETS[q].label).join(', ') },
+        ...(ops.status !== 'running' ? [{ k: 'Ops', v: opsStatusText(ops), level: 'cash' as const }] : []),
+        ...(fric >= 40 ? [{ k: 'Friction', v: frictionLabel(fric), level: (fric >= 70 ? 'bad' : 'bank') as Level }] : []),
+      ] : []),
+      ...(ex && exPerson ? [{ k: `Exiled ${ex.role}`, v: `${sim.name(exPerson)} wants chair back`, level: 'bank' as const }] : []),
+      { k: 'Shops', v: `${shops.length}` }, { k: 'Corners', v: `${sim.corners(f)}` }, { k: 'Known', v: `${known}` },
       ...(o.war ? [{ k: 'War', v: o.score >= 45 ? 'They want out' : o.score > 10 ? 'Going your way' : 'Going nowhere', level: (o.score > 10 ? 'cash' : 'bad') as Level }] : []),
       ...(calling(sim, f) ? [{ k: 'Boss', v: 'Waiting on you', level: 'bank' as const }] : []), ...(r.talk?.gang === f ? [{ k: 'Sit-down', v: 'Arranged', level: 'you' as const }] : []), ...(owedTo(sim, f) ? [{ k: 'Goods', v: 'You owe them', level: 'bad' as const }] : []), ...(r.drops.some(q => q.gang === f) ? [{ k: 'Goods', v: 'Ready to collect', level: 'cash' as const }] : []),
       { k: 'Safehouse', v: o.found ? 'Known' : 'Unknown', level: o.found ? 'cash' : undefined }];
     return { id: `g${f}`, name: sim.factionName(f), side: stance(sim, o), tone: sideTone(f), facts, clock: { n: ticks(anger, 100), level, label: `Anger ${anger}` },
-      bar: { sub: p ? `Boss: ${sim.name(p)}` : stance(sim, o), acts: [{ label: 'What they think →', run: () => { panel.open(() => ({ title: sim.factionName(f), tone: sideTone(f), rows: bossRows(g, f) })); } }, ...(shops[0] ? [{ label: '📍 Mark turf', main: true, run: () => markLot(g, shops[0].lot, `${sim.factionName(f)} turf`) }] : []), ...(o.found ? [{ label: '📍 Mark safehouse', run: () => markLot(g, o.lair, sim.directions(o.lair)) }] : [])] } };
+      bar: { sub: acting ? `Acting boss: ${sim.name(acting)}` : p ? `Boss: ${sim.name(p)}` : stance(sim, o), acts: [{ label: 'Murder board →', run: () => { openBoard(g, panel); } }, { label: 'What they think →', run: () => { panel.open(() => ({ title: sim.factionName(f), tone: sideTone(f), rows: bossRows(g, f) })); } }, ...(shops[0] ? [{ label: '📍 Mark turf', main: true, run: () => markLot(g, shops[0].lot, `${sim.factionName(f)} turf`) }] : []), ...(o.found ? [{ label: '📍 Mark safehouse', run: () => markLot(g, o.lair, sim.directions(o.lair)) }] : [])] } };
   });
   // The war, once it is on or over, ahead of the gangs.
   const city: Card[] = warNow(sim) ? [{ id: 'city', name: 'The city', side: `${GANGS.length - standing(sim).length} of ${GANGS.length} bosses dealt with`, tone: 'bad', facts: [{ k: 'Day', v: `${sim.state.day - warNow(sim)!.since + 1}` }],

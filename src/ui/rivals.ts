@@ -2,7 +2,8 @@ import { introRows } from './exporter';
 import type { Actor } from '../game/actors';
 import type { Game } from '../game/game';
 import { GANGS, ITEMS, ITEM_KEYS, NEMESIS, RIVALS, TRUCE, type Gang, type Item } from '../sim/data';
-import { allKnown, askAbout, boardName, buyNames, buyOut, fileOf, fullName, heardOf, known, learn, onBoard, sellPrice } from '../sim/nemesis';
+import { PRINCIPLES, RACKETS, allKnown, askAbout, boardName, buyNames, buyOut, fileOf, flipPrice, flipSnitch, fullName, heardOf, known, learn, onBoard, sellPrice } from '../sim/nemesis';
+import { activePrinciple, backExile, frictionLabel, gangFriction, gangOpsOf, knowsGangOps, opsStatusText, sellOutExile } from '../sim/gangops';
 import { BARTER, askDemand, blank, crates, cutWorth, duesWith, enough, goodWorth, inWords, lean, propose, shopWorth, shortOf, snag, tableOf, theirShop, theirTips, tipWorth, verdict, canDeliver, deliver, goodsText, handover, most, owedTo, promisable, waits, weigh, yourShops, yourTips, type Stake } from '../sim/barter';
 import { yardBy } from '../sim/handoff';
 import { BOARDS, hidden, nth, placeOf, ranking, type Board } from '../sim/ranks';
@@ -127,7 +128,14 @@ function tableView(g: Game, o: Outfit): View {
 function crewView(g: Game, c: CornerCrew): View {
   const own = riseOf(g.sim, c); if (own && !answers(own)) return coldView(g, c, own);
   const { sim } = g, p = sim.state.people[c.boss], r = sim.state.x.rivals, name = own?.name || c.hustle || sim.city.corners[c.corner].name, unknown = r.outfits.filter(o => !o.found && !o.gone && o.lair >= 0 && knownGang(sim, o.gang)), fists = c.taste === 'fists';
-  const rows: Row[] = [{ p: c.hustle ? 'Lives on a screen. Would rather talk about the job than themselves.' : fists ? 'Likes a fight, and will have one for you if the money is right.' : 'Likes money more than trouble, and might work for the right person.' }, { h: 'Talk' }, { label: 'Pass the time', note: 'Trust +2', off: p.chatDay === sim.state.day, run: () => sim.chat(p) }, { label: 'Slip them $50', note: 'Trust +5', run: () => sim.gift(p) },
+  const exileGang = GANGS.find(q => gangOpsOf(sim, q).exiled?.who === c.boss);
+  const exileRows: Row[] = exileGang ? [
+    { h: `Exiled from the ${sim.factionName(exileGang)}`, tone: 'goal' },
+    { p: `"They pushed me out of my own outfit. Help me take the chair back and we're square for good."` },
+    { label: `Back ${p.first}'s comeback ($1,200)`, main: true, note: 'Restores them as Boss, reverts their code, and wins their loyalty', off: sim.state.dirty < 1200, run: () => backExile(sim, exileGang) },
+    { label: `Sell ${p.first} out to the ${sim.factionName(exileGang)} (+$800)`, note: 'Eliminates them and wins goodwill with the current boss', run: () => sellOutExile(sim, exileGang) },
+  ] : [];
+  const rows: Row[] = [...exileRows, { p: c.hustle ? 'Lives on a screen. Would rather talk about the job than themselves.' : fists ? 'Likes a fight, and will have one for you if the money is right.' : 'Likes money more than trouble, and might work for the right person.' }, { h: 'Talk' }, { label: 'Pass the time', note: 'Trust +2', off: p.chatDay === sim.state.day, run: () => sim.chat(p) }, { label: 'Slip them $50', note: 'Trust +5', run: () => sim.gift(p) },
     ...(c.hustle ? [] : [{ h: 'This corner', tone: 'goal' as const }, c.paid ? { p: 'You have their blessing to sell here. Taking a shop over still means dealing with them first.' } : { label: 'Let me sell on your corner', main: true, note: `${money(RIVALS.permit)}, once`, run: () => permit(sim, c) }, c.calm ? { p: 'They leave the shopkeepers alone.' } : { label: 'Leave the shops here alone', note: `${money(RIVALS.calm)} · trust +6 with every shopkeeper on the corner`, run: () => calmDown(sim, c) }]),
     ...(unknown.length || GANGS.some(q => knownGang(sim, q) && !outfitOf(sim, q).gone && !allKnown(sim, q)) ? [{ h: 'What they know', tone: 'cash' as const }] : []), ...unknown.map(o => ({ label: `Where do the ${sim.factionName(o.gang)} sleep?`, tone: sideTone(o.gang), note: money(RIVALS.tip), run: () => { const q = buyTip(sim, c, o.gang); if (q.ok) mark(g, o.lair); return q; } })), ...GANGS.filter(q => knownGang(sim, q) && !outfitOf(sim, q).gone && !allKnown(sim, q)).map(q => ({ label: `Who runs with the ${sim.factionName(q)}?`, tone: sideTone(q), note: `${money(NEMESIS.names)} · names and habits for your board`, run: () => buyNames(sim, c, q) }))];
   rows.splice(4, 0, ...helpRows(g, c)); rows.push(...workRows(g, c));
@@ -148,7 +156,10 @@ export function rivalView(g: Game, a: Actor): View {
   return { title: name, tone: sideTone(G), sub: `${sim.factionName(G)} · ${stance(sim, o)} · You are ${faceWord(face)}`, rows: [
     ...(a.role === 'boss' ? [{ p: '"Not here. If you want something from me, we do it properly."' }] : cold ? [{ p: named ? '"Do I know you?" They look you over, and keep a hand in their pocket.' : '"Nothing for you here. Keep walking."' }, { tip: 'Nobody here trusts a stranger. Hang around their shops and they run out of patience fast. Talk to them, buy a drink, or have somebody who lives nearby and owes you put in a word.' }] : []),
     ...(named ? warmUp(g, G, a.person!) : []), ...gangRows(g, G, a.person ?? undefined),
-    ...(f && named && !cold ? [{ label: 'What would it take to talk about the others?', note: `${money(sellPrice(f))}, if they are the kind who can be bought`, run: () => buyOut(sim, f) }] : []), ...(dealRows(sim, o).length ? [{ h: 'Agreed', tone: 'you' as const }, ...dealRows(sim, o)] : [])] };
+    ...(f && named && !cold ? [
+      { label: 'What would it take to talk about the others?', note: `${money(sellPrice(f))}, if they are the kind who can be bought`, run: () => buyOut(sim, f) },
+      ...(f.snitch === 'player' ? [{ chips: [{ text: 'Your informant', tone: 'cash' as const }] }] : (f.weak === 'greedy' || f.weak === 'coward' || gangFriction(sim, G) >= 40) ? [{ label: `Flip as informant (${money(flipPrice(f))})`, note: 'Uncovers lair, codes, rackets, and feeds live intel', off: sim.state.dirty < flipPrice(f), run: () => flipSnitch(sim, f, gangFriction(sim, G)) }] : []),
+    ] : []), ...(dealRows(sim, o).length ? [{ h: 'Agreed', tone: 'you' as const }, ...dealRows(sim, o)] : [])] };
 }
 
 /** Somebody who lives near a gang and owes the player knows where it sleeps. */
@@ -177,8 +188,19 @@ function page(g: Game): Row[] {
     const o = outfitOf(sim, f), boss = bossOf(o), p = boss && person(sim, boss), tone = sideTone(f), shops = shopsOf(sim, f).length; rows.push({ h: sim.factionName(f), tone, n: stance(sim, o) });
     if (o.gone) { rows.push({ p: o.looted ? 'Nobody is left, and their corners are open.' : `Nobody is left, but ${shops} shops still fly their colors. Empty the safehouse before somebody else takes the name.` }); if (!o.looted) rows.push(o.found ? { label: 'Their safehouse', note: sim.lotName(o.lair), run: () => { mark(g, o.lair); return 'Marked on your map.'; } } : { p: 'You don\'t know where they slept.' }); continue; }
     const temper = p!.met || o.war || o.treaties.length ? TEMPERS[o.temper] : null;
-    rows.push({ chips: [{ text: `Boss: ${sim.name(p!)}` }, ...(temper ? [{ text: temper.label, tone }] : []), { text: `${sim.state.x.nemesis.files.filter(q => q.gang === f && !q.dead && onBoard(sim, q)).length} of them known` }, { text: `${shops} shops` }, { text: `${sim.corners(f)} corners` }, ...(o.war ? [{ text: o.score >= 45 ? 'They want out' : o.score > 10 ? 'War going your way' : 'War going nowhere', tone: 'bad' as const }] : [])] },
+    const opsKnown = knowsGangOps(sim, f), ops = gangOpsOf(sim, f), fric = gangFriction(sim, f), bp = PRINCIPLES[activePrinciple(sim, f)];
+    const acting = ops.actingBoss != null ? sim.state.people[ops.actingBoss] : null;
+    const ex = ops.exiled, exPerson = ex ? sim.state.people[ex.who] : null;
+    rows.push({ chips: [{ text: acting ? `Acting boss: ${sim.name(acting)}` : `Boss: ${sim.name(p!)}` }, ...(temper ? [{ text: temper.label, tone }] : []), ...(opsKnown ? [{ text: `Code: ${bp.label}`, tone }, ...(fric >= 40 ? [{ text: frictionLabel(fric), tone: (fric >= 70 ? 'bad' : 'goal') as 'bad' | 'goal' }] : [])] : []), { text: `${sim.state.x.nemesis.files.filter(q => q.gang === f && !q.dead && onBoard(sim, q)).length} of them known` }, { text: `${shops} shops` }, { text: `${sim.corners(f)} corners` }, ...(o.war ? [{ text: o.score >= 45 ? 'They want out' : o.score > 10 ? 'War going your way' : 'War going nowhere', tone: 'bad' as const }] : [])] },
       { meters: [{ label: 'Anger', n: sim.state.hostility[f], of: 100, value: `${Math.round(sim.state.hostility[f])}`, tone: sim.state.hostility[f] > 60 ? 'bad' : sim.state.hostility[f] > 35 ? 'goal' : 'cash' }] });
+    if (opsKnown) rows.push({ p: `Rackets: ${ops.rackets.map(q => RACKETS[q].label).join(', ')} · ${opsStatusText(ops)}.` });
+    if (ex && exPerson) {
+      rows.push(
+        { p: `Exiled ${ex.role} ${sim.name(exPerson)} was forced out${ex.corner >= 0 ? ` and runs a splinter crew on ${sim.city.corners[ex.corner].name}` : ''}.` },
+        { label: `Back ${exPerson.first}'s comeback ($1,200)`, main: true, note: 'Restores them as Boss and wins their loyalty', off: sim.state.dirty < 1200, run: () => backExile(sim, f) },
+        { label: `Sell out ${exPerson.first} to current boss (+$800)`, note: 'Wins goodwill with the current boss', run: () => sellOutExile(sim, f) },
+      );
+    }
     if (temper) rows.push({ tip: `${temper.label}: ${temper.note[0].toLowerCase()}${temper.note.slice(1)}.` });
     const pitches = theirCorners(sim, f).length; if (pitches) rows.push({ p: `Sells ${SELL[wareOf(sim, f)].name.toLowerCase()} on ${pitches} ${pitches === 1 ? 'corner' : 'corners'}, which ${pitches === 1 ? 'turns' : 'turn'} ${SELL[wareOf(sim, f)].mood}.` });
     const foes = GANGS.filter(q => q !== f && !outfitOf(sim, q).gone && fighting(sim, f, q)); if (foes.length) rows.push({ p: `Fighting ${foes.map(q => (knownGang(sim, q) ? low(sim, q) : 'a gang you have not met')).join(' and ')}.` });
