@@ -3,6 +3,7 @@ import type { Game } from '../game/game';
 import { money } from '../core/money';
 import { BIZ, ITEMS } from '../sim/data';
 import { HINTS, HOUSES, WHOLESALE, armed, askWord, buyCrate, canAsk, comeClean, cratesLeft, holdUp, keeperOf, shutTo, stanceOf, supplierOut, voucherOf, wholesalePrice } from '../sim/wholesale';
+import { webOf, wholesaleChat, wholesaleGift, wholesaleIntel } from '../sim/socialweb';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
 import type { Row } from './panel';
@@ -16,6 +17,15 @@ export const wholesaleScreen: Screen = {
       const n = ITEMS[k].crate, cost = n * wholesalePrice(sim, i, k), out = supplierOut(sim, k), left = cratesLeft(sim, k);
       return { icon: k, label: `Crate of ${n} ${ITEMS[k].name.toLowerCase()} · ${money(cost)}`, note: out ? 'Cleaned out until the next lorry' : left < 1 ? 'That is your lot for today' : `${money(wholesalePrice(sim, i, k))} each · ${left} more today`, off: out || left < 1 || sim.state.dirty < cost, run: take(at => buyCrate(sim, i, k, at)) };
     })];
+    if (!why) {
+      const W = webOf(sim), key = `wholesale:${i}`;
+      rows.push(
+        { h: 'Talk & trust', tone: 'you' },
+        { label: 'Catch up', note: `Trust +2 (14+ grants -8% crate discount · currently ${p.rel})`, off: W.chatDay[key] === sim.state.day, run: () => wholesaleChat(sim, i) },
+        { label: 'Tip the loading dock · $100', note: 'Trust +6', off: W.giftDay[key] === sim.state.day || sim.state.dirty < 100, run: () => { const r = wholesaleGift(sim, i); if (r.ok) g.sfx('cash'); return r; } },
+        ...(p.rel >= 8 ? [{ label: 'Ask who’s short on stock', note: W.intelDay[key] === sim.state.day ? 'Asked today' : 'Marks a shop burning through supplies', off: W.intelDay[key] === sim.state.day, run: () => { const r = wholesaleIntel(sim, i); if (r.ok && r.markLot !== undefined) g.waypoint = { ...lotPoint(g.city.lots[lotOf(r.markLot)], 0), label: r.markLabel ?? sim.lotName(r.markLot) }; return r; } }] : []),
+      );
+    }
     if (armed(sim) && sim.state.day >= sim.state.x.wholesale.out[i]) rows.push({ h: 'Or', tone: 'bad' }, { label: 'Hold them up', note: `Three crates, free. Their shops run short for ${WHOLESALE.out} days, and they won't serve you for ${WHOLESALE.barred}`, tone: 'bad', run: take(at => holdUp(sim, i, at)) });
     return { title: sim.name(p), sub: HOUSES[i].name, tone: 'cash', rows };
   },

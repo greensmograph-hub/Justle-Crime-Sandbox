@@ -3,6 +3,7 @@ import type { Game } from '../game/game';
 import type { BizKind } from '../world/city';
 import { BIZ, RARE, SMUGGLING, ITEMS, type Item } from '../sim/data';
 import { HALL, ROOMS, barrel, bringIn, buyMarble, buyer, marblePrice, canVouch, hallPrice, hallShut, introducers, roomFor, sellBarrels } from '../sim/hall';
+import { hallChat, hallGift, hallIntel, webOf } from '../sim/socialweb';
 import { RARE_TRADE, buyRare, daysLeft, rareBuyers, rareCost, rareLeft, rareOn, rareRoom, rareShut, rareWanted, sellRare } from '../sim/rare';
 import { depots, have, workplace, type Source } from '../sim/smuggling';
 import { money, type Biz, type Person } from '../sim/sim';
@@ -52,7 +53,17 @@ export const hallScreen: Screen = {
     return [{ h: 'Rare imports', tone: 'cash' }, ...list.map((k): Row => { const n = Math.min(sim.carrying(k), rareRoom(sim, b, k)); return { icon: k, label: n ? `Sell ${n} ${lower(k)} · ${money(n * sim.price(b, k))}` : ITEMS[k].name, note: sim.canDeal(b) ? n ? `${money(sim.price(b, k))} each` : 'They have all they can use until the next ship' : 'They will not touch it until they trust you', off: !n || !sim.canDeal(b), run: () => { const r = sellRare(sim, b, k); if (r.ok) g.sfx('cash'); return r; } }; })];
   },
   talk(g, p: Person) {
-    const { sim } = g; if (p === buyer(sim)) return [...sellRows(g), ...buyRows(g)];
+    const { sim } = g;
+    if (p === buyer(sim)) {
+      const W = webOf(sim);
+      const social: Row[] = sim.state.x.hall.vouched ? [
+        { h: 'Union standing', tone: 'you' },
+        { label: 'Catch up', note: `Trust +2 (16+ grants +6% barrel pay & -10% rare crates · currently ${p.rel})`, off: W.chatDay.hall === sim.state.day, run: () => hallChat(sim) },
+        { label: 'Buy a round for the hall · $120', note: 'Trust +6', off: W.giftDay.hall === sim.state.day || sim.state.dirty < 120, run: () => { const r = hallGift(sim); if (r.ok) g.sfx('cash'); return r; } },
+        ...(p.rel >= 10 ? [{ label: 'Ask about the next rare ship', note: W.intelDay.hall === sim.state.day ? 'Asked today' : 'Previews next 3 rare imports & dock patrol risk', off: W.intelDay.hall === sim.state.day, run: () => hallIntel(sim) }] : []),
+      ] : [];
+      return [...sellRows(g), ...buyRows(g), ...social];
+    }
     return canVouch(sim, p) ? [{ h: ROOMS.sea, tone: 'goal' }, { label: `Introduce me to ${sim.name(buyer(sim))}`, note: 'The steward buys the good stuff by the barrel', main: true, run: () => bringIn(sim, p) }] : [];
   },
 };

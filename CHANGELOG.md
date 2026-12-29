@@ -2,6 +2,23 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.4
+
+- **Social Web Expansion: Specialist Social Depth, Network Buffs & Cross-Web Ripple Debuffs** ([socialweb.ts](file:///c:/Games/Justle-Gemini/src/sim/socialweb.ts), [storage.ts](file:///c:/Games/Justle-Gemini/src/ui/storage.ts), [wholesale.ts](file:///c:/Games/Justle-Gemini/src/ui/wholesale.ts), [hall.ts](file:///c:/Games/Justle-Gemini/src/ui/hall.ts), [exporter.ts](file:///c:/Games/Justle-Gemini/src/ui/exporter.ts), [county.ts](file:///c:/Games/Justle-Gemini/src/ui/county.ts), [airport.ts](file:///c:/Games/Justle-Gemini/src/ui/airport.ts)):
+  - **6 Specialists Upgraded from Vending Machines to Living Contacts**:
+    - **Storage Facility Keeper**: Daily catch-up, `$75` lunch gift (finally making the `15+` trust auction hints organically earnable!), and **Inside Manifest** intel (`8+` trust) flagging valuable & hot police units.
+    - **Wholesaler Keepers**: Daily catch-up, `$100` dock tip, **Supply Demand Intel** (`8+` trust, marks shops burning through stock), and **Preferred Account** buff (`14+` trust: `-8%` crate cost).
+    - **Longshoremen’s Hall Steward**: Daily catch-up, `$120` union round, **Next Ship Manifest** intel (`10+` trust: previews next 3 rare imports & dock patrol risk), and **Union Standing** buff (`16+` trust: `+6%` barrel pay, `-10%` rare/marble crate cost).
+    - **The Car Exporter**: Daily catch-up, `$150` parts gift (builds toward `10+` trust 3-car lists), **Hot Sheet** intel (`8+` trust: flags live GPS trackers & marks top payout car), and **Shark Developer referral** (`12+` trust).
+    - **County Bikers & Bootlegging Family**: Standing progression (`0..50`) with drinks & rounds, county intel (`10+` standing: highway/broker word or weekend bar liquor surge), and landlord referrals (**Bikers → Cut-Rate Slumlord** at `12+`, **Bootlegging Family → Old Money velvet rope** at `16+`).
+    - **Airport Baggage Handler**: Trust progression (`0..50`), **Federal & Customs Chatter** intel (`10+` trust), and **Cleared Ramp** buff (`15+` trust cuts daily `$80` fee to `$40`; `25+` waives it completely).
+  - **Network-Level Passive Buffs & Cross-Web Ripple Debuffs**:
+    - **Block Watch** (met Block Steward `20+` trust while clean): `-4` extra overnight district heat cooling.
+    - **Old Money Credit** (met Old Money `20+` trust): `+25%` daily clean bank deposit cap.
+    - **Contractor Rep** (`5+` completed jobs): `+10%` trust gain with shopkeepers & landlords.
+    - **Supper Club Gossip**: Missing a **Glint Salt** cartel debt leaks `-6` trust to **Old Money**.
+    - **Supply Burn**: Holding up a wholesaler sours met **Cut-Rate Slumlords** (`-10` trust).
+
 ## 0.91.3
 
 - **Live `PHONE · ALERTS` Expansion** ([alerts.ts](file:///c:/Games/Justle-Gemini/src/sim/alerts.ts), [hub.ts](file:///c:/Games/Justle-Gemini/src/ui/hub.ts)):

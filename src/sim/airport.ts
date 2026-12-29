@@ -6,6 +6,7 @@ import type { Feature } from './features';
 import { contraband } from './laws';
 import { noteSold, OWN } from './tally';
 import { eventSellPriceMult } from './scenarioEvents';
+import { handlerFee } from './socialweb';
 import type { Result, Sim } from './sim';
 
 /**
@@ -28,9 +29,10 @@ const ok = (text: string): Result => ({ ok: true, text }), no = (text: string): 
 export const handlerPaid = (sim: Sim) => sim.state.x.airport.handler === sim.state.day;
 export function payHandler(sim: Sim): Result {
   if (handlerPaid(sim)) return no('You are square for today.');
-  if (sim.state.dirty < AIRPORT.handler) return no(`You need ${money(AIRPORT.handler)}.`);
-  sim.state.dirty -= AIRPORT.handler; sim.state.x.airport.handler = sim.state.day;
-  return ok('"Walk through like you belong. Your bag never happened."');
+  const fee = handlerFee(sim);
+  if (sim.state.dirty < fee) return no(`You need ${money(fee)}.`);
+  sim.state.dirty -= fee; sim.state.x.airport.handler = sim.state.day;
+  return ok(fee === 0 ? '"On the house today. Walk through like you belong."' : '"Walk through like you belong. Your bag never happened."');
 }
 /** Illegal goods on the player's person. */
 export const carried = (sim: Sim) => {

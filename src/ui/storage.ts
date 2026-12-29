@@ -11,6 +11,7 @@ import { STORAGE_NAME } from '../world/storage';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
 import { ownerReferralRows } from './owners';
+import { storageChat, storageGift, storageIntel, webOf } from '../sim/socialweb';
 import type { Row, View } from './panel';
 
 /** How well the manager has to think of the player before letting slip what was in a unit. */
@@ -56,6 +57,13 @@ export const storageScreen: Screen = {
     // One of each price is plenty to choose from.
     const offer = [...new Map(free.map(u => [monthly(sim, u.place), u])).entries()].sort((q, r) => q[0] - r[0]);
     rows.push({ h: 'Rent by the month', tone: 'cash' }, ...offer.map(([price, u]): Row => ({ label: `${unitName(sim, u.place)} · ${sim.space(u.place)} m²`, note: `${money(price)} now in cash, then from the bank every ${MONTH.days} days`, off: sim.state.dirty < price, run: () => { const r = rentStorage(sim, u.place); if (r.ok) { g.sfx('latch'); g.hooks.save(); } return r; } })));
+    const W = webOf(sim);
+    rows.push(
+      { h: 'Talk & trust', tone: 'you' },
+      { label: 'Catch up', note: `Trust +2 (15+ unlocks auction hints · currently ${p.rel})`, off: W.chatDay.storage === sim.state.day, run: () => storageChat(sim) },
+      { label: 'Bring lunch to the desk · $75', note: 'Trust +6', off: W.giftDay.storage === sim.state.day || sim.state.dirty < 75, run: () => { const r = storageGift(sim); if (r.ok) g.sfx('cash'); return r; } },
+      ...(p.rel >= 8 ? [{ label: 'Ask about the auction manifest', note: W.intelDay.storage === sim.state.day ? 'Asked today' : 'Tips on unit stories & hot police units', off: W.intelDay.storage === sim.state.day, run: () => storageIntel(sim) }] : []),
+    );
     rows.push(...ownerReferralRows(g, p));
     return { title: sim.name(p), sub: `Manager, ${STORAGE_NAME}`, rows };
   },

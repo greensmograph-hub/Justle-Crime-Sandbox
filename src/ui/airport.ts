@@ -5,6 +5,7 @@ import { staffOf, type Staff } from '../game/airport';
 import { gone } from '../game/exporter';
 import type { Game } from '../game/game';
 import { AIRPORT, abroadPay, airPrice, handlerPaid, payHandler, sendByAir, sendRoom, sendable, shipCar, shipRefusal } from '../sim/airport';
+import { handlerChat, handlerFee, handlerGift, handlerIntel, handlerTrustOf, webOf } from '../sim/socialweb';
 import { ITEMS } from '../sim/data';
 import { inStrip } from '../world/airport';
 import { board } from '../game/leaving';
@@ -19,9 +20,14 @@ function freight(g: Game): Row[] {
   return [{ label: 'Send this car abroad', main: !why, off: !!why, note: why ?? `${money(lo)} to ${money(hi)} · papers ${money(AIRPORT.papers)}`, run: () => { const r = shipCar(sim, car); if (r.ok) gone(g, c); return r; } }];
 }
 function handler(g: Game): Row[] {
-  const { sim } = g, paid = handlerPaid(sim), goods = sendable(sim);
-  return [{ label: 'Pay for today', note: paid ? 'Paid. Security will not look in your bag' : `${money(AIRPORT.handler)} · your bag goes through unsearched, and he sends goods out`, off: paid || sim.state.dirty < AIRPORT.handler, main: !paid, run: () => payHandler(sim) },
-    { h: 'Send by air', tone: 'cash', n: `${sendRoom(sim)} more today` }, ...(goods.length ? goods.map((k): Row => { const n = Math.min(sim.carrying(k), sendRoom(sim)); return { label: `${ITEMS[k].name} × ${n}`, note: money(airPrice(k, n, sim)), icon: k, off: !paid || !n, run: () => sendByAir(sim, k) }; }) : [{ p: 'Bring something that would not get past customs.' }])];
+  const { sim } = g, paid = handlerPaid(sim), goods = sendable(sim), fee = handlerFee(sim), trust = handlerTrustOf(sim), W = webOf(sim);
+  return [{ label: fee === 0 ? 'Clear today’s ramp (free)' : 'Pay for today', note: paid ? 'Paid. Security will not look in your bag' : `${fee === 0 ? 'Free at 25+ trust' : money(fee)} · your bag goes through unsearched, and he sends goods out`, off: paid || sim.state.dirty < fee, main: !paid, run: () => payHandler(sim) },
+    { h: 'Send by air', tone: 'cash', n: `${sendRoom(sim)} more today` }, ...(goods.length ? goods.map((k): Row => { const n = Math.min(sim.carrying(k), sendRoom(sim)); return { label: `${ITEMS[k].name} × ${n}`, note: money(airPrice(k, n, sim)), icon: k, off: !paid || !n, run: () => sendByAir(sim, k) }; }) : [{ p: 'Bring something that would not get past customs.' }]),
+    { h: 'Talk & trust', tone: 'you', n: `${trust}` },
+    { label: 'Catch up', note: 'Trust +3 (15+ cuts daily fee in half; 25+ waives it)', off: W.chatDay.handler === sim.state.day, run: () => handlerChat(sim) },
+    { label: 'Slip a tip · $100', note: 'Trust +7', off: W.giftDay.handler === sim.state.day || sim.state.dirty < 100, run: () => { const r = handlerGift(sim); if (r.ok) g.sfx('cash'); return r; } },
+    ...(trust >= 10 ? [{ label: 'Ask about federal & customs chatter', note: W.intelDay.handler === sim.state.day ? 'Asked today' : 'Checks Federal posture & watched lots', off: W.intelDay.handler === sim.state.day, run: () => handlerIntel(sim) }] : []),
+  ];
 }
 const ROWS: Record<Staff, { title: string; say: string; rows?: (g: Game) => Row[] }> = {
   security: { title: 'Airport security', say: 'No guns past this gate, and bags get searched. The fence has cameras, and the people behind them are federal.' },

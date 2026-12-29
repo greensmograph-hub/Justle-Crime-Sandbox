@@ -1,6 +1,8 @@
 /** Talking to the Exporter, their list as a sheet of paper, and who puts in a word. Rules are in src/sim/exporter.ts. */
 import { money } from '../core/money';
 import { EXPORT, clock, fills, handOver, introduce, keeper, of, offerFor, paintName, papersPay, turnedAway, whereIs, whyNot, yardOf, type Want } from '../sim/exporter';
+import { exporterChat, exporterGift, exporterIntel, exporterReferDeveloper, webOf } from '../sim/socialweb';
+import { lotOf, lotPoint } from '../world/city';
 import { isStraight } from '../sim/straight';
 import type { Person } from '../sim/sim';
 import { PAINTS, carShow } from '../sim/tune';
@@ -46,6 +48,14 @@ function meetView(g: Game): View {
     }
   } else rows.push({ p: 'Leave a car on the lot, step out, and talk to them.' });
   rows.push({ h: 'The list', tone: 'goal' }, ...listRows(g).filter(r => !('label' in r && r.label === 'Mark the lot on my map')).slice(1), { h: 'What else they take', tone: 'net' }, { p: 'Any car with new papers. A garage of your own can give one a new identity in two days.' });
+  const W = webOf(sim);
+  rows.push(
+    { h: 'Talk & trust', tone: 'you' },
+    { label: 'Catch up', note: `Trust +2 (10+ unlocks 3-car lists · currently ${p.rel})`, off: W.chatDay.exporter === sim.state.day, run: () => exporterChat(sim) },
+    { label: 'Drop off parts & grease · $150', note: 'Trust +6', off: W.giftDay.exporter === sim.state.day || sim.state.dirty < 150, run: () => { const r = exporterGift(sim); if (r.ok) g.sfx('cash'); return r; } },
+    ...(p.rel >= 8 ? [{ label: 'Ask for the Hot Sheet', note: W.intelDay.exporter === sim.state.day ? 'Asked today' : 'Flags live GPS trackers & top payout car', off: W.intelDay.exporter === sim.state.day, run: () => { const r = exporterIntel(sim); if (r.ok && r.markLot !== undefined) g.waypoint = { ...lotPoint(g.city.lots[lotOf(r.markLot)], 0), label: 'Top wanted car' }; return r; } }] : []),
+    ...(p.rel >= 12 && !W.referred.includes('exporter:dev') ? [{ label: 'Ask who owns the port warehouses', note: 'Introduces you to a Shark developer (+6 trust)', run: () => { const r = exporterReferDeveloper(sim); if (r.ok && r.markLot !== undefined) g.waypoint = { ...lotPoint(g.city.lots[lotOf(r.markLot)], 0), label: r.markLabel ?? 'Shark developer' }; return r; } }] : []),
+  );
   return { title: sim.name(p), sub: x.mean ? 'Runs the lot now' : 'The Exporter', tone: 'goal', rows };
 }
 /** Somebody who could put in a word. A gang boss does it at the table. */

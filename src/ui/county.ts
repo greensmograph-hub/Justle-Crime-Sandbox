@@ -3,6 +3,8 @@ import { outfitOf } from '../game/county';
 import type { Game } from '../game/game';
 import { WEAPONS, hasWeapon, slotOf } from '../sim/arms';
 import { BIKER_ARMS, BIKER_CRATE, COUNTY, OUTFITS, buyBikerAmmo, buyBikerArm, buyBikerGunsCrate, covered, local, offer, outfits, payDues, room, sellTo, sore, wanted, type Outfit } from '../sim/county';
+import { countyChat, countyGift, countyIntel, countyReferOwner, countyRepOf, webOf } from '../sim/socialweb';
+import { lotOf, lotPoint } from '../world/city';
 import { ITEMS } from '../sim/data';
 import { officerOf, rankName } from '../sim/precinct';
 import { outOfTown } from '../world/country';
@@ -22,6 +24,16 @@ function meet(g: Game, o: Outfit): View {
       ...BIKER_ARMS.map((a): Row => ({ icon: a.id, label: hasWeapon(sim, a.id) ? `${WEAPONS[a.id].name}: owned` : WEAPONS[a.id].name, note: `${money(a.price)} · ${WEAPONS[a.id].note}`, off: !paid || angry || hasWeapon(sim, a.id) || sim.state.dirty < a.price, run: () => { const r = buyBikerArm(sim, a.id); if (r.ok) g.weapon = slotOf(a.id); return r; } })),
       { icon: 'guns', label: `Crate of ${BIKER_CRATE.guns} handguns`, note: `${money(BIKER_CRATE.price)} · arm your crew or sell to gangs`, off: !paid || angry || sim.state.dirty < BIKER_CRATE.price, run: () => buyBikerGunsCrate(sim, g.ahead(0.7)) },
       { label: `Box of ${BIKER_CRATE.ammo} rounds`, note: `${money(BIKER_CRATE.ammoPrice)} · you have ${sim.state.weapons.ammo}`, off: !paid || angry || sim.state.dirty < BIKER_CRATE.ammoPrice, run: () => buyBikerAmmo(sim) },
+    );
+  }
+  if (paid && !angry) {
+    const W = webOf(sim), key = `county:${o}`, rep = countyRepOf(sim, o), refNeed = o === 'bikers' ? 12 : 16;
+    rows.push(
+      { h: 'Standing & word', tone: 'you', n: `${rep}` },
+      { label: 'Share a drink', note: 'Standing +3', off: W.chatDay[key] === sim.state.day, run: () => countyChat(sim, o) },
+      { label: 'Buy a round for the outfit · $100', note: 'Standing +7', off: W.giftDay[key] === sim.state.day || sim.state.dirty < 100, run: () => { const r = countyGift(sim, o); if (r.ok) g.sfx('cash'); return r; } },
+      ...(rep >= 10 ? [{ label: o === 'bikers' ? 'Ask for highway & street word' : 'Ask about weekend liquor demand', note: W.intelDay[key] === sim.state.day ? 'Asked today' : 'County intel', off: W.intelDay[key] === sim.state.day, run: () => countyIntel(sim, o) }] : []),
+      ...(rep >= refNeed && !W.referred.includes(`county:${o}:owner`) ? [{ label: o === 'bikers' ? 'Ask who rents cheap city lockups' : 'Ask about their old city estate buyers', note: o === 'bikers' ? 'Introduces you to a Cut-rate slumlord (+6 trust)' : 'Velvet-rope intro to an Old-money billionaire (+6 trust)', run: () => { const r = countyReferOwner(sim, o); if (r.ok && r.markLot !== undefined) g.waypoint = { ...lotPoint(g.city.lots[lotOf(r.markLot)], 0), label: r.markLabel ?? 'Property owner' }; return r; } }] : []),
     );
   }
   return { title: who.boss, sub: who.gang, tone: 'goal', rows };
