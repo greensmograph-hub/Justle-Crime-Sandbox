@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Circuit Shack and SupplyNet 98 equipment now has distinct entry-level and premium models alongside the original standard models.
+
 ## 0.86.0
 
 - **Boss & Underboss Principles (Code of Conduct)**:
