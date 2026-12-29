@@ -18,7 +18,7 @@ import { clubLots, hallAt } from './clubs';
 import { MOTIVES, nameOfSleuth, sleuths } from './detective';
 import { clue, fieldOffice, gangFedFile, stageOf, STAGES } from './feds';
 import { flash } from './flash';
-import { gangOpsOf, revealGangOps } from './gangops';
+import { armsRunLabel, gangOpsOf, heistLabel, revealGangOps } from './gangops';
 import { PRINCIPLES, RACKETS, bossPrinciple, fileOf, learn } from './nemesis';
 import { revealSecret, secretOf } from './leverage';
 import { homeOf, nameOf, running, wards } from './politics';
@@ -254,7 +254,10 @@ export function buyGangWord(sim: Sim): Result {
   const shops = sim.state.biz.filter(q => q.faction === g && q.status !== 'shut').length;
   const ops = gangOpsOf(sim, g), bp = PRINCIPLES[bossPrinciple(sim, g)];
   const rackets = ops.rackets.map(r => RACKETS[r].label.toLowerCase()).join(', ');
-  const text = `${sim.factionName(g)} hold ${shops} shops, sit on about ${money(sim.state.gangCash[g] ?? 0)}, run ${rackets}, and live by "${bp.motto}".`;
+  let extra = '';
+  if (ops.armsRun) { ops.armsRun.known = true; extra += ` Arms shipment coming in: ${armsRunLabel(sim, ops.armsRun)}.`; }
+  if (ops.heist) { ops.heist.known = true; extra += ` Planned score: ${heistLabel(sim, ops.heist)}.`; }
+  const text = `${sim.factionName(g)} hold ${shops} shops, sit on about ${money(sim.state.gangCash[g] ?? 0)}, run ${rackets}, and live by "${bp.motto}".${extra}`;
   record(sim, b, text); return ok(text);
 }
 

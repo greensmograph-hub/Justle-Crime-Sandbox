@@ -4,7 +4,7 @@ import type { Game } from '../game/game';
 import { GANGS, ITEMS, ITEM_KEYS, NEMESIS, RIVALS, TRUCE, type Gang, type Item } from '../sim/data';
 import { bossTableQuote, exilePitch } from '../sim/gangflavor';
 import { PRINCIPLES, RACKETS, allKnown, askAbout, boardName, buyNames, buyOut, fileOf, flipPrice, flipSnitch, fullName, heardOf, known, learn, onBoard, principleOf, sellPrice } from '../sim/nemesis';
-import { activePrinciple, backExile, frictionLabel, gangFriction, gangOpsOf, heistLabel, interceptHeist, knowsGangOps, opsStatusText, partnerHeist, postureText, sellOutExile, tipOffPolice } from '../sim/gangops';
+import { activePrinciple, armsRunLabel, armsStarved, backExile, frictionLabel, gangFriction, gangOpsOf, heistLabel, hijackArmsRun, interceptHeist, knowsGangOps, opsStatusText, partnerHeist, postureText, sellOutExile, tipOffArmsRun, tipOffPolice } from '../sim/gangops';
 import { BARTER, askDemand, blank, crates, cutWorth, duesWith, enough, goodWorth, inWords, lean, propose, shopWorth, shortOf, snag, tableOf, theirShop, theirTips, tipWorth, verdict, canDeliver, deliver, goodsText, handover, most, owedTo, promisable, waits, weigh, yourShops, yourTips, type Stake } from '../sim/barter';
 import { yardBy } from '../sim/handoff';
 import { BOARDS, hidden, nth, placeOf, ranking, type Board } from '../sim/ranks';
@@ -203,7 +203,17 @@ function page(g: Game): Row[] {
     const ex = ops.exiled, exPerson = ex ? sim.state.people[ex.who] : null;
     rows.push({ chips: [{ text: acting ? `Acting boss: ${sim.name(acting)}` : `Boss: ${sim.name(p!)}` }, ...(temper ? [{ text: temper.label, tone }] : []), ...(opsKnown ? [{ text: `Code: ${bp.label}`, tone }, ...(fric >= 40 ? [{ text: frictionLabel(fric), tone: (fric >= 70 ? 'bad' : 'goal') as 'bad' | 'goal' }] : [])] : []), { text: `${sim.state.x.nemesis.files.filter(q => q.gang === f && !q.dead && onBoard(sim, q)).length} of them known` }, { text: `${shops} shops` }, { text: `${sim.corners(f)} corners` }, ...(o.war ? [{ text: o.score >= 45 ? 'They want out' : o.score > 10 ? 'War going your way' : 'War going nowhere', tone: 'bad' as const }] : [])] },
       { meters: [{ label: 'Anger', n: sim.state.hostility[f], of: 100, value: `${Math.round(sim.state.hostility[f])}`, tone: sim.state.hostility[f] > 60 ? 'bad' : sim.state.hostility[f] > 35 ? 'goal' : 'cash' }] });
-    if (opsKnown) rows.push({ p: `Rackets: ${ops.rackets.map(q => RACKETS[q].label).join(', ')} · ${opsStatusText(ops)} · ${postureText(ops)}.` });
+    if (opsKnown) rows.push({ p: `Rackets: ${ops.rackets.map(q => RACKETS[q].label).join(', ')} · ${opsStatusText(ops)} · ${postureText(ops)}${armsStarved(sim, f) ? ' · Arms starved' : ''}.` });
+    if (ops.armsRun?.known) {
+      const run = ops.armsRun;
+      rows.push(
+        { p: `Incoming arms shipment: ${armsRunLabel(sim, run)}.${run.trapped ? ' Police are watching the drop.' : ''}` },
+        ...(!run.trapped ? [
+          { label: 'Hijack arms shipment ($250)', main: true, note: `Steal ${run.guns} handguns + heavy weapon and starve their raids`, off: sim.state.dirty < 250, run: () => hijackArmsRun(sim, f) },
+          { label: 'Tip off the police (free)', note: 'Police seize the shipment & spike their Fed file', run: () => tipOffArmsRun(sim, f) },
+        ] : []),
+      );
+    }
     if (ops.heist?.known) {
       const h = ops.heist;
       rows.push(

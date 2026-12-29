@@ -4,7 +4,7 @@ import { looksOf } from '../render/board';
 import { GANGS, type Gang } from '../sim/data';
 import { money } from '../core/money';
 import { JOBS, PRINCIPLES, RACKETS, STRONG, WEAK, boardName, bossPrinciple, flipPrice, flipSnitch, haunt, isBoss, jobName, known, markFile, onBoard, principleOf, underbossPrinciple, type File } from '../sim/nemesis';
-import { activePrinciple, backExile, frictionLabel, gangFriction, gangOpsOf, heistLabel, interceptHeist, knowsGangOps, opsStatusText, partnerHeist, postureText, sellOutExile, tipOffPolice } from '../sim/gangops';
+import { activePrinciple, armsRunLabel, armsStarved, backExile, frictionLabel, gangFriction, gangOpsOf, heistLabel, hijackArmsRun, interceptHeist, knowsGangOps, opsStatusText, partnerHeist, postureText, sellOutExile, tipOffArmsRun, tipOffPolice } from '../sim/gangops';
 import { WEAPONS } from '../sim/arms';
 import { memberBy, outfitOf } from '../sim/rivals';
 import type { Sim } from '../sim/sim';
@@ -85,10 +85,22 @@ export function openBoard(g: Game, panel: Panel) {
           ...(up && !acting ? [['Underboss code', `${up.label} ("${up.motto}")${upKey !== bossPrinciple(sim, now.gang) ? ' — clashes with Boss' : ''}`] as [string, string]] : []),
           ['Internal friction', frictionLabel(fric)],
           ['Posture', postureText(ops)],
+          ...(armsStarved(sim, now.gang) ? [['Arms supply', 'Starved — war squads short on guns'] as [string, string]] : []),
           ['Active rackets', ops.rackets.map(r => RACKETS[r].label).join(', ')],
           ['Operations', opsStatusText(ops)],
         ] }]
       : [{ h: 'Racket & code', tone: sideTone(now.gang) }, { p: 'Unknown. Meet their boss, uncover two of their jobs, or locate their safehouse to learn their rackets and code.' }];
+    if (!o.gone && ops.armsRun?.known) {
+      const run = ops.armsRun;
+      opsRows.push(
+        { h: 'Incoming arms shipment', tone: 'bad' },
+        { p: `${sim.factionName(now.gang)} have an arms drop scheduled: ${armsRunLabel(sim, run)}.${run.trapped ? ' Police are watching the drop.' : ''}` },
+        ...(!run.trapped ? [
+          { label: 'Hijack arms shipment ($250)', main: true, note: `Steal ${run.guns} handguns + heavy weapon and starve their war squads`, off: sim.state.dirty < 250, run: () => hijackArmsRun(sim, now.gang) },
+          { label: 'Tip off the police (free)', note: 'Police seize the drop on arrival day & spike their Fed file', run: () => tipOffArmsRun(sim, now.gang) },
+        ] : []),
+      );
+    }
     if (!o.gone && ops.heist?.known) {
       const h = ops.heist;
       opsRows.push(

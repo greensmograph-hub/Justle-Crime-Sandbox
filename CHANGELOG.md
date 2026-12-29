@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.90.2
+
+- **Weapons & War Tactics — Part 3: Rival Gang Arms Shipments & War Tactics** ([gangops.ts](file:///c:/Games/Justle-Gemini/src/sim/gangops.ts), [raid.ts](file:///c:/Games/Justle-Gemini/src/game/raid.ts), [brokers.ts](file:///c:/Games/Justle-Gemini/src/sim/brokers.ts), [board.ts](file:///c:/Games/Justle-Gemini/src/ui/board.ts), [rivals.ts](file:///c:/Games/Justle-Gemini/src/ui/rivals.ts)):
+  - **Rival Gang Arms Shipments**: Gangs with a living **Armorer** now schedule 2-day illegal arms drops (`4–7` handguns + a Principle heavy weapon) that upgrade their members if left alone. Uncover them via informants, known gang ops, or Broker intel (`buyGangWord`).
+  - **Hijack & Police Tip-Off Counterplay**: From the **Murder Board** or **Rivals** page, you can **Hijack** an incoming shipment (`$250` prep) to steal the handguns onto your racks, claim the heavy weapon + ammo, and starve the gang's arms supply for `5` days—or **Tip off the police** (free) so cops seize the drop, starve their supply, and spike their Federal file.
+  - **Tactical Raid & War Squad Roles**: Convoy raids now deploy structured squads—tough **Enforcers** (`115 HP`, Principle heavy weapons), fast **Breachers** (shotguns/machetes), and **Shooters**—and visibly **degrade** into cheap snub leaders and street-melee **Scrappers** whenever their Armorer is dead or their arms supply is starved.
+
 ## 0.90.1
 
 - **Weapons & War Tactics — Part 2: Physical Crew Arming & Street Concealment Rules** ([grade.ts](file:///c:/Games/Justle-Gemini/src/sim/grade.ts), [ui/grade.ts](file:///c:/Games/Justle-Gemini/src/ui/grade.ts), [breaking.ts](file:///c:/Games/Justle-Gemini/src/game/breaking.ts)):

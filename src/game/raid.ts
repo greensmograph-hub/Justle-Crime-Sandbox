@@ -4,6 +4,7 @@
  */
 import { cornersBy } from '../world/country';
 import type { Gang } from '../sim/data';
+import { raidLoadout } from '../sim/gangops';
 import { dist2 } from '../core/rng';
 import { ROAD_HALF, lotOf, lotPoint, type City } from '../world/city';
 import type { Actor } from './actors';
@@ -91,6 +92,13 @@ export function raidStep(g: Game, dt: number) {
     } else if (v.phase === 'out') {
       if ((v.t -= dt) <= 0) {
         const i = v.crew.length, q = beside(g, c, i), a = g.crowd.goon(q.x, q.z, v.gang, v.lot, true);
+        const spec = raidLoadout(g.sim, v.gang, i);
+        a.arms = spec.weapon; a.hp = spec.hp; a.full = spec.hp; a.speed = spec.speed;
+        if (i === 0) {
+          g.hooks.toast(spec.starved
+            ? `${g.sim.factionName(v.gang)} raiders showed up short on guns — mostly street melee!`
+            : `Heavily armed ${g.sim.factionName(v.gang)} war squad is piling out!`, spec.starved ? 'good' : 'bad');
+        }
         a.yaw = c.yaw; v.crew.push(a); openDoor(c, i); v.t = RAID.step;
         if (v.crew.length >= v.size) v.phase = 'fight';
       }

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BALLISTICS } from '../src/game/ballistics';
 import { WEAPONS, carriedLongGun, giveWeapon, hasWeapon, isLongGun, lotWeapons, stashWeaponAtLot, stashWeaponInTrunk, takeWeaponFromLot, takeWeaponFromTrunk, trunkWeapons } from '../src/sim/arms';
 import { BIKER_ARMS, BIKER_CRATE, buyBikerArm, buyBikerGunsCrate, payDues } from '../src/sim/county';
-import { PRINCIPLE_ARMS } from '../src/sim/gangops';
+import { PRINCIPLE_ARMS, armsStarved, gangOpsOf, hijackArmsRun, raidLoadout, tipOffArmsRun } from '../src/sim/gangops';
+import { filesOf } from '../src/sim/nemesis';
 import { equip, equipFromStock, grade, gunsInStock, kitOf, takeBack } from '../src/sim/grade';
 import { Sim } from '../src/sim/sim';
 
@@ -114,5 +115,51 @@ describe('0.90.1 physical crew arming from guns stock and weapon-tier guard scal
     expect(lotWeapons(s, s.city.home)).toEqual(['shotgun']);
     expect(takeWeaponFromLot(s, s.city.home, 0).ok).toBe(true);
     expect(carriedLongGun(s)).toBe('shotgun');
+  });
+});
+
+describe('0.90.2 rival gang arms shipments and tactical raid squad degradation', () => {
+  it('lets the player hijack a rival arms shipment, claim the hardware, and degrade enemy war squads', () => {
+    const s = new Sim(37);
+    s.state.dirty = 1000;
+    const g = 1 as const;
+    const ops = gangOpsOf(s, g);
+    // Ensure gang 1 has a living Armorer for the supplied baseline check.
+    const armorerFile = filesOf(s, g).find(f => !f.dead && !f.job) ?? filesOf(s, g).find(f => !f.dead)!;
+    armorerFile.job = 'armorer';
+    const home = s.bizAt(s.city.home)!;
+    const beforeGuns = home.store.guns ?? 0;
+
+    // Healthy supplied war squad: slot 0 is heavy enforcer (hp 115), slot 1 is breacher, slot 2 is shooter.
+    const supplied0 = raidLoadout(s, g, 0);
+    const supplied2 = raidLoadout(s, g, 2);
+    expect(supplied0.starved).toBe(false);
+    expect(supplied0.hp).toBe(115);
+    expect(WEAPONS[supplied2.weapon].slot).toBe('gun');
+
+    // Stage a known arms shipment and hijack it.
+    ops.armsRun = { lot: s.city.home, day: s.state.day + 2, heavy: 'carbine', guns: 5, known: true };
+    const res = hijackArmsRun(s, g);
+    expect(res.ok).toBe(true);
+    expect(ops.armsRun).toBeNull();
+    expect(armsStarved(s, g)).toBe(true);
+    expect(home.store.guns).toBe(beforeGuns + 5);
+    expect(hasWeapon(s, 'carbine')).toBe(true);
+
+    // Starved war squad degrades to cheap snub leader + street melee scrappers.
+    const starved0 = raidLoadout(s, g, 0);
+    const starved2 = raidLoadout(s, g, 2);
+    expect(starved0.starved).toBe(true);
+    expect(starved0.weapon).toBe('snub');
+    expect(WEAPONS[starved2.weapon].slot).toBe('melee');
+  });
+
+  it('lets the player tip off police about an incoming rival arms shipment', () => {
+    const s = new Sim(41);
+    const g = 2 as const;
+    const ops = gangOpsOf(s, g);
+    ops.armsRun = { lot: s.city.home, day: s.state.day + 1, heavy: 'shotgun', guns: 6, known: true };
+    expect(tipOffArmsRun(s, g).ok).toBe(true);
+    expect(ops.armsRun?.trapped).toBe(true);
   });
 });

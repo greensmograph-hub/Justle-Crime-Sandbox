@@ -1,6 +1,6 @@
 import { money } from '../core/money';
 import { Rng, clamp } from '../core/rng';
-import { type WeaponId } from './arms';
+import { WEAPONS, giveWeapon, type WeaponId } from './arms';
 import { remember } from './bosses';
 import { GANGS, ITEMS, type FurnKind, type Gang, type Item } from './data';
 import { noteForensics, noteGangBackedRetaliation } from './detective';
@@ -54,6 +54,21 @@ export interface GangHeist {
   trapped?: boolean;
 }
 
+export interface GangArmsRun {
+  /** Pickup lot (docks, industrial, or turf edge). */
+  lot: number;
+  /** Day the shipment arrives and arms gang members. */
+  day: number;
+  /** Heavy weapon being imported (matches Boss Principle). */
+  heavy: WeaponId;
+  /** Number of handguns in the shipment crate (4–7). */
+  guns: number;
+  /** Whether the player has uncovered word of this shipment. */
+  known: boolean;
+  /** Police tipped off -> shipment gets seized & gang Fed file spikes. */
+  trapped?: boolean;
+}
+
 export interface ExiledLeader {
   who: number;
   role: 'boss' | 'underboss';
@@ -88,6 +103,12 @@ export interface GangChain {
   heist?: GangHeist | null;
   /** Last day this gang staged or resolved a heist (cooldown). */
   lastHeistDay?: number;
+  /** Active 2-day arms shipment scheduled by a living Armorer (hijackable or tippable). */
+  armsRun?: GangArmsRun | null;
+  /** Last day this gang scheduled or resolved an arms shipment. */
+  lastArmsDay?: number;
+  /** Day until which this gang's war squads are starved of heavy weapons (from hijack or seizure). */
+  armsStarvedUntil?: number;
 }
 
 /** Signature weapon pool for each Boss Principle (used when arming gang members & rearming). */
@@ -240,6 +261,122 @@ export function partnerHeist(sim: Sim, g: Gang): Result {
   return ok(`You're in on the ${sim.factionName(g)}'s ${h.kind} score. You'll split the take 50/50 on day ${h.day}.`);
 }
 
+/** True while a gang's arms supply is starved after a hijacked or police-seized shipment. */
+export const armsStarved = (sim: Sim, g: Gang): boolean => (gangOpsOf(sim, g).armsStarvedUntil ?? 0) > sim.state.day;
+
+/** Human-readable description of an active gang arms shipment. */
+export function armsRunLabel(sim: Sim, run: GangArmsRun): string {
+  return `${run.guns} handguns & a ${WEAPONS[run.heavy].name.toLowerCase()} at ${sim.lotName(run.lot)} (day ${run.day})`;
+}
+
+/** Tactical war/raid squad role & loadout for each raider in a convoy. Visibly degrades when Armorer is down or arms are starved. */
+export interface RaidLoadout {
+  role: 'enforcer' | 'breacher' | 'shooter' | 'scrapper';
+  weapon: WeaponId;
+  hp: number;
+  speed: number;
+  starved: boolean;
+}
+export function raidLoadout(sim: Sim, g: Gang, index: number): RaidLoadout {
+  const supplied = working(sim, g, 'armorer') && !armsStarved(sim, g);
+  const pr = activePrinciple(sim, g);
+  if (!supplied) {
+    if (index === 0) return { role: 'enforcer', weapon: 'snub', hp: 85, speed: 3.9, starved: true };
+    const melee: WeaponId[] = ['bat', 'crowbar', 'machete', 'blade'];
+    return { role: 'scrapper', weapon: melee[(index + g) % melee.length], hp: 70, speed: 4.1, starved: true };
+  }
+  if (index === 0) {
+    const heavy: Record<Principle, WeaponId> = { hustler: 'carbine', oldschool: 'smg', whitecollar: 'magnum', neighborhood: 'shotgun' };
+    return { role: 'enforcer', weapon: heavy[pr], hp: 115, speed: 3.8, starved: false };
+  }
+  if (index === 1) {
+    return { role: 'breacher', weapon: pr === 'neighborhood' ? 'machete' : 'shotgun', hp: 90, speed: 4.35, starved: false };
+  }
+  const side: Record<Principle, WeaponId> = { hustler: 'smg', oldschool: 'pistol', whitecollar: 'pistol', neighborhood: 'snub' };
+  return { role: 'shooter', weapon: side[pr], hp: 80, speed: 3.95, starved: false };
+}
+
+/** Player tips off the police about a rival gang's scheduled arms shipment -> seized on arrival day! */
+export function tipOffArmsRun(sim: Sim, g: Gang): Result {
+  const c = gangOpsOf(sim, g), run = c.armsRun, o = outfitOf(sim, g);
+  if (!run || !run.known || o.gone) return no('No active arms shipment to tip off.');
+  if (run.trapped) return no('Police already have the drop staked out.');
+  run.trapped = true;
+  sim.report(`Detectives set up surveillance near ${sim.lotName(run.lot)} on an anonymous arms tip`);
+  return ok(`You tipped off the precinct about the ${sim.factionName(g)}'s arms shipment at ${sim.lotName(run.lot)}.`);
+}
+
+/** Player hijacks a rival gang's scheduled arms shipment, stealing the hardware and starving their war squads. */
+export function hijackArmsRun(sim: Sim, g: Gang): Result {
+  const c = gangOpsOf(sim, g), run = c.armsRun, o = outfitOf(sim, g);
+  if (!run || !run.known || o.gone) return no('No active arms shipment to hijack.');
+  const prep = 250;
+  if (sim.state.dirty < prep) return no(`Setting up the hijack takes ${money(prep)} in cash.`);
+  sim.state.dirty -= prep;
+  // Deliver stolen handguns to player's home rack and grant the heavy weapon + ammo.
+  const home = sim.bizAt(sim.city.home);
+  if (home && home.faction === 0) home.store.guns = (home.store.guns ?? 0) + run.guns;
+  else sim.state.bag.guns = (sim.state.bag.guns ?? 0) + run.guns;
+  giveWeapon(sim, run.heavy, 16);
+  c.armsRun = null;
+  c.lastArmsDay = sim.state.day;
+  c.armsStarvedUntil = sim.state.day + 5;
+  sim.state.hostility[g] = clamp(sim.state.hostility[g] + 25, 0, 100);
+  remember(sim, g, 'robbed');
+  noteGangCrime(sim, g, run.lot, 'contraband', 8, false);
+  sim.crime(sim.district(run.lot), 8);
+  const msg = `You hijacked the ${sim.factionName(g)}'s arms shipment — took ${run.guns} handguns and a ${WEAPONS[run.heavy].name.toLowerCase()} (+16 rounds). Their raids will be short on hardware for days.`;
+  sim.report(`An illegal arms drop at ${sim.lotName(run.lot)} was hijacked in the night`);
+  sim.say(msg, 'good');
+  return ok(msg);
+}
+
+/** Handles rival gang arms shipments scheduled by living Armorers. */
+function stepArmsRun(sim: Sim, g: Gang, c: GangChain): void {
+  const o = outfitOf(sim, g), s = sim.state;
+  const rng = new Rng(s.seed ^ Math.imul(s.day + 89, 0x9e3779b9) ^ (g * 6131));
+
+  // 1. Resolve an active arms run on its arrival day.
+  if (c.armsRun && s.day >= c.armsRun.day) {
+    const run = c.armsRun;
+    c.armsRun = null;
+    c.lastArmsDay = s.day;
+    if (run.trapped) {
+      s.gangCash[g] = Math.max(0, s.gangCash[g] - 400);
+      c.armsStarvedUntil = s.day + 4;
+      bumpGangFed(sim, g, 12);
+      noteGangCrime(sim, g, run.lot, 'contraband', 8, false);
+      sim.report(`Police seized an illegal arms shipment meant for ${low(sim, g)} at ${sim.lotName(run.lot)}`);
+      sim.say(`Your tip worked — police seized the ${sim.factionName(g)}'s arms drop and starved their supply.`, 'good');
+      return;
+    }
+    // Shipment landed! Upgrade up to 2 members with the imported heavy weapon & handguns.
+    let armed = 0;
+    for (const m of o.members) {
+      if (armed >= 2) break;
+      if (!m.gun || WEAPONS[m.gun].slot === 'melee' || m.gun === 'snub') {
+        m.gun = armed === 0 ? run.heavy : 'pistol';
+        armed++;
+      }
+    }
+    if (run.known) sim.say(`${the(sim, g)}'s arms shipment landed at ${sim.lotName(run.lot)} — their crews are packing heavier hardware.`, 'bad');
+    return;
+  }
+
+  // 2. Schedule a new 2-day arms run if Armorer is active, gang is not laying low, has cash, and is off 5-day cooldown.
+  if (!c.armsRun && c.posture !== 'low' && working(sim, g, 'armorer') && s.gangCash[g] >= 500 && s.day - (c.lastArmsDay ?? -99) >= 5 && rng.chance(0.22)) {
+    const pr = activePrinciple(sim, g);
+    const heavyByPr: Record<Principle, WeaponId> = { oldschool: 'shotgun', hustler: 'carbine', whitecollar: 'magnum', neighborhood: 'smg' };
+    const dropLot = sim.city.lots.find(l => l.biz === 'garage' || l.biz === 'chop')?.id ?? shopsOf(sim, g)[0]?.lot ?? sim.city.home;
+    const hasRat = filesOf(sim, g).some(f => f.snitch === 'player');
+    const knownRun = hasRat || (knowsGangOps(sim, g) && rng.chance(0.55));
+    c.armsRun = { lot: dropLot, day: s.day + 2, heavy: heavyByPr[pr], guns: rng.int(4, 7), known: knownRun };
+    if (knownRun) {
+      sim.say(`${hasRat ? 'Your informant' : 'Word on the street'} says ${low(sim, g)} have an arms shipment coming in (${armsRunLabel(sim, c.armsRun)}). Check your Murder Board or Rivals page.`, 'info');
+    }
+  }
+}
+
 /** Handles Heat Survival posture (laying low / laundering / deflecting heat) and Active Gang Heists. */
 function stepPostureAndHeist(sim: Sim, g: Gang, c: GangChain): void {
   const o = outfitOf(sim, g), s = sim.state;
@@ -364,6 +501,9 @@ function stepPostureAndHeist(sim: Sim, g: Gang, c: GangChain): void {
       sim.say(`${hasRat ? 'Your informant' : 'Word on the street'} says ${low(sim, g)} are planning a ${heistLabel(sim, c.heist)}. Check your Murder Board or Rivals page.`, 'info');
     }
   }
+
+  // 4. Arms shipments scheduled by living Armorers.
+  stepArmsRun(sim, g, c);
 }
 
 /** Human-readable status line for the Murder Board. */
