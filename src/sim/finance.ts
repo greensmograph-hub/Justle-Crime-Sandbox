@@ -174,12 +174,12 @@ function ensureFinance(sim: Sim) {
   if (!F.banker.known && sim.state.bank >= 10000) {
     F.banker.known = true;
     const p = sim.state.people[F.banker.who];
-    sim.say(`${sim.name(p)} (Private banker at ${sim.lotName(F.banker.lot)}) sent a card after seeing your bank balance.`, 'good');
+    sim.say(`${sim.name(p)} (Private banker at ${sim.lotName(F.banker.lot)}, 9 AM–5 PM) sent a card after seeing your bank balance.`, 'good');
   }
   if (!F.accountant.known && ((sim.state.stats.earned ?? 0) >= 10000 || sim.owned().some(b => b.status === 'front'))) {
     F.accountant.known = true;
     const p = sim.state.people[F.accountant.who];
-    sim.say(`Word got around about ${sim.name(p)}, a discreet accountant working out of ${sim.lotName(F.accountant.lot)}.`, 'good');
+    sim.say(`Word got around about ${sim.name(p)} (Crooked accountant at ${sim.lotName(F.accountant.lot)}, 10 AM–6 PM).`, 'good');
   }
 }
 
@@ -593,6 +593,7 @@ function dailyFinance(sim: Sim) {
 export const finance = {
   fresh: (): FinanceState => ({ banker: null, accountant: null, loans: [], washes: [], referredBy: [] }),
   ready: ensureFinance,
+  hour: ensureFinance,
   day: dailyFinance,
   bend(sim, what, _p, lot) {
     const F = financeOf(sim);

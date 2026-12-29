@@ -38,18 +38,16 @@ const mark = (g: Game, lot: number, label?: string) => {
   g.waypoint = { x: q.x, z: q.z, label: label ?? g.sim.lotName(lot) };
 };
 
-/** Reusable inbound referral rows for specialist peds (property owners, hotel managers, jewelers, laundromats, cartel). */
+/** Reusable inbound referral rows for specialist peds (hidden until player has earned enough trust — no fog-of-war leak). */
 export function financeReferralRows(g: Game, p: Person): Row[] {
   const { sim } = g;
   const spec = financeReferralFor(sim, p);
-  if (!spec) return [];
-  const locked = p.rel < spec.needTrust;
+  if (!spec || p.rel < spec.needTrust) return [];
   return [
     { h: 'Financial contacts', tone: 'bank' },
     {
       label: spec.label,
-      note: locked ? `Needs ${spec.needTrust} trust with ${p.first}` : spec.note,
-      off: locked,
+      note: spec.note,
       run: () => {
         const res = referToFinance(sim, p);
         if (res.ok && res.markLot !== undefined) mark(g, res.markLot, res.markLabel);

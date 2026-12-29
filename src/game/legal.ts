@@ -16,7 +16,8 @@ export const legalPlay: Play = {
       if (!c) continue;
       const key = `legal:${role}`;
       const existing = g.crowd.list.find(a => a.kept === key);
-      const open = lawyerOpenNow(sim, role);
+      // Strip-mall lawyer is always outside their storefront; elite mirrors only appear once introduced/discovered.
+      const open = (role === 'strip_mall' || c.known) && lawyerOpenNow(sim, role);
       const spot = lotPoint(g.city.lots[c.lot], role === 'white_shoe' ? 1.8 : 1.5);
       const near = open && dist2(spot.x, spot.z, p.x, p.z) < 62 ** 2;
       if (!near) {
@@ -34,7 +35,7 @@ export const legalPlay: Play = {
       a.kept = key;
       a.role = 'legal';
       a.lot = c.lot;
-      a.title = LAWYER_CONF[role].label.toLowerCase();
+      a.title = role === 'strip_mall' && !c.known ? 'attorney' : LAWYER_CONF[role].label.toLowerCase();
       a.wears = role === 'strip_mall'
         ? { top: 'blazer', topColor: 0x9c7c4a, bottom: 'slacks', bottomColor: 0x3a3228, shoe: 'loafer', shoes: 0x2c1c12 }
         : role === 'white_shoe'

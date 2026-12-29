@@ -16,7 +16,7 @@ export const financePlay: Play = {
       if (!c) continue;
       const key = `finance:${role}`;
       const existing = g.crowd.list.find(a => a.kept === key);
-      const open = financeOpenNow(sim, role);
+      const open = c.known && financeOpenNow(sim, role);
       const spot = lotPoint(g.city.lots[c.lot], role === 'banker' ? 1.8 : 1.5);
       const near = open && dist2(spot.x, spot.z, p.x, p.z) < 62 ** 2;
       if (!near) {

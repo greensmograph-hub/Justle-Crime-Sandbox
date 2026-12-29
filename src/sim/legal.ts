@@ -226,8 +226,8 @@ function ensureLawyers(sim: Sim) {
     used.push(lot);
     const p = newcomer(sim, rng, lot);
     p.job = 'street';
-    // Entry-level strip-mall lawyer advertises on bus benches — known right away!
-    L.strip_mall = { role: 'strip_mall', who: p.id, lot, known: true };
+    // Stays hidden from the People page until met in person, arrested, or a Federal/jail issue arises.
+    L.strip_mall = { role: 'strip_mall', who: p.id, lot, known: false };
   }
   if (!L.white_shoe) {
     const lot = pickLawLot(sim, rng, 'white_shoe', used);
@@ -244,16 +244,21 @@ function ensureLawyers(sim: Sim) {
     L.mob = { role: 'mob', who: p.id, lot, known: false };
   }
 
-  // Organic discovery once the player reaches scale.
+  // Organic discovery once the player needs legal help or reaches scale.
+  if (!L.strip_mall.known && (sim.state.x.feds?.known || (sim.state.x.feds?.file ?? 0) > 0 || jailedCrew(sim).length > 0)) {
+    L.strip_mall.known = true;
+    const p = sim.state.people[L.strip_mall.who];
+    sim.say(`Need legal help? ${sim.name(p)} (Strip-mall criminal lawyer) works out of ${sim.lotName(L.strip_mall.lot)}, 9 AM–7 PM.`, 'good');
+  }
   if (!L.white_shoe.known && sim.state.bank >= 20000 && (sim.state.x.feds?.file ?? 0) < 25) {
     L.white_shoe.known = true;
     const p = sim.state.people[L.white_shoe.who];
-    sim.say(`${sim.name(p)} (White-shoe defense attorney at ${sim.lotName(L.white_shoe.lot)}) sent a partner’s card.`, 'good');
+    sim.say(`${sim.name(p)} (White-shoe defense attorney at ${sim.lotName(L.white_shoe.lot)}, 9 AM–5 PM) sent a partner’s card.`, 'good');
   }
   if (!L.mob.known && ((sim.state.stats.earned ?? 0) >= 25000 || sim.owned().filter(b => b.status === 'front').length >= 2)) {
     L.mob.known = true;
     const p = sim.state.people[L.mob.who];
-    sim.say(`Word on the street points to ${sim.name(p)}, a high-powered mob defense attorney at ${sim.lotName(L.mob.lot)}.`, 'good');
+    sim.say(`Word on the street points to ${sim.name(p)} (Mob defense attorney at ${sim.lotName(L.mob.lot)}, 10 AM–6 PM).`, 'good');
   }
 }
 
@@ -262,6 +267,7 @@ function ensureLawyers(sim: Sim) {
 export function lawyerGate(sim: Sim, role: LawyerRole): string | null {
   const c = lawyerContact(sim, role);
   if (!c) return 'Not available in this city.';
+  if (role === 'strip_mall') return null;
   if (!c.known) {
     return role === 'white_shoe'
       ? '"By partner referral only — earn an introduction from Old Money, the Private Banker, a Block Steward, or a Strip-Mall Lawyer (or hold $20,000 clean bank)."'
@@ -574,6 +580,15 @@ export const legal = {
   fresh: (): LegalState => ({ strip_mall: null, white_shoe: null, mob: null, referredBy: [] }),
   ready: ensureLawyers,
   day: ensureLawyers,
+  hour: ensureLawyers,
+  busted(sim) {
+    const c = lawyerContact(sim, 'strip_mall');
+    if (c && !c.known) {
+      c.known = true;
+      const p = sim.state.people[c.who];
+      return `Someone slipped ${sim.name(p)}’s card under your door — Strip-mall criminal lawyer at ${sim.lotName(c.lot)} (9 AM–7 PM).`;
+    }
+  },
   bend(sim, what, _p, lot) {
     const L = legalOf(sim);
     if (!L) return 1;

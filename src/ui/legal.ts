@@ -35,18 +35,16 @@ const mark = (g: Game, lot: number, label?: string) => {
 };
 const payWord = (m: 'bank' | 'cash' | 'any') => (m === 'bank' ? 'clean bank' : m === 'cash' ? 'cash' : 'cash or bank');
 
-/** Reusable inbound referral rows for specialist peds (Property Owners, Finance, Hotels, Cartel). */
+/** Reusable inbound referral rows for specialist peds (hidden until player has earned enough trust — no fog-of-war leak). */
 export function legalReferralRows(g: Game, p: Person): Row[] {
   const { sim } = g;
   const spec = legalReferralFor(sim, p);
-  if (!spec) return [];
-  const locked = p.rel < spec.needTrust;
+  if (!spec || p.rel < spec.needTrust) return [];
   return [
     { h: 'Legal contacts', tone: 'bank' },
     {
       label: spec.label,
-      note: locked ? `Needs ${spec.needTrust} trust with ${p.first}` : spec.note,
-      off: locked,
+      note: spec.note,
       run: () => {
         const res = referToLawyer(sim, p);
         if (res.ok && res.markLot !== undefined) mark(g, res.markLot, res.markLabel);
@@ -204,6 +202,8 @@ export const legalScreen: Screen = {
     if (!a.person || a.role !== 'legal') return null;
     const role = lawyerRoleOf(g.sim, a.person.id);
     if (!role) return null;
+    const c = lawyerContact(g.sim, role);
+    if (role === 'strip_mall' && c && !c.known) c.known = true;
     meet(g.sim, a.person);
     return lawyerView(g, a.person, role);
   },

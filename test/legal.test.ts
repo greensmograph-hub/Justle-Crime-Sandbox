@@ -24,18 +24,23 @@ import { ownerGate, ownersByPersona } from '../src/sim/owners';
 import { Sim } from '../src/sim/sim';
 
 describe('0.91.1 legal specialists: Strip-Mall (entry), White-Shoe (clean) & Mob Defense Attorney (dirty)', () => {
-  it('spawns all 3 lawyers with Strip-Mall open immediately and Tier 2 mirrors gated until referred', () => {
+  it('spawns all 3 lawyers hidden behind fog of war until met/triggered, with Strip-Mall approachable immediately', () => {
     const s = new Sim(11);
     const strip = lawyerContact(s, 'strip_mall')!;
     const clean = lawyerContact(s, 'white_shoe')!;
     const mob = lawyerContact(s, 'mob')!;
-    expect(strip.known).toBe(true);
+    expect(strip.known).toBe(false);
     expect(clean.known).toBe(false);
     expect(mob.known).toBe(false);
 
     expect(lawyerGate(s, 'strip_mall')).toBeNull();
     expect(lawyerGate(s, 'white_shoe')).toMatch(/referral/i);
     expect(lawyerGate(s, 'mob')).toMatch(/introduction/i);
+
+    // First arrest notifies and reveals Strip-Mall lawyer on the People page
+    const bustMsg = legal.busted!(s);
+    expect(bustMsg).toMatch(/Strip-mall criminal lawyer/i);
+    expect(strip.known).toBe(true);
 
     // Strip-Mall lawyer can refer up the ladder at 14+ trust
     lawyerPerson(s, 'strip_mall')!.rel = 15;

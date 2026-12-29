@@ -89,18 +89,16 @@ const BRIDGE_LABELS: Record<BridgeKind, { label: (o: PropertyOwner) => string; n
   },
 };
 
-/** Reusable inbound referral rows for specialist peds (shopkeepers, hotel managers, storage keeper, dockmaster, cartel). */
+/** Reusable inbound referral rows for specialist peds (hidden until player has earned enough trust — no fog-of-war leak). */
 export function ownerReferralRows(g: Game, p: Person): Row[] {
   const { sim } = g;
   const spec = ownerReferralFor(sim, p);
-  if (!spec) return [];
-  const locked = p.rel < spec.needTrust;
+  if (!spec || p.rel < spec.needTrust) return [];
   return [
     { h: 'Landlord network', tone: 'bank' },
     {
       label: spec.label,
-      note: locked ? `Needs ${spec.needTrust} trust with ${p.first}` : spec.note,
-      off: locked,
+      note: spec.note,
       run: () => {
         const res = referToOwner(sim, p);
         if (res.ok && res.markLot !== undefined) mark(g, res.markLot, res.markLabel);

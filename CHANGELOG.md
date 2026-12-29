@@ -2,6 +2,14 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.2
+
+- **Fog-of-War & Discovery Notification Audit for Finance, Legal & Property Owner Peds** ([legal.ts](file:///c:/Games/Justle-Gemini/src/sim/legal.ts), [finance.ts](file:///c:/Games/Justle-Gemini/src/sim/finance.ts), [game/legal.ts](file:///c:/Games/Justle-Gemini/src/game/legal.ts), [game/finance.ts](file:///c:/Games/Justle-Gemini/src/game/finance.ts), [game/owners.ts](file:///c:/Games/Justle-Gemini/src/game/owners.ts), [ui/legal.ts](file:///c:/Games/Justle-Gemini/src/ui/legal.ts), [ui/finance.ts](file:///c:/Games/Justle-Gemini/src/ui/finance.ts), [ui/owners.ts](file:///c:/Games/Justle-Gemini/src/ui/owners.ts)):
+  - **No Day-1 Phone or World-Space Leaks**: `Strip-Mall Criminal Lawyer` no longer appears on the People page on Day 1—unlocked with a clear notification on first arrest (`busted`), Federal file opening, crew arrest, or meeting them outside their office (where they show as `'attorney'` until met).
+  - **Gated Specialist Spawning**: `Private Banker`, `Crooked Accountant`, `White-Shoe Defense Attorney`, and `Mob Defense Attorney` no longer spawn with their role titles on the street before the player has been introduced or self-discovered them. Unmet Property Owners show as `'property owner'` until met.
+  - **Clean Referral Gating**: Inbound referral buttons (`ownerReferralRows`, `financeReferralRows`, `legalReferralRows`) now stay hidden until the player actually meets the contact's trust threshold (matching `brokers.ts` & `wholesale.ts` fog of war).
+  - **Timely Discovery Toasts**: Added hourly discovery checks with exact office locations and business hours in `sim.say()` notifications when financial or legal specialists become available.
+
 ## 0.91.1
 
 - **Legal Specialists: 3-Tier Clean vs. Dirty Defense Attorneys** ([legal.ts](file:///c:/Games/Justle-Gemini/src/sim/legal.ts), [game/legal.ts](file:///c:/Games/Justle-Gemini/src/game/legal.ts), [ui/legal.ts](file:///c:/Games/Justle-Gemini/src/ui/legal.ts), [owners.ts](file:///c:/Games/Justle-Gemini/src/sim/owners.ts), [finance.ts](file:///c:/Games/Justle-Gemini/src/sim/finance.ts)):

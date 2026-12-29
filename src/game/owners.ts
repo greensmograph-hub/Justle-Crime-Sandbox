@@ -73,7 +73,7 @@ export const ownersPlay: Play = {
       a.role = 'owner';
       a.lot = lot;
       const persona = personaOf(o);
-      a.title = OWNER_PERSONAS[persona].label.toLowerCase();
+      a.title = person.met ? OWNER_PERSONAS[persona].label.toLowerCase() : 'property owner';
       a.wears = persona === 'old_money'
         ? { top: 'suit', topColor: 0x202838, bottom: 'slacks', bottomColor: 0x1a202c, shoe: 'loafer', shoes: 0x2a1810, watch: 0xe0b848 }
         : persona === 'developer'
