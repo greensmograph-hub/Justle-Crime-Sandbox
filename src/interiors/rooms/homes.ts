@@ -290,7 +290,7 @@ const units = (h: Home, long: number[], fridge: boolean) => {
       M.fridge(a.at(end + 0.02, 0, 0), w - end - 0.03, 1.8, white); s.solid(end, 0, 0, w, 1.8, 0.64);
       if (look.at === 'kitchen' && !k.bare) { s.person(x, 0.98, 'resident', true); }
     } else { s.face(end / 2 - 0.3, 0.95, end / 2 + 0.3, 1.3, 0.03, k.flat(0x8ab0c0)); M.microwave(a, end / 2 - 0.24, 0.905, 0.1); }
-    if (n > 1 && fridge) { const x = end - end / n / 2; const m = k.paint('steel', 0xc0c6ca, 0.6), b = k.flat(0x70767a), r = 0.25; for (const [p, q, P, Q] of [[x - r, 0.1, x + r, 0.13], [x - r, 0.47, x + r, 0.5], [x - r, 0.13, x - r + 0.03, 0.47], [x + r - 0.03, 0.13, x + r, 0.47]]) a.block(p, 0.905, q, P, 0.918, Q, m, m, 0.004); a.quad([x - r + 0.03, 0.9075, 0.47], [x + r - 0.03, 0.9075, 0.47], [x + r - 0.03, 0.9075, 0.13], [x - r + 0.03, 0.9075, 0.13], b); M.tap(a, x, 0.905, 0.08); if (h.can(20)) M.bottle(a, x + r + 0.06, 0.905, 0.12, 0x50a050, 0xf0e060, 0.2); }
+    if (n > 1 && fridge) { const x = end - end / n / 2; const m = k.paint('steel', 0xc0c6ca, 0.6), b = k.flat(0x70767a), r = 0.25; for (const [p, q, P, Q] of [[x - r, 0.1, x + r, 0.13], [x - r, 0.47, x + r, 0.5], [x - r, 0.13, x - r + 0.03, 0.47], [x + r - 0.03, 0.13, x + r, 0.47]]) a.block(p, 0.905, q, P, 0.918, Q, m, m, 0.004); a.quad([x - r + 0.03, 0.9075, 0.47], [x + r - 0.03, 0.9075, 0.47], [x + r - 0.03, 0.9075, 0.13], [x - r + 0.03, 0.9075, 0.13], b); M.tap(a, x, 0.905, 0.08); s.sink?.(x, 0.3, 'kitchen'); if (h.can(20)) M.bottle(a, x + r + 0.06, 0.905, 0.12, 0x50a050, 0xf0e060, 0.2); }
     if (h.can(12 + n * 2)) { a.box(0, 1.45, 0, end, 2.1, 0.31, k.flat(look.cabinet)); for (let i = 0; i < n; i++) { const x0 = (i * end) / n, x1 = ((i + 1) * end) / n, m = (x0 + x1) / 2; if (x1 - x0 > 0.62) { M.cupboard(a, x0, 1.455, m, 2.095, 0.31, doors, true); M.cupboard(a, m, 1.455, x1, 2.095, 0.31, doors, true, true); } else M.cupboard(a, x0, 1.455, x1, 2.095, 0.31, doors, true); } }
     return true;
   }
@@ -458,7 +458,7 @@ export const HOMES: Partial<Record<RoomKind | 'skyloft' | 'openplan' | 'househal
     } else shower(h, ['right', 'back', 'front']);
     toilet(h, china);
     const b = h.corner(30, 0.55, 0.42, 1.8, 0, ['right', 'left', 'front', 'back']) ?? h.put(30, 0.45, 0.38, 1.8);
-    if (b) { const w = b.w; M.basin(b.art, w, b.d, china); b.solid(0, 0, 0, w, 0.84, b.d); M.picture(b.art, 0, 1.15, w, 0.65, k.flat(0xc0c4c8), k.flat(0xb8d4dc)); b.art.tube(0.05, 1.9, 0.05, w - 0.05, 1.9, 0.05, 0.025, k.flat(0xffffff, 1), 0.025, 7, true); }
+    if (b) { const w = b.w; M.basin(b.art, w, b.d, china); b.sink?.(w / 2, b.d / 2, 'bath'); b.solid(0, 0, 0, w, 0.84, b.d); M.picture(b.art, 0, 1.15, w, 0.65, k.flat(0xc0c4c8), k.flat(0xb8d4dc)); b.art.tube(0.05, 1.9, 0.05, w - 0.05, 1.9, 0.05, 0.025, k.flat(0xffffff, 1), 0.025, 7, true); }
     const m = h.put(16, 0.6, 0.58, 0.9); if (m && k.rng.chance(0.6)) { M.washer(m.art); m.solid(0, 0, 0, 0.6, 0.85, 0.56); }
     if (h.can(10)) k.box(k.w * 0.32, 0.021, k.d * 0.38, k.w * 0.68, 0.034, k.d * 0.62, k.paint('cloth', look.print)); if (h.can(2)) k.hang(0.45, 0.9, 1.5, k.paint('cloth', look.second));
   }),

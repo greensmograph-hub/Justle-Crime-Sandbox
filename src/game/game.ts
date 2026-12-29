@@ -71,7 +71,7 @@ export type Near = (x: number, z: number, r: number) => boolean;
 export interface Hooks {
   /** `at` is where it happens. Left out, it is the player's own doing, or not part of the world at all. */ sfx(n: Sfx, v?: number, on?: Surface, at?: At): void; toast(text: string, tone?: 'info' | 'good' | 'bad'): void; flash(): void; strike(): void; /** The hand goes out to touch something, flat against it for a door. */ reach(door: boolean): void;
   talk(a: Actor): void; rack(f: Furn): void; door(d: Door): void; lift(lot: number): void; trunk(): void; /** One of the crew's cars or vans, by id. */ van(id: number): void; tv(): void; online(): void; computer(f: Furn): void; /** Asks how long to sleep or rest. */ rest(spot: RestSpot): void; shelf(at: Shelf): void; /** How far a search has got, or nothing when there is none. */ search(s: { label: string; k: number } | null): void; /** What was just taken, to pop up on screen. */ found(took: Ware[]): void; /** A check casher's cracked safe. */ safe(lot: number): void; /** At a cash machine in the street. */ atm?(): void; /** A bank guard wants an answer. */ guard(lot: number): void; /** A crew out on a score rings, see scores.ts. */ call?(score: number): void; fade(text: string): void; save(): void; /** Out of federal prison: what became of everything. */ released(): void; /** Keeps the game as it stands under its own key, to come back to after an ending. */ keepCopy?(): void;
-  /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void; /** In the back of a taxi: where to, or paying. */ taxi(): void; /** Opens the workshop on the car outside this shop. */ workshop(lot: number, says?: string): void; /** Looking over a car that is for sale, by its key. */ carlot(key: string): void; /** The player's own bicycle business at this place, or the bench with one of theirs on it. */ cycles(lot: number, id?: number): void;
+  /** Shows a mini game, or takes it away. */ mini(m: MiniGame | null): void; /** In the back of a taxi: where to, or paying. */ taxi(): void; /** Opens the workshop on the car outside this shop. */ workshop(lot: number, says?: string): void; /** Looking over a car that is for sale, by its key. */ carlot(key: string): void; /** The player's own bicycle business at this place, or the bench with one of theirs on it. */ cycles(lot: number, id?: number): void; /** Opens a limited street stand vendor shop. */ vendor?(kind: 'cart' | 'vendor' | 'oils' | 'news' | 'foodline'): void;
 }
 
 
@@ -346,10 +346,21 @@ export class Game {
   }
   private aim() {
     const p = this.player, fx = -Math.sin(p.yaw) * Math.cos(p.pitch), fy = Math.sin(p.pitch), fz = -Math.cos(p.yaw) * Math.cos(p.pitch);
+    const pRoom = this.roomAt(p.x, p.z, p.y);
     let best: Target | null = null, score = 0.72;
     for (const t of this.targets()) {
       const dx = t.x - p.x, dy = t.y - p.y - this.body.eye, dz = t.z - p.z, d = Math.hypot(dx, dy, dz) || 1;
       if (d > (t.reach ?? 2.5) + 0.6) continue;
+      // Prevent interacting with objects, crates, furniture, or people through solid walls.
+      if (!t.door) {
+        const hd = Math.hypot(dx, dz);
+        if (hd > 0.35) {
+          const tRoom = this.roomAt(t.x, t.z, t.y);
+          const sameRoom = (pRoom?.building ?? -1) === (tRoom?.building ?? -1) && (pRoom?.lot ?? -1) === (tRoom?.lot ?? -1) && (pRoom?.kind ?? '') === (tRoom?.kind ?? '');
+          const hit = this.walls.ray(p.x, p.y + 1.4, p.z, dx / hd, 0, dz / hd, hd, 'clear');
+          if (hit < hd - (sameRoom ? 0.65 : 0.12)) continue;
+        }
+      }
       const v = (dx * fx + dy * fy + dz * fz) / d - d * 0.03;
       if (v > score) { score = v; best = t; }
     }

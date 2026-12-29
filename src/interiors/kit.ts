@@ -8,6 +8,7 @@ import { SIDE, WALL, depthAt, fromCore, within, type Slant, type lotFrame } from
 import { clearance, hits, type Level, type Opening, type Plan, type Rect, type Room } from '../world/interior';
 
 export type Side = 'front' | 'back' | 'left' | 'right';
+export interface SinkSpot { x: number; y: number; z: number; lot: number; kind: 'bath' | 'kitchen' | 'utility' }
 export interface PersonSpot { u: number; v: number; y: number; role: Role; /** Unit direction they face, in u and v. */ fu: number; fv: number; /** Height of the seat under them, when they are sitting. */ seat?: number }
 export type Role = 'resident' | 'worker' | 'staff' | 'guest' | 'dancer' | /** A police officer on duty indoors. */ 'officer';
 export type BoxSink = (u0: number, y0: number, v0: number, u1: number, y1: number, v1: number) => void;
@@ -23,6 +24,8 @@ export interface Spot {
   art: Shape;
   /** A real car lengthwise along the spot, its middle `x` along and `z` out, `y` above the floor, shrunk to `len` if longer. */
   car(x: number, z: number, y: number, kind: CarKind, color: number, stage: IndoorCar['stage'], len: number): void;
+  /** Records a sink/faucet location in world space so tapwater filling only triggers right at the sink. */
+  sink?(x: number, z: number, kind: SinkSpot['kind']): void;
   /** Where a point of the spot is in the world, along it and out from it. */
   at(x: number, z: number): [number, number];
   /** Something that blocks people without being drawn. */
@@ -51,6 +54,8 @@ export class Kit {
   out: { power?: boolean; boiler?: 'broken' | 'clean' | 'fair' | 'bad'; fuses?: 'broken' | 'clean' | 'fair' | 'bad' } = {};
   /** Cars standing in the room, in world metres. */
   cars: IndoorCar[] = [];
+  /** Sinks/basins in the room, in world metres. */
+  sinks: SinkSpot[] = [];
   private taken: Rect[] = []; private slant?: Slant;
   /** Once the floor's mesh has this many triangles, what follows is drawn more simply. */
   limit = Infinity;
@@ -67,12 +72,12 @@ export class Kit {
   /** Part of the room, in room metres, to furnish as an area of its own. Its edges are not all real walls, so mind what you hang. */
   zone(u0: number, v0: number, u1: number, v1: number): Kit {
     const r = this.room, z = new Kit({ ...r, u0: r.u0 + u0, v0: r.v0 + v0, u1: r.u0 + u1, v1: r.v0 + v1 }, this.level, this.plan, this.rng, this.m, this.f, this.solid, this.windows, this.bare);
-    z.taken = this.taken; z.people = this.people; z.lamps = this.lamps; z.busted = this.busted; z.out = this.out; z.cars = this.cars; z.glow = this.glow; z.limit = this.limit; z.skin = this.skin; return z;
+    z.taken = this.taken; z.people = this.people; z.lamps = this.lamps; z.busted = this.busted; z.out = this.out; z.cars = this.cars; z.sinks = this.sinks; z.glow = this.glow; z.limit = this.limit; z.skin = this.skin; return z;
   }
   /** A floor of its own over this room, such as a balcony, `h` up. */
   upstairs(h: number): Kit {
     const z = new Kit({ ...this.room, high: this.ceil - h }, { ...this.level, y: this.level.y + h }, this.plan, this.rng, this.m, this.f, this.solid, this.windows, this.bare);
-    z.people = this.people; z.lamps = this.lamps; z.busted = this.busted; z.out = this.out; z.cars = this.cars; z.glow = this.glow; z.limit = this.limit; z.skin = this.skin; return z;
+    z.people = this.people; z.lamps = this.lamps; z.busted = this.busted; z.out = this.out; z.cars = this.cars; z.sinks = this.sinks; z.glow = this.glow; z.limit = this.limit; z.skin = this.skin; return z;
   }
   /** The room's own random numbers, for models that want some. */
   readonly rnd = () => this.rng.next();
@@ -194,6 +199,7 @@ export class Kit {
     const [ox, oz] = at(0, 0), [ax, az] = at(1, 0), [bx, bz] = at(0, 1);
     return {
       car: (x, z, y, kind, color, stage, len) => { const [px, pz] = at(x, z), [qx, qz] = at(x + 1, z); this.cars.push({ x: px, y: level.y + y, z: pz, yaw: Math.atan2(px - qx, pz - qz), kind, color, stage, size: fitCar(kind, len) }); },
+      sink: (x, z, kind) => { const [px, pz] = at(x, z); this.sinks.push({ x: px, y: level.y, z: pz, lot: room.place >= 0 ? room.place : this.plan.lot.id, kind }); },
       w, d, at, art: new Shape(this.m, ox, level.y, oz, ax - ox, az - oz, bx - ox, bz - oz, this.glow, this.lite),
       solid: (x0, y0, z0, x1, y1, z1) => { const r = this.strip(s, a + x0, b + z0, a + x1, b + z1); this.solid(room.u0 + r.u0, level.y + y0, room.v0 + r.v0, room.u0 + r.u1, level.y + y1, room.v0 + r.v1); },
       box: (x0, y0, z0, x1, y1, z1, side, top = side, solid = true) => { const r = this.strip(s, a + x0, b + z0, a + x1, b + z1); this.box(r.u0, y0, r.v0, r.u1, y1, r.v1, side, top, solid); },

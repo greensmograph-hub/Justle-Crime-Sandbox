@@ -20,7 +20,7 @@ import type { Box, Colliders } from './physics';
 
 /** A dead or stuttering lamp, in the world. */
 export interface Busted { x: number; y: number; z: number; /** Along the lot's front and back. */ w: number; d: number; lot: number }
-interface Floor { mesh: THREE.Mesh; boxes: Box[]; doors: number[]; lamps: CeilingLamp[]; /** Lamps the damage has put out. */ busted: Busted[]; cars: Built['cars']; triangles: number; caches: Cache[]; pieces: Piece[]; /** Which rooms were the player's when it was built. */ mine: string }
+interface Floor { mesh: THREE.Mesh; boxes: Box[]; doors: number[]; lamps: CeilingLamp[]; /** Lamps the damage has put out. */ busted: Busted[]; cars: Built['cars']; sinks: Built['sinks']; triangles: number; caches: Cache[]; pieces: Piece[]; /** Which rooms were the player's when it was built. */ mine: string }
 /** A breakable thing as it stands now. */
 interface Piece { q: Breakable; stage: number; mesh: THREE.Mesh; box: Box }
 interface Active { plan: Plan; ring: Box[]; floors: Map<number, Floor> }
@@ -55,6 +55,8 @@ export class Interiors {
 
   /** Every car standing in a room that is built. */
   cars() { return [...this.active.values()].flatMap(a => [...a.floors.values()].flatMap(f => f.cars)); }
+  /** Every sink/basin in a room that is built. */
+  sinks() { return [...this.active.values()].flatMap(a => [...a.floors.values()].flatMap(f => f.sinks)); }
 
   /** A building that has just gone up. */
   add(l: Lot) { this.shells.set(l.id, this.shell(l)); }
@@ -146,7 +148,7 @@ export class Interiors {
     for (const o of doors) this.doors.add(l.id, o, level.y);
     // A door that was hung badly hangs crooked.
     for (const w of hurt ?? []) if (w.kind === 'door' && w.quality !== undefined) { const key = spotOf(this.city, l.id, w.area, 'door')?.door?.key; if (key !== undefined) this.doors.hang(key, sagOf(stateOf(w))); }
-    a.floors.set(n, { mesh, boxes, doors: doors.map(o => o.key), lamps: b.lamps.map(q => { const [x, z] = lotFrame(l).at(q.u, q.v); return { x, y: q.y, z, size: q.size }; }), busted: b.busted.map(q => { const [x, z] = lotFrame(l).at(q.u, q.v); return { x, y: q.y, z, w: q.w, d: q.d, lot: l.id }; }), cars: b.cars, triangles: b.triangles, caches: b.caches, pieces: b.breakables.map(q => this.piece(q)), mine: this.mine(level, l.id) }); this.host.arrive(`${l.id}:${n}`, l.id, b.people);
+    a.floors.set(n, { mesh, boxes, doors: doors.map(o => o.key), lamps: b.lamps.map(q => { const [x, z] = lotFrame(l).at(q.u, q.v); return { x, y: q.y, z, size: q.size }; }), busted: b.busted.map(q => { const [x, z] = lotFrame(l).at(q.u, q.v); return { x, y: q.y, z, w: q.w, d: q.d, lot: l.id }; }), cars: b.cars, sinks: b.sinks, triangles: b.triangles, caches: b.caches, pieces: b.breakables.map(q => this.piece(q)), mine: this.mine(level, l.id) }); this.host.arrive(`${l.id}:${n}`, l.id, b.people);
     const ms = performance.now() - t; this.stats.built++; this.stats.worst = Math.max(this.stats.worst, ms); this.stats.peak = Math.max(this.stats.peak, b.triangles);
   }
   private unload(a: Active, n: number) {

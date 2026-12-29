@@ -76,7 +76,7 @@ export const ITEMS: Record<Item, ItemSpec> = {
   paint: it('Paint', 9, false, 8, false, 0xe8e4f0), tile: it('Tiles', 7, false, 16, false, 0x8cc8b8), marble: it('Marble slabs', 45, false, 8, false, 0xe8e4dc),
   bikeparts: it('Bicycle parts', 14, false, 8, false, 0x9aa6b4), bikeframes: it('Bicycle frames', 26, false, 6, false, 0xd84a38), bicycles: it('Boxed bicycles', 62, false, 2, false, 0x4a90d8),
   baggies: it('Bagged weed', 21, true, 20, true, 0x9ad872),
-  mash: it('Barrel of mash', 0, true, 1, false, 0x9a7440), propane: it('Propane canister', 9, false, 6, false, 0xd8d8d0), empties: it('Empty bottles', 1, false, 48, false, 0x90c8b0), labels: it('Printed labels', 14, false, 8, true, 0xf0e4c0),
+  mash: it('Barrel of mash', 0, true, 1, false, 0x9a7440), propane: it('Propane canister', 9, false, 6, false, 0xd8d8d0), empties: it('Empty bottles', 1, false, 24, true, 0x90c8b0), labels: it('Printed labels', 14, false, 8, true, 0xf0e4c0),
   rotgut: it('Rough moonshine', 15, true, 16, false, 0xb0b860), aged: it('Oak-aged shine', 90, true, 16, false, 0xa05a20),
   oldgoods: it('Odds and ends', 1, false, 5000, false, 0xb89a70), oldtools: it('Used tools', 1, false, 5000, false, 0x7c8a94), oldrecords: it('Old records', 1, false, 5000, false, 0x6a4a8a),
 };

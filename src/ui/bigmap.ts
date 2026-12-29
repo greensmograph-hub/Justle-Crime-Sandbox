@@ -4,6 +4,7 @@ import { directory } from '../world/tenants';
 import { lotOf, lotPoint, onLot, type BizKind, type Lot } from '../world/city';
 import { addressOf } from '../world/address';
 import { BIZ, GANGS, ITEMS, type Gang, type Item } from '../sim/data';
+import { carLotsOf, onCarLot } from '../world/carlots';
 import { knownGang, knowsHeat, knowsMarket, knowsWealth, seenHolder } from '../sim/unlocks';
 import { hoursText, openAt } from '../sim/burglary';
 import { money, type Faction } from '../sim/sim';
@@ -238,6 +239,14 @@ export class BigMap {
       if (b.faction === 0 ? !this.hide.has('yours') : theirs && !this.hide.has('rivals')) mark(g, b.faction ? 'rival' : 'yours', x + o, y - o, 5, TONES[sideTone(b.faction)]);
       else if (b.faction < 0 && known && !this.hide.has('people')) mark(g, b.status === 'shut' ? 'shut' : 'known', x + o, y - o, 3.5);
     }
+    // Car lots: show a distinct dealership marker on the map so players can find used/mid/luxury lots easily.
+    if (!this.only.size) {
+      for (const cl of carLotsOf(city)) {
+        const [x, y] = this.screen((cl.x0 + cl.x1) / 2, (cl.z0 + cl.z1) / 2);
+        if (x < -30 || y < -30 || x > this.w + 30 || y > this.h + 30) continue;
+        mark(g, 'car', x, y, 6.5, TONES.bank);
+      }
+    }
     if (!this.hide.has('names')) this.names(g);
     // The wholesalers, once there is a way in.
     if (!shutTo(sim)) for (const place of sim.state.x.wholesale.rooms) {
@@ -276,7 +285,10 @@ export class BigMap {
     };
     g.textAlign = 'center'; g.textBaseline = 'middle';
     if (near < 3) for (const d of this.g.city.districts) write(d.name, ...this.screen(d.x, d.z), 34, 0.9);
-    if (near > 1.5) for (const m of this.g.city.landmarks) write(m.name, ...this.screen(m.x, m.z), 22);
+    if (near > 1.5) {
+      for (const m of this.g.city.landmarks) write(m.name, ...this.screen(m.x, m.z), 22);
+      for (const cl of carLotsOf(this.g.city)) { const [x, y] = this.screen((cl.x0 + cl.x1) / 2, (cl.z0 + cl.z1) / 2); write(cl.name, x, y + 16, 20); }
+    }
     if (this.zoom > 3.2 || this.only.size) for (const l of this.g.city.lots) {
       const kind = l.civic ?? l.biz; if (!kind || (this.only.size && !this.only.has(kind))) continue;
       const [x, y, room] = this.lot(l); write(customName(this.g.sim, l.id) ?? (l.biz === 'home' ? 'Home' : l.name), x, y + Math.min(29, Math.max(20, room)) / 2 + 10, 19);
@@ -290,7 +302,8 @@ export class BigMap {
     const card: Card | null = i >= 0 ? { title: this.stops[i].name, type: `Stop ${i + 1}${this.stops[i].off ? ', skipped' : ''}`, flags: [], facts: [], hint: r!.hint ? '' : 'Click for its orders' }
       : spot >= 0 ? { title: this.spots[spot].name, type: '', flags: [], facts: [], hint: 'Click to add a stop' } : this.about(p, under, { x, z });
     if (card && r && i < 0 && spot < 0 && under) card.hint = r.can(under) ? r.hint ?? 'Click to add a stop' : 'Nothing for a van to do here';
-    this.tip.hidden = !card; this.cv.style.cursor = (r ? i >= 0 || spot >= 0 || (!!under && r.can(under)) : !!l || !!this.pinUnder(p)) ? 'pointer' : '';
+    const underCarLot = carLotsOf(this.g.city).some(q => onCarLot(q, x, z, 2));
+    this.tip.hidden = !card; this.cv.style.cursor = (r ? i >= 0 || spot >= 0 || (!!under && r.can(under)) : !!l || underCarLot || !!this.pinUnder(p)) ? 'pointer' : '';
     if (!card) return;
     const key = JSON.stringify(card);
     if (this.tip.dataset.card !== key) { this.tip.dataset.card = key; this.tip.replaceChildren(...this.build(card)); }
@@ -332,6 +345,12 @@ export class BigMap {
         if (b.faction !== 0 && owner) facts.push(['Owner', owner.met ? sim.name(owner) : 'Not met yet'], ...(owner.met ? [['Trust', sim.trustWord(owner.rel)] as [string, string]] : []));
       }
       if (l.biz) { const f = seenHolder(sim, l.corner); facts.push(['Turf', f < 0 ? 'Nobody’s' : f === 0 ? 'Yours' : sim.factionName(f as Faction)]); }
+    } else {
+      const cl = carLotsOf(city).find(q => onCarLot(q, at.x, at.z, 2));
+      if (cl) {
+        title = cl.name;
+        type = ['Used car lot', 'Mid-range dealership', 'Luxury showroom'][cl.tier] ?? 'Car lot';
+      }
     }
     if (l) for (const t of directory(city, l)) facts.push([t.suite, t.name]);
     // The district nearest, for what the old panel listed under the map. It is about the area, not the business, so it sits apart.

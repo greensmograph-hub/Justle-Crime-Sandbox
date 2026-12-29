@@ -2,7 +2,6 @@ import type { Clip } from '../render/peopleMotion';
 import type { Body } from '../render/people';
 import type { RackName } from '../render/wardrobe';
 import { hashSeed, Rng, dist2, wrapAngle } from '../core/rng';
-import { ENERGY, me } from '../sim/needs';
 import { SIDEWALK, blockAt, groundHeight, onLot } from '../world/city';
 import type { Doing, Doings } from '../world/variety';
 import { SEATING } from '../world/blockScene';
@@ -128,7 +127,10 @@ function open(g: Game, id: number, spot: Doings, room: number): Scene | null {
     // Never inside a wall or a building. Those at a table or behind a counter are where they should be.
     const c = { ...q }; if (g.city.lots.some(l => onLot(l, q.x, q.z)) || (!role.seat && i > 0 && g.walls.resolve(c, 0.28, groundHeight(g.city, q.x, q.z)) && Math.hypot(c.x - q.x, c.z - q.z) > 0.3)) { if (i) continue; return null; }
     const a = g.crowd.make('civ', q.x, q.z, null); a.look = r.int(1, 999999); a.kept = 'life'; a.title = role.title; a.wears = role.wears; if (role.dress) a.at = { ...a.at, dress: role.dress }; a.seat = role.seat ?? 0; a.working = role.work; a.pose = { clip: role.clip, aim: role.aim, phone: role.phone, raise: role.raise };
-    a.yaw = a.rest = role.to ? toward(q, out(spot, ...role.to)) : spot.yaw; if (role.hands) play(a, role.hands, 0); const says = SAYS[spot.kind]; if (says) a.use = () => g.hooks.toast(says[Math.floor(Math.random() * says.length)]);
+    a.yaw = a.rest = role.to ? toward(q, out(spot, ...role.to)) : spot.yaw; if (role.hands) play(a, role.hands, 0);
+    const isStandVendor = i === 0 && (spot.kind === 'cart' || spot.kind === 'vendor' || spot.kind === 'oils' || spot.kind === 'news') || (spot.kind === 'foodline' && role.title === 'the food truck cook');
+    if (isStandVendor && g.hooks.vendor) a.use = () => g.hooks.vendor!(spot.kind as 'cart' | 'vendor' | 'oils' | 'news' | 'foodline');
+    else { const says = SAYS[spot.kind]; if (says) a.use = () => g.hooks.toast(says[Math.floor(Math.random() * says.length)]); }
     hands.push({ a, role, to: null, t: r.next() * 3, carry: false, corner });
   }
   return hands.length ? { spot, id, hands, t: 0, ball: spot.kind === 'hoop' ? { ...hands[0].a, by: 0, fly: 0, from: null } : null } : null;
@@ -215,7 +217,7 @@ export function lifeSounds(g: Game, ear: Point, into: Emitter[]) {
   }
 }
 
-const SNACK = { cost: 6, energy: ENERGY.snack, health: 8, /** Hours before another does any good. */ every: 2 }, BET = 20;
+const BET = 20;
 export const lifePlay: Play = {
   step(g, dt) {
     const l = live(g); if ((l.look -= dt) <= 0) { l.look = 0.5; populate(g, l); }
@@ -230,13 +232,10 @@ export const lifePlay: Play = {
     const l = games.get(g), s = g.sim.state; if (!l || g.driving) return;
     for (const c of l.scenes) {
       const a = c.hands[0]?.a, k = c.spot.kind; if (!a || a.mode !== 'stand' || !near(c.spot.x, c.spot.z, 2.6)) continue; const at = { x: c.spot.x, z: c.spot.z };
-      if (k === 'cart') into.push({ ...at, y: 1.15, label: `Buy something to eat · $${SNACK.cost}`, act: () => {
-        if (s.dirty < SNACK.cost) { g.hooks.toast(`You need $${SNACK.cost}.`, 'bad'); return; } s.dirty -= SNACK.cost; g.sfx('cash', 0.5); g.sfx('chew'); const fresh = g.sim.now() - l.ate >= SNACK.every; if (fresh) { l.ate = g.sim.now(); me(g.sim).energy = Math.min(100, me(g.sim).energy + SNACK.energy); s.health = Math.min(100, s.health + SNACK.health); }
-        g.hooks.toast(fresh ? 'Greasy, salty and exactly right.' : 'You are still full from the last one.', fresh ? 'good' : 'info');
-      }, alt: { label: `Take one to go · $${SNACK.cost}`, act: () => {
-        if (s.dirty < SNACK.cost) { g.hooks.toast(`You need $${SNACK.cost}.`, 'bad'); return; } if (g.sim.pocketRoom('snacks') < 1) { g.hooks.toast('Your pockets are full.', 'bad'); return; }
-        s.dirty -= SNACK.cost; s.bag.snacks++; g.sfx('cash', 0.5); g.hooks.toast('Wrapped up in your pocket. Press Q to eat it.', 'good');
-      } } });
+      if (k === 'cart' || k === 'vendor' || k === 'oils' || k === 'news') {
+        const shopLabel = k === 'cart' ? 'Buy from food cart' : k === 'vendor' ? 'Browse sidewalk stand' : k === 'oils' ? 'Browse perfume oil table' : 'Browse newsstand';
+        into.push({ ...at, y: 1.15, label: shopLabel, act: () => g.hooks.vendor?.(k) });
+      }
       else if (k === 'busker') { const q = out(c.spot, 0, 0.9); into.push({ ...q, y: 0.4, label: 'Drop $2 in the guitar case', act: () => { if (s.dirty < 2) { g.hooks.toast('Your pockets are empty.', 'bad'); return; } s.dirty -= 2; g.sfx('cash', 0.4); g.hooks.toast('"Much appreciated. This one is for you."', 'good'); } }); }
       else if (k === 'hustle') { const q = out(c.spot, 0, 0.55); into.push({ ...q, y: 0.95, label: `Bet $${BET} on the red card`, act: () => {
         if (s.dirty < BET) { g.hooks.toast(`You need $${BET}.`, 'bad'); return; } const won = Math.random() < 0.3; s.dirty += won ? BET : -BET; g.sfx(won ? 'cash' : 'deny', 0.6); g.hooks.toast(won ? `The red card. You win $${BET}. The dealer smiles a little too wide.` : 'Black. You could have sworn it was the middle one.', won ? 'good' : 'bad');

@@ -34,6 +34,7 @@ import { driveCamera } from './game/drive';
 import { bayCamera, closeUp, leaveBay } from './game/tune';
 import { openWorkshop } from './ui/tune';
 import { openCycles } from './ui/bicycles';
+import { openVendor } from './ui/vendor';
 import { gearPlay } from './game/gear';
 import { grade } from './sim/tune';
 import { PLAYS } from './game/features';
@@ -175,6 +176,7 @@ class Session {
       sfx: (n, v, on, at) => audio.play(n, v, on, at && this.ambience.hear(at, carry(n))), toast: (t, tone) => toast(t, tone, sim), flash: () => { const f = $('flash'); f.style.opacity = '1'; setTimeout(() => { f.style.opacity = '0'; }, 60); }, strike: () => this.hands.strike(), reach: door => this.hands.reach(door),
       talk: a => this.show(() => this.screens.talk(a)), rack: f => this.show(() => this.screens.rack(f)), door: d => this.show(() => this.screens.door(d)), lift: l => this.show(() => this.screens.lift(l)), trunk: () => this.show(() => this.screens.trunk()), van: id => this.show(() => openVan(this.game, this.panel, id)), tv: () => this.show(() => this.screens.tv()), online: () => this.show(() => this.screens.phone('Online')), computer: f => this.show(() => this.screens.computer(f)), rest: q => this.show(() => openRest(this.game, this.panel, q)),
       cycles: (lot, id) => this.show(() => openCycles(this.game, this.panel, lot, id)),
+      vendor: kind => this.show(() => openVendor(this.game, this.panel, kind)),
       carlot: key => this.show(() => this.panel.open(() => carView(this.game, key))),
       taxi: () => this.show(() => openTaxi(this.game, this.panel)), workshop: (lot, says) => this.show(() => openWorkshop(this.game, this.panel, lot, says)),
       search: s => searchBar(s), found: took => popFound(took),

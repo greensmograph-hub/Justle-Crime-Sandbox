@@ -23,7 +23,7 @@ function washroom(k: Kit, r: Rect, way: number) {
   const s = k.frame('left', r.v0 + 0.05, 0, 2.9, 1.4), green = k.paint('wood', 0x708a80, 1.5), white = k.flat(0xe8e8e0);
   for (const a of [0, 0.95, 1.9]) s.box(a, 0.1, 0, a + 0.05, 2.05, 1.4, green);
   for (const a of [0.27, 1.22]) { M.toilet(s.art.at(a, 0, 0.02), white); s.solid(a, 0, 0, a + 0.42, 0.42, 0.66); }
-  M.basin(s.art.at(2.12, 0, 0), 0.6, 0.44, white); s.solid(2.1, 0, 0, 2.75, 0.85, 0.42); s.face(2.1, 1.15, 2.75, 1.85, 0.04, k.flat(0xa8c4d0, 0.9));
+  M.basin(s.art.at(2.12, 0, 0), 0.6, 0.44, white); s.sink?.(2.42, 0.22, 'bath'); s.solid(2.1, 0, 0, 2.75, 0.85, 0.42); s.face(2.1, 1.15, 2.75, 1.85, 0.04, k.flat(0xa8c4d0, 0.9));
   k.light((r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2, h - 0.35, 0.8); k.box((r.u0 + r.u1) / 2 - 0.25, h - 0.14, (r.v0 + r.v1) / 2 - 0.25, (r.u0 + r.u1) / 2 + 0.25, h - 0.11, (r.v0 + r.v1) / 2 + 0.25, k.flat(0xfff4dc, 1));
   // The sign over the doorway.
   k.box(x + WALL, 2.22, gap0 + 0.2, x + WALL + 0.03, 2.42, gap1 - 0.2, k.flat(0x40c0ff, 1));

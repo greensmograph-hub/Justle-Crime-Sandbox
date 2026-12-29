@@ -5,6 +5,7 @@ import { dexterity, tire } from '../sim/needs';
 import { GROW, feed, fillTapWater, replantSpent, sprayable, sprayedToday, stageOf, tapWaterPlant } from '../sim/grow';
 import { pestsAt } from '../sim/pests';
 import { dist2 } from '../core/rng';
+import { lotFrame } from '../world/city';
 import type { Furn } from '../sim/sim';
 import { CraftView } from '../ui/craft';
 import { collected, faucetFill, puff, puffAt } from './juice';
@@ -89,17 +90,33 @@ export const craftPlay: Play = {
   targets(g, _near, out) {
     if (g.driving || g.riding) return;
     const p = g.player, { sim } = g, room = g.roomAt(p.x, p.z, p.y);
-    // Sinks in bathrooms, kitchens, or basement utility/boiler/laundry/staff rooms: fill empty bottles with tap water.
-    const sinkRoom = room && (room.kind === 'bath' || room.kind === 'kitchen' || room.kind === 'boiler' || room.kind === 'laundry' || room.kind === 'staff');
-    if (sinkRoom && (room.kind === 'boiler' || room.kind === 'laundry' || room.kind === 'staff' || sim.bizAt(room.lot)?.faction === 0)) {
-      const empties = sim.carrying('empties'), at = g.ahead(0.8);
-      const kindLabel = room.kind === 'bath' ? 'Bathroom sink' : room.kind === 'kitchen' ? 'Kitchen sink' : 'Utility sink';
+    // Sinks in bathrooms, kitchens, or utility rooms: only trigger when standing right at the sink (1.6 m) and looking at it.
+    const sink = g.interiors.sinks().find(s => Math.abs(s.y - p.y) < 1.5 && dist2(s.x, s.z, p.x, p.z) < 1.6 ** 2 && (s.kind === 'utility' || sim.bizAt(s.lot)?.faction === 0));
+    if (sink) {
+      const empties = sim.carrying('empties');
+      const kindLabel = sink.kind === 'bath' ? 'Bathroom sink' : sink.kind === 'kitchen' ? 'Kitchen sink' : 'Utility sink';
       out.push({
-        x: at.x, y: p.y + 0.9, z: at.z, reach: 2.2,
+        x: sink.x, y: sink.y + 0.85, z: sink.z, reach: 1.65,
         label: empties > 0 ? `Fill ${empties} empty ${empties === 1 ? 'bottle' : 'bottles'} with tap water` : `${kindLabel} · bring empty bottles for tap water`,
-        act: () => { const r = fillTapWater(sim, room.lot); faucetFill(g, { x: at.x, y: p.y + 0.9, z: at.z }, r.ok); g.say(r); },
+        act: () => { const r = fillTapWater(sim, sink.lot); faucetFill(g, { x: sink.x, y: sink.y + 0.9, z: sink.z }, r.ok); g.say(r); },
       });
       return;
+    }
+    // Fallback utility tap for basement boiler/laundry/staff rooms that have no basin mesh: anchored to a fixed wall corner within 1.5 m.
+    if (room && (room.kind === 'boiler' || room.kind === 'laundry' || room.kind === 'staff')) {
+      const rInfo = g.interiors.room(room.building, p.x, p.y, p.z);
+      if (rInfo) {
+        const [sx, sz] = lotFrame(g.city.lots[room.building]).at(rInfo.room.u0 + 0.45, rInfo.room.v0 + 0.45);
+        if (dist2(sx, sz, p.x, p.z) < 1.55 ** 2) {
+          const empties = sim.carrying('empties');
+          out.push({
+            x: sx, y: p.y + 0.85, z: sz, reach: 1.6,
+            label: empties > 0 ? `Fill ${empties} empty ${empties === 1 ? 'bottle' : 'bottles'} with tap water` : 'Utility sink · bring empty bottles for tap water',
+            act: () => { const r = fillTapWater(sim, room.lot); faucetFill(g, { x: sx, y: p.y + 0.9, z: sz }, r.ok); g.say(r); },
+          });
+          return;
+        }
+      }
     }
     // Outdoors on a park/field/wood block with a shovel equipped: dig rough yard dirt into your hands (costs energy).
     if (!room && shovelOut(sim, g.weapon)) {

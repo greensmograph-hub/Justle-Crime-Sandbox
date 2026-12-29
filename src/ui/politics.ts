@@ -15,7 +15,7 @@ import { money, type Person } from '../sim/sim';
 import { officeOf } from '../sim/council';
 import { lotOf, lotPoint } from '../world/city';
 import { unitOf } from '../world/interior';
-import { askHeat, askedHeatToday, askMarket, askedMarketToday, canAskHeat, canAskMarket, knownCop } from '../sim/unlocks';
+import { askHeat, askedHeatToday, askMarket, askedMarketToday, canAskHeat, canAskMarket, knownCop, seeCop } from '../sim/unlocks';
 import type { Screen } from './features';
 import type { Action, Row, View } from './panel';
 
@@ -97,7 +97,7 @@ export function caseRows(g: Game, p: Person): Row[] {
   ] }];
 }
 function sergeant(g: Game, d: number): View {
-  const { sim } = g, o = officerOf(sim, d), s = sim.state, T = TEMPERS[o.temper], paid = paidOff(sim, d), left = o.until - sim.now(), why = refusal(sim, o), rows: Row[] = [], R = PRECINCT.raid, prey = targetsIn(sim, d).length; o.met = true;
+  const { sim } = g, o = officerOf(sim, d), s = sim.state, T = TEMPERS[o.temper], paid = paidOff(sim, d), left = o.until - sim.now(), why = refusal(sim, o), rows: Row[] = [], R = PRECINCT.raid, prey = targetsIn(sim, d).length; o.met = true; seeCop(sim, d, false);
   rows.push({ p: `${T.label}. ${T.note}. Heat in ${g.city.districts[d].name} is ${Math.round(s.heat[d])}.` },
     { label: 'Pass the time', note: `Trust +${PRECINCT.chat}`, off: o.chatDay === s.day, run: () => chatWith(sim, o) }, { label: 'Give to the benevolent fund', note: `${money(PRECINCT.gift)} cash`, off: o.giftDay === s.day || s.dirty < PRECINCT.gift, run: () => giftTo(sim, o) });
   const held = captainsHeld(sim, d);
@@ -159,4 +159,4 @@ export const politicsScreen: Screen = {
   },
 };
 /** What officers say when asked about their sergeant. */
-export const askForSergeant = (g: Game, d: number): Action => { const o = officerOf(g.sim, d); return { label: `Where is ${rankName(o)}?`, note: `${postedAt(g.sim, d)}Runs this precinct, and makes longer deals`, run: () => go(g, sergeantPost(g.sim, d).lot.id, rankName(o)) }; };
+export const askForSergeant = (g: Game, d: number): Action => { const o = officerOf(g.sim, d); return { label: `Where is ${rankName(o)}?`, note: `${postedAt(g.sim, d)}Runs this precinct, and makes longer deals`, run: () => { seeCop(g.sim, d); return go(g, sergeantPost(g.sim, d).lot.id, rankName(o)); } }; };

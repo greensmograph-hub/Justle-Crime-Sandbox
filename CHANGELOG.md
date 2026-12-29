@@ -2,6 +2,16 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.90.3
+
+- **Hotfixes** ([vendor.ts](file:///c:/Games/Justle-Gemini/src/ui/vendor.ts), [life.ts](file:///c:/Games/Justle-Gemini/src/game/life.ts), [data.ts](file:///c:/Games/Justle-Gemini/src/sim/data.ts), [bigmap.ts](file:///c:/Games/Justle-Gemini/src/ui/bigmap.ts), [discover.ts](file:///c:/Games/Justle-Gemini/src/game/discover.ts), [politics.ts](file:///c:/Games/Justle-Gemini/src/ui/politics.ts), [craft.ts](file:///c:/Games/Justle-Gemini/src/game/craft.ts), [game.ts](file:///c:/Games/Justle-Gemini/src/game/game.ts)):
+  - **Street Stand Vendors**: Street food carts, food trucks, sidewalk stands, perfume oil tables, and newsstands now open compact limited-stock shop menus instead of only showing a one-line toast.
+  - **Empty Bottles**: Empty bottles (`empties`) are now normal pocketable items (`pocket: true`, crate size `24`) that can be pocketed, split on racks, and carried like water bottles.
+  - **Car Lots on the Map**: Used car lots, mid-range dealerships, and luxury showrooms now appear on the full map with distinct markers, names, and hover cards.
+  - **Sergeant Reveal Fix**: Simply walking or driving past patrol officers no longer reveals the precinct sergeant—sergeants are revealed when you talk to an officer/sergeant, get wanted, or buy precinct intel.
+  - **Tapwater Sink Radius**: Filling empty bottles with tap water now anchors to the actual 3D sink/basin fixture (`1.6 m` radius) instead of triggering anywhere in the room.
+  - **Wall Occlusion on Interactions**: Aiming at targets now checks line-of-sight against solid walls so you can no longer interact with furniture, crates, or people through walls.
+
 ## 0.90.2
 
 - **Weapons & War Tactics — Part 3: Rival Gang Arms Shipments & War Tactics** ([gangops.ts](file:///c:/Games/Justle-Gemini/src/sim/gangops.ts), [raid.ts](file:///c:/Games/Justle-Gemini/src/game/raid.ts), [brokers.ts](file:///c:/Games/Justle-Gemini/src/sim/brokers.ts), [board.ts](file:///c:/Games/Justle-Gemini/src/ui/board.ts), [rivals.ts](file:///c:/Games/Justle-Gemini/src/ui/rivals.ts)):
