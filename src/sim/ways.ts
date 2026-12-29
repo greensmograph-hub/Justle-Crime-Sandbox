@@ -5,6 +5,7 @@ import { GANGS, type Gang } from './data';
 import type { Feature } from './features';
 import { holding } from './leverage';
 import { head } from './meeting';
+import { gangFriction } from './gangops';
 import { JOBS, crowned, fileOf, fullName, known, scattered } from './nemesis';
 import { officers, paidOff, rankName } from './precinct';
 import { askTalk, bossOf, low, memberBy, outfitOf, person, posts, shopsOf, startWar, starving, the, type Member, type Outfit } from './rivals';
@@ -88,12 +89,18 @@ export type Helper = 'sergeant' | 'crew' | 'mouth';
 export const HELPERS: Record<Helper, { odds: number; slip: number; price: number }> = {
   sergeant: { odds: 0.15, slip: 0.01, price: 0 }, crew: { odds: 0.1, slip: 0.03, price: 0 }, mouth: { odds: 0.2, slip: 0.05, price: 800 },
 };
-export const turnPrice = (sim: Sim, m: Member) => WAYS.price * (fileOf(sim, m.who)?.level ?? 1);
+export const turnPrice = (sim: Sim, m: Member) => {
+  const f = fileOf(sim, m.who);
+  const fric = f ? gangFriction(sim, f.gang) : 0;
+  const disc = f?.job === 'right' && fric >= 40 ? 0.65 : 1;
+  return Math.round(WAYS.price * (f?.level ?? 1) * disc);
+};
 /** The lieutenants of theirs the player knows well enough to approach. */
 export const approachable = (sim: Sim, g: Gang) => outfitOf(sim, g).members.filter(m => { const f = fileOf(sim, m.who); return !m.boss && m.cell <= sim.now() && !!f?.job && known(sim, f, 'name') && known(sim, f, 'job'); });
 export function turnOdds(sim: Sim, m: Member, g: Gang) {
-  const f = fileOf(sim, m.who)!, t = outfitOf(sim, g).temper;
-  return clamp(0.35 + (mindOf(sim, g).plot?.who === m.who ? mindOf(sim, g).plot!.helpers ?? [] : []).reduce((n, h) => n + HELPERS[h].odds, 0) + (f.weak === 'greedy' ? 0.3 : 0) + (f.job === 'right' ? 0.15 : 0) + (weakened(sim, g) ? 0.15 : 0) + fear(sim, g) / 500 - (t === 'proud' ? 0.1 : 0), 0.1, 0.9);
+  const f = fileOf(sim, m.who)!, t = outfitOf(sim, g).temper, fric = gangFriction(sim, g);
+  const fricBonus = f.job === 'right' && fric >= 40 ? 0.2 : fric >= 70 ? 0.1 : 0;
+  return clamp(0.35 + (mindOf(sim, g).plot?.who === m.who ? mindOf(sim, g).plot!.helpers ?? [] : []).reduce((n, h) => n + HELPERS[h].odds, 0) + (f.weak === 'greedy' ? 0.3 : 0) + (f.job === 'right' ? 0.15 : 0) + fricBonus + (weakened(sim, g) ? 0.15 : 0) + fear(sim, g) / 500 - (t === 'proud' ? 0.1 : 0), 0.1, 0.9);
 }
 export function turnLieutenant(sim: Sim, g: Gang, who: number): Result {
   const m = mindOf(sim, g), q = approachable(sim, g).find(k => k.who === who); if (vassal(sim, g) || !q) return no('You can\'t get to them.'); if (m.plot) return no('One of theirs is already working on it.');

@@ -134,6 +134,21 @@ function hideout(sim: Sim, rng: Rng, near: number, wide: boolean): number {
   }
   return out.length ? rng.pick(out) : -1;
 }
+/** Spawns a splinter corner crew led by an exiled Boss or Underboss on an open corner. Returns the corner id, or -1 if none free. */
+export function spawnSplinterCrew(sim: Sim, who: number): number {
+  const r = of(sim), { state: s, city, rng } = sim, p = s.people[who];
+  if (!p) return -1;
+  const taken = new Set(r.crews.filter(c => c.state === 'here').map(c => c.corner));
+  const candidates = city.corners.filter(c => !c.roads && !taken.has(c.id) && s.biz.some(b => sim.lot(b).corner === c.id && b.status !== 'shut'));
+  if (!candidates.length) return -1;
+  const corner = rng.pick(candidates);
+  const lot = s.biz.find(b => sim.lot(b).corner === corner.id && b.status !== 'shut')!.lot;
+  const stash = hideout(sim, rng, lot, false);
+  p.job = 'gang'; p.lot = stash >= 0 ? stash : lot;
+  r.crews.push({ corner: corner.id, lot, boss: who, taste: 'fists', paid: false, calm: false, lead: -9, stash: stash >= 0 ? stash : lot, state: 'here' });
+  return corner.id;
+}
+
 /** Everybody gets a shop to stand at. One of them minds the safehouse, unless there are too few. */
 export function posts(sim: Sim, o: Outfit) {
   const shops = shopsOf(sim, o.gang).filter(b => b.status !== 'shut').sort((a, b) => Number(['bar', 'diner'].includes(sim.kind(b))) - Number(['bar', 'diner'].includes(sim.kind(a))) || a.lot - b.lot), boss = bossOf(o);

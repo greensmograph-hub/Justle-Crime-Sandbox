@@ -6,6 +6,19 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 - Circuit Shack and SupplyNet 98 equipment now looks different at each tier, from patched machines with analog gauges to industrial cabinets. Computers progress from bulky CRTs to flat panels and curved silver workstations.
 
+## 0.86.1
+
+- **Boss vs. Underboss Friction & Internal Power Struggles**:
+  - Each gang tracks internal **Friction (`0–100%`)** driven by clashing Boss/Underboss principles, stalled supply chains, and high Federal heat.
+  - At `40%+` (*Grumbling*), turning the Underboss becomes 35% cheaper with `+20%` higher odds; at `70%+` (*Power struggle*), operations lose efficiency and the gang can erupt into an **autonomous Underboss coup** or a **paranoid Boss exiling the Underboss**.
+- **Arrested Boss → Acting Boss → Exiled Boss / Underboss Splinter Crews**:
+  - When a Boss is jailed, their Right Hand steps up as **Acting Boss** and shifts the gang's active rackets to their own Principle.
+  - When the Boss returns from jail, a clashing Acting Boss refuses to step down and **exiles the Old Boss**—who organically spawns a **new splinter Corner Crew** in the city. Paranoid Bosses can likewise exile their Underboss into a splinter crew.
+  - On the **Murder Board**, you can **Back their comeback (\$1,200)** to restore them as Boss and earn their loyalty, or **Sell them out (+\$800)** to win goodwill with the current Boss.
+- **Rival Gang & Crew Snitches**:
+  - Vulnerable rival members (`greedy`, `coward`, jailed, or in high-friction gangs) can flip into **police/Fed snitches** (spiking their gang's Federal file until caught and executed) or be **flipped as your informant** directly from the Murder Board—uncovering their lair, codes, rackets, and feeding live intel.
+  - Symmetric crew snitch weighting: low-trust, injured, or recently arrested crew members are now far more likely to flip to the Feds.
+
 ## 0.86.0
 
 - **Boss & Underboss Principles (Code of Conduct)**:

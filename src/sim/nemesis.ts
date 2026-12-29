@@ -90,6 +90,7 @@ const factsFor = (sim: Sim, f: File): Fact[] => (isBoss(sim, f) || f.job === 'ri
 export interface File {
   who: number; gang: Gang; job: Job | null; /** 1 to 5. Harder to beat with each. */ level: number; strong: Strong; weak: Weak;
   /** Personal code of conduct (governs gang rackets when Boss or Right Hand). */ principle?: Principle;
+  /** Informant status: feeding the police/Feds or feeding the player live intel. */ snitch?: 'cops' | 'player' | null;
   /** The player knows this person exists, and what else they know. */ seen: boolean; know: Fact[];
   /** Times they lived through it, and times they put the player down. */ scars: number; wins: number; /** 0 to 100. They come looking for the player when it is high. */ grudge: number;
   /** In hospital. */ hurt: boolean; /** What people call them since. */ alias: string; /** The day they died, or 0. */ dead: number; /** What happened between them and the player, newest first. */ past: string[];
@@ -212,6 +213,28 @@ export function buyNames(sim: Sim, c: CornerCrew, g: Gang): Result {
   sim.state.dirty -= NEMESIS.names; sim.feel(sim.state.people[c.boss], 2, 'You paid for what they know'); return ok(told(got));
 }
 export const sellPrice = (f: File) => NEMESIS.buy * f.level;
+/** Cost to flip a vulnerable rival gang member into a permanent informant for you. */
+export const flipPrice = (f: File) => 400 * f.level;
+/** Flips a vulnerable rival member (greedy, coward, or in a high-friction gang) into your informant. */
+export function flipSnitch(sim: Sim, f: File, friction = 0): Result {
+  if (f.dead) return no('Too late for that.');
+  if (isBoss(sim, f)) return no('The boss is not going to rat out their own outfit.');
+  if (f.snitch === 'player') return no('They are already feeding you intel.');
+  const vulnerable = f.weak === 'greedy' || f.weak === 'coward' || friction >= 40;
+  if (!vulnerable) return no('They won\'t flip — look for someone greedy, cowardly, or in a gang tearing itself apart.');
+  const cost = flipPrice(f);
+  if (sim.state.dirty < cost) return no(`They want ${money(cost)} to flip.`);
+  sim.state.dirty -= cost;
+  f.snitch = 'player';
+  learn(sim, f, 'name'); learn(sim, f, 'weak');
+  const o = outfitOf(sim, f.gang);
+  o.found = true;
+  revealGangOps(sim, f.gang);
+  const b = bossOf(o); if (b) { const bf = fileOf(sim, b.who); if (bf) learn(sim, bf, 'code'); }
+  const r = working(sim, f.gang, 'right'); if (r) { const rf = fileOf(sim, r.who); if (rf) learn(sim, rf, 'code'); }
+  const got = dig(sim, f.gang, 2, f.who);
+  return ok(`"Keep my name out of it." ${fullName(sim, f)} is now your informant — lair, rackets, and codes uncovered.${got.length ? ` ${told(got)}` : ''}`);
+}
 /** One of them sells the others out. */
 export function buyOut(sim: Sim, f: File): Result {
   const cost = sellPrice(f); if (f.weak !== 'greedy') return no('"You think I\'m for sale?"'); if (sim.state.dirty < cost) return no(`They want ${money(cost)}.`);
