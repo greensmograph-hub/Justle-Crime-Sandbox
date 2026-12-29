@@ -24,6 +24,7 @@ import { freshWorld, worldView, type WorldPick } from './worldpage';
 import { autoAssign, badges, drop, lift, mood, move, takes } from './assign';
 import { crewBar, crewCard, crewRows, draggable, initials, target } from './crewpane';
 import { el, press } from './hubdom';
+import { ALERT_PRIORITY, collectSimAlerts } from '../sim/alerts';
 import { accountOf } from '../sim/lease';
 import { fatigueOf } from '../sim/needs';
 import { bodyOf } from '../sim/wellbeing';
@@ -60,19 +61,39 @@ function pickRow(panel: Panel, on: boolean, tone: Tone | undefined, label: strin
 interface Alert { emoji: string; head: string; why: string; tone: Tone; /** The place it is about, if it is about one. */ place?: number; go: () => void }
 export function alerts(g: Game, panel: Panel, st: HubState): Alert[] {
   const { sim } = g, out: Alert[] = [], at = (lot: number) => { st.section = 'Empire'; st.place = lot; };
-  if (sim.state.raid) out.push({ emoji: '🔥', head: `${sim.factionName(sim.state.raid.gang)} are coming`, why: 'Raid on the way', tone: 'bad', go: () => { at(sim.state.raid?.biz ?? -1); } });
+  // 1. Live simulation alerts (raids, feds, detectives, finance, legal, cartel, smuggling, storage, schemes, scores, etc.)
+  for (const a of collectSimAlerts(sim)) {
+    out.push({
+      emoji: a.emoji,
+      head: a.head,
+      why: a.why,
+      tone: a.tone,
+      place: a.place,
+      go: () => {
+        if (a.markLot !== undefined) markPlace(g, a.markLot);
+        if (a.tab === 'Building') { st.section = 'Empire'; st.place = BUILDING; }
+        else if (a.tab === 'Jobs') { st.section = 'Jobs'; }
+        else if (a.tab === 'World') { st.section = 'World'; }
+        else if (a.tab) { aim(st, a.tab); }
+        else if (a.place !== undefined) { at(a.place); }
+      },
+    });
+  }
+  // 2. Crew in trouble
   for (const p of sim.crew()) {
     if (!troubleTone(sim, p).tone) continue;
     const m = mood(sim, p), jail = m.word === 'In jail', word = m.word === 'Wants a word';
     out.push({ emoji: m.emoji, head: `${sim.name(p)} ${jail ? 'is in jail' : word ? 'wants a word' : 'is hurt'}`, why: jail ? 'Needs bail' : word ? (fatigueOf(bodyOf(sim, p).energy) ? 'Worn out' : 'Waiting on you') : m.word === 'Too hurt' ? 'Too hurt to work' : 'Hurt', tone: m.level,
       go: () => { at(sim.owned().some(b => b.lot === p.post) ? p.post : EVERYONE); st.pane = 'crew'; st.crew = p.id; st.trouble = false; } });
   }
+  // 3. Owned property station warnings
   for (const b of sim.owned()) for (const s of stations(g, panel, b, { crewCard: () => {}, computer: () => {} })) {
     // Crew have their own cards above, and a place with nothing in it has nothing to lose.
     if ((s.tone !== 'bad' && s.tone !== 'bank') || s.id === 'crew') continue;
     out.push({ place: b.lot, emoji: s.emoji, head: `${sim.lotName(b.lot)}: ${s.name.replace(/( ×)? \d+$| ×\d+$/, '').toLowerCase()}`, why: s.status, tone: s.tone, go: () => { at(b.lot); st.station = s.id; st.pane = 'station'; } });
   }
-  return out.sort((a, b) => Number(a.tone !== 'bad') - Number(b.tone !== 'bad'));
+  const rank = (t: Tone) => ALERT_PRIORITY[t as keyof typeof ALERT_PRIORITY] ?? 5;
+  return out.sort((a, b) => rank(a.tone) - rank(b.tone));
 }
 function alertList(panel: Panel, list: Alert[]) {
   return el('div', 'alerts', ...(list.length ? list.map(a => press(panel, `alert ${a.tone}`, () => { a.go(); }, el('i', '', a.emoji), el('span', '', el('b', '', a.head), el('small', '', a.why)))) : [el('p', 'calm', 'Nothing needs you.')]));

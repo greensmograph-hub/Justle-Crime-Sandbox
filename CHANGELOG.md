@@ -2,6 +2,16 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.3
+
+- **Live `PHONE · ALERTS` Expansion** ([alerts.ts](file:///c:/Games/Justle-Gemini/src/sim/alerts.ts), [hub.ts](file:///c:/Games/Justle-Gemini/src/ui/hub.ts)):
+  - Upgraded `PHONE · ALERTS` from 3 basic checks to **22+ live-computed, fog-of-war-clean simulation alerts** sorted by the existing 5-tier color-code priority (`bad` red → `goal` orange → `bank` yellow → `cash` green → `you` blue) that automatically disappear once resolved:
+    - **Critical (`bad`)**: Gang raids, Federal arrest warrants & incoming search warrants, Detective warrants/pressure, defaulted Banker/Accountant loans, urgent Cartel debts, unseen PC break-ins, power cut off on rigs/nodes, fronts in the red, unpaid Sparkle coolant, late storage rent, and police storage inquiries.
+    - **Deadlines & Calls (`goal`)**: Live corner crew score calls, paused Captain schemes waiting for your decision, landed smuggling crates, Cartel pickups & favor offers, Hotel standing orders due soon, storage auctions & won-unit clearing deadlines, accepted ped/fixer jobs due soon, render gig deadlines, rival feelers/sit-downs, RSVP’d parties tonight, and Election Day / rallies.
+    - **Warnings (`bank`)**: Loans due within 2 days, expiring Finance/Legal retainers, expiring Precinct Sergeant deals, expiring exclusive shop deals (`tied`), expiring County dues, and owned apartment building repairs.
+    - **Ready (`cash`)**: Car new papers finished at your garage and Shell-LLC washes clearing into your bank.
+    - **Social (`you`)**: Met key specialist trust (Property Owners, Bankers, Accountants, Lawyers) starting to fade.
+
 ## 0.91.2
 
 - **Fog-of-War & Discovery Notification Audit for Finance, Legal & Property Owner Peds** ([legal.ts](file:///c:/Games/Justle-Gemini/src/sim/legal.ts), [finance.ts](file:///c:/Games/Justle-Gemini/src/sim/finance.ts), [game/legal.ts](file:///c:/Games/Justle-Gemini/src/game/legal.ts), [game/finance.ts](file:///c:/Games/Justle-Gemini/src/game/finance.ts), [game/owners.ts](file:///c:/Games/Justle-Gemini/src/game/owners.ts), [ui/legal.ts](file:///c:/Games/Justle-Gemini/src/ui/legal.ts), [ui/finance.ts](file:///c:/Games/Justle-Gemini/src/ui/finance.ts), [ui/owners.ts](file:///c:/Games/Justle-Gemini/src/ui/owners.ts)):
