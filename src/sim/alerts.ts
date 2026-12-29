@@ -1,6 +1,7 @@
 import { money } from '../core/money';
 import { ARRIVAL_CONF, ARRIVAL_KINDS, arrivalContact, arrivalDaysLeft, arrivalHereToday } from './arrivals';
 import { CARTELS, accountOf, type CartelId } from './cartel';
+import { hasLobbyLookout, vipGuestBuff } from './concierge';
 import { sleuths } from './detective';
 import { FINANCE_CONF, contactOf as financeContact, type FinanceRole } from './finance';
 import { LAWYER_CONF, LAWYER_ROLES, lawyerContact } from './legal';
@@ -537,6 +538,30 @@ export function collectSimAlerts(sim: Sim): SimAlert[] {
         });
       }
     }
+  }
+
+  // 22b. Concierge Lobby Lookout early warning & active VIP guest referral
+  if (hasLobbyLookout(sim)) {
+    const snooping = sleuths(sim).some(d => d.lean >= 35) || (x.feds?.known && x.feds.file >= 25);
+    if (snooping) {
+      out.push({
+        emoji: '🛎',
+        head: 'Lobby Lookout: investigators asking around',
+        why: 'Your concierge contact heard plainclothes types asking about you',
+        tone: 'bank',
+        tab: x.feds?.known && x.feds.file >= 25 ? 'Feds' : 'Police',
+      });
+    }
+  }
+  const vip = vipGuestBuff(sim);
+  if (vip) {
+    out.push({
+      emoji: '🥂',
+      head: `Hotel VIP guests at ${sim.lotName(vip.lot)}`,
+      why: `+15% club/den draw & income · ${vip.daysLeft} ${vip.daysLeft === 1 ? 'day' : 'days'} left`,
+      tone: 'cash',
+      place: vip.lot,
+    });
   }
 
   // 23. Key met specialist trust cooling off (max 2 cards so it never spams)

@@ -2,6 +2,22 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.92.0
+
+- **Concierge & Doorman Social Web** ([concierge.ts](file:///c:/Games/Justle-Gemini/src/sim/concierge.ts), [game/concierge.ts](file:///c:/Games/Justle-Gemini/src/game/concierge.ts), [ui/concierge.ts](file:///c:/Games/Justle-Gemini/src/ui/concierge.ts), [cartel.ts](file:///c:/Games/Justle-Gemini/src/ui/cartel.ts), [alerts.ts](file:///c:/Games/Justle-Gemini/src/sim/alerts.ts)):
+  - **Two Concierge Archetypes**:
+    - **White-Glove Hotel Concierges** (wired into both Hotel Managers and the Sparkle desk concierge so they're lively social contacts from Day 1).
+    - **Streetwise Building Doormen** (4 uniformed doormen stationed outside multi-story residential/office towers across distinct districts, 7 AM–11 PM).
+  - **Early-Game Social Loop**: Daily lobby chatter (`+2` trust), palm-grease tips (`$30` tower / `$50` hotel, `+4` trust, `+1` style bonus at hotels), zero-heat **Lobby Errands** (`$45–$85` + `+5` trust), and **Lobby Desk Cash Safekeeping** (`10+` trust, stash up to `$5,000` safe from street mugging/arrest).
+  - **Deep Social Web Bridges**:
+    - **Vacant Unit Tips** (`6+` trust): Flags discounted empty flats/lofts on your map.
+    - **Landlord Vouches**: Tower doormen (`8+` trust) introduce **Shark Developers**; hotel concierges (`14+` trust, `style 14+`) vouch you past the **Old Money** velvet rope.
+    - **VIP Hotel Guests** (`10+` trust, hotel): Sends high-rollers to your gambling den or cellar club for 3 days (`+15%` nightlife draw & income).
+    - **Airfield VIP Arrivals** (`12+` trust, hotel): Introduces the flying-in **Stone Contact** at the County Airfield.
+    - **Elite & Street Specialist Intros**: Hotel concierges (`14+` trust, `style 14+`) vouch into **Private Banker** or **White-Shoe Defense Attorney**; tower doormen (`10+` trust) point to **Tier 1/2 Information Brokers** or vouch the **Strip-Mall Criminal Lawyer**.
+    - **Look the Other Way** (`12+` trust, tower, `$120`): Doorman steps out for a 12-hour smoke break for quiet building access.
+  - **Lobby Lookout Passive**: Having any concierge/doorman at `10+` trust surfaces live early-warning cards in `PHONE · ALERTS` when investigators start closing in.
+
 ## 0.91.19
 
 - **Three New Street Vehicles (PR #285)**: Added three vehicle models with working doors and trunks to the traffic, car lot, and showroom pools—a winged street coupe, a skirted executive sedan, and a rounded budget sedan.

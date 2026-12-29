@@ -6,6 +6,8 @@ import { money } from '../sim/sim';
 import { memoryText } from '../sim/trust';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
+import { conciergeByPerson } from '../sim/concierge';
+import { conciergeRows } from './concierge';
 import { favorRows, jobRows } from './missions';
 import { financeReferralRows } from './finance';
 import { legalReferralRows } from './legal';
@@ -60,9 +62,14 @@ export const cartelScreen: Screen = {
     const desk = accountOf(sim, 'sparkle').desk;
     if (desk?.who === a.person.id) {
       const bags = (accountOf(sim, 'sparkle').ship ?? []).filter(q => q.how === 'concierge' && q.n > 0);
-      return { title: sim.name(a.person), sub: 'Concierge', tone: 'goal', rows: bags.length
-        ? [{ p: `${bags.reduce((n, q) => n + q.n, 0)} glint salts waiting for you.` }, { label: 'Take a duffel bag', main: true, run: () => { const r = takeShipment(sim, bags[0]); if (r.ok) g.sfx('latch'); return r; } }]
-        : [{ p: 'Nothing has been left for you.' }] };
+      const entry = conciergeByPerson(sim, a.person.id);
+      const extra = entry ? conciergeRows(g, entry) : [];
+      return { title: sim.name(a.person), sub: `Concierge · ${sim.trustWord(a.person.rel)} (${a.person.rel})`, tone: 'goal', rows: [
+        ...(bags.length
+          ? [{ p: `${bags.reduce((n, q) => n + q.n, 0)} glint salts waiting for you.` }, { label: 'Take a duffel bag', main: true, run: () => { const r = takeShipment(sim, bags[0]); if (r.ok) g.sfx('latch'); return r; } }]
+          : [{ p: 'Nothing has been left for you at the desk.' }]),
+        ...extra,
+      ] };
     }
     const id = IDS.find(k => accountOf(sim, k).who === a.person!.id); if (!id) return null;
     meet(sim, a.person);
