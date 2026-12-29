@@ -4,7 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
-- Added 21 original radio beats. Each of the seven stations rotates three new instrumentals and its original track in cars and around town.
+- Added 42 original radio beats across seven stations, including a second set with brass, mallets, guitar, strings and a new drum kit. Each station keeps its original track.
 
 ## 0.91.19
 

@@ -122,7 +122,7 @@ describe('the sound system', () => {
   }, 60000);
 });
 
-it('rotates four records on the same clock in the car and at a nearby speaker', () => {
+it('rotates seven records on the same clock in the car and at a nearby speaker', () => {
   vi.useFakeTimers();
   vi.stubGlobal('document', { hidden: false, addEventListener() {} });
   try {
@@ -140,15 +140,15 @@ it('rotates four records on the same clock in the car and at a nearby speaker', 
     audio.ambience({ speed: 0, night: 0, drone: false, driving: true, radio: 1 });
     vi.advanceTimersByTime(10000);
     const first = tune(1), duration = first.duration, heard = new Set([first]);
-    for (let i = 1; i <= 4; i++) {
+    for (let i = 1; i <= 7; i++) {
       const outgoing = tune(i * duration - 4);
       vi.advanceTimersByTime(10000);
       expect(tune(i * duration - 1)).toBe(outgoing);
       const next = tune(i * duration + 0.1);
       expect(next).not.toBe(outgoing);
-      if (i < 4) heard.add(next);
+      if (i < 7) heard.add(next);
     }
-    expect(heard.size).toBe(4);
+    expect(heard.size).toBe(7);
   } finally {
     vi.useRealTimers();
     vi.unstubAllGlobals();
