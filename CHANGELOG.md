@@ -5,6 +5,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 ## 0.91.16
 
 - **County Airfield 3D Assets (PR #283)**: Detailed the county airfield with runway lights and markings, a control tower gallery, a pitched hangar roof, clearer terminal signs, and a departures board.
+- **Cellar Clubs 3D Rework & Themed Lighting (PR #284)**: Reworked cellar clubs around the bar and show floor, with grouped booths, illuminated dance panels, balcony marquees, and distinct lighting for neon, industrial, and art deco rooms.
 
 ## 0.91.15
 

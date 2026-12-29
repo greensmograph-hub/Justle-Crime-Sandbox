@@ -72,22 +72,24 @@ export class Kit {
   /** Part of the room, in room metres, to furnish as an area of its own. Its edges are not all real walls, so mind what you hang. */
   zone(u0: number, v0: number, u1: number, v1: number): Kit {
     const r = this.room, z = new Kit({ ...r, u0: r.u0 + u0, v0: r.v0 + v0, u1: r.u0 + u1, v1: r.v0 + v1 }, this.level, this.plan, this.rng, this.m, this.f, this.solid, this.windows, this.bare);
-    z.taken = this.taken; z.people = this.people; z.lamps = this.lamps; z.busted = this.busted; z.out = this.out; z.cars = this.cars; z.sinks = this.sinks; z.glow = this.glow; z.limit = this.limit; z.skin = this.skin; return z;
+    z.taken = this.taken; z.people = this.people; z.lamps = this.lamps; z.busted = this.busted; z.out = this.out; z.cars = this.cars; z.sinks = this.sinks; z.glow = this.glow; z.layoutOffset = this.layoutOffset; z.limit = this.limit; z.skin = this.skin; return z;
   }
   /** A floor of its own over this room, such as a balcony, `h` up. */
   upstairs(h: number): Kit {
     const z = new Kit({ ...this.room, high: this.ceil - h }, { ...this.level, y: this.level.y + h }, this.plan, this.rng, this.m, this.f, this.solid, this.windows, this.bare);
-    z.people = this.people; z.lamps = this.lamps; z.busted = this.busted; z.out = this.out; z.cars = this.cars; z.sinks = this.sinks; z.glow = this.glow; z.limit = this.limit; z.skin = this.skin; return z;
+    z.people = this.people; z.lamps = this.lamps; z.busted = this.busted; z.out = this.out; z.cars = this.cars; z.sinks = this.sinks; z.glow = this.glow; z.layoutOffset = this.layoutOffset; z.limit = this.limit; z.skin = this.skin; return z;
   }
   /** The room's own random numbers, for models that want some. */
   readonly rnd = () => this.rng.next();
   get ceil() { return this.room.high ?? this.level.ceil; }
+  /** Difference between layout cost and rendered triangles. Visual trim must not reshuffle furniture. */
+  layoutOffset = 0;
   /** The floor, or this room's share of it, holds so much already that extras are better left out. */
-  get full() { return this.m.triangles > 9800 || this.m.triangles > this.limit + 900; }
-  /** Triangles on the floor so far, for a decorator whose centrepiece may go past the room's share. */
-  get drawn() { return this.m.triangles; }
+  get full() { return this.drawn > 9800 || this.drawn > this.limit + 900; }
+  /** Budget used on the floor so far, for a decorator whose centrepiece may go past the room's share. */
+  get drawn() { return this.m.triangles + this.layoutOffset; }
   /** Whether this room has used up its share of the floor's detail. */
-  get lite() { return this.m.triangles > this.limit; }
+  get lite() { return this.drawn > this.limit; }
   /** A surface. Timber and cloth without a scale are taken to be furniture, and get a polished grain and an upholstery weave. */
   paint(tex: Paint['tex'], color = 0xffffff, scale?: number, glow = this.glow): Paint { return tex === 'wood' && !scale ? { tex: 'grain', color, glow, scale: 1.1 } : tex === 'cloth' ? { tex: 'fabric', color, glow, scale: scale ? scale * 0.4 : 0.5 } : { tex, color, glow, scale }; }
   flat(color: number, glow = this.glow): Paint { return { tex: 'white', color, glow }; }

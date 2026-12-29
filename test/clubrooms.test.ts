@@ -33,6 +33,12 @@ describe('cellar clubs', () => {
     const bad: string[] = [];
     for (const { c, l, level, room } of ALL) for (const bare of [false, true]) {
       const { built, has } = reach(l, c, bare), fixed = clubFixed(l, room), at = `${c.seed}/${l.id} ${room.deck ? 'two' : 'one'}${bare ? ' bare' : ''}`;
+      // The long counter should have an accessible customer side, even with wall equipment.
+      if (!bare && !l.salt) {
+        const counter = built.solids.find(s => Math.abs(s.y1 - level.y - 1.08) < 0.001 && s.u1 - s.u0 > 2 && Math.abs(s.v0 - room.v0 - 1.3) < 0.01);
+        if (!counter) bad.push(`${at}: missing bar`);
+        else if (!has((counter.u0 + counter.u1) / 2, counter.v1 + 0.65)) bad.push(`${at}: bar shut off`);
+      }
       if (!has(fixed.wash!.u1 - 0.7, fixed.wash!.v1 - 0.8)) bad.push(`${at}: washroom shut off`);
       if (fixed.stairs && !has((fixed.stairs.u0 + fixed.stairs.u1) / 2, fixed.stairs.v1 + 0.45)) bad.push(`${at}: stairs shut off`);
       if (built.triangles > MAX_TRIANGLES || built.solids.length > MAX_SOLIDS || built.people.length > MAX_PEOPLE) bad.push(`${at}: ${built.triangles} triangles, ${built.solids.length} solids, ${built.people.length} people`);
