@@ -4,7 +4,7 @@ What has changed in Justle World, newest first. New changes go under `## Unrelea
 
 ## Unreleased
 
-- Circuit Shack and SupplyNet 98 equipment now has distinct entry-level and premium models alongside the original standard models.
+- Circuit Shack and SupplyNet 98 equipment now looks different at each tier, from patched machines with analog gauges to industrial cabinets. Computers progress from bulky CRTs to flat panels and curved silver workstations.
 
 ## 0.86.0
 

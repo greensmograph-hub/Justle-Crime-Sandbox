@@ -27,6 +27,11 @@ export function workFrame(a: Shape, w: number, d: number, y: number, tier: Varia
       }
     }
     a.box(0.08, bottom - 0.083, d - 0.124, w - 0.08, bottom, d - 0.076, edge);
+    if (!a.lite) {
+      const scrap = a.tex('steel', 0x857767, 0.32);
+      a.box(0.032, bottom - 0.104, d - 0.106, 0.174, bottom + 0.016, d - 0.057, scrap);
+      for (const x of [0.054, 0.143]) a.face(x, bottom - 0.06, x + 0.017, bottom - 0.043, d - 0.046, edge);
+    }
     if (!a.lite) for (const x of [0.065, w - 0.065]) a.tube(x, 0.145, 0.104, x, bottom, d - 0.122, 0.027, edge, 0.027, 4);
   }
   if (shelf && !desk) a.box(0.06, 0.2, 0.105, w - 0.06, 0.23, d - 0.105, frame);
@@ -44,6 +49,12 @@ export function rackFrame(a: Shape, w: number, d: number, h: number, tier: Varia
     if (!pro) a.box(x, 0.089, 0, x + 0.058, h - 0.115, 0.092, shell);
   }
   if (pro) a.box(0.058, 0.089, 0, w - 0.058, h - 0.115, d - 0.09, dark);
+  if (!pro) {
+    loom(a, 0.086, h - 0.056, d - 0.049, w - 0.17, 0.353);
+    const side = a.at(w - 0.051, 0, d - 0.052, Math.PI / 2);
+    loom(side, 0.023, h - 0.078, 0, d - 0.147, h * 0.58);
+    switchBox(side, 0.119, h - 0.158, 0.012, 0.309, true);
+  }
   const pitch = (h - 0.204) / rows;
   for (let i = 0; i < rows; i++) {
     const y = 0.089 + i * pitch;
@@ -103,4 +114,76 @@ export function tankFittings(a: Shape, kind: 'filter' | 'pump' | 'extinguisher',
       a.lathe(c, c, [[r - 0.022, y], [r + 0.024, y], [r + 0.024, y + 0.048], [r - 0.022, y + 0.048]], a.flat(0xdcb959), 12);
     }
   }
+}
+
+/** Salvaged switch box. The face sits at z, recessed into the apron or screwed onto the case. */
+export function switchBox(a: Shape, x: number, y: number, z: number, wide: number, on: boolean, depth = 0.024) {
+  const p = a.at(x, y, z), bakelite = p.flat(0x342924), bone = p.flat(0xead9a4);
+  p.box(0, 0, -0.074, wide, 0.124, 0, p.tex('steel', 0x79614a, 0.35));
+  p.face(0.012, 0.026, wide * 0.44, 0.106, depth * 0.4, bone);
+  const mid = wide * 0.24;
+  if (!a.lite) {
+    // A moving needle behind a yellowed window, and a red line at the end of the scale.
+    const tip = mid + (on ? 0.019 : -0.025);
+    p.quad([mid - 0.006, 0.029, depth], [mid + 0.006, 0.029, depth], [tip + 0.004, 0.09, depth], [tip - 0.004, 0.09, depth], bakelite);
+    p.face(wide * 0.35, 0.085, wide * 0.42, 0.102, depth, p.flat(0xb42e18));
+  }
+  if (a.lite) {
+    p.face(wide * 0.51, 0.035, wide * 0.69, 0.095, depth, p.flat(0xc43c1c));
+    p.face(wide * 0.74, 0.022, wide - 0.015, 0.103, depth, bakelite);
+    return;
+  }
+  p.tube(wide * 0.6, 0.065, 0, wide * 0.6, 0.065, depth, 0.033, p.flat(0xc43c1c), 0.029, 6, true);
+  p.box(wide * 0.74, 0.022, -0.01, wide - 0.015, 0.103, depth * 0.55, bakelite);
+  const base = on ? 0.062 : 0.031;
+  p.box(wide * 0.79, base, 0, wide * 0.9, base + 0.035, depth, bone);
+}
+
+/** Two crossed leads with different amounts of slack. Endpoints tuck into the same mounting rail. */
+export function loom(a: Shape, x: number, y: number, z: number, span: number, drop: number, flush = false) {
+  const offset = (b: number) => flush ? (b < 0 ? -0.004 : b > 0.01 ? 0.021 : 0.011) : b;
+  const wire = (color: number, path: [number, number, number][]) => {
+    const rubber = a.flat(color);
+    for (let i = 1; i < path.length; i++) {
+      const [u, v, b] = path[i - 1], [s, t, e] = path[i];
+      // A shallow run on solid cabinets, deeper loops under open work surfaces.
+      const r = flush ? 0.008 : 0.011;
+      a.tube(x + span * u, y - drop * v, z + offset(b), x + span * s, y - drop * t, z + offset(e), r, rubber, r, 3);
+    }
+  };
+  wire(0x211e20, [[0, 0, -0.042], [0.12, 0.71, 0], [0.31, 1, 0.008], [0.58, 0.87, 0], [0.74, 0, -0.042]]);
+  if (!a.lite) wire(0xbc4220, [[0.26, 0, -0.042], [0.21, 0.39, 0.019], [0.46, 0.73, 0.028], [0.69, 0.65, 0.017], [0.86, 0.23, 0.012], [1, 0, -0.042]]);
+}
+
+/** Silver shell, dark glass and a bent pedestal. Sizes include the foot. */
+export function studioScreen(a: Shape, x: number, y: number, z: number, w: number, screen: Paint) {
+  const p = a.at(x, y, z), alloy = p.flat(0xe0e5e6), glass = p.flat(0x111d29);
+  const c = w / 2, top = 0.105 + w * 0.64;
+  p.block(c - 0.112, 0, 0, c + 0.112, 0.018, 0.184, alloy, alloy, 0.015);
+  p.loft([c - 0.055, 0.025, c + 0.055, 0.071], 0.018, [c - 0.038, 0.068, c + 0.038, 0.11], 0.186, alloy);
+  // Horizontal sections round the corners in the plane of the glass.
+  const rows = [[0.105, 0.034], [0.115, 0.01], [0.14, 0], [top - 0.035, 0], [top - 0.01, 0.01], [top, 0.034]];
+  for (let i = 1; i < rows.length; i++) {
+    const [low, l] = rows[i - 1], [high, r] = rows[i];
+    const back = 0.076 + l, end = 0.076 + r;
+    p.quad([l, low, 0.137], [w - l, low, 0.137], [w - r, high, 0.137], [r, high, 0.137], i < 3 ? alloy : glass);
+    p.quad([w - l, low, back], [l, low, back], [r, high, end], [w - r, high, end], alloy);
+    p.quad([l, low, back], [l, low, 0.137], [r, high, 0.137], [r, high, end], alloy);
+    p.quad([w - l, low, 0.137], [w - l, low, back], [w - r, high, end], [w - r, high, 0.137], alloy);
+  }
+  p.quad([0.034, top, 0.137], [w - 0.034, top, 0.137], [w - 0.034, top, 0.11], [0.034, top, 0.11], alloy);
+  p.quad([0.034, 0.105, 0.11], [w - 0.034, 0.105, 0.11], [w - 0.034, 0.105, 0.137], [0.034, 0.105, 0.137], alloy);
+  p.face(0.017, 0.157, w - 0.017, top - 0.024, 0.148, screen);
+}
+
+/** Rounded metal enclosure wrapping a smoked glass inset. */
+export function studioTower(a: Shape, x: number, y: number, z: number, w: number, h: number, d: number) {
+  const p = a.at(x, y, z);
+  p.cushion(0, 0, 0, w, h, d - 0.026, p.flat(0xdce4ec), 0.053, 0.008);
+  p.cushion(0.044, 0.035, d - 0.064, w - 0.044, h - 0.052, d, p.flat(0x162531), 0.022, 0.004);
+  p.face(0.06, h * 0.71, w - 0.06, h * 0.71 + 0.015, d + 0.011, p.flat(0x70969d));
+  p.face(w / 2 - 0.011, 0.093, w / 2 + 0.011, 0.119, d + 0.011, p.flat(0x7afaff, 1));
+  // Reflective band across the glass using the existing flat material.
+  p.quad([0.053, h * 0.41, d + 0.012], [w - 0.053, h * 0.54, d + 0.012],
+    [w - 0.053, h * 0.62, d + 0.012], [0.053, h * 0.49, d + 0.012], p.flat(0x364d5e));
 }

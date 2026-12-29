@@ -3,7 +3,7 @@ import type { Carried, Load } from './people';
 import { CRAFT, wetness } from '../sim/craft';
 import { FURN, type FurnKind } from '../sim/data';
 import { isTieredTech } from '../sim/tiers';
-import { tankFittings, rackFrame, stand, storageFrame, workFrame } from './equipmentFrames';
+import { loom, studioScreen, studioTower, switchBox, tankFittings, rackFrame, stand, storageFrame, workFrame } from './equipmentFrames';
 import { onStill, type Crate, type Furn } from '../sim/sim';
 import { lotFrame, lotOf, type City } from '../world/city';
 import { placeY } from '../world/interior';
@@ -43,12 +43,20 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
   const chrome = a.flat(tier === 1 ? 0xa0a29e : tier === 3 ? 0xe2b84a : 0xc4c8cc);
   const on = growing > 0, lamp = a.flat(on ? (tier === 3 ? 0x38f0d8 : tier === 1 ? 0xffa838 : 0x50ff70) : 0x803020, 1), c = w / 2;
   /** Lamps and dials on a panel's face. */
-  const panel = (x: number, y: number, z: number, wide = 0.24) => { a.block(x, y, z - 0.01, x + wide, y + 0.12, z + 0.015, dark, dark, 0.006); a.face(x + 0.02, y + 0.03, x + wide * 0.5, y + 0.1, z + 0.018, a.flat(on ? 0x60d0a0 : 0x2c4038, 1)); a.tube(x + wide * 0.68, y + 0.065, z + 0.01, x + wide * 0.68, y + 0.065, z + 0.03, 0.018, chrome, 0.015, 7, true); a.face(x + wide * 0.84, y + 0.05, x + wide * 0.94, y + 0.08, z + 0.018, lamp); };
+  const panel = (x: number, y: number, z: number, wide = 0.24) => {
+    if (tier === 1 && wide >= 0.18) return switchBox(a, x, y, z + 0.012, wide, on, 0.018);
+    a.block(x, y, z - 0.01, x + wide, y + 0.12, z + 0.015, dark, dark, 0.006); a.face(x + 0.02, y + 0.03, x + wide * 0.5, y + 0.1, z + 0.018, a.flat(on ? 0x60d0a0 : 0x2c4038, 1)); a.tube(x + wide * 0.68, y + 0.065, z + 0.01, x + wide * 0.68, y + 0.065, z + 0.03, 0.018, chrome, 0.015, 7, true); a.face(x + wide * 0.84, y + 0.05, x + wide * 0.94, y + 0.08, z + 0.018, lamp); };
   /** A hand tool lying on its side. */
   const lay = (n: 'hammer' | 'crowbar' | 'flashlight', x: number, y: number, z: number, turn: number) => a.at(x, y, z, turn).model(lying(n), 0, 0, 0, a.tex('kit'));
   const bench = (y: number, top = wood) => {
+    if (tier === 1 && kind !== 'books' && kind !== 'strip') {
+      loom(a, 0.15, y - 0.096, d - 0.056, w * (kind === 'computer' ? 0.46 : 0.54), 0.28);
+      if (kind !== 'computer' && kind !== 'setter') switchBox(a, w - 0.39, y - 0.186, d - 0.034, 0.246, on);
+    }
     if (tier !== 2) return workFrame(a, w, d, y, tier, top, true, kind === 'computer');
-    M.table(a, w, d, y, top, a.tex('steel', 0x5c6268, 1), true); a.box(0.06, 0.2, 0.08, w - 0.06, 0.23, d - 0.08, a.tex('steel', 0x80868c, 1)); };
+    M.table(a, w, d, y, top, a.tex('steel', 0x5c6268, 1), true);
+    if (kind !== 'computer') a.box(0.06, 0.2, 0.08, w - 0.06, 0.23, d - 0.08, a.tex('steel', 0x80868c, 1));
+  };
   const cabinetCorners = (y: number) => {
     if (tier === 2) return;
     for (const x of [0.016, w - 0.09]) {
@@ -72,6 +80,8 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
     }
     case 'planter': {
       if (tier === 1) {
+        loom(a, 0.078, 1.49, 0.453, 0.5, 0.245);
+        switchBox(a, w - 0.375, 1.387, 0.457, 0.28, on);
         for (const x of [0.06, w - 0.06]) a.tube(x, 0.98, 0.06, x, 1.47, 0.393, 0.019, steel, 0.019, 4);
       } else if (tier === 3) {
         for (const x of [0.022, w - 0.096]) a.block(x, 0.31, 0.02, x + 0.074, 1.49, 0.154, steel);
@@ -102,6 +112,7 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       const t = h * 0.66, col = { printer: 0xc8c4b4, cutter: 0x8a96a0, laminator: 0xb0a4c0 }[kind], p = tier === 2 ? a.flat(col) : steel;
       if (tier === 2) { a.block(0, 0.05, 0, w, t, d, steel, steel, 0.015); a.box(0.04, 0, 0.04, w - 0.04, 0.05, d - 0.06, dark); M.cupboard(a, 0.03, 0.1, c - 0.01, t - 0.05, d, a.tex('steel', 0x989ca0, 1), true); M.cupboard(a, c + 0.01, 0.1, w - 0.03, t - 0.05, d, a.tex('steel', 0x989ca0, 1), true, true);
       } else workFrame(a, w, d, t, tier, steel, true);
+      if (tier === 1) loom(a, 0.14, t - 0.105, d - 0.056, w * 0.68, 0.25);
       if (kind === 'cutter') { a.block(0.04, t, 0.06, w - 0.04, t + 0.04, d - 0.04, chrome); for (const x of [0.08, w - 0.14]) a.block(x, t + 0.04, 0.2, x + 0.06, h, 0.3, p, p, 0.01); a.block(0.08, h - 0.1, 0.18, w - 0.08, h, 0.32, p, p, 0.015); const y = t + (on ? 0.045 : 0.12); a.box(0.14, y, 0.235, w - 0.14, h - 0.1, 0.255, chrome); a.tube(w - 0.06, h - 0.05, 0.25, w + 0.02, h + (on ? 0.02 : 0.22), d - 0.1, 0.016, dark, 0.022, 7, true); panel(0.12, h - 0.11, 0.33, 0.2); a.block(0.3, t + 0.04, 0.34, 0.66, t + 0.07, 0.6, a.flat(0xdce4d8), a.flat(0x86b078), 0.004); }
       else { a.block(0.06, t, 0.05, w - 0.06, h - 0.05, d * 0.72, p, p, 0.025); for (const [y, z] of [[t + 0.06, 0.1], [t + 0.15, 0.16]]) a.tube(0.12, y, d * 0.72 + z * 0.4, w - 0.12, y, d * 0.72 + z * 0.4, 0.035, a.flat(kind === 'printer' ? 0x3a7a58 : 0xb8a060), 0.035, 9, true); a.quad([0.14, h - 0.03, 0.3], [w - 0.14, h - 0.03, 0.3], [w - 0.14, h + 0.1, 0.06], [0.14, h + 0.1, 0.06], a.flat(0xf0ece0)); a.box(0.13, h - 0.05, 0.06, w - 0.13, h - 0.02, 0.32, dark); a.quad([0.14, t + 0.03, d * 0.72 + 0.02], [0.14, t + 0.005, d - 0.02], [w - 0.14, t + 0.005, d - 0.02], [w - 0.14, t + 0.03, d * 0.72 + 0.02], chrome); panel(w - 0.36, h - 0.2, d * 0.72, 0.26); }
       for (let i = 0; i < done; i++) a.block(0.2, t + 0.012 + i * 0.05, d - 0.2, w * 0.55, t + 0.055 + i * 0.05, d - 0.03, a.flat(0xe8ecdf), a.flat(kind === 'laminator' ? 0x90b0d8 : 0x86b078), 0.004); break;
@@ -152,6 +163,7 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       const faceCol = a.flat(tier === 1 ? 0xe5d6b0 : tier === 3 ? 0x2a323e : 0xd8d2bc);
       const ledCol = tier === 3 ? (on ? 0x38e8ff : 0xffc83c) : tier === 1 ? (on ? 0xff7830 : 0xa06820) : (on ? 0xffb030 : 0x40a050);
       const bays = tier === 1 ? 4 : 5;
+      if (tier === 1) switchBox(a, 0.08, h - 0.197, d + 0.01, 0.31, on, 0.01);
       if (tier !== 2) {
         for (const x of [0.01, w - 0.057]) a.box(x, 0.042, d - 0.112, x + 0.047, h - 0.044, d + 0.014, tier === 1 ? steel : chrome);
       }
@@ -209,7 +221,12 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       M.deskLamp(a, 0.16, y, 0.14, 0x2f6a50); a.tube(0.66, y, 0.12, 0.66, y + 0.32, 0.18, 0.014, dark, 0.014, 6); a.tube(0.66, y + 0.32, 0.18, 0.66, y + 0.26, 0.4, 0.012, dark, 0.012, 6); a.lathe(0.66, 0.42, [[0.075, y + 0.23], [0.08, y + 0.25], [0.075, y + 0.27], [0, y + 0.27]], [dark, dark, a.flat(0xc8e0e8)], 10); a.block(0.5, y, 0.3, 0.84, y + 0.02, 0.6, a.tex('fabric', 0x2c3a5a, 0.4)); a.lathe(0.98, 0.22, [[0.05, y], [0.05, y + 0.12], [0.02, y + 0.13], [0.018, y + 0.17], [0, y + 0.17]], [a.flat(0x3a68a8), chrome], 8); if (on) a.lathe(0.98, 0.22, [[0.014, y + 0.17], [0.018, y + 0.2], [0, y + 0.26]], a.flat(0x70b0ff, 1), 5);
       for (let i = 0; i < 3 + done * 3; i++) { const x = 0.56 + (i % 4) * 0.075, z = 0.36 + Math.floor(i / 4) * 0.075; a.lathe(x, z, [[0.02, y + 0.02], [0.022, y + 0.03], [0.008, y + 0.03]], a.flat(0xffd860, 0.9), 6); a.lathe(x, z, [[0.012, y + 0.03], [0, y + 0.045]], a.flat(0xc8f0ff, 1), 4); } break;
     }
-    case 'fan': { if (tier !== 2) stand(a, c, c, tier, 0.172); a.lathe(c, c, [[0.22, 0], [0.2, 0.04], [0.035, 0.06]], dark, 10); a.tube(c, 0.04, c, c, h - 0.3, c, 0.022, steel, 0.02, 7); a.tube(c, h - 0.26, c - 0.06, c, h - 0.26, c + 0.06, 0.07, dark, 0.07, 10, true); M.disc(a, c, h - 0.26, c + 0.07, 0.26, 0.225, c + 0.1, chrome, 14); if (!state.bare) fanBlades(a, c, h - 0.26, c + 0.09); break; }
+    case 'fan': {
+      if (tier === 1) {
+        switchBox(a, c - 0.1, 0.639, c + 0.051, 0.2, on);
+        loom(a, c - 0.085, 0.672, c + 0.084, 0.17, 0.244);
+      }
+      if (tier !== 2) stand(a, c, c, tier, 0.172); a.lathe(c, c, [[0.22, 0], [0.2, 0.04], [0.035, 0.06]], dark, 10); a.tube(c, 0.04, c, c, h - 0.3, c, 0.022, steel, 0.02, 7); a.tube(c, h - 0.26, c - 0.06, c, h - 0.26, c + 0.06, 0.07, dark, 0.07, 10, true); M.disc(a, c, h - 0.26, c + 0.07, 0.26, 0.225, c + 0.1, chrome, 14); if (!state.bare) fanBlades(a, c, h - 0.26, c + 0.09); break; }
     case 'filter':
       if (tier !== 2) tankFittings(a, 'filter', c, tier);
       a.lathe(c, c, [[0.24, 0], [0.26, 0.06], [0.26, 0.86], [0.2, 0.92], [0, 0.93]], a.tex('steel', 0x8a9298, 1), 14); a.lathe(c, c, [[0.265, 0.12], [0.265, 0.78]], a.tex('grille', 0x5a5e62), 14); a.lathe(c, c, [[0.09, 0.92], [0.09, h], [0, h]], chrome, 10); a.face(c - 0.04, 0.82, c + 0.04, 0.87, c + 0.262, a.flat(0x50ff70, 1)); break;
@@ -227,7 +244,9 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       if (tier !== 2) tankFittings(a, 'extinguisher', c, tier);
       a.lathe(c, c, [[0.1, 0], [0.11, 0.03], [0.11, 0.6], [0.07, 0.7], [0.03, 0.72], [0, 0.72]], a.flat(0xc83028), 12); a.block(c - 0.03, 0.72, c - 0.03, c + 0.03, 0.8, c + 0.03, dark); a.box(c - 0.1, 0.8, c - 0.015, c + 0.05, 0.83, c + 0.015, dark); a.tube(c + 0.03, 0.76, c, c + 0.14, 0.45, c + 0.06, 0.012, dark, 0.02, 5, true); a.face(c - 0.05, 0.3, c + 0.05, 0.45, c + 0.112, a.flat(0xf0ece0)); break;
     case 'uvcheck': case 'simcheck': { bench(0.75, a.tex('steel', tier === 3 ? 0x222832 : tier === 1 ? 0xb8ad92 : 0x9a9ea2, 1)); const uv = kind === 'uvcheck'; a.block(0.1, 0.75, 0.08, w - 0.1, h, 0.3, a.flat(tier === 3 ? 0x161c26 : tier === 1 ? 0x9e9278 : uv ? 0x3a3550 : 0x2f5a58), undefined, 0.015); a.face(0.16, 0.82, w - 0.16, h - 0.06, 0.304, a.flat(tier === 3 ? 0x38e8ff : uv ? 0x9060ff : 0x60d0a0, 1)); a.block(0.14, 0.75, 0.34, w - 0.14, 0.8, d - 0.05, dark, undefined, 0.008); a.face(0.2, 0.803, w - 0.2, 0.805, d - 0.1, a.flat(0x808890)); break; }
-    case 'duplicator': if (tier !== 2) {
+    case 'duplicator':
+      if (tier === 1) switchBox(a, 0.126, 0.475, d + 0.007, 0.32, on, 0.008);
+      if (tier !== 2) {
         a.box(0.046, 0, 0.046, w - 0.046, 0.043, d - 0.046, dark);
         for (const x of [0.01, w - 0.057]) a.box(x, 0.042, d - 0.112, x + 0.047, 0.62, d + 0.014, tier === 1 ? steel : chrome);
       }
@@ -246,6 +265,8 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       if (tier === 3) {
         a.block(0.053, h - 0.104, d / 2 - 0.062, w - 0.053, h, d / 2 + 0.062, steel);
       } else if (tier === 1) {
+        switchBox(a, w - 0.23, 1.08, d / 2 + 0.19, 0.25, on);
+        loom(a, w - 0.206, 1.12, d / 2 + 0.24, 0.182, 0.48);
         for (const x of [0.09, w - 0.09]) a.tube(x, 0.03, d / 2 - 0.506, x, 0.71, d / 2, 0.048, steel, 0.048, 4);
       }
       const post = tier === 2 ? a.flat(0xd0a424) : steel, y = 0.5, m = d / 2; for (const x of [0, w - 0.18]) { a.block(x - 0.06, 0, m - 0.28, x + 0.24, 0.03, m + 0.28, dark); a.block(x, 0.03, m - 0.14, x + 0.18, h, m + 0.14, post, undefined, 0.02); a.block(x + (x ? -0.05 : 0.17), y - 0.18, m - 0.16, x + (x ? 0.01 : 0.23), y + 0.2, m + 0.16, dark); for (const z of [-0.7, 0.7]) { const X = x ? x - 0.02 : 0.2, T = x ? X - 0.36 : X + 0.36; a.tube(X, y - 0.05, m, T, y - 0.05, m + z, 0.045, a.flat(0x9a7a20), 0.035, 4, true); a.lathe(T, m + z, [[0.06, y - 0.05], [0.07, y + 0.01], [0, y + 0.01]], dark, 7); } } a.block(0.05, h - 0.06, m - 0.05, w - 0.05, h, m + 0.05, post); a.block(-0.02, 1.1, m + 0.14, 0.14, 1.3, m + 0.2, dark); a.face(0.02, 1.2, 0.06, 1.24, m + 0.204, lamp);
@@ -266,6 +287,7 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       a.quad([0.05, 0.2, d * 0.75], [w - 0.05, 0.2, d * 0.75], [w - 0.05, h - 0.06, d * 0.57], [0.05, h - 0.06, d * 0.57], a.tex('phoneGrid', on ? (tier === 3 ? 0xc8f6ff : 0xffffff) : 0x505860, 0, 1));
       for (let i = 0; i < 5; i++) { const q = i / 5, y = 0.19 + (h - 0.25) * q, z = d * (0.75 - 0.18 * q); a.box(0.03, y - 0.012, z, w - 0.03, y + 0.006, z + 0.05, rail); }
       for (let i = 0; i < 6; i++) a.tube(0.12 + i * 0.23, 0.16, d * 0.9, 0.14 + i * 0.22, 0.24, d * 0.74, 0.007, a.flat(tier === 3 ? [0x38e8ff, 0xffc83c, 0x3a4350][i % 3] : [0xd0d0d4, 0x3a70b0, 0xd04030][i % 3]), 0.007, 4);
+      if (tier === 1) loom(a, 0.072, 1.695, d * 0.63, 0.69, 0.45);
       panel(w - 0.34, 0.02, d + 0.001, 0.28); break;
     }
     case 'rig': {
@@ -287,6 +309,10 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       }
       for (const y of [h - 0.02]) { a.tube(0, y, d - 0.018, w, y, d - 0.018, 0.018, bar, 0.018, 4); a.tube(0, y, 0.018, w, y, 0.018, 0.018, bar, 0.018, 4); }
       if (tier === 1) {
+        loom(a, 0.067, 0.665, d - 0.043, 0.568, 0.364);
+        loom(a, 0.203, h - 0.02, d - 0.048, 0.59, 0.39);
+        a.box(0.14, h - 0.076, d - 0.109, w - 0.05, h - 0.031, d - 0.036, wood);
+        switchBox(a, w - 0.337, 0.575, d - 0.041, 0.28, on);
         for (const x of [0.024, w - 0.024]) a.tube(x, 0.06, 0.02, x, 1.26, d - 0.022, 0.02, bar, 0.02, 4);
       } else if (tier === 3) {
         for (const y of [0.075, 0.665]) a.box(0.02, y, d - 0.08, w - 0.02, y + 0.101, d - 0.015, bar);
@@ -295,26 +321,30 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       const fanXs = tier === 3 ? [0.2, 0.45, 0.7] : [0.24, 0.66];
       for (const x of fanXs) M.fan(a, x, h - 0.14, 0.02, 0.12, tier === 3 ? 0x1a2634 : 0x33363c); break;
     }
-    case 'computer': { // ValueByte: yellowed 90s beige; GateWayz: classic grey-beige; Apex Silicon: matte-black dual-screen workstation with cyan LED strip
-      bench(0.74, tier === 3 ? a.tex('steel', 0x262c36, 1) : wood);
-      const body = a.flat(tier === 1 ? 0xdfd0a4 : tier === 3 ? 0x1b2029 : 0xd8d0b8);
+    case 'computer': {
+      bench(0.74, wood);
+      const body = a.flat(tier === 1 ? 0xdfd0a4 : tier === 3 ? 0xe1e5e8 : 0xd8d0b8);
       if (tier === 3) {
-        M.lcd(a, w * 0.12, 0.74, 0.06, a.tex('screen', 0x38e8ff, 0, 1), 0.44);
-      a.box(0.045, 0.74, 0.073, 0.103, 1.04, 0.22, dark);
-        a.box(w - 0.103, 0.74, 0.073, w - 0.045, 1.04, 0.22, dark);
-        M.lcd(a, w * 0.56, 0.74, 0.08, a.tex('screen', 0x70ffbe, 0, 1), 0.36);
+        studioScreen(a, 0.046, 0.74, 0.075, 0.53, a.tex('screen', 0x78eaff, 0, 1));
+        studioScreen(a.at(0.585, 0, 0.08, -0.23), 0, 0.74, 0, 0.444, a.tex('screen', 0x99deda, 0, 1));
+      } else if (tier === 2) {
+        M.lcd(a, 0.238, 0.74, 0.159, a.tex('screen', 0x70e0a0, 0, 1), 0.62);
       } else {
-        M.tubeTv(a, w * 0.26, 0.74, 0.04, 0.52, a.tex('screen', tier === 1 ? 0xd8c860 : 0x70e0a0, 0, 1), tier === 1 ? 0xd4c496 : 0xc8c0a8);
-      if (tier === 1) a.block(0.079, 0.74, 0.106, 0.229, 0.966, 0.318, body);
+        M.tubeTv(a, w * 0.26, 0.74, 0.04, 0.52, a.tex('screen', 0xd8c860, 0, 1), 0xd4c496);
+        a.block(0.079, 0.74, 0.106, 0.229, 0.966, 0.318, body);
+        switchBox(a, 0.08, 0.813, 0.334, 0.198, on);
       }
       a.block(w * 0.2, 0.74, d - 0.28, w * 0.72, 0.775, d - 0.08, body, undefined, 0.008);
       for (let i = 0; i < 3; i++) a.box(w * 0.22, 0.775, d - 0.26 + i * 0.055, w * 0.7, 0.782, d - 0.23 + i * 0.055, tier === 3 ? a.flat(0x3a4350) : dark);
       a.block(w * 0.77, 0.74, d - 0.24, w * 0.85, 0.77, d - 0.12, body, undefined, 0.012);
-      const twH = tier === 3 ? 0.64 : tier === 1 ? 0.48 : 0.56;
-      a.block(w - 0.34, tier === 2 ? 0.02 : 0, 0.1, w - 0.1, twH, d - 0.14, body, undefined, 0.02);
-      for (const y of tier === 1 ? [0.38] : [0.42, 0.48]) a.face(w - 0.31, y, w - 0.13, y + 0.025, d - 0.137, tier === 3 ? a.flat(0x3a4350) : dark);
-      if (tier === 3) a.face(w - 0.33, 0.08, w - 0.315, twH - 0.05, d - 0.136, a.flat(0x38e8ff, 1));
-      a.face(w - 0.18, 0.3, w - 0.14, 0.34, d - 0.137, a.flat(tier === 1 ? 0xff9830 : tier === 3 ? 0xffc83c : 0x50ff70, 1)); break;
+      if (tier === 3) {
+        studioTower(a, 0.629, 0, 0.134, 0.272, 0.614, 0.493);
+      } else {
+        a.block(w - 0.345, 0, 0.1, w - 0.114, tier === 1 ? 0.48 : 0.56, d - 0.14, body, undefined, 0.02);
+        for (const y of tier === 1 ? [0.38] : [0.42, 0.48]) a.face(w - 0.31, y, w - 0.13, y + 0.025, d - 0.137, dark);
+        a.face(w - 0.18, 0.3, w - 0.14, 0.34, d - 0.137, a.flat(tier === 1 ? 0xff9830 : 0x50ff70, 1));
+      }
+      break;
     }
     case 'drives': { // shelves of removable drives, each with a lamp
       const frame = a.tex('steel', tier === 1 ? 0xa89c7c : tier === 3 ? 0x1b2029 : 0x5c6268, 1);
@@ -322,6 +352,10 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       const labelCol = a.flat(tier === 1 ? 0xe0d2a8 : tier === 3 ? 0x3a4554 : 0xd8d4c8);
       for (const x of [0.02, w - 0.06]) a.box(x, 0, 0.02, x + 0.04, h, d - 0.02, frame);
       const rows = tier === 1 ? 3 : 4;
+      if (tier === 1) {
+        loom(a, 0.092, h - 0.023, d - 0.046, 0.59, 0.263);
+        switchBox(a, 0.414, h - 0.126, d - 0.04, 0.29, on);
+      }
       for (let j = 0; j < rows; j++) { const y = 0.12 + j * 0.3; a.box(0.02, y - 0.03, 0.02, w - 0.02, y, d - 0.02, frame); for (let i = 0; i < 5; i++) { const x = 0.085 + i * 0.128; a.block(x, y, 0.08, x + 0.11, y + 0.21, d - 0.04, cradle, undefined, 0.008); a.face(x + 0.015, y + 0.13, x + 0.095, y + 0.18, d - 0.036, labelCol); a.face(x + 0.045, y + 0.035, x + 0.065, y + 0.055, d - 0.036, a.flat(tier === 3 ? ((i + j) % 3 ? 0x38e8ff : 0xffc83c) : tier === 1 ? 0xff9030 : ((i + j) % 4 ? 0x50ff80 : 0xffb030), 1)); } }
       a.box(0.02, h - 0.04, 0.02, w - 0.02, h, d - 0.02, frame);
       if (tier !== 2) storageFrame(a, kind, w, d, h, tier);
@@ -348,6 +382,7 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       const slat = a.flat(tier === 1 ? 0xc2b68e : tier === 3 ? 0x8ea0b4 : 0xc4caca);
       a.block(0, 0.04, 0, w, h, d, p, undefined, 0.03); a.box(0.04, 0, 0.04, w - 0.04, 0.05, d - 0.04, dark);
       if (tier === 1) {
+        loom(a, 0.116, 0.933, d, 0.531, 0.248, true);
         for (const x of [0.037, w - 0.09]) a.box(x, 0, 0.053, x + 0.053, 0.119, d + 0.017, steel);
       } else if (tier === 3) {
         for (const x of [0.03, w - 0.066]) a.block(x, 0.066, d - 0.061, x + 0.036, h - 0.062, d + 0.026, chrome);
@@ -362,6 +397,7 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       if (tier !== 2) {
         const top = tier === 3 ? 1.125 : 1.009;
         a.block(0.025, 0.88, 0.021, w - 0.025, top, 0.152, steel);
+        if (tier === 1) switchBox(a, 0.25, 0.882, 0.17, 0.3, on);
         if (tier === 3) panel(0.24, 0.958, 0.152, 0.32);
         else for (const x of [0.14, w - 0.14]) a.tube(x, 0.958, 0.136, x, 0.958, 0.179, 0.038, dark, 0.032, 6, true);
       }
@@ -379,6 +415,10 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       for (let i = 0; i < Math.min(8, done * 4); i++) { const x = 0.17 + (i % 4) * 0.28, z = 0.2 + Math.floor(i / 4) * 0.2; a.lathe(x, z, [[0.06, 0.29], [0.062, 0.42], [0.05, 0.44], [0.054, 0.44], [0.054, 0.47], [0, 0.472]], [a.flat(0x6f9a48), a.flat(0xc0d0b8), chrome, chrome, chrome], 8); } break;
     }
     case 'bagger': { // a steel table: buds in a tray, a heat sealer, and filled bags lining up
+      if (tier === 1) {
+        switchBox(a, 0.116, h - 0.33, d - 0.041, 0.26, on);
+        loom(a, 0.292, h - 0.243, d - 0.058, 0.673, 0.34);
+      }
       const y = h - 0.1, legs = a.tex('steel', 0x5c6268, 1); if (tier === 2) M.table(a, w, d, y - 0.04, legs, legs, true); else workFrame(a, w, d, y - 0.04, tier, wood, false); a.block(0.02, y - 0.04, 0.02, w - 0.02, y, d - 0.02, legs, legs, 0.01);
       a.block(0.08, y, 0.12, 0.44, y + 0.04, 0.5, a.flat(0x2a2c30), undefined, 0.01); if (on) a.cushion(0.11, y + 0.03, 0.15, 0.41, y + 0.13 - growing * 0.06, 0.47, a.tex('leaves', 0xdcecb8, 0.25), 0.06, 0.03);
       a.block(0.54, y, 0.16, 0.86, y + 0.06, 0.32, a.flat(0xc04838), undefined, 0.012); a.block(0.56, y + 0.07, 0.18, 0.84, y + 0.1, 0.24, chrome, undefined, 0.006); // the sealer
@@ -398,6 +438,7 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       break;
     }
     case 'trap': { // a chilled glass tank on a steel stand, crystals growing down strings from rods across it
+      if (tier === 1) loom(a, 0.448, 0.53, d, 0.399, 0.326, true);
       cabinetCorners(0.62);
       a.block(0, 0, 0, w, 0.62, d, tier === 2 ? a.tex('steel', 0x4a4c60, 1) : steel, steel, 0.015); panel(0.1, 0.34, d, 0.3);
       const rim = a.flat(0x9aa4b0, 0.3), brine = a.flat(on ? 0x58c0e0 : 0x3a6878, on ? 0.45 : 0.15); a.box(0.05, 0.62, 0.05, w - 0.05, 0.86, d - 0.05, brine);
@@ -406,6 +447,7 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       a.tube(w - 0.1, 0.62, 0.02, w - 0.1, h, 0.02, 0.022, dark, 0.022, 6, true); a.box(w - 0.22, h - 0.12, 0, w - 0.02, h, 0.14, a.flat(0xd8d8dc)); a.face(w - 0.19, h - 0.08, w - 0.05, h - 0.04, 0.142, a.flat(on ? 0x60c8ff : 0x284060, 1)); break;
     }
     case 'dome': { // a bench press that mills crystal into cartridges, with inhalers standing beside it
+      if (tier === 1) loom(a, 0.4, 0.59, d, 0.361, 0.454, true);
       cabinetCorners(0.74);
       a.block(0, 0, 0, w, 0.74, d, tier === 2 ? a.tex('steel', 0x6a5a90, 1) : steel, steel, 0.015); panel(0.08, 0.4, d, 0.3);
       for (const x of [0.1, 0.44]) a.tube(x, 0.74, 0.22, x, h - 0.12, 0.22, 0.025, chrome, 0.025, 7); a.block(0.06, h - 0.16, 0.12, 0.48, h, 0.34, a.flat(0x9a4a78), undefined, 0.02);
@@ -414,6 +456,7 @@ export function furniture(a: Shape, kind: FurnKind, state: { growing: number; do
       for (let i = 0; i < Math.min(8, done * 4); i++) { const x = 0.12 + (i % 4) * 0.2, z = 0.52 + (i >> 2) * 0.2; a.block(x, 0.74, z, x + 0.055, 0.9, z + 0.06, a.flat(0xc8ccd4), undefined, 0.012); a.box(x + 0.008, 0.78, z + 0.06, x + 0.047, 0.86, z + 0.064, a.flat(0xff80e8, 0.6)); a.block(x, 0.74, z + 0.02, x + 0.055, 0.785, z + 0.12, a.flat(0x8c98a8), undefined, 0.01); } break;
     }
     case 'pump':
+      if (tier === 1) switchBox(a, c - 0.116, 0.737, c + 0.136, 0.232, on);
       if (tier !== 2) tankFittings(a, 'pump', c, tier);
       { const t = tier === 2 ? a.flat(0x2f6ea0) : steel; a.lathe(c, c, [[0.24, 0], [0.25, 0.03], [0.25, 0.34], [0.262, 0.35], [0.262, 0.38], [0.25, 0.39], [0.25, 0.68], [0.22, 0.72], [0, 0.72]], t, 12); a.block(c - 0.12, 0.72, c - 0.1, c + 0.12, 0.88, c + 0.1, dark, dark, 0.02); a.tube(c - 0.06, 0.88, c, c - 0.06, h, c, 0.02, chrome, 0.02, 6, true); a.face(c + 0.02, 0.78, c + 0.09, 0.83, c + 0.104, a.flat(0x50ff70, 1)); a.tube(c + 0.1, 0.8, c, w, 0.62, c + 0.1, 0.018, dark, 0.018, 5); a.tube(w, 0.62, c + 0.1, w - 0.02, 0.02, d, 0.018, dark, 0.018, 5); break; }
     case 'shelf': {

@@ -1,7 +1,7 @@
 import type { HangKind } from '../sim/data';
 import type { Place } from './gaming';
 import * as M from './models';
-import { workFrame } from './equipmentFrames';
+import { loom, studioScreen, studioTower, workFrame } from './equipmentFrames';
 import type { Shape } from './shape';
 
 const at = (x: number, z: number, dx: number, dz: number, seat = 0): Place => ({ x, z, dx, dz, seat });
@@ -37,9 +37,16 @@ export function hangout(a: Shape, kind: HangKind, tier: 1 | 2 | 3 = 2) {
     case 'gamedesk': {
       if (tier !== 2) workFrame(a, 1.2, 0.65, 0.74, tier, a.tex('grain', 0xcca567, 1), false);
       else M.table(a, 1.2, 0.65, 0.74, a.tex('grain', 0xd8c8a8, 1), a.flat(0x8a8c90), true);
-      if (pro) M.lcd(a, 0.312, 0.74, 0.085, a.tex('screen', accent, 0, 1), 0.622);
-      else M.crt(a, 0.36, 0.74, 0.04, a.tex('screen', cheap ? 0xffbe70 : 0x80ffc0, 0, 1));
-      M.keyboard(a, 0.36, 0.74, 0.45); M.mouse(a, 0.86, 0.74, 0.47); a.block(0.05, 0.74, 0.08, 0.27, 1.16, 0.45, a.flat(0x2a2e36), undefined, 0.01); a.face(0.08, 1.04, 0.24, 1.08, 0.453, a.flat(0x40ff90, 1));
+      if (pro) studioScreen(a, 0.314, 0.74, 0.085, 0.586, a.tex('screen', accent, 0, 1));
+      else if (!cheap) M.lcd(a, 0.324, 0.74, 0.15, a.tex('screen', 0x80ffc0, 0, 1), 0.566);
+      else M.crt(a, 0.36, 0.74, 0.04, a.tex('screen', 0xffbe70, 0, 1));
+      if (cheap) loom(a, 0.183, 0.65, 0.592, 0.663, 0.342);
+      M.keyboard(a, 0.36, 0.74, 0.45); M.mouse(a, 0.86, 0.74, 0.47);
+      if (pro) studioTower(a, 0.045, 0.74, 0.072, 0.23, 0.408, 0.39);
+      else {
+        a.block(0.05, 0.74, 0.08, 0.27, 1.16, 0.45, a.flat(cheap ? 0xb6a681 : 0x2a2e36), undefined, 0.01);
+        a.face(0.08, 1.04, 0.24, 1.08, 0.453, a.flat(cheap ? 0xfa8c32 : 0x40ff90, 1));
+      }
       M.officeChair(a.at(0.83, 0, 1.38, Math.PI), 0x34383e); break;
     }
   }
