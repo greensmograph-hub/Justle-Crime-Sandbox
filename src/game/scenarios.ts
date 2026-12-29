@@ -115,6 +115,12 @@ export function setUpScenario(sim: Sim, id: string, length?: Length) {
       sim.removePlace(sim.city.home);
       const oldLot = sim.city.lots[sim.city.home];
       if (oldLot && oldLot.biz === 'home') { oldLot.biz = null; oldLot.name = ''; replan(sim.city, sim.city.home); }
+      // Clear ghost player turf from the removed default safehouse corner; buyFlat already seeded homeUnit's corner.
+      if (oldLot) {
+        const oldCorner = oldLot.corner, newCorner = sim.city.lots[lotOf(homePlace)].corner;
+        if (oldCorner !== newCorner) sim.state.influence[oldCorner][0] = 0;
+        for (const n of sim.city.corners[oldCorner].adj) if (n !== newCorner) sim.state.influence[n][0] = 0;
+      }
     }
   }
 

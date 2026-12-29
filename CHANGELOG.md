@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.91.11
+
+- **City Map Turf & Fog-of-War Fix** ([sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts), [scenarios.ts](file:///c:/Games/Justle-Gemini/src/game/scenarios.ts), [lease.ts](file:///c:/Games/Justle-Gemini/src/sim/lease.ts), [map.ts](file:///c:/Games/Justle-Gemini/src/ui/map.ts), [bigmap.ts](file:///c:/Games/Justle-Gemini/src/ui/bigmap.ts)):
+  - **Player Home Turf Persistence (`homeUnit`, `buyFlat` & `lease`)**: Fixed a bug in studio/flat start scenarios (*New Blood*, *The Debt*, *War for the City*) where moving home into an apartment unit removed the default safehouse without transferring corner influence (causing player turf to vanish on Days 2–4) and left the starter unit subject to daily upkeep cutoffs (`lease.ts` only exempted `city.home`, not `homeUnit`). `buyFlat` now immediately seeds corner influence, `setUpScenario` clears ghost turf from the removed safehouse, `lease.ts` exempts the active starter home unit, and existing affected saves automatically recover their home turf on load.
+  - **Owned Unit Map Markers**: Upstairs studios, flats, lofts, and warehouses you own now show a blue `yours` marker on the full city map even when the ground floor is another business or residential building.
+  - **Corner Crew Turf Fog-of-War**: Gated grey `CREW_TURF` shading, sidebar counts, and map hover tooltips behind `knownCrew()` so undiscovered corner crews no longer leak onto the city map before you encounter them.
+
 ## 0.91.10
 
 - **Trade, Fog-Safe Gang/Crew & Personality-Tag Banter** ([talkcity.ts](file:///c:/Games/Justle-Gemini/src/sim/talkcity.ts)):

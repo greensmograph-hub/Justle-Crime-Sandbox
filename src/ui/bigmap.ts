@@ -5,7 +5,7 @@ import { lotOf, lotPoint, onLot, type BizKind, type Lot } from '../world/city';
 import { addressOf } from '../world/address';
 import { BIZ, GANGS, ITEMS, type Gang, type Item } from '../sim/data';
 import { carLotsOf, onCarLot } from '../world/carlots';
-import { knownGang, knowsHeat, knowsMarket, knowsWealth, seenHolder } from '../sim/unlocks';
+import { knownCrew, knownGang, knowsHeat, knowsMarket, knowsWealth, seenHolder } from '../sim/unlocks';
 import { hoursText, openAt } from '../sim/burglary';
 import { money, type Faction } from '../sim/sim';
 import { badge, mark, swatch, type CityMap, type Layer, type Mark, type Place } from './map';
@@ -152,7 +152,11 @@ export class BigMap {
     });
     const sift = () => { for (const b of shops) b.hidden = !b.dataset.words!.includes(this.query.trim().toLowerCase()); };
     const search = el('input', 'shopsearch'); search.type = 'text'; search.placeholder = 'Search soil, SIM cards...'; search.value = this.query; search.setAttribute('aria-label', 'Search shops by name or goods'); search.oninput = () => { this.query = search.value; sift(); }; sift();
-    const crewCorners = this.g.city.corners.filter(c => seenHolder(sim, c.id) < 0 && !!crewAt(sim, c.id)).length;
+    const crewCorners = this.g.city.corners.filter(c => {
+      if (seenHolder(sim, c.id) >= 0) return false;
+      const crew = crewAt(sim, c.id);
+      return !!crew && knownCrew(sim, crew.corner);
+    }).length;
     const sides = [
       ...([0, ...GANGS.filter(f => knownGang(sim, f))] as Faction[]).map(f => el('div', 'sideline', swatch(f), el('span', '', sim.factionName(f)), el('b', '', String(sim.corners(f))))),
       ...(crewCorners > 0 ? [el('div', 'sideline', swatch(CREW_TURF), el('span', '', 'Corner crews'), el('b', '', String(crewCorners)))] : []),
@@ -227,22 +231,32 @@ export class BigMap {
     flat(); g.fillStyle = '#081c2e'; g.fillRect(0, 0, this.w, this.h); g.imageSmoothingEnabled = false;
     world(); g.drawImage(this.map.base, 0, 0); if (!this.hide.has('turf')) this.map.turf(g, this.g, z);
     flat();
+    const ownedUnits = new Set(sim.owned().filter(u => u.lot >= 1000).map(u => lotOf(u.lot)));
     for (const l of city.lots) {
-      const kind = l.civic ?? l.biz; if (!kind) continue;
+      const kind = l.civic ?? l.biz, hasUnit = ownedUnits.has(l.id);
+      if (!kind && !hasUnit) continue;
       const [x, y, room] = this.lot(l); if (x < -30 || y < -30 || x > this.w + 30 || y > this.h + 30) continue;
-      const picked = this.only.has(kind), size = Math.min(29, Math.floor(room)), b = l.biz ? sim.bizAt(l.id) : null;
-      // Too small to read, or not what you asked to see: a dot says only that something is there.
-      if ((this.only.size && !picked) || (!picked && size < 11)) { g.fillStyle = this.only.size ? '#8a8a92' : '#fff'; g.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4); }
-      else {
-        const art = badge(kind, picked ? Math.max(20, size) : size), half = art.width / 2;
-        g.drawImage(art, Math.round(x - half), Math.round(y - half));
-        if (picked) { g.lineWidth = 2; g.strokeStyle = TONES.goal; g.strokeRect(Math.round(x - half) - 2, Math.round(y - half) - 2, art.width + 4, art.width + 4); }
+      const size = Math.min(29, Math.floor(room));
+      if (kind) {
+        const picked = this.only.has(kind), b = l.biz ? sim.bizAt(l.id) : null;
+        // Too small to read, or not what you asked to see: a dot says only that something is there.
+        if ((this.only.size && !picked) || (!picked && size < 11)) { g.fillStyle = this.only.size ? '#8a8a92' : '#fff'; g.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4); }
+        else {
+          const art = badge(kind, picked ? Math.max(20, size) : size), half = art.width / 2;
+          g.drawImage(art, Math.round(x - half), Math.round(y - half));
+          if (picked) { g.lineWidth = 2; g.strokeStyle = TONES.goal; g.strokeRect(Math.round(x - half) - 2, Math.round(y - half) - 2, art.width + 4, art.width + 4); }
+        }
+        const o = Math.max(6, Math.min(14, size / 2));
+        if (b) {
+          const known = b.owner >= 0 && sim.state.people[b.owner]?.met;
+          const theirs = b.faction > 0 && knownGang(sim, b.faction as Gang);
+          if (b.faction === 0 ? !this.hide.has('yours') : theirs && !this.hide.has('rivals')) mark(g, b.faction ? 'rival' : 'yours', x + o, y - o, 5, TONES[sideTone(b.faction)]);
+          else if (b.faction < 0 && known && !this.hide.has('people')) mark(g, b.status === 'shut' ? 'shut' : 'known', x + o, y - o, 3.5);
+        }
+        if (hasUnit && b?.faction !== 0 && !this.hide.has('yours')) mark(g, 'yours', x - o, y - o, 5, TONES.you);
+      } else if (hasUnit && !this.hide.has('yours')) {
+        mark(g, 'yours', x, y, 5, TONES.you);
       }
-      if (!b) continue;
-      const known = b.owner >= 0 && sim.state.people[b.owner]?.met, o = Math.max(6, Math.min(14, size / 2));
-      const theirs = b.faction > 0 && knownGang(sim, b.faction as Gang);
-      if (b.faction === 0 ? !this.hide.has('yours') : theirs && !this.hide.has('rivals')) mark(g, b.faction ? 'rival' : 'yours', x + o, y - o, 5, TONES[sideTone(b.faction)]);
-      else if (b.faction < 0 && known && !this.hide.has('people')) mark(g, b.status === 'shut' ? 'shut' : 'known', x + o, y - o, 3.5);
     }
     // Car lots: show a distinct dealership marker on the map so players can find used/mid/luxury lots easily.
     if (!this.only.size) {
@@ -350,7 +364,7 @@ export class BigMap {
         if (b.faction !== 0 && owner) facts.push(['Owner', owner.met ? sim.name(owner) : 'Not met yet'], ...(owner.met ? [['Trust', sim.trustWord(owner.rel)] as [string, string]] : []));
       }
       if (l.biz) {
-        const f = seenHolder(sim, l.corner), crew = f < 0 ? crewAt(sim, l.corner) : undefined;
+        const f = seenHolder(sim, l.corner), rawCrew = f < 0 ? crewAt(sim, l.corner) : undefined, crew = rawCrew && knownCrew(sim, rawCrew.corner) ? rawCrew : undefined;
         facts.push(['Turf', f >= 0 ? (f === 0 ? 'Yours' : sim.factionName(f as Faction)) : crew ? crewName(sim, crew) : 'Nobody’s']);
       }
     } else {

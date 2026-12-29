@@ -157,7 +157,8 @@ export class CityMap {
     const city = this.city, held = city.corners.map(c => {
       const f = seenHolder(game.sim, c.id);
       if (f >= 0) return f;
-      return crewAt(game.sim, c.id) ? CREW_TURF : -1;
+      const crew = crewAt(game.sim, c.id);
+      return crew && knownCrew(game.sim, crew.corner) ? CREW_TURF : -1;
     });
     if (held.every(f => f < 0)) return;
     const { roadX: X, roadZ: Z } = city, across = Z.length, at = new Map(city.corners.map(c => [c.i * across + c.j, held[c.id]]));
