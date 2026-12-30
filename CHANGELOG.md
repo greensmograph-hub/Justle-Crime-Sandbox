@@ -2,6 +2,11 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.92.3
+
+- **Removed "Call your car" Menu Button** ([mepage.ts](file:///c:/Games/Justle-Gemini/src/ui/mepage.ts), [carlots.ts](file:///c:/Games/Justle-Gemini/src/ui/carlots.ts)):
+  - Removed the `Call your car` teleport shortcut button from the `Me` menu's vehicle card and updated the car-lot repair tip accordingly.
+
 ## 0.92.2
 
 - **Ped Name Gender Sync, Apartment Door Visits & Gendered Walk Gaits** ([names.ts](file:///c:/Games/Justle-Gemini/src/world/names.ts), [peopleLooks.ts](file:///c:/Games/Justle-Gemini/src/render/peopleLooks.ts), [visits.ts](file:///c:/Games/Justle-Gemini/src/game/visits.ts), [people.ts](file:///c:/Games/Justle-Gemini/src/render/people.ts)):

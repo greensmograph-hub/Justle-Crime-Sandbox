@@ -27,7 +27,7 @@ export function carView(g: Game, key: string): View {
     { chips: [{ text: pays }, { text: condition(o.damage), tone: o.damage < 0.15 ? 'you' : 'bad' }, { text: `Style +${Math.round(carStyle(o.kind, o.damage, true))}` }, { text: `Up to ${Math.round(spec.top * 2.237)} mph` }] },
     { h: 'Faults', tone: faults.length ? 'bad' : 'you', n: faults.length ? `${Math.round((1 - o.damage) * 100)}% condition` : 'None' },
     ...(faults.length ? faults.map(f => ({ p: f.what })) : [{ p: 'Nothing wrong that anybody can find.' }]),
-    ...(o.damage > 0.05 ? [{ tip: 'Damage costs you speed until it is put right: by hand at a garage, or by having it brought round by phone, which charges for the repairs.' } as Row] : []),
+    ...(o.damage > 0.05 ? [{ tip: 'Damage costs you speed until it is put right at a body shop or garage.' } as Row] : []),
     { h: 'Buy it', tone: 'goal' },
   ];
   const trade = ride ? tradeValue(sim) : 0;
