@@ -16,13 +16,14 @@ import { icon, type Icon } from './icons';
 import { SCREENS } from './features';
 import { fatigue, me, rank, style } from '../sim/needs';
 import { CREW_TURF, sideTone } from './tone';
+import { activeDispatch } from '../game/dispatch';
 import { crewAt, crewName } from '../sim/rivals';
 import type { CityMap } from './map';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 /** Everything written over the street view: clock, money, goal, health, prompts and the small map. */
 export class Hud {
-  private slots = ''; private notes = ''; private had: number | null = null;
+  private slots = ''; private notes = ''; private had: number | null = null; private dpTick = 0; private dpModsKey = '';
   constructor(private map: CityMap) {}
   private set(id: string, t: string) { const e = $(id); if (e.textContent !== t) e.textContent = t; }
   private tone(id: string, t: string) { const e = $(id); if (e.className !== t) e.className = t; }
@@ -51,6 +52,35 @@ export class Hud {
     this.set('held', s.hand ? `Carrying ${s.hand.item ? tagged(s.hand.item, g.sim.heldName(s.hand)) : g.sim.heldName(s.hand)}${s.hand.item === 'brick' ? ' · Cut into chips at a cutting table' : s.hand.item && ITEMS[s.hand.item].pocket ? ' · V to pocket' : ''}` : '');
     const heat = g.localHeat(); this.set('law', g.cuffing > 0.1 ? 'Being cuffed. Break away!' : g.wanted ? `Wanted ${'★'.repeat(g.wanted)}` : heat > 35 ? `Police heat is ${heat > 65 ? 'very high' : 'high'} here` : '');
     this.tone('law', g.cuffing > 0.1 || g.wanted ? 'bad' : 'goal');
+    // Animated & audible police dispatch countdown banner.
+    const dp = activeDispatch(g), box = $('dispatch');
+    if (box) {
+      if (dp) {
+        box.hidden = false;
+        const crit = dp.left <= 5, warn = !crit && dp.left <= 10;
+        box.className = crit ? 'crit' : warn ? 'warn' : '';
+        this.set('dpLabel', dp.label);
+        this.set('dpTime', `${dp.left.toFixed(1)}s`);
+        this.set('dpSub', dp.sub);
+        ($('dpFill') as HTMLElement).style.width = `${clamp((dp.left / Math.max(1, dp.total)) * 100, 0, 100)}%`;
+        const mk = dp.mods.map(m => `${m.good ? '+' : '-'}${m.label}`).join('|');
+        if (mk !== this.dpModsKey) {
+          this.dpModsKey = mk;
+          $('dpMods').innerHTML = dp.mods.map(m => `<span class="dp-mod ${m.good ? 'good' : 'bad'}">${m.label.replace(/[&<>]/g, x => `&#${x.charCodeAt(0)};`)}</span>`).join('');
+        }
+        // Accelerating audible countdown ticks: 1 Hz (>10s) -> 2 Hz (<=10s) -> 4 Hz + alert pulse (<=5s).
+        const nowMs = performance.now(), gap = crit ? 250 : warn ? 500 : 1000;
+        if (nowMs - this.dpTick >= gap) {
+          this.dpTick = nowMs;
+          g.sfx('tick', crit ? 0.85 : warn ? 0.6 : 0.35);
+          if (crit && Math.floor(dp.left) !== Math.floor(dp.left + 0.25)) g.sfx('alert', 0.45);
+        }
+      } else if (!box.hidden) {
+        box.hidden = true;
+        box.className = '';
+        this.dpModsKey = '';
+      }
+    }
     const notes = SCREENS.flatMap(f => f.hud?.(g) ?? []).map(n => `<span class="${n.tone ?? 'plain'}">${n.text.replace(/[&<>]/g, x => `&#${x.charCodeAt(0)};`)}</span>`).join(''); if (notes !== this.notes) $('notes').innerHTML = this.notes = notes;
     const w = s.raid ? { ...g.city.corners[g.city.lots[lotOf(s.raid.biz)].corner], label: `Raid at ${g.sim.lotName(s.raid.biz)}${s.raid.active ? '' : `, ${Math.ceil(s.raid.eta)}h`}` } : g.waypoint;
     this.set('way', w ? `${w.label}, ${Math.round(Math.hypot(w.x - g.player.x, w.z - g.player.z))} m` : ''); this.tone('way', s.raid ? 'bad' : 'goal');

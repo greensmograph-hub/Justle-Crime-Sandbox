@@ -1,7 +1,7 @@
 import { isIn, livesAt } from '../sim/visits';
 /** Businesses after hours, as met on foot: cameras, laser beams, the alarm keypad, and the loose things that belong to somebody. */
 import { cartelOpen } from './cartel';
-import { POLICING, policed } from '../world/precinct';
+import { policeResponse, type ResponseMod } from '../sim/dispatch';
 import type { Cache } from '../interiors/build';
 import { Rng, clamp, wrapAngle } from '../core/rng';
 import { streetShopMesh, Surfaces } from './surfaces';
@@ -63,14 +63,20 @@ type Searchable = Cache & { stash: Stash };
 export interface Rummage { q: Searchable; t: number; need: number; x: number; z: number; health: number; beat: number }
 interface Live {
   t: number; /** The business the player is in. */ lot: number; /** Seconds before the keypad gives up waiting, or null. */ delay: number | null;
-  seen: number; grace: number; wasOpen: boolean; beep: number; /** Police on their way. */ call: number | null; /** Where they are headed. */ at: { x: number; z: number }; ring: number; lamp: number; loose: Loose[]; shelves: Shelf[];
+  seen: number; grace: number; wasOpen: boolean; beep: number; /** Police on their way. */ call: number | null; callTotal: number; callMods: ResponseMod[]; /** Where they are headed. */ at: { x: number; z: number }; ring: number; lamp: number; loose: Loose[]; shelves: Shelf[];
   /** The search under way, which takes a moment and is dropped by walking off. */ rummaging: Rummage | null; /** Locks picked, by building and number, and the game hour until which they stay open. */ picked: Map<string, number>;
   /** People sent home from a closed business, who come back when it opens. */ home: { a: Actor; floor: object }[];
 }
 const games = new WeakMap<Game, Live>();
-const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { t: 0, lot: -1, delay: null, seen: 0, grace: 0, wasOpen: false, beep: 0, call: null, at: { x: 0, z: 0 }, ring: 0, lamp: 0, loose: [], shelves: [], rummaging: null, picked: new Map(), home: [] }); return s; };
+const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { t: 0, lot: -1, delay: null, seen: 0, grace: 0, wasOpen: false, beep: 0, call: null, callTotal: CALL, callMods: [], at: { x: 0, z: 0 }, ring: 0, lamp: 0, loose: [], shelves: [], rummaging: null, picked: new Map(), home: [] }); return s; };
 export const clockOf = (g: Game) => live(g).t;
 export const delayOf = (g: Game) => live(g).delay;
+export function securityDispatch(g: Game) {
+  const s = live(g);
+  if (s.call === null || s.call <= 0) return null;
+  const far = Math.max(0, Math.ceil(GONE - Math.hypot(g.player.x - s.at.x, g.player.z - s.at.z)));
+  return { label: 'SHOP ALARM · POLICE INBOUND', sub: `Get ${far} m clear of the shop`, left: s.call, total: s.callTotal, mods: s.callMods };
+}
 
 /** The shop or stockroom the player is standing in, if it belongs to a business. */
 function inside(g: Game): Biz | null {
@@ -94,7 +100,9 @@ export function crossing(g: Game, sys: System): Beam | null {
 }
 
 function alarm(g: Game, sys: System, why: string) {
-  const s = live(g), b = sys.biz, mb = maskBonus(g.sim); s.delay = null; const call = Math.round(CALL * (policed(g.city, g.sim.district(b.lot)) ? POLICING.response : 1) * mb.delay); s.call = call; s.at = { x: g.player.x, z: g.player.z }; s.ring = 12; hush(g.sim, b.lot, g.sim.kind(b));
+  const s = live(g), b = sys.biz, mb = maskBonus(g.sim); s.delay = null;
+  const r = policeResponse(g.sim, g.sim.district(b.lot), CALL);
+  const call = Math.round(r.seconds); s.call = r.seconds; s.callTotal = r.seconds; s.callMods = r.mods; s.at = { x: g.player.x, z: g.player.z }; s.ring = 12; hush(g.sim, b.lot, g.sim.kind(b));
   if (g.mini?.game instanceof KeypadView) g.endMini('quit');
   g.sfx('horn', 1, s.at); g.hooks.toast(`${why} The alarm is ringing. Police will be here in about ${call} seconds${mb.name ? ` (${mb.name})` : ''}`, 'bad'); g.sim.crime(g.sim.district(b.lot), Math.round(10 * mb.heat)); g.sim.bump('alarms'); markCrimeScene(g.sim, b.lot);
 }

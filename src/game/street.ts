@@ -7,7 +7,7 @@ import { looksAway } from '../sim/precinct';
 import { crossed } from '../sim/rivals';
 import { MUGGED, CAUGHT, keep, mugged, nerveOf, rollPockets, rollWorn, standOff, touchOf, waryOf, type Mark, type Thing } from '../sim/street';
 import { lookFor } from '../render/peopleLooks';
-import { POLICING, policed } from '../world/precinct';
+import { policeResponse, type ResponseMod } from '../sim/dispatch';
 import { say } from './chatter';
 import { PocketView } from '../ui/pockets';
 import type { Play } from './features';
@@ -20,8 +20,8 @@ interface Live {
   /** Whose pocket the player's hand is in. */ pick: Actor | null; look: number;
   /** The mugging going on: seconds to the next thing, what is still to come, how close they are to breaking, and how long nobody has kept an eye on them. */
   mug: { a: Actor; next: number; left: Thing[]; got: number; panic: number; lapse: number } | null;
-  /** People on their way to tell the police: when, who, and where it happened. */ calls: { t: number; a: Actor; x: number; y: number; z: number }[];
-  /** Somebody who watched a street sale is on the phone: seconds until an officer comes to look, and where. */ tip: { t: number; a?: Actor; x: number; z: number; y: number; sale?: boolean } | null;
+  /** People on their way to tell the police: when, who, and where it happened. */ calls: { t: number; total: number; mods: ResponseMod[]; a: Actor; x: number; y: number; z: number }[];
+  /** Somebody who watched a street sale is on the phone: seconds until an officer comes to look, and where. */ tip: { t: number; total: number; mods: ResponseMod[]; what: string; a?: Actor; x: number; z: number; y: number; sale?: boolean } | null;
 }
 const games = new WeakMap<Game, Live>();
 const live = (g: Game) => { let s = games.get(g); if (!s) games.set(g, s = { pick: null, look: 0, mug: null, calls: [], tip: null }); return s; };
@@ -66,7 +66,11 @@ function turnOn(g: Game, a: Actor) {
   else { a.temper = 9; a.hold = 0.5; } a.mode = 'fight';
 }
 function bolt(a: Actor) { a.wronged = true; a.mode = 'flee'; a.hold = 9; }
-function call(g: Game, a: Actor) { const p = g.player; live(g).calls.push({ t: CALL[0] + Math.random() * (CALL[1] - CALL[0]), a, x: p.x, y: p.y, z: p.z }); }
+function call(g: Game, a: Actor) {
+  const p = g.player, base = CALL[0] + Math.random() * (CALL[1] - CALL[0]);
+  const r = policeResponse(g.sim, g.corner().district, base);
+  live(g).calls.push({ t: r.seconds, total: r.seconds, mods: r.mods, a, x: p.x, y: p.y, z: p.z });
+}
 
 /** While a hand is in their pocket the player drifts along behind them, and officers with a clear view step in. */
 function shadow(g: Game, a: Actor, dt: number) {
@@ -148,8 +152,22 @@ export function sold(g: Game, risk: SaleRisk) {
 }
 /** Somebody rings the police about the player, who has a few seconds to get clear of the spot. Without `a` the caller is out of reach. */
 export function callIn(g: Game, at: { x: number; y: number; z: number }, what: string, a?: Actor) {
-  const s = live(g); if (s.tip || g.wanted) return; const t = HANDSALE.wait * (policed(g.city, g.corner().district) ? POLICING.response : 1);
-  s.tip = { t, a, x: at.x, y: at.y, z: at.z }; g.hooks.toast(`${what}. Get away from here in the next ${Math.round(t)} seconds`, 'bad');
+  const s = live(g); if (s.tip || g.wanted) return;
+  const r = policeResponse(g.sim, g.corner().district, HANDSALE.wait);
+  s.tip = { t: r.seconds, total: r.seconds, mods: r.mods, what, a, x: at.x, y: at.y, z: at.z };
+  g.sfx('alert');
+  g.hooks.toast(`${what}. Get away from here in the next ${Math.round(r.seconds)} seconds`, 'bad');
+}
+/** Active street witness police response countdown for the HUD. */
+export function streetDispatch(g: Game) {
+  const s = live(g);
+  if (s.tip && s.tip.t > 0) {
+    const far = Math.max(0, Math.ceil(HANDSALE.clear - Math.hypot(g.player.x - s.tip.x, g.player.z - s.tip.z)));
+    return { label: 'POLICE DISPATCH · WITNESS CALL', sub: `${s.tip.what} · move ${far} m away to clear`, left: s.tip.t, total: s.tip.total, mods: s.tip.mods };
+  }
+  const soon = s.calls.filter(c => c.t > 0 && c.a.mode !== 'down').sort((a, b) => a.t - b.t)[0];
+  if (soon) return { label: 'POLICE DISPATCH · VICTIM CALLING', sub: 'Get clear of the area', left: soon.t, total: soon.total, mods: soon.mods };
+  return null;
 }
 function tipStep(g: Game, dt: number) {
   const s = live(g), c = s.tip!;

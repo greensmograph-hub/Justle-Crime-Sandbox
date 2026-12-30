@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.92.6
+
+- **Animated & Audible Police Response Countdown + Unified Buffs/Debuffs** ([dispatch.ts](file:///c:/Games/Justle-Gemini/src/sim/dispatch.ts), [game/dispatch.ts](file:///c:/Games/Justle-Gemini/src/game/dispatch.ts), [hud.ts](file:///c:/Games/Justle-Gemini/src/ui/hud.ts), [street.ts](file:///c:/Games/Justle-Gemini/src/game/street.ts), [security.ts](file:///c:/Games/Justle-Gemini/src/game/security.ts), [breaking.ts](file:///c:/Games/Justle-Gemini/src/game/breaking.ts)):
+  - **Animated Police Dispatch HUD**: Active police response timers (street witness calls, mugging/pickpocket calls, shop alarms, bust-up/breaking calls, and bank heist alarms) now display a top-center **POLICE DISPATCH** banner with alternating red/blue flashing lightbars, a live shrinking countdown bar (`0.1s` precision), clear-distance readout, and active modifier pills.
+  - **Escalating Game Juice & Audio**: Ticks audibly at 1 Hz (`> 10s`), accelerates to 2 Hz with amber/blue border pulsing (`<= 10s`), and hits 4 Hz with micro-shake and urgent alert tones in the final 5 seconds.
+  - **Unified Response Buffs & Debuffs**: Consolidated all police response timers through `policeResponse()` — **Debuffs**: Precinct District (`-30%`), High District Heat (`-12%` at `40+`, `-25%` at `70+`); **Buffs**: Facemasks (`+20–40%`, now applied everywhere), Heavy Weather (`+20%` in rain/storm/fog), Paid-Off Precinct Sergeant (`+40%`), Police Commission Seat (`+20%`), and Dispatch Radio law (`+15%`).
+
 ## 0.92.5
 
 - **Dump Unwanted Pocket Items** ([sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts), [mepage.ts](file:///c:/Games/Justle-Gemini/src/ui/mepage.ts), [style.css](file:///c:/Games/Justle-Gemini/src/style.css)):

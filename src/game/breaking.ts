@@ -5,7 +5,7 @@ import { BREAKING, damage, smashableFurn, stageOf, type SiteKind } from '../sim/
 import { FURN, ITEMS } from '../sim/data';
 import { inTheOpen } from '../sim/dolly';
 import { contraband } from '../sim/laws';
-import { POLICING, policed } from '../world/precinct';
+import { policeResponse, type ResponseMod } from '../sim/dispatch';
 import { maskBonus } from '../sim/needs';
 import { checkPrincipleOffense } from '../sim/gangops';
 import { cutBuildingPower, leavePrint, noteMajorIncident, wipeBackroomDvr } from '../sim/infra';
@@ -29,15 +29,20 @@ export const SMASH = {
   /** How near a job's shop has to be before its equipment is pointed out. */ near: 35,
 };
 /** Somebody who saw it is ringing it in: seconds left, and where it happened. */
-const calls = new WeakMap<Game, { t: number; x: number; z: number }>();
+const calls = new WeakMap<Game, { t: number; total: number; mods: ResponseMod[]; x: number; z: number }>();
 /** Per-game street contraband tracking: line-of-sight memory for ditching, and patrol sweep tick. */
 const streetMem = new WeakMap<Game, { sawCarry: number; tick: number; lastCount: number }>();
 const mem = (g: Game) => { let m = streetMem.get(g); if (!m) streetMem.set(g, (m = { sawCarry: 0, tick: 0, lastCount: g.sim.state.crates.length })); return m; };
 export const callingIn = (g: Game) => calls.get(g)?.t ?? null;
+export function breakingDispatch(g: Game) {
+  const c = calls.get(g);
+  if (!c || c.t <= 0) return null;
+  return { label: 'POLICE DISPATCH · DISTURBANCE', sub: 'Finish up and get clear of the block', left: c.t, total: c.total, mods: c.mods };
+}
 export function ring(g: Game, at: { x: number; z: number }) {
   if (calls.has(g)) return;
-  const mb = maskBonus(g.sim);
-  calls.set(g, { t: SMASH.call * (policed(g.city, g.corner().district) ? POLICING.response : 1) * mb.delay, x: at.x, z: at.z }); g.sfx('alert'); g.hooks.toast(`Somebody is calling the police. Finish up and get out${mb.name ? ` (${mb.name} buys extra time)` : ''}`, 'bad');
+  const r = policeResponse(g.sim, g.corner().district, SMASH.call), mb = maskBonus(g.sim);
+  calls.set(g, { t: r.seconds, total: r.seconds, mods: r.mods, x: at.x, z: at.z }); g.sfx('alert'); g.hooks.toast(`Somebody is calling the police. Finish up and get out${mb.name ? ` (${mb.name} buys extra time)` : ''}`, 'bad');
 }
 function streetContraband(g: Game, dt: number) {
   const m = mem(g), p = g.player, s = g.sim.state;
