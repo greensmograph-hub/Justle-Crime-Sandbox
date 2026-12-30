@@ -1,20 +1,25 @@
-import { lotOf, lotPoint, vacant } from '../world/city';
+import { lotOf, lotPoint, vacant, type BizKind } from '../world/city';
+import { fobFrom } from '../world/fobs';
 import { planOf, unitOf, type UnitKind } from '../world/interior';
 import { tenantOf } from '../world/tenants';
 import { specOf } from './data';
 import type { Feature } from './features';
 import { flatAt, rentalOf } from './landlord';
+import { is } from './persona';
 import { habit, outHours, within } from './schedule';
 import type { Person, Sim } from './sim';
 
 /**
  * Where people live, and whether they are in. Everybody who is on the street and not in a shop or a gang has one home in
  * the building they are from, so it can be knocked on. They are in outside the hours they are out, and somebody the
- * player has been sent to waits in. What happens at the door is in src/game/visits.ts.
+ * player has been sent to waits in (either at home or at a nearby open public venue). What happens at the door and at
+ * public meetups is in src/game/visits.ts.
  */
-export interface Visits { /** By person the player was sent to: how long they stay in, and whether the door has been answered. */ waiting: Record<number, { until: number; seen: boolean }> }
-export const VISITS = { /** Hours somebody waits in after a contact says to go and see them. */ wait: 36, /** From this hour to that a stranger does not open. */ late: [23, 7] as const, /** Trust that gets somebody to open late, and to ask the player in. */ night: 10, invite: 5, /** Trust below this gets the door kept shut. */ cold: -8 };
+export interface Visits { /** By person the player was sent to: how long they wait, whether they have been met, and an optional public venue lot instead of their home. */ waiting: Record<number, { until: number; seen: boolean; venue?: number }> }
+export const VISITS = { /** Hours somebody waits after a contact says to go and see them. */ wait: 36, /** From this hour to that a stranger does not open. */ late: [23, 7] as const, /** Trust that gets somebody to open late, and to ask the player in. */ night: 10, invite: 5, /** Trust below this gets the door kept shut. */ cold: -8 };
 const HOMES: ReadonlySet<UnitKind> = new Set<UnitKind>(['flat', 'studio', 'loft', 'penthouse']);
+const DAY_VENUES: readonly BizKind[] = ['diner', 'corner', 'laundry', 'barber', 'arcade', 'bar'];
+const NIGHT_VENUES: readonly BizKind[] = ['bar', 'diner', 'arcade', 'corner'];
 
 /** Whether a place is somebody's home, as opposed to a firm's rooms, a store or the player's own. */
 export function isHome(sim: Sim, place: number): boolean {
@@ -49,17 +54,58 @@ export function livesAt(sim: Sim, p: Person): number | null {
 /** Everybody who lives in a place. */
 export const residentsOf = (sim: Sim, place: number): Person[] => sim.state.people.filter(p => p.job === 'street' && !p.crew && homeLotOf(sim, p) === lotOf(place) && livesAt(sim, p) === place);
 export const awaited = (sim: Sim, p: Person) => (sim.state.x.visits.waiting[p.id]?.until ?? 0) > sim.now() && !p.crew;
-export const isIn = (sim: Sim, p: Person) => !p.crew && (awaited(sim, p) || !within(sim.state.hour, outHours(p)));
-/** Whether somebody who is expecting the player lives on this floor. */
-export const awaitedOn = (sim: Sim, lot: number, n: number) => Object.keys(sim.state.x.visits.waiting).some(id => { const p = sim.state.people[+id], place = p && awaited(sim, p) ? livesAt(sim, p) : null; return place !== null && lotOf(place) === lot && unitOf(sim.city, place)!.level === n; });
-/** Whether somebody who is expecting the player lives in this building (temporarily buzzes the lobby/entry door open). */
-export const awaitedIn = (sim: Sim, lot: number) => Object.keys(sim.state.x.visits.waiting).some(id => { const p = sim.state.people[+id], place = p && awaited(sim, p) ? livesAt(sim, p) : null; return place !== null && lotOf(place) === lot; });
-/** Somebody has been told the player is coming, so they stay in. */
-export function expectAt(sim: Sim, p: Person) { if (livesAt(sim, p) !== null) sim.state.x.visits.waiting[p.id] = { until: sim.now() + VISITS.wait, seen: false }; }
+/** Public venue lot where an introduced ped is waiting to meet the player, or null if meeting at home. */
+export const meetingVenue = (sim: Sim, p: Person): number | null => {
+  if (!awaited(sim, p)) return null;
+  const v = sim.state.x.visits.waiting[p.id]?.venue;
+  return v !== undefined ? v : null;
+};
+/** The building lot where the player should go to meet an introduced ped (public venue if set, otherwise their home). */
+export const meetingLot = (sim: Sim, p: Person): number => meetingVenue(sim, p) ?? homeLotOf(sim, p);
+export const isIn = (sim: Sim, p: Person) => !p.crew && ((awaited(sim, p) && meetingVenue(sim, p) === null) || !within(sim.state.hour, outHours(p)));
+/** Whether somebody who is expecting the player at home lives on this floor. */
+export const awaitedOn = (sim: Sim, lot: number, n: number) => Object.keys(sim.state.x.visits.waiting).some(id => { const p = sim.state.people[+id], place = p && awaited(sim, p) && meetingVenue(sim, p) === null ? livesAt(sim, p) : null; return place !== null && lotOf(place) === lot && unitOf(sim.city, place)!.level === n; });
+/** Whether somebody who is expecting the player at home lives in this building (temporarily buzzes the lobby/entry door open). */
+export const awaitedIn = (sim: Sim, lot: number) => Object.keys(sim.state.x.visits.waiting).some(id => { const p = sim.state.people[+id], place = p && awaited(sim, p) && meetingVenue(sim, p) === null ? livesAt(sim, p) : null; return place !== null && lotOf(place) === lot; });
+
+/** Picks a nearby open public spot (diner, bar, arcade, etc.) for a meetup, or null to meet at home. */
+function pickVenue(sim: Sim, p: Person): number | null {
+  const home = homeLotOf(sim, p), lockedHome = fobFrom(sim.city.lots[home]) !== null;
+  const chance = lockedHome ? 0.85 : is(p, 'discreet') || is(p, 'timid') ? 0.35 : is(p, 'loudmouth') || is(p, 'brave') || is(p, 'crooked') || is(p, 'generous') || is(p, 'idler') ? 0.75 : 0.6;
+  if (!sim.rng.chance(chance)) return null;
+  const h = sim.state.hour, pref = h >= 18 || h < 7 ? NIGHT_VENUES : DAY_VENUES;
+  const at = lotPoint(sim.city.lots[home], 0);
+  const candidates = sim.state.biz
+    .filter(b => b.status !== 'shut' && !sim.afterHours(b) && pref.includes(sim.kind(b)) && lotOf(b.lot) === b.lot)
+    .map(b => {
+      const q = lotPoint(sim.city.lots[b.lot], 0);
+      const dist = Math.hypot(q.x - at.x, q.z - at.z);
+      const rank = pref.indexOf(sim.kind(b));
+      return { lot: b.lot, score: dist + rank * 45 };
+    })
+    .filter(c => c.score < 360)
+    .sort((a, b) => a.score - b.score);
+  if (!candidates.length) return null;
+  return candidates[Math.min(candidates.length - 1, Math.floor(sim.rng.next() * Math.min(3, candidates.length)))].lot;
+}
+
+/** Somebody has been told the player is coming, so they wait either at a nearby public spot or at home. */
+export function expectAt(sim: Sim, p: Person) {
+  if (livesAt(sim, p) === null) return;
+  const venue = pickVenue(sim, p);
+  sim.state.x.visits.waiting[p.id] = { until: sim.now() + VISITS.wait, seen: false, ...(venue !== null ? { venue } : {}) };
+}
 /** Where to knock, in words: the address and the door. */
 export function whereLives(sim: Sim, p: Person): string | null {
   const place = livesAt(sim, p); if (place === null) return null;
   const u = unitOf(sim.city, place)!; return `${sim.directions(homeLotOf(sim, p))}, ${specOf(u).label.toLowerCase()} ${u.name}`;
+}
+/** Where an introduced ped is waiting to meet (public venue if chosen, otherwise home). */
+export function whereToMeet(sim: Sim, p: Person): { text: string; public: boolean } | null {
+  const venue = meetingVenue(sim, p);
+  if (venue !== null) return { text: `${sim.lotName(venue)} (${sim.directions(venue)})`, public: true };
+  const home = whereLives(sim, p);
+  return home ? { text: home, public: false } : null;
 }
 
 export const visits = {

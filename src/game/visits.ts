@@ -5,9 +5,9 @@ import { chained, inPlace } from '../sim/lease';
 import { lairAt } from '../sim/rivals';
 import { clock, outHours } from '../sim/schedule';
 import type { Person, Result } from '../sim/sim';
-import { VISITS, awaited, homeLotOf, isHome, isIn, livesAt, residentsOf } from '../sim/visits';
-import { lotOf, vacant } from '../world/city';
-import { planOf, unitOf } from '../world/interior';
+import { VISITS, awaited, homeLotOf, isHome, isIn, livesAt, meetingVenue, residentsOf } from '../sim/visits';
+import { lotFrame, lotOf, lotPoint, shopLevel, vacant } from '../world/city';
+import { placeY, planOf, roomsOf, unitOf } from '../world/interior';
 import type { Actor } from './actors';
 import type { Play } from './features';
 import type { Game } from './game';
@@ -21,6 +21,8 @@ import { settle, spotsIn } from './missions';
 export interface Visit { place: number; door: number; actor: Actor; invited: boolean; /** Whether an invited player has been in. */ been: boolean; /** Seconds inside without being asked, and on the step since the talk. */ inside: number; idle: number }
 const visiting = new WeakMap<Game, Visit>();
 const knockLog = new WeakMap<Game, { at: number; lot: number; place: number }[]>();
+const meetState = new WeakMap<Game, { t: number; at: Map<number, { actor: Actor; lot: number }> }>();
+const meetOf = (g: Game) => { let s = meetState.get(g); if (!s) meetState.set(g, s = { t: 0, at: new Map() }); return s; };
 export const visitAt = (g: Game) => visiting.get(g) ?? null;
 /** Seconds somebody gives an uninvited player to get out, and keeps the door open for. */
 const LEAVE = 6, OPEN = 4;
@@ -118,7 +120,57 @@ function end(g: Game) {
   const d = g.doors.all.get(v.door); if (d && d.open) { g.doors.set(d, false); g.sfx('shut', 1, d); }
 }
 
+/** Spawns introduced peds who agreed to meet at a public venue (diner, bar, arcade, etc.) when that venue loads. */
+function syncMeetups(g: Game, dt: number) {
+  const s = meetOf(g);
+  if ((s.t -= dt) > 0) return;
+  s.t = 0.4;
+  const { sim } = g, waiting = sim.state.x.visits.waiting, live = new Set(g.crowd.list);
+  for (const [pid, cur] of s.at) {
+    const p = sim.state.people[pid], venue = p ? meetingVenue(sim, p) : null;
+    const level = venue !== null ? shopLevel(sim.city.lots[venue]) : 0;
+    const loaded = venue !== null && !!g.interiors.active.get(venue)?.floors.has(level);
+    if (!loaded || venue !== cur.lot || !live.has(cur.actor) || cur.actor.mode === 'down') {
+      if (live.has(cur.actor) && cur.actor.mode === 'stand' && !loaded) g.crowd.list = g.crowd.list.filter(o => o !== cur.actor);
+      s.at.delete(pid);
+    }
+  }
+  for (const id in waiting) {
+    const pid = +id, p = sim.state.people[pid];
+    if (!p || s.at.has(pid)) continue;
+    const venue = meetingVenue(sim, p);
+    if (venue === null) continue;
+    const l = sim.city.lots[venue], level = shopLevel(l), floor = g.interiors.active.get(venue)?.floors.get(level);
+    if (!floor) continue;
+    if (g.crowd.list.some(o => o.person?.id === pid && o.mode !== 'down')) continue;
+    const room = roomsOf(sim.city, venue)[0]; if (!room) continue;
+    const y = placeY(sim.city, venue), nest = `${venue}:${level}`, taken = g.crowd.list.filter(o => o.nest === nest);
+    const f = lotFrame(l), doorPt = lotPoint(l, 0);
+    const seatSpots = (floor.people ?? [])
+      .filter(ps => (ps.seat ?? 0) > 0 && ps.role !== 'officer' && ps.u >= room.u0 && ps.u <= room.u1 && ps.v >= room.v0 && ps.v <= room.v1)
+      .map(ps => {
+        const [sx, sz] = f.at(ps.u, ps.v);
+        const syaw = Math.atan2(-(f.rx * ps.fu + f.nx * ps.fv), -(f.rz * ps.fu + f.nz * ps.fv));
+        const occupant = taken.find(o => Math.hypot(o.x - sx, o.z - sz) < 0.45);
+        return { x: sx, z: sz, y: ps.y, yaw: syaw, seat: ps.seat ?? 0, occupant };
+      })
+      .filter(sp => !sp.occupant || (sp.occupant.kind === 'resident' && sp.occupant.role !== 'clerk' && !sp.occupant.person?.crew))
+      .sort((a, b) => Number(!!a.occupant) - Number(!!b.occupant) || dist2(b.x, b.z, doorPt.x, doorPt.z) - dist2(a.x, a.z, doorPt.x, doorPt.z));
+    const chosenSeat = seatSpots[0];
+    const free = spotsIn(g, l, room, y, taken.length + 6).filter(pt => taken.every(o => Math.hypot(o.x - pt.x, o.z - pt.z) > 0.7));
+    if (!chosenSeat && !free.length) continue;
+    if (chosenSeat?.occupant) g.crowd.list = g.crowd.list.filter(o => o !== chosenSeat.occupant);
+    const q = chosenSeat ?? free[0];
+    const yaw = chosenSeat ? chosenSeat.yaw : Math.atan2(-(doorPt.x - q.x), -(doorPt.z - q.z));
+    const sy = chosenSeat ? chosenSeat.y : y;
+    const a = g.crowd.make('resident', q.x, q.z, p, venue);
+    Object.assign(a, { y: sy, floor: sy, yaw, rest: yaw, seat: chosenSeat ? chosenSeat.seat : 0, nest, place: venue, role: 'guest', mode: 'stand' });
+    s.at.set(pid, { actor: a, lot: venue });
+  }
+}
+
 function step(g: Game, dt: number) {
+  syncMeetups(g, dt);
   const v = visiting.get(g); if (!v) return;
   const d = g.doors.all.get(v.door); if (!d || !g.crowd.list.includes(v.actor) || v.actor.mode === 'down') { end(g); return; }
   const p = g.player, here = inPlace(g.sim, v.place, p), far = dist2(p.x, p.z, d.x, d.z);
@@ -141,9 +193,15 @@ function step(g: Game, dt: number) {
 export const visitsPlay: Play = {
   step,
   markers(g) {
-    const out: ReturnType<NonNullable<Play['markers']>> = [], { sim } = g, waiting = sim.state.x.visits.waiting;
+    const out: ReturnType<NonNullable<Play['markers']>> = [], { sim } = g, waiting = sim.state.x.visits.waiting, s = meetOf(g);
     for (const id in waiting) {
       const p = sim.state.people[id]; if (waiting[id].seen || !awaited(sim, p)) continue;
+      const venue = meetingVenue(sim, p);
+      if (venue !== null) {
+        const cur = s.at.get(+id), insideVenue = g.roomAt(g.player.x, g.player.z, g.player.y)?.building === venue;
+        out.push({ ...(insideVenue && cur ? { x: cur.actor.x, y: cur.actor.y + 2.2, z: cur.actor.z } : doorway(g, venue)), kind: 'meet' });
+        continue;
+      }
       const door = [...g.doors.all.values()].find(d => d.lock?.kind === 'unit' && d.lock.place === livesAt(sim, p)), lot = homeLotOf(sim, p), here = door && g.roomAt(g.player.x, g.player.z, g.player.y)?.building === lot;
       out.push({ ...(here ? { x: door.x, y: door.y + 2.2, z: door.z } : doorway(g, lot)), kind: 'meet' });
     }

@@ -2,6 +2,12 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.92.8
+
+- **Public Venue Meetups for Introduced Peds** ([visits.ts](file:///c:/Games/Justle-Gemini/src/sim/visits.ts), [game/visits.ts](file:///c:/Games/Justle-Gemini/src/game/visits.ts), [sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts), [favors.ts](file:///c:/Games/Justle-Gemini/src/sim/favors.ts), [missions.ts](file:///c:/Games/Justle-Gemini/src/ui/missions.ts), [screens.ts](file:///c:/Games/Justle-Gemini/src/ui/screens.ts)):
+  - Introduced street peds now frequently agree to meet you at a nearby open public spot (diners, bars, arcades, corner stores, barbers, or laundromats — weighted by time of day, ped quirks, and whether their home building is fob-locked) instead of only at their apartment.
+  - When a public meetup is arranged, the contact tells you the venue name and address, pins it on your map (`Meet <Name> at <Venue>`), spawns the ped seated/standing inside the venue when you arrive with a floating `meet` marker overhead, and clears the marker once you talk to them.
+
 ## 0.92.7
 
 - **Radio Static Fix** ([audio.ts](file:///c:/Games/Justle-Gemini/src/audio.ts)):

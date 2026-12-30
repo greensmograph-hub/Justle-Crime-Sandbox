@@ -7,7 +7,7 @@ import { partyName, partyWhen, planParty } from './parties';
 import { QUIRKS, notice, quirksOf } from './persona';
 import type { Person, Result, Sim } from './sim';
 import { isStraight } from './straight';
-import { expectAt, homeLotOf, whereLives } from './visits';
+import { expectAt, meetingLot, whereToMeet } from './visits';
 
 /** Everything a favor can buy beside an introduction and a word with the precinct, which are in sim.ts. After City of Gangsters. Those that find a place or a person return it, so it can be marked on the map. */
 export type Found = Result & { lot?: number };
@@ -46,8 +46,8 @@ export function askWorker(sim: Sim, p: Person): Found {
   p.favors--; sim.feel(q, Math.max(6, sim.trustFor('hire', q) - q.rel), `${p.first} says you pay on time`, false);
   // They were promised as ready to join, whatever mood they are in.
   q.rel = Math.max(q.rel, sim.trustFor('hire', q)); notice(sim, q); notice(sim, q);
-  expectAt(sim, q); const home = whereLives(sim, q);
-  return ok(`"Talk to ${sim.name(q)}, ${home ? `at ${home}. Knock, I'll say you're coming` : `around ${sim.lotName(q.lot)}`}. ${quirksOf(q).map(k => QUIRKS[k].label).join(' and ')}."`, homeLotOf(sim, q));
+  expectAt(sim, q); const spot = whereToMeet(sim, q);
+  return ok(`"Talk to ${sim.name(q)}, ${spot ? (spot.public ? `they'll wait for you at ${spot.text}` : `at ${spot.text}. Knock, I'll say you're coming`) : `around ${sim.lotName(q.lot)}`}. ${quirksOf(q).map(k => QUIRKS[k].label).join(' and ')}."`, meetingLot(sim, q));
 }
 const tip = (sim: Sim, lot: number) => { sim.state.x.missions.tips[lot] = sim.now() + BIG.tipHours; };
 /** "Who would sell up?" */

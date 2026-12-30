@@ -110,6 +110,7 @@ export class Screens {
     if (a.role === 'staff' && !a.person && a.place !== undefined && clubLots(sim).includes(a.place)) return openClub(this.g, this.panel, a.place);
     const p = a.person; if (!p) return this.panel.open(() => ({ title: 'Stranger', rows: [{ p: a.role === 'gambler' || a.role === 'dealer' ? "They don't look up from the game." : a.nest && (a.role === 'guest' || a.role === 'dancer') ? 'They are busy having a good time.' : 'They keep walking.' }] }));
     meet(sim, p);
+    const wait = sim.state.x.visits.waiting[p.id]; if (wait) wait.seen = true;
     if (a.kind === 'clerk') { const b = sim.bizAt(a.lot)!; return say(() => (sim.kind(b) === 'bank' ? this.bank() : this.shop(b, p)), false); }
     say(() => (p.crew ? this.crewCard(p) : this.street(p, a)), false);
   }
