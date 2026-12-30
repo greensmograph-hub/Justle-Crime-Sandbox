@@ -1,18 +1,27 @@
 /** The Jobs page of the new phone: a list, and beside it the one picked, laid out for its kind and how far along it is. */
 import type { Game } from '../game/game';
 import { BUST, claimBust, targetsAt, bustWhy } from '../sim/bust';
+import { accountOf, contactOf } from '../sim/cartel';
+import { of as carTroubleOf } from '../sim/cartrouble';
 import { ITEMS } from '../sim/data';
 import { away } from '../sim/crew';
+import { nameOfSleuth } from '../sim/detective';
 import { EXPORT, clock, of as exporterOf, paintName, whereIs } from '../sim/exporter';
 import { HOTEL, hotelPrice, quitHotel } from '../sim/hotels';
+import { ROUTES } from '../sim/leaving';
 import { bigWhy, claimBig, rewardText, rewardsOf } from '../sim/missions';
+import { QUIRKS, seenOf } from '../sim/persona';
 import { PESTS, kindOfPlace, pestsOf, sendPestControl, takeCall } from '../sim/pests';
+import { meetText, spotOf as raceSpotOf } from '../sim/racing';
 import { ROUGH, WORK, odds, oddsWord, refuses, send, worksOf } from '../sim/rough';
 import { crewName, crewsHere } from '../sim/rivals';
+import { hideText } from '../sim/shipments';
+import { venueName, wayIn } from '../sim/sitdown';
 import { money } from '../sim/sim';
 import { DRY, buyerOf, dryBuyer, dryHeld } from '../sim/drybuyer';
 import { PAINTS } from '../sim/tune';
 import { knownCrew } from '../sim/unlocks';
+import { whereToMeet } from '../sim/visits';
 import { SPECS, type CarKind } from '../game/carPhysics';
 import { el, press } from './hubdom';
 import { left, payText, canSend, crewOn, SOON, type Entry, type Spot, type Stage } from './jobs';
@@ -51,8 +60,17 @@ export function jobPane(g: Game, panel: Panel, plans: Planning, e: Entry, doors:
   const time = (due: number) => fact('Time left', `${left(g, due)}h`, left(g, due) < SOON ? 'bad' : 'you'), pays = () => fact('Pays', payText(g, e), 'cash');
   const show = (strip: HTMLElement[], body: (Node | string)[], acts: Act[]) => pane(e.level, e.emoji, e.title, e.status, e.stage, strip, body, acts, panel);
   if (w.kind === 'errand') {
-    const j = w.job, next = j.kind === 'deliver' ? 'Take the parcel to the door marked.' : j.kind === 'collect' ? 'Ask for the money at the counter.' : `You have ${sim.carrying(j.item)} of ${j.n} on you. Take them to ${s.people[j.giver].first}.`;
-    return show([pays(), time(j.due), fact('Where', sim.directions(j.target)), fact('From', sim.name(s.people[j.giver]))], [card(e.level, 'Next', next)], mark());
+    const j = w.job, giver = s.people[j.giver];
+    const next = j.kind === 'deliver' ? 'Take the parcel to the door marked.'
+      : j.kind === 'collect' ? 'Ask for the money at the counter.'
+      : j.kind === 'errand' ? (j.got ? `Bring the parcel back to ${giver.first}.` : `Pick up ${giver.first}'s parcel at ${sim.lotName(j.target)}.`)
+      : j.kind === 'tab' ? `Pay off ${giver.first}'s ${money(j.n)} tab at ${sim.lotName(j.target)}.`
+      : j.kind === 'warn' ? `Deliver ${giver.first}'s warning at ${sim.lotName(j.target)}.`
+      : j.kind === 'scout' ? (j.got ? `Report back to ${giver.first} with what you found.` : `Go to ${sim.lotName(j.target)} and size the place up.`)
+      : j.kind === 'pest' ? `Clear the pests inside ${sim.lotName(j.target)} (bug spray in hand).`
+      : j.kind === 'fix' ? `Go inside ${sim.lotName(j.target)} and repair the marked fixture.`
+      : `You have ${sim.carrying(j.item)} of ${j.n} on you. Take them to ${giver.first}.`;
+    return show([pays(), time(j.due), fact('Where', sim.directions((j.kind === 'errand' || j.kind === 'scout') && j.got ? giver.lot : j.target)), fact('From', sim.name(giver))], [card(e.level, 'Next', next)], mark());
   }
   if (w.kind === 'bust') {
     const j = w.bust, giver = s.people[j.giver], strip = [pays(), j.done ? fact('Time left', 'Done', 'cash') : time(j.due), fact('Target', sim.directions(j.lot)), fact('From', sim.name(giver))];
@@ -115,6 +133,86 @@ export function jobPane(g: Game, panel: Panel, plans: Planning, e: Entry, doors:
     const j = w.big, giver = s.people[j.giver], strip = [fact('Status', j.ready ? 'Done' : 'On it', j.ready ? 'cash' : 'you'), j.ready ? fact('Reward', 'Pick one', 'cash') : fact(j.kind === 'guard' ? 'They come in' : 'Time left', `${left(g, j.due)}h`, left(g, j.due) < SOON ? 'bad' : 'you'), fact('Where', to!.label), fact('From', sim.name(giver))];
     if (j.ready) return show(strip, [step(panel, `Pick your thanks from ${giver.first}`, 'Choose one', rewardsOf(sim, j).map(r => { const [label, note] = rewardText(sim, r, j); return { label, note, on: false, run: () => { const q = claimBig(sim, j, r); if (q.ok) g.sfx('cash'); return q; } }; }))], mark(false, `📍 Mark ${giver.first}`));
     return show(strip, [card(e.level, e.title, bigWhy[j.kind])], mark());
+  }
+  if (w.kind === 'meet') {
+    const p = w.who, spot = whereToMeet(sim, p), readyHire = p.rel >= sim.trustFor('hire', p);
+    const knownQuirks = seenOf(sim, p).map(k => QUIRKS[k].label).join(' · ');
+    const next = spot?.public
+      ? `Walk into ${sim.lotName(w.venue!)} and talk to ${p.first}. They are waiting for you inside.`
+      : `Go to ${spot?.text ?? sim.directions(p.lot)}. The building door is buzzed open for you — knock on their door.`;
+    return show(
+      [time(w.until), fact('Where', spot ? spot.text : sim.directions(p.lot)), fact('Status', readyHire ? 'Ready to hire' : 'Vouched for you', readyHire ? 'cash' : 'you'), ...(knownQuirks ? [fact('Word', knownQuirks)] : [])],
+      [card(e.level, readyHire ? 'Recruit lead' : 'Introduction', next)],
+      mark(),
+    );
+  }
+  if (w.kind === 'pickup') {
+    const q = accountOf(sim, w.cartel).ship?.[w.index], what = w.cartel === 'brick' ? 'Brick' : 'Glint salts';
+    return show(
+      [fact('Goods', `${q?.n ?? 0} ${what}`, 'cash'), fact('Where', q ? hideText(sim, q) : 'Drop spot'), fact('From', sim.name(contactOf(sim, w.cartel)))],
+      [card('cash', 'Shipment waiting', `Head to the drop spot and pick up your ${what.toLowerCase()}.`)],
+      mark(true, '📍 Mark pickup'),
+    );
+  }
+  if (w.kind === 'sparkle') {
+    return show(
+      [fact('Club', sim.lotName(w.lot)), fact('Where', sim.directions(w.lot)), fact('Delivered', `${w.res.got} / ${w.res.n}`, 'bank')],
+      [card('bank', 'Residency drop due', `Bring Sparkle to ${sim.lotName(w.lot)} tonight to keep the club residency active.`)],
+      mark(true, '📍 Mark club'),
+    );
+  }
+  if (w.kind === 'war') {
+    const f = w.flash;
+    return show(
+      [fact('Rival', sim.factionName(f.gang), 'bad'), time(f.until), fact('Where', sim.directions(f.lot))],
+      [card('bad', 'War flashpoint', `Rivals are making a move at ${sim.lotName(f.lot)}. Get over there and push them back.`)],
+      mark(true, '📍 Mark flashpoint'),
+    );
+  }
+  if (w.kind === 'sitdown') {
+    const t = w.talk;
+    return show(
+      [fact('Gang', sim.factionName(t.gang), 'bank'), time(t.until), fact('Where', venueName(sim, t))],
+      [card(e.level, 'Boss sit-down', wayIn(t))],
+      mark(true, '📍 Mark sit-down'),
+    );
+  }
+  if (w.kind === 'race') {
+    const m = w.meet;
+    return show(
+      [fact('Location', raceSpotOf(sim, m).name), time(m.until)],
+      [card(e.level, 'Street race', `${meetText(sim, m)}. Bring a fast ride and cash to stake.`)],
+      mark(true, '📍 Mark meet'),
+    );
+  }
+  if (w.kind === 'cartrouble') {
+    const ct = carTroubleOf(sim);
+    const body = w.mode === 'left'
+      ? card('bank', 'Your car was dumped', 'Somebody joyrode your car and left it parked in the street. Go pick it up.')
+      : card('bad', 'Stolen boss car', `You took the ${ct.boss ? sim.factionName(ct.boss.gang) : 'rival'} boss's car. Return it intact before they come looking for you.`);
+    return show([fact('Where', to!.label)], [body], mark(true, '📍 Mark car'));
+  }
+  if (w.kind === 'storage') {
+    const msg = w.wonCount
+      ? `You have ${w.wonCount} won storage ${w.wonCount === 1 ? 'unit' : 'units'} waiting. Clear everything out before the timer runs out.`
+      : 'Storage units are up for bid right now. Head over and inspect the doors.';
+    return show([fact('Where', to!.label)], [card(e.level, w.wonCount ? 'Won units' : 'Auction live', msg)], mark(true, '📍 Mark storage'));
+  }
+  if (w.kind === 'detective') {
+    const name = nameOfSleuth(w.sleuth);
+    return show(
+      [fact('Officer', name, w.warn ? 'bad' : 'bank'), fact('Where', sim.directions(w.lot))],
+      [card(e.level, w.warn ? 'Warning' : 'Detective waiting', `${name} is waiting outside ${sim.lotName(w.lot)}. Go hear what they have to say.`)],
+      mark(true, '📍 Mark detective'),
+    );
+  }
+  if (w.kind === 'escape') {
+    const spec = ROUTES[w.route];
+    return show(
+      [fact('Route', spec.name, 'bad'), fact('Where', spec.where)],
+      [card('bad', 'Time to leave', 'Lose any heat and get to the boarding point to leave the city for good.')],
+      mark(true, '📍 Mark exit'),
+    );
   }
   const q = w.gig, done = Math.floor(q.frames - q.left), bar = el('span', 'hbar you'), fill = el('i'); fill.style.width = `${(done / q.frames) * 100}%`; bar.append(fill, el('b', '', `${done} / ${q.frames} frames`));
   return show([fact('Pays', `${money(q.pay)} to bank`, 'cash'), time(q.due), fact('Where', 'Your render nodes'), fact('From', q.client)], [el('div', 'planstep', el('div', 'phead', el('b', '', 'Progress')), bar)], []);

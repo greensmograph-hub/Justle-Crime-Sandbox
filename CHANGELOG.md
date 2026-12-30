@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.92.9
+
+- **Unified Marker-Tracked Job Chips in Phone Jobs Menu** ([jobs.ts](file:///c:/Games/Justle-Gemini/src/ui/jobs.ts), [jobpane.ts](file:///c:/Games/Justle-Gemini/src/ui/jobpane.ts)):
+  - Converted ped introductions & "Who's looking for work" meetups (`visits.waiting`) into trackable job chips in the phone **Jobs** menu showing the contact's name, recruit status, countdown, venue/home address, next steps, and one-click Map pin buttons.
+  - Converted all other marker-directed tasks across the game into trackable job chips in the **Jobs** menu: Cartel Brick & Glint salt pickup drops, Sparkle club residency drops, gang war flashpoints, gang boss sit-downs, street racing meets, abandoned/stolen boss car recovery, storage auctions & won units to clear, detective visits/warnings, and active get-out-of-town escape routes.
+  - Fixed errand next-step hints in `jobPane` so `fix`, `pest`, `warn`, `scout`, `tab`, and `errand` jobs each display accurate instructions instead of falling back to the `fetch` template.
+
 ## 0.92.8
 
 - **Public Venue Meetups for Introduced Peds** ([visits.ts](file:///c:/Games/Justle-Gemini/src/sim/visits.ts), [game/visits.ts](file:///c:/Games/Justle-Gemini/src/game/visits.ts), [sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts), [favors.ts](file:///c:/Games/Justle-Gemini/src/sim/favors.ts), [missions.ts](file:///c:/Games/Justle-Gemini/src/ui/missions.ts), [screens.ts](file:///c:/Games/Justle-Gemini/src/ui/screens.ts)):
