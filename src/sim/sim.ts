@@ -672,6 +672,14 @@ export class Sim {
   pocketCap() { return POCKET + bagBonus(this).pocket; }
   pocketRoom(k: Item) { return isJewelry(k) ? Infinity : Math.max(0, this.pocketCap() - this.pocketUsed()); }
   pocketUsed() { return ITEM_KEYS.reduce((n, k) => n + (isJewelry(k) ? 0 : this.state.bag[k]), 0); }
+  /** Discards `n` units (or the whole stack) of an unwanted item from the player's pockets to free space. */
+  dumpPocket(k: Item, n = 1): Result {
+    const have = this.state.bag[k] ?? 0;
+    if (have < 1) return no('Nothing there to dump.');
+    const drop = Math.max(1, Math.min(have, Math.floor(n)));
+    this.state.bag[k] = have - drop;
+    return ok(`Dumped ${drop === have && drop > 1 ? `all ${drop}` : drop} ${ITEMS[k].name.toLowerCase()}.`);
+  }
   /** Says how full, since the limit counts things and not kinds of thing. */
   private pocketsFull(): Result { return no(`Your pockets are full: ${this.pocketUsed()} of ${POCKET} things.`); }
   spend(k: Item, n: number) {

@@ -116,9 +116,21 @@ export function meView(g: Game, panel: Panel): HTMLElement {
   const pockets = ITEM_KEYS.filter(k => s.bag[k] > 0).map(k => {
     const wearable = PIECE_KEYS.find(id => piece(id).item === k), eat = k === 'snacks', cover = k === 'tarp';
     const does = eat ? () => chew(g, sim.eat()) : cover ? () => sim.coverCarried() : wearable ? () => wear(sim, wearable) : undefined;
-    const kids = [...(bad(k) ? [el('em', '', 'HOT')] : []), img(k), el('b', '', `×${s.bag[k]}`), el('small', '', `${tagged(k, ITEMS[k].name)}${eat ? ' · eat' : cover ? ' · cover crate' : wearable ? ' · wear' : ''}`)];
+    const dumpBtn = el('span', 'pdump', '×');
+    dumpBtn.title = 'Dump 1 (Shift-click to dump all)';
+    dumpBtn.onclick = e => {
+      e.stopPropagation();
+      panel.act(() => sim.dumpPocket(k, e.shiftKey ? s.bag[k] : 1));
+    };
+    const kids = [...(bad(k) ? [el('em', '', 'HOT')] : []), img(k), el('b', '', `×${s.bag[k]}`), el('small', '', `${tagged(k, ITEMS[k].name)}${eat ? ' · eat' : cover ? ' · cover crate' : wearable ? ' · wear' : ''}`), dumpBtn];
     const cls = `pslot${bad(k) ? ' hot' : ''}${eat ? ' eat' : ''}`, tile = does ? press(panel, cls, does, ...kids) : el('div', cls, ...kids);
-    if (wearable) tile.title = versus(g, wearable); return tile;
+    tile.oncontextmenu = e => {
+      e.preventDefault();
+      panel.act(() => sim.dumpPocket(k, e.shiftKey ? s.bag[k] : 1));
+    };
+    if (wearable) tile.title = `${versus(g, wearable)} · Right-click or × to dump`;
+    else tile.title = 'Right-click or × to dump 1 (Shift for all)';
+    return tile;
   });
   const empty = (n: number) => Array.from({ length: n }, () => el('div', 'pslot empty'));
 
@@ -163,7 +175,7 @@ export function meView(g: Game, panel: Panel): HTMLElement {
     el('div', 'mekit',
       el('div', 'mecol',
         points(el('div', 'mebox bad meload', el('h3', '', 'Loadout'), el('div', 'ggrid', ...weapons)), 'loadout'), ...(hand ? [hand] : []),
-        points(el('div', 'mebox bank grow mepockets', el('h3', '', 'Pockets', el('em', '', `${used} / ${cap}`)), el('span', `capstrip${used >= cap ? ' full' : ''}`, strip), el('div', 'pgrid', ...pockets, ...empty(Math.max(0, 8 - pockets.length)))), 'pockets')),
+        points(el('div', 'mebox bank grow mepockets', el('h3', '', 'Pockets', el('em', '', `${used} / ${cap}`)), el('span', `capstrip${used >= cap ? ' full' : ''}`, strip), el('div', 'pgrid', ...pockets, ...empty(Math.max(0, 8 - pockets.length))), ...(pockets.length ? [el('small', 'phint', 'Click × or right-click to dump 1 · Shift dumps whole stack')] : [])), 'pockets')),
       ...(extras.length ? [el('div', 'mecol', ...extras)] : [])));
   wrap.append(top, el('div', `mestage${car ? ' withcar' : ''}`, body, ...(car ? [car] : [])));
   requestAnimationFrame(() => aimLines(body));

@@ -2,6 +2,11 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.92.5
+
+- **Dump Unwanted Pocket Items** ([sim.ts](file:///c:/Games/Justle-Gemini/src/sim/sim.ts), [mepage.ts](file:///c:/Games/Justle-Gemini/src/ui/mepage.ts), [style.css](file:///c:/Games/Justle-Gemini/src/style.css)):
+  - Added a corner `×` dump button and right-click dump action on every pocket slot in the `Me` menu (`sim.dumpPocket`) to discard 1 unwanted item—or hold `Shift` while clicking `×` / right-clicking to dump the entire stack and immediately free pocket space.
+
 ## 0.92.4
 
 - **Apartment Door-Knocking Noise Complaints & Anti-Cheese Heat** ([visits.ts](file:///c:/Games/Justle-Gemini/src/game/visits.ts)):
