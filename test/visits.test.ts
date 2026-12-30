@@ -64,5 +64,12 @@ describe('knocking', () => {
     g.crowd.list = []; g.targets().find(k => k.label.startsWith('Knock'))!.act();
     expect(said.join()).toMatch(/usually back after/); expect(visitAt(g)).toBeNull();
   });
+  it('adds noise-complaint heat when knocking during quiet hours (9 PM–8 AM) on uninvited doors', () => {
+    const s = duplex(23), { g, sim, lot } = s; atDoor(s);
+    const dId = sim.district(lot.id), before = sim.state.heat[dId];
+    (g as unknown as { hooks: unknown }).hooks = new Proxy({} as Record<string, unknown>, { get: () => () => {} });
+    g.targets().find(k => k.label.startsWith('Knock'))!.act();
+    expect(sim.state.heat[dId]).toBeGreaterThan(before);
+  });
 });
 function sim_expect(sim: Sim, p: Sim['state']['people'][number]) { sim.state.x.visits.waiting[p.id] = { until: sim.now() + 24, seen: false }; }

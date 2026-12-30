@@ -2,6 +2,11 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.92.4
+
+- **Apartment Door-Knocking Noise Complaints & Anti-Cheese Heat** ([visits.ts](file:///c:/Games/Justle-Gemini/src/game/visits.ts)):
+  - Knocking on uninvited apartment doors during quiet hours (9 PM–8 AM) now draws a minor noise-complaint heat bump (`+2` heat), and going door-to-door knocking on 3+ different doors in the same building within 2 hours draws hallway disturbance complaints (`+3` heat by day, `+5` at night) — curbing door-to-door apartment weed-dealing cheese while exempting crew members and expected visits.
+
 ## 0.92.3
 
 - **Removed "Call your car" Menu Button** ([mepage.ts](file:///c:/Games/Justle-Gemini/src/ui/mepage.ts), [carlots.ts](file:///c:/Games/Justle-Gemini/src/ui/carlots.ts)):

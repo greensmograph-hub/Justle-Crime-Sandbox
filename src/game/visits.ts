@@ -20,9 +20,30 @@ import { settle, spotsIn } from './missions';
  */
 export interface Visit { place: number; door: number; actor: Actor; invited: boolean; /** Whether an invited player has been in. */ been: boolean; /** Seconds inside without being asked, and on the step since the talk. */ inside: number; idle: number }
 const visiting = new WeakMap<Game, Visit>();
+const knockLog = new WeakMap<Game, { at: number; lot: number; place: number }[]>();
 export const visitAt = (g: Game) => visiting.get(g) ?? null;
 /** Seconds somebody gives an uninvited player to get out, and keeps the door open for. */
 const LEAVE = 6, OPEN = 4;
+
+/** Applies minor noise-complaint heat when knocking during quiet hours (9 PM–8 AM) or going door-to-door in a hallway. */
+function knockNoise(g: Game, lot: number, place: number, exempt: boolean) {
+  if (exempt) return;
+  const now = g.sim.now(), h = g.sim.state.hour, quiet = h >= 21 || h < 8;
+  const log = (knockLog.get(g) ?? []).filter(k => now - k.at < 2);
+  log.push({ at: now, lot, place });
+  knockLog.set(g, log);
+  const distinctDoors = new Set(log.filter(k => k.lot === lot).map(k => k.place)).size;
+  const spam = distinctDoors >= 3;
+  if (!quiet && !spam) return;
+  const heat = quiet && spam ? 5 : spam ? 3 : 2;
+  g.sim.crime(g.sim.district(lot), heat);
+  g.hooks.toast(
+    spam
+      ? `Neighbors in the hall are calling in noise complaints over all the knocking (+${heat} heat)`
+      : `Late-night knocking draws a noise complaint from down the hall (+${heat} heat)`,
+    'bad',
+  );
+}
 
 const knockable = (g: Game, d: Door) => {
   const k = d.lock; if (k?.kind !== 'unit' || !isHome(g.sim, k.place) || chained(g.sim, k.place) || k.place === fieldOffice(g.sim) || lairAt(g.sim, k.place)) return false;
@@ -63,8 +84,12 @@ function nobody(g: Game, place: number) {
 
 export function knock(g: Game, d: Door) {
   const { place } = d.lock!; g.sfx('drop', 0.7, d);
-  const found = answerer(g, place); if (!found) { g.hooks.toast(nobody(g, place)); return; }
-  const actor = 'person' in found ? found : null, p = actor ? actor.person! : (found as Person), no = turnedAway(g, p);
+  const found = answerer(g, place);
+  const actor = found && 'person' in found ? found : null, p = actor ? actor.person! : (found as Person | null);
+  const exempt = !!p && (!!p.crew || awaited(g.sim, p));
+  knockNoise(g, d.lot, place, exempt);
+  if (!found || !p) { g.hooks.toast(nobody(g, place)); return; }
+  const no = turnedAway(g, p);
   if (no) { g.hooks.toast(no, 'bad'); return; }
   const at = inside(g, d, place); if (!at) { g.hooks.toast(nobody(g, place)); return; }
   end(g);
