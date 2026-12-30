@@ -1116,24 +1116,40 @@ export const ringFor = (s: Space) => RINGS.reduce((a, b) => (Math.abs(Math.log(b
 /** `open` makes the context, so that a test can bring its own. */
 export function createAudio(open = () => new AudioContext()): AudioOut {
   let ctx: AudioContext | null = null, master: AudioNode | null = null, fx: GainNode, world: GainNode, body: GainNode, verb: GainNode, street: BiquadFilterNode, streetPan: StereoPannerNode, muted = false;
-  const waves = new Map<string, AudioBuffer>(), makers = new Map<string, () => Wave>(), queue: (() => void)[][] = [], later: (() => void)[] = [];
+  const waves = new Map<string, AudioBuffer>(), makers = new Map<string, () => Wave>(), urgent: (() => void)[][] = [], queue: (() => void)[][] = [], later: (() => void)[] = [];
+  const pending = new Map<string, (() => void)[]>();
   let working = false, voices = 0, gear = 0, lastUpdate = -1, nextFar = 0, lastNight = 0, dawn = 0, station = -1, swept = 0;
   const lastPlayed = new Map<string, number>();
 
   // ---- Making sounds ----
   /** Builds sounds in whatever is left of each frame. Browsers that can't tell get a few milliseconds at a time. */
   const work = (idle?: IdleDeadline) => {
-    const end = performance.now() + (idle && !idle.didTimeout ? Math.max(1, Math.min(8, idle.timeRemaining() - 1)) : 3);
-    while ((queue.length || later.length) && performance.now() < end) {
-      // Whatever is closest to done goes first, so a radio station never holds up a short loop.
-      const q = queue.reduce((a, b) => (b.length < a.length ? b : a), queue[0] ?? later); q.shift()!(); if (!q.length && q !== later) queue.splice(queue.indexOf(q), 1);
+    const fast = urgent.length > 0;
+    const budget = fast ? 8 : (idle && !idle.didTimeout ? Math.max(1, Math.min(8, idle.timeRemaining() - 1)) : 3);
+    const end = performance.now() + budget;
+    while ((urgent.length || queue.length || later.length) && performance.now() < end) {
+      // Active car radio renders ahead of background loops so it never stalls on static.
+      const q = urgent.length ? urgent[0] : queue.reduce((a, b) => (b.length < a.length ? b : a), queue[0] ?? later);
+      const job = q.shift()!;
+      try { job(); } catch { q.length = 0; }
+      if (!q.length) {
+        if (q === urgent[0]) urgent.shift();
+        else if (q !== later) { const idx = queue.indexOf(q); if (idx >= 0) queue.splice(idx, 1); }
+      }
     }
-    if (queue.length || later.length) next(); else working = false;
+    if (urgent.length || queue.length || later.length) next(); else working = false;
   };
-  const next = () => { if (typeof requestIdleCallback === 'function') requestIdleCallback(work, { timeout: 25 }); else setTimeout(work, 12); };
+  const next = () => {
+    if (urgent.length) setTimeout(work, 4);
+    else if (typeof requestIdleCallback === 'function') requestIdleCallback(work, { timeout: 25 });
+    else setTimeout(work, 12);
+  };
   /** One sound's jobs, in order. */
-  const enqueue = (jobs: (() => void)[]) => { if (jobs.length) queue.push(jobs); if (!working) { working = true; next(); } };
-  const store = (key: string, w: Wave, rate = SR) => { const b = ctx!.createBuffer(1, w.length, rate); b.copyToChannel(w, 0); waves.set(key, b); return b; };
+  const enqueue = (jobs: (() => void)[], priority = false) => {
+    if (jobs.length) (priority ? urgent : queue).push(jobs);
+    if (!working) { working = true; next(); }
+  };
+  const store = (key: string, w: Wave, rate = SR) => { pending.delete(key); const b = ctx!.createBuffer(1, w.length, rate); b.copyToChannel(w, 0); waves.set(key, b); return b; };
   const wave = (key: string): AudioBuffer | undefined => waves.get(key) ?? (makers.has(key) ? store(key, makers.get(key)!()) : undefined);
   for (const [name, r] of Object.entries(FX)) for (let v = 0; v < r.variants; v++) makers.set(name + v, r.wave);
   for (const s of Object.keys(STEPS) as Surface[]) for (let v = 0; v < 4; v++) makers.set(s + v, () => step(s));
@@ -1146,7 +1162,7 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
   };
   /** Alternate sessions, then play the original record. Only render a
    * station while someone can hear it, cueing the next cut near the end. */
-  const record = (key: string, station: typeof STATIONS[number], index: number) => {
+  const record = (key: string, station: typeof STATIONS[number], index: number, priority = false) => {
     const t = cut(index === rotationSize(station.style) - 1 ? station : {
       ...station, bar: (track, bar) => (index % 2 ? playScore : playSession)(track, bar, station.style, index >> 1),
     });
@@ -1154,7 +1170,9 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
     // Small car speakers: no deep bass, and pushed a little too hard.
     const h = low(70), n = t.data.length;
     for (let k = 0; k < 16; k++) jobs.push(() => { for (let j = Math.floor(n * k / 16); j < Math.floor(n * (k + 1) / 16); j++) { const x = t.data[j]; t.data[j] = Math.tanh(1.25 * (x - h(x))) * 0.8; } });
-    jobs.push(() => { store(key, t.data); }); enqueue(jobs);
+    jobs.push(() => { store(key, t.data); });
+    pending.set(key, jobs);
+    enqueue(jobs, priority);
   };
   /**
    * The ring of a place, as its answer to one sharp click: noise that dies away, high notes twice as fast as low ones,
@@ -1181,19 +1199,31 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
   /** Loops, tracks and rings: what is being made, and when each was last wanted. */
   const wanted = new Map<string, number>();
   /** A big sound if it is there. If it isn't, it goes on the list, and will be there in a moment. */
-  const ready = (key: string): AudioBuffer | undefined => {
+  const ready = (key: string, priority = false): AudioBuffer | undefined => {
     if (key.startsWith('radio')) {
       const station = STATIONS[+key.slice(5)], now = ctx!.currentTime;
       const duration = Math.round(station.bars * 4 * 60 / station.bpm * SR) / SR;
-      const cue = (slot: number) => {
-        const index = slot % rotationSize(station.style), id = key + '/' + index;
-        if (!wanted.has(id)) record(id, station, index);
+      const sizeRot = rotationSize(station.style);
+      const cue = (slot: number, high: boolean) => {
+        const index = slot % sizeRot, id = key + '/' + index;
+        if (!wanted.has(id)) record(id, station, index, high);
+        else if (high && !waves.has(id)) {
+          // Promote an already-queued cut ahead of background shop radios.
+          const jobs = pending.get(id), idx = jobs ? queue.indexOf(jobs) : -1;
+          if (idx >= 0) { queue.splice(idx, 1); urgent.push(jobs!); }
+        }
         wanted.set(id, now);
         return waves.get(id);
       };
-      const slot = Math.floor(now / duration), current = cue(slot);
-      if (current && now % duration > duration - 6) cue(slot + 1);
-      return current;
+      const slot = Math.floor(now / duration), current = cue(slot, priority);
+      if (current && now % duration > duration - 10) cue(slot + 1, false);
+      if (current) return current;
+      // If another cut from the same station is already rendered, play it immediately instead of static while this slot renders.
+      for (let k = 0; k < sizeRot; k++) {
+        const fallback = waves.get(key + '/' + k);
+        if (fallback) { wanted.set(key + '/' + k, now); return fallback; }
+      }
+      return undefined;
     }
     if (!wanted.has(key)) {
       if (key.startsWith('far')) build(key, FAR[+key.slice(3)].wave());
@@ -1229,13 +1259,13 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
   const loops = new Map<string, Held>();
   const letGo = (nodes: AudioNode[], src: AudioBufferSourceNode, time: number) => { src.onended = () => { for (const n of nodes) n.disconnect(); }; src.stop(ctx!.currentTime + time); };
   /** Holds a loop at a level. A silent loop is stopped, so it costs nothing. `as` tells two uses of one loop apart. */
-  const hold = (key: string, level: number, to: AudioNode, rate = 1, glide = 0.12, as = key, pan = 0) => {
+  const hold = (key: string, level: number, to: AudioNode, rate = 1, glide = 0.12, as = key, pan = 0, priority = false) => {
     const now = ctx!.currentTime; let l = loops.get(as);
     if (level <= 0) {
       if (l) { l.gain.gain.setTargetAtTime(0, now, glide); letGo([l.src, l.gain, ...(l.pan ? [l.pan] : [])], l.src, glide * 6); loops.delete(as); }
       return;
     }
-    const b = ready(key);
+    const b = ready(key, priority);
     // Keep the outgoing record playing if a busy frame delayed its successor.
     if (l && b && l.src.buffer !== b) {
       l.gain.gain.setTargetAtTime(0, now, 0.025);
@@ -1378,7 +1408,7 @@ export function createAudio(open = () => new AudioContext()): AudioOut {
 
       const on = car && STATIONS[radio - 1] ? radio - 1 : -1;
       if (on !== station) { if (station >= 0) hold('radio' + station, 0, fx); station = on; }
-      if (on >= 0) hold('radio' + on, (low ? 0.1 : 0.3) * volume, fx, 1, 0.25);
+      if (on >= 0) hold('radio' + on, (low ? 0.1 : 0.3) * volume, fx, 1, 0.25, 'radio' + on, 0, true);
       hold('static', on >= 0 && !loops.has('radio' + on) && volume > 0 ? 0.05 : 0, fx, 1, 0.05);
 
       place(sources);

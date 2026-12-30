@@ -52,6 +52,8 @@ export const awaited = (sim: Sim, p: Person) => (sim.state.x.visits.waiting[p.id
 export const isIn = (sim: Sim, p: Person) => !p.crew && (awaited(sim, p) || !within(sim.state.hour, outHours(p)));
 /** Whether somebody who is expecting the player lives on this floor. */
 export const awaitedOn = (sim: Sim, lot: number, n: number) => Object.keys(sim.state.x.visits.waiting).some(id => { const p = sim.state.people[+id], place = p && awaited(sim, p) ? livesAt(sim, p) : null; return place !== null && lotOf(place) === lot && unitOf(sim.city, place)!.level === n; });
+/** Whether somebody who is expecting the player lives in this building (temporarily buzzes the lobby/entry door open). */
+export const awaitedIn = (sim: Sim, lot: number) => Object.keys(sim.state.x.visits.waiting).some(id => { const p = sim.state.people[+id], place = p && awaited(sim, p) ? livesAt(sim, p) : null; return place !== null && lotOf(place) === lot; });
 /** Somebody has been told the player is coming, so they stay in. */
 export function expectAt(sim: Sim, p: Person) { if (livesAt(sim, p) !== null) sim.state.x.visits.waiting[p.id] = { until: sim.now() + VISITS.wait, seen: false }; }
 /** Where to knock, in words: the address and the door. */

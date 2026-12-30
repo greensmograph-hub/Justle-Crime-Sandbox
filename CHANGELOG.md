@@ -2,6 +2,17 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.92.7
+
+- **Radio Static Fix** ([audio.ts](file:///c:/Games/Justle-Gemini/src/audio.ts)):
+  - Added an urgent priority render queue (`urgent`) for the player's active car radio so it renders ahead of background shop radios, distant ambient loops, and idle sound effects instead of starving on static.
+  - Added cached-cut fallback for radio stations: if another track on the tuned station is already rendered, it plays immediately with zero static while the current broadcast slot renders and crossfades in.
+  - Hardened the background audio job runner against exceptions so a failed job can never stall rendering.
+- **Current Street Label on HUD** ([address.ts](file:///c:/Games/Justle-Gemini/src/world/address.ts), [index.html](file:///c:/Games/Justle-Gemini/index.html), [style.css](file:///c:/Games/Justle-Gemini/src/style.css), [hud.ts](file:///c:/Games/Justle-Gemini/src/ui/hud.ts)):
+  - Added `streetAt()` and a dedicated `#street` label in the top-left HUD showing the exact street (or intersection) the player is currently on, both in town and out in the county.
+- **Temporary Building Access for Introduced Peds** ([visits.ts](file:///c:/Games/Justle-Gemini/src/sim/visits.ts), [locks.ts](file:///c:/Games/Justle-Gemini/src/game/locks.ts)):
+  - Added `awaitedIn()` and wired it into `buildingOpen()` so key-locked (`entry`) and fob-locked (`entryFob`) building doors temporarily buzz open (`Go in (buzzed in)`) for the 36-hour visit window whenever a trusted contact introduces you to someone who lives there (matching the interior floor fob reader exemption).
+
 ## 0.92.6
 
 - **Animated & Audible Police Response Countdown + Unified Buffs/Debuffs** ([dispatch.ts](file:///c:/Games/Justle-Gemini/src/sim/dispatch.ts), [game/dispatch.ts](file:///c:/Games/Justle-Gemini/src/game/dispatch.ts), [hud.ts](file:///c:/Games/Justle-Gemini/src/ui/hud.ts), [street.ts](file:///c:/Games/Justle-Gemini/src/game/street.ts), [security.ts](file:///c:/Games/Justle-Gemini/src/game/security.ts), [breaking.ts](file:///c:/Games/Justle-Gemini/src/game/breaking.ts)):

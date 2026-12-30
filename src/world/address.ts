@@ -2,9 +2,9 @@
  * Street addresses. They are worked out from the city as it stands and never stored, so every save has them.
  * A hundred numbers go to each block along a street, odd on one side and even on the other, the way American streets run.
  */
-import { lotFrame, lotPoint, onLot, type City, type Lot } from './city';
+import { lotFrame, lotPoint, onLot, ROAD_HALF, type City, type Lot } from './city';
 import { ordinal } from './names';
-import { FROM } from './country';
+import { FROM, outOfTown } from './country';
 
 export interface Address { number: number; street: string; /** "214 Delancey St" */ text: string }
 
@@ -50,4 +50,20 @@ export function buildingAt(city: City, x: number, z: number, reach = 5): Lot | u
     if (u >= 0 && u <= f.w && out >= 0 && out < near) { near = out; best = l; }
   }
   return best;
+}
+
+/** The street (or intersection) the player is currently on or standing beside. */
+export function streetAt(city: City, x: number, z: number): string {
+  const inside = city.lots.find(l => onLot(l, x, z));
+  if (inside) return addressOf(city, inside.id).street;
+  const out = outOfTown(city, x);
+  const rx = out ? city.country!.roadX : city.roadX;
+  const rz = out ? city.country!.roadZ : city.roadZ;
+  let bi = 0, dx = Infinity, bj = 0, dz = Infinity;
+  for (let i = 0; i < rx.length; i++) { const d = Math.abs(x - rx[i]); if (d < dx) { dx = d; bi = i; } }
+  for (let j = 0; j < rz.length; j++) { const d = Math.abs(z - rz[j]); if (d < dz) { dz = d; bj = j; } }
+  const ns = out ? city.country!.streets[0][bi] : `${city.corners[bi].name.split(' & ')[0]} St`;
+  const ew = out ? city.country!.streets[1][bj] : `${ordinal(bj + 1)} St`;
+  if (dx <= ROAD_HALF + 2 && dz <= ROAD_HALF + 2) return `${ns} & ${ew}`;
+  return dx <= dz ? ns : ew;
 }
