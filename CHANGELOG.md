@@ -2,6 +2,10 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Shop recorders now sit on bracketed shelves with controls and status lights. Security cameras swivel beneath fixed wall arms.
+
 ## 0.92.9
 
 - **Unified Marker-Tracked Job Chips in Phone Jobs Menu** ([jobs.ts](file:///c:/Games/Justle-Gemini/src/ui/jobs.ts), [jobpane.ts](file:///c:/Games/Justle-Gemini/src/ui/jobpane.ts)):
