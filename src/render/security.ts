@@ -1,3 +1,6 @@
+import { cameraArm, cameraHead, recorder } from './securityFixtures';
+import { dvrOf } from '../game/infra';
+import { isDvrWiped } from '../sim/infra';
 import * as THREE from 'three';
 import { dist2 } from '../core/rng';
 import { armed, cameraYaw, clockOf, closedPlace, CONE, looseSize, looseThings, shelvesNear, systemOf, type System } from '../game/security';
@@ -21,7 +24,7 @@ export class SecurityView {
     this.still = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.still.frustumCulled = false; this.group.add(this.still);
     // Beams and pilot lights shine by themselves, so they show in a dark shop.
     this.lamps = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true })); this.lamps.frustumCulled = false; this.group.add(this.lamps);
-    const m = new MeshBuilder(); m.box(-0.08, -0.07, -0.26, 0.08, 0.07, 0.02, flat(0xd8d8d0, 0.6)); m.box(-0.045, -0.045, -0.3, 0.045, 0.045, -0.26, flat(0x101418)); m.box(-0.02, 0.07, -0.08, 0.02, 0.11, -0.04, flat(0xff3020, 1)); this.head = m.build();
+    this.head = cameraHead();
     // What the camera sees, as a patch on the floor below it.
     const reach = 4.2; this.cone = new THREE.BufferGeometry(); const pts = [0, 0, 0];
     for (let i = 0; i <= 6; i++) { const a = -CONE + (i / 6) * CONE * 2; pts.push(-Math.sin(a) * reach, 0, -Math.cos(a) * reach); }
@@ -69,9 +72,13 @@ export class SecurityView {
       const s = systemOf(g, b); if (s) near.push({ s, on: armed(g, b) });
     }
     const loose = looseThings(g), shelves = shelvesNear(g).map(q => ({ q, stock: shelfStock(g.sim, q.place, q.index) }));
-    const key = near.map(n => `${n.s.biz.lot}:${+n.on}`).join() + '|' + loose.map(q => `${q.place}.${q.item.id}:${q.y.toFixed(2)}`).join() + '|' + shelves.map(s => `${s.q.place}.${s.q.index}:${s.stock.length}`).join();
+    const lot = g.interiors.at(p.x, p.z)?.plan.lot;
+    const dvr = lot && dvrOf(g, lot);
+    const wiped = !!dvr && isDvrWiped(g.sim, dvr.lot);
+    const key = `${dvr?.lot}:${wiped}|` + near.map(n => `${n.s.biz.lot}:${+n.on}:${!!n.s.camera}`).join() + '|' + loose.map(q => `${q.place}.${q.item.id}:${q.y.toFixed(2)}`).join() + '|' + shelves.map(s => `${s.q.place}.${s.q.index}:${s.stock.length}`).join();
     if (key !== this.key) {
       this.key = key; const m = new MeshBuilder(), lights = new MeshBuilder();
+      if (lot && dvr) recorder(m, lights, lot, dvr, wiped);
       // The goods set out on the shelves: one block for each thing that is left.
       for (const { q, stock } of shelves) stock.forEach((unit, i) => {
         const a = ((i % 3) - 1) * 0.11, c = (Math.floor(i / 3) - 0.5) * 0.12, x = q.x + (q.turn ? c : a), z = q.z + (q.turn ? a : c), h = 0.1 + (unit.id % 3) * 0.02;
@@ -83,6 +90,7 @@ export class SecurityView {
         m.box(q.x - hx, q.y, q.z - hz, q.x + hx, q.y + h, q.z + hz, flat(FINDS[k].color));
       }
       for (const { s, on } of near) {
+        if (s.camera) cameraArm(m, g.city.lots[lotOf(s.biz.lot)], s.camera);
         if (s.keypad) { const k = s.keypad; m.box(k.x - 0.09, k.y - 0.14, k.z - 0.09, k.x + 0.09, k.y + 0.14, k.z + 0.09, flat(0x3a3e44, 0.5)); lights.box(k.x - 0.05, k.y + 0.15, k.z - 0.05, k.x + 0.05, k.y + 0.2, k.z + 0.05, flat(on ? 0xff3020 : 0x30e060, 1)); }
         if (on) for (const b of s.beams) lights.box(Math.min(b.x0, b.x1) - 0.008, b.y - 0.008, Math.min(b.z0, b.z1) - 0.008, Math.max(b.x0, b.x1) + 0.008, b.y + 0.008, Math.max(b.z0, b.z1) + 0.008, flat(0xff2010, 1));
       }
@@ -95,7 +103,7 @@ export class SecurityView {
       const c = s.camera; if (!c) continue;
       let h = this.heads.get(s.biz.lot);
       if (!h) {
-        h = new THREE.Group(); const body = new THREE.Mesh(this.head, this.mat), wedge = new THREE.Mesh(this.cone, this.wedge); wedge.position.y = s.floor + 0.05 - c.y; h.add(body, wedge);
+        h = new THREE.Group(); const body = new THREE.Mesh(this.head, this.mat), wedge = new THREE.Mesh(this.cone, this.wedge); body.rotation.x = -0.22; wedge.position.y = s.floor + 0.05 - c.y; h.add(body, wedge);
         h.position.set(c.x, c.y, c.z); this.heads.set(s.biz.lot, h); this.group.add(h);
       }
       h.children[1].visible = on; h.rotation.y = on ? cameraYaw(c, clockOf(g), s.biz.lot) : c.yaw;

@@ -2,6 +2,11 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.92.10
+
+- **Shop Security Fixtures 3D Upgrade (PR #287)** ([securityFixtures.ts](file:///c:/Games/Justle-Gemini/src/render/securityFixtures.ts), [render/security.ts](file:///c:/Games/Justle-Gemini/src/render/security.ts), [infra.ts](file:///c:/Games/Justle-Gemini/src/game/infra.ts)):
+  - Shop DVR recorders now sit on bracketed shelves with room-facing controls and status lights, and security cameras swivel beneath fixed wall arms.
+
 ## 0.92.9
 
 - **Unified Marker-Tracked Job Chips in Phone Jobs Menu** ([jobs.ts](file:///c:/Games/Justle-Gemini/src/ui/jobs.ts), [jobpane.ts](file:///c:/Games/Justle-Gemini/src/ui/jobpane.ts)):

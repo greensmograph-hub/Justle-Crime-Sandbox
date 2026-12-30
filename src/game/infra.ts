@@ -87,11 +87,9 @@ function syncVisuals(g: Game) {
   const here = g.interiors.at(g.player.x, g.player.z);
   const lot = here?.plan.lot;
   const brk = lot ? breakerOf(g, lot) : null;
-  const dvr = lot ? dvrOf(g, lot) : null;
   const cut = brk ? isPowerCut(g.sim, brk.lot) : false;
-  const wiped = dvr ? isDvrWiped(g.sim, dvr.lot) : false;
   const nearTraces = tracesOf(g.sim).filter(t => Math.hypot(t.x - g.player.x, t.z - g.player.z) < 28);
-  const key = `${lot?.id ?? -1}|${cut}|${wiped}|${nearTraces.map(t => t.id).join(',')}`;
+  const key = `${lot?.id ?? -1}|${cut}|${nearTraces.map(t => t.id).join(',')}`;
   if (key === v.key) return;
   v.key = key;
 
@@ -113,21 +111,6 @@ function syncVisuals(g: Game) {
     );
     led.position.set(brk.x, brk.y + 0.18, brk.z + 0.09);
     v.group.add(led);
-  }
-
-  if (dvr) {
-    const deck = new THREE.Mesh(
-      new THREE.BoxGeometry(0.48, 0.18, 0.34),
-      new THREE.MeshLambertMaterial({ color: wiped ? 0x222024 : 0x262a34 }),
-    );
-    deck.position.set(dvr.x, dvr.y, dvr.z);
-    v.group.add(deck);
-    const rec = new THREE.Mesh(
-      new THREE.BoxGeometry(0.07, 0.04, 0.02),
-      new THREE.MeshBasicMaterial({ color: wiped ? 0x223322 : 0xff2828 }),
-    );
-    rec.position.set(dvr.x + 0.14, dvr.y + 0.02, dvr.z + 0.18);
-    v.group.add(rec);
   }
 
   for (const t of nearTraces) {
