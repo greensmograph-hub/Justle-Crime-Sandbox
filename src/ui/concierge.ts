@@ -20,6 +20,7 @@ import { ITEMS } from '../sim/data';
 import { deskOf } from '../sim/hotels';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
+import { bulkReferralRows } from './bulkbuyers';
 import type { Row, View } from './panel';
 
 const mark = (g: Game, lot: number, label?: string) => {
@@ -132,6 +133,8 @@ export function conciergeRows(g: Game, c: ConciergeEntry): Row[] {
       },
     });
   }
+
+  rows.push(...bulkReferralRows(g, c.kind === 'hotel' ? ['bottle', 'night'] : ['green', 'night'], { needTrust: 12, trust: p.rel, source: `${sim.name(p)} (${c.kind === 'hotel' ? 'Hotel Concierge' : 'Building Doorman'})` }));
 
   if (p.rel >= CONCIERGE.lookoutTrust) {
     rows.push({ tip: `Lobby Lookout active: ${p.first} will alert you if detectives, feds, or rival scouts start snooping around.` });

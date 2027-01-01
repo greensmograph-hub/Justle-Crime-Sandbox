@@ -4,6 +4,7 @@
  */
 import type { Game } from '../game/game';
 import { boardingSpot } from '../game/leaving';
+import { BULK_IDS, BULK_SPECS, bulkAccount, bulkPerson, type BulkId } from '../sim/bulkbuyers';
 import { CARTELS, accountOf, type CartelId } from '../sim/cartel';
 import { of as carTroubleOf } from '../sim/cartrouble';
 import { DRY, buyerOf, dryBuyer } from '../sim/drybuyer';
@@ -41,7 +42,8 @@ export type Work =
   | { kind: 'cartrouble'; mode: 'left' | 'boss' }
   | { kind: 'storage'; wonCount: number; auction: boolean }
   | { kind: 'detective'; sleuth: Sleuth; lot: number; warn: boolean }
-  | { kind: 'escape'; route: Route };
+  | { kind: 'escape'; route: Route }
+  | { kind: 'bulk'; bulkId: BulkId };
 export interface Entry { id: string; emoji: string; title: string; status: string; level: Level; stage: Stage; at?: Spot; work: Work }
 /** Hours left at which a job turns red. */
 export const SOON = 6;
@@ -167,6 +169,14 @@ export function entries(g: Game, going: ReadonlySet<string> = new Set()): Entry[
   if (esc?.out && esc.route) {
     const q = boardingSpot(g, esc.route);
     add('escape', '✈️', `Get out of town · ${ROUTES[esc.route].name}`, 'done', ['bad', 'Ready to board'], { kind: 'escape', route: esc.route }, { x: q.x, z: q.z, label: ROUTES[esc.route].name });
+  }
+
+  // Revealed Bulk Crate Buyer active orders.
+  for (const id of BULK_IDS) {
+    const acc = bulkAccount(sim, id), o = acc.known ? acc.order : null;
+    if (!o) continue;
+    const p = bulkPerson(sim, id), name = p ? p.first : BULK_SPECS[id].role;
+    add(`bk_${id}`, '📦', `Bulk order · ${name} (${ITEMS[o.item].name})`, 'underway', clock(left(g, o.until), 'cash', `${o.got} / ${o.crates} crates`), { kind: 'bulk', bulkId: id }, { ...lotPoint(g.city.lots[o.lot], 0), label: `${name} · Bulk Buyer` });
   }
 
   return out.sort((a, b) => RANK[a.level] - RANK[b.level]);

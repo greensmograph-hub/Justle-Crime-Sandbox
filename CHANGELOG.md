@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.93.0
+
+- **Bulk Crate Buying Peds (Social Web Unlocked)** ([sim/bulkbuyers.ts](file:///c:/Games/Justle-Gemini/src/sim/bulkbuyers.ts), [game/bulkbuyers.ts](file:///c:/Games/Justle-Gemini/src/game/bulkbuyers.ts), [ui/bulkbuyers.ts](file:///c:/Games/Justle-Gemini/src/ui/bulkbuyers.ts), [jobs.ts](file:///c:/Games/Justle-Gemini/src/ui/jobs.ts), [jobpane.ts](file:///c:/Games/Justle-Gemini/src/ui/jobpane.ts)):
+  - Added 5 specialized Bulk Crate Buyers hidden under Fog of War until revealed: **Greenhouse Broker** (weed/jars/edibles/vapes), **Garment & Disc Jobber** (knockoffs/denim/bags/bootlegs), **Backroom Liquor Jobber** (moonshine/aged/topshelf/whisky/cigars), **Nightlife Supply Runner** (vapes/edibles/sparkle/jars/chains), and **Grey-Market Tech Buyer** (burners/parts/IDs/hot goods/car parts).
+  - **Social Web Unlock Paths**: High-trust shopkeepers (`18+` trust + 1 favor, or free at `24+` trust), high-trust street contacts (`22+` trust + 1 favor), Hotel Concierges & Building Doormen (`12+` trust), Property Owners (Slumlords, Shark Developers, Old Money at `10+` trust), Wholesalers (`12+` trust), and Tier 1/2 Information Brokers (for cash).
+  - **Full-Crate Orders & Trunk Offloading**: Revealed bulk buyers post multi-crate orders (`2–6` crates scaling with trust, `~82–94%` of retail + `+10%` completion bonus) tracked as **`📦 Bulk order`** job chips in the phone **Jobs** menu with map markers. Offload crates straight from your hands, hand truck, pockets, or a nearby parked car trunk, plus ad-hoc full-crate sales and daily chat/gift trust building.
+
 ## 0.92.10
 
 - **Shop Security Fixtures 3D Upgrade (PR #287)** ([securityFixtures.ts](file:///c:/Games/Justle-Gemini/src/render/securityFixtures.ts), [render/security.ts](file:///c:/Games/Justle-Gemini/src/render/security.ts), [infra.ts](file:///c:/Games/Justle-Gemini/src/game/infra.ts)):

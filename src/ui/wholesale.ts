@@ -6,6 +6,7 @@ import { HINTS, HOUSES, WHOLESALE, armed, askWord, buyCrate, canAsk, comeClean, 
 import { webOf, wholesaleChat, wholesaleGift, wholesaleIntel } from '../sim/socialweb';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
+import { bulkReferralRows } from './bulkbuyers';
 import type { Row } from './panel';
 
 export const wholesaleScreen: Screen = {
@@ -24,6 +25,7 @@ export const wholesaleScreen: Screen = {
         { label: 'Catch up', note: `Trust +2 (14+ grants -8% crate discount · currently ${p.rel})`, off: W.chatDay[key] === sim.state.day, run: () => wholesaleChat(sim, i) },
         { label: 'Tip the loading dock · $100', note: 'Trust +6', off: W.giftDay[key] === sim.state.day || sim.state.dirty < 100, run: () => { const r = wholesaleGift(sim, i); if (r.ok) g.sfx('cash'); return r; } },
         ...(p.rel >= 8 ? [{ label: 'Ask who’s short on stock', note: W.intelDay[key] === sim.state.day ? 'Asked today' : 'Marks a shop burning through supplies', off: W.intelDay[key] === sim.state.day, run: () => { const r = wholesaleIntel(sim, i); if (r.ok && r.markLot !== undefined) g.waypoint = { ...lotPoint(g.city.lots[lotOf(r.markLot)], 0), label: r.markLabel ?? sim.lotName(r.markLot) }; return r; } }] : []),
+        ...bulkReferralRows(g, i === 0 ? ['rag'] : ['wire'], { needTrust: 12, trust: p.rel, source: `${sim.name(p)} (${HOUSES[i].name})`, heading: 'Bulk buyer contacts' }),
       );
     }
     if (armed(sim) && sim.state.day >= sim.state.x.wholesale.out[i]) rows.push({ h: 'Or', tone: 'bad' }, { label: 'Hold them up', note: `Three crates, free. Their shops run short for ${WHOLESALE.out} days, and they won't serve you for ${WHOLESALE.barred}`, tone: 'bad', run: take(at => holdUp(sim, i, at)) });
