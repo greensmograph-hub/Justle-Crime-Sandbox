@@ -97,8 +97,9 @@ export function setUpScenario(sim: Sim, id: string, length?: Length) {
       homeUnit = pick.place;
       homePlace = pick.place;
       const oldFurn = sim.state.furn.filter(f => f.lot === sim.city.home).sort((a, b) => (a.kind === 'planter' ? -1 : b.kind === 'planter' ? 1 : 0));
+      const moveFurn = st.bedOnly ? oldFurn.filter(f => f.kind === 'bed' || f.kind === 'twinbed') : oldFurn;
       sim.state.furn = sim.state.furn.filter(f => f.lot !== sim.city.home);
-      for (const old of oldFurn) {
+      for (const old of moveFurn) {
         const kind = old.kind === 'bed' ? 'twinbed' : old.kind;
         const placed = furnish(sim, homePlace, kind);
         if (placed) {
@@ -122,6 +123,8 @@ export function setUpScenario(sim: Sim, id: string, length?: Length) {
         for (const n of sim.city.corners[oldCorner].adj) if (n !== newCorner) sim.state.influence[n][0] = 0;
       }
     }
+  } else if (st.bedOnly) {
+    sim.state.furn = sim.state.furn.filter(f => f.lot !== homePlace || f.kind === 'bed' || f.kind === 'twinbed');
   }
 
   if (st.pestsClearDays !== undefined) sim.state.x.pests.clear[homePlace] = sim.state.day + st.pestsClearDays;

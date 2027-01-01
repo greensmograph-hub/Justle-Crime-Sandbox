@@ -9,9 +9,33 @@ export const SHOP_TILES = {
     fill('#5a7a90', 22, 40, 20, 7); fill('#a04a50', 25, 43, 8, 5); fill('#9ab4c0', 24, 28, 7, 3);
   },
   /** Boxes, tapes and blister packs shown face out. */
-  covers: ({ rng, fill }) => {
-    fill('#4a4640');
-    for (let y = 0; y < 4; y++) { for (let x = 0; x < 6; x++) { const X = x * 11 - 1 + (x ? 0 : 1), Y = y * 16 + 1; fill(rng.pick(['#b83a30', '#24507c', '#d8a030', '#3a6a48', '#e0d8c4', '#5a2f6a', '#1c1c22', '#c86a90']), X, Y, 10, 13); fill(rng.pick(['#f0e8c8', '#f0b040', '#80c0d0']), X + 1, Y + 2, rng.int(4, 8), 2); fill(rng.pick(['#e0a890', '#90a0b0', '#30302c']), X + 2, Y + 6, rng.int(3, 6), 5); } fill('#a8a498', 0, y * 16 + 14, 64, 2); }
+  covers: ({ rng, fill, noise }) => {
+    fill('#322f30');
+    for (let row = 0; row < 4; row++) {
+      const y = row * 16 + 1;
+      for (let col = 0; col < 6; col++) {
+        const x = 0.5 + col * 10.5;
+        const ink = rng.pick(['#b83a30', '#24507c', '#bf8628', '#3a6a48', '#5a2f6a', '#282637', '#a45270']);
+        const paper = rng.pick(['#f0e8c8', '#ffc454', '#9cd7dc']);
+        fill(ink, x, y, 10, 13);
+        fill('rgba(0,0,0,.38)', x, y, 1, 13);
+        fill('rgba(255,255,255,.3)', x + 1, y, 0.5, 13);
+        fill(paper, x + 2, y + 1, 7, 1.5);
+        fill(paper, x + 2, y + 3, rng.int(3, 6), 0.5);
+        if (rng.chance(0.5)) {
+          // Portrait silhouette against a light panel.
+          fill(paper, x + 2, y + 4.5, 7, 7);
+          fill('#302834', x + 4, y + 5.5, 3, 3.5);
+          fill('#302834', x + 3, y + 9, 5, 2.5);
+        } else {
+          for (let j = 0; j < 3; j++) fill(paper, x + 2 + j * 2, y + 8 - j * 1.5, 1.5, 3 + j * 1.5);
+        }
+        fill('#eee2ca', x + 7, y + 11.5, 2, 1);
+      }
+      fill('#aaa699', 0, y + 13, 64, 2);
+      fill('#514e48', 0, y + 14.5, 64, 0.5);
+    }
+    noise(95, 0.09);
   },
   /** A letter board or price list. Lines are unreadable at this size, as they are across a real room. */
   menu: ({ rng, fill }) => {

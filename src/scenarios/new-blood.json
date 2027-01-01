@@ -6,7 +6,7 @@
   "note": "One planter, a little cash and a goal",
   "blurb": "The gang that ran your neighborhood was locked up overnight. Everybody wants what they left, and nobody has heard of you yet.",
   "brief": "One planter at home, a little cash and a few people who will deal with you. Grow it into an operation, any way you like. The city is still yours to play once your goals are met.",
-  "kit": "$800 in your pocket, a half-grown planter, a bagging table, supplies for the next crop, a hand truck by the door, an old bicycle with a basket, three shops that will buy (your cousin's bar is one) and two people ready to work for you.",
+  "kit": "$800 in your pocket, a bare studio with just a bed, supplies for your first crop, a hand truck by the door, an old bicycle with a basket, three shops that will buy (your cousin's bar is one) and two people ready to work for you.",
   "group": {
     "id": "weed",
     "name": "Grow house",
@@ -25,9 +25,8 @@
     "rivals": 0,
     "pestsClearDays": 4,
     "homeUnit": "studio",
-    "furniture": [
-      { "kind": "bagger", "at": "home" }
-    ],
+    "bedOnly": true,
+    "furniture": [],
     "vehicles": [
       { "kind": "handtruck", "at": "homeDoor" },
       { "kind": "bicycle", "grade": 0, "at": "homeKerb", "fit": { "frame": 5, "basket": true } }
@@ -46,7 +45,7 @@
     ],
     "place": {
       "at": "home",
-      "face": "planter",
+      "face": "twinbed",
       "waypoint": { "shopKind": "garden", "label": "Garden supply: soil, seeds, water" }
     }
   },

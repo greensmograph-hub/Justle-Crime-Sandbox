@@ -79,11 +79,13 @@ export function cashRegister(a: Shape) {
   for (let row = 0; row < 4; row++) {
     const z = 0.144 + row * 0.048, y = 0.18 - row * 0.013;
     a.box(0.028, 0.13, z, 0.379, y, z + 0.048, edge, dark);
-    for (let col = 0; col < 8; col++) {
+    // At reduced detail retain the stepped profile and colour banks.
+    for (let col = 0; col < 8;) {
       const x = 0.036 + col * 0.041, total = row === 3 && col === 6;
       const key = total ? amber : col < 2 ? blue : col < 6 ? ivory : row === 0 ? red : base;
-      a.box(x, y, z + 0.005, x + (total ? 0.076 : 0.035), y + 0.015, z + 0.041, key);
-      if (total) break;
+      const span = a.lite ? (col === 2 ? 4 : 2) : total ? 2 : 1;
+      a.box(x, y, z + 0.005, x + span * 0.041 - 0.006, y + 0.015, z + 0.041, key);
+      col += span;
     }
   }
 }
@@ -393,10 +395,20 @@ export function grandPiano(a: Shape, color = 0x16161a) {
 
 // ---------- shops, offices and workshops ----------
 
-/** Two-sided shop shelving you can see over: goods set back behind real shelf lips (about 90). `rows` is how many shelves the goods picture has. */
+/** Two-sided shop shelving. Match the painted rows to the metal lips. */
 export function gondola(a: Shape, w: number, d: number, h: number, goods: Paint, rows = 4, metal = 0xc8c4b8) {
-  const m = a.tex('steel', metal, 1), e = 0.055; a.box(0.02, 0.12, e, w - 0.02, h - 0.02, d - e, { ...goods, scale: h - 0.14 }, m, false); a.block(0, 0, 0.02, w, 0.12, d - 0.02, a.flat(shade(metal, 0.45)), m, 0.008); a.block(-0.01, h - 0.035, 0, w + 0.01, h, d, m, m, 0.008);
-  for (let i = 1; i < rows; i++) { const y = 0.12 + (i * (h - 0.14)) / rows; for (const z of [0, d - e]) a.box(0, y - 0.022, z, w, y + 0.012, z + e, m, m, true); } for (const x of [-0.01, w - 0.02]) a.box(x, 0.12, 0.01, x + 0.03, h - 0.03, d - 0.01, m, m, false);
+  const m = a.tex('steel', metal, 1), e = 0.055;
+  const stock = { ...goods, scale: h - 0.14 };
+  // The end posts and cap close the stock panel. Only its two fronts show.
+  a.face(0.02, 0.12, w - 0.02, h - 0.02, d - e, stock);
+  a.face(w - 0.02, 0.12, 0.02, h - 0.02, e, stock);
+  a.block(0, 0, 0.02, w, 0.12, d - 0.02, a.flat(shade(metal, 0.45)), m, 0.008);
+  a.block(-0.01, h - 0.035, 0, w + 0.01, h, d, m, m, 0.008);
+  for (let i = 1; i < rows; i++) {
+    const y = 0.12 + (i * (h - 0.14)) / rows;
+    for (const z of [0, d - e]) a.box(0, y - 0.022, z, w, y + 0.012, z + e, m, m, true);
+  }
+  for (const x of [-0.01, w - 0.02]) a.box(x, 0.12, 0.01, x + 0.03, h - 0.03, d - 0.01, m, m, false);
 }
 /** A glazed counter: plinth, lit goods, glass edges in metal (about 60). */
 export function showcase(a: Shape, w: number, d: number, goods: Paint, metal = 0xb8bcc0) {

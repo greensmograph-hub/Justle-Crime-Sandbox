@@ -2,6 +2,14 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.93.3
+
+- **Grow House Scenario Starter Furniture Rework** ([scenarios.ts](file:///c:/Games/Justle-Gemini/src/game/scenarios.ts), [the-debt.json](file:///c:/Games/Justle-Gemini/src/scenarios/the-debt.json), [new-blood.json](file:///c:/Games/Justle-Gemini/src/scenarios/new-blood.json), [war-for-the-city.json](file:///c:/Games/Justle-Gemini/src/scenarios/war-for-the-city.json)):
+  - Added `bedOnly` scenario start flag and stripped all starter furniture except the bed across all three Grow House lengths (`The Debt`, `New Blood`, and `War For The City`).
+- **Shop Displays, Repeating Materials & Prop Optimization (PR #288)** ([shops.ts](file:///c:/Games/Justle-Gemini/src/interiors/tiles/shops.ts), [nightlife.ts](file:///c:/Games/Justle-Gemini/src/interiors/tiles/nightlife.ts), [surfaces.ts](file:///c:/Games/Justle-Gemini/src/render/surfaces.ts), [models.ts](file:///c:/Games/Justle-Gemini/src/render/models.ts)):
+  - Updated packaging, bottle labels, and cover art on shop displays; pavers, block walls, and floorboards now tile cleanly across repeats.
+  - Reduced geometry on shelf units and disc cartons, and simplified register keys and under-bench props in crowded rooms (see [docs/asset-audit.md](file:///c:/Games/Justle-Gemini/docs/asset-audit.md)).
+
 ## 0.93.2
 
 - **Stairwell Fob Lockout Hotfix** ([fob.ts](file:///c:/Games/Justle-Gemini/src/game/fob.ts), [locks.ts](file:///c:/Games/Justle-Gemini/src/game/locks.ts)):

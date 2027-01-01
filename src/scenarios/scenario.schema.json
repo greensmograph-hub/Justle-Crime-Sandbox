@@ -49,6 +49,7 @@
         "hour": { "type": "number", "minimum": 0, "exclusiveMaximum": 24 },
         "pestsClearDays": { "type": "number", "minimum": 0 },
         "homeUnit": { "enum": ["studio", "flat"] },
+        "bedOnly": { "type": "boolean" },
         "items": {
           "type": "object",
           "additionalProperties": false,
