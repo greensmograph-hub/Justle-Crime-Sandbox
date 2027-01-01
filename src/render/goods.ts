@@ -84,7 +84,14 @@ export function load(a: Shape, item: Item) {
     case 'ink': box(); cells(3, 2, (x, z) => { a.can(x, z, 0.065, BED, 0.4, a.flat(0x2f7a50), a.flat(0xc0c4c4), 9); a.lathe(x, z, [[0.067, 0.29], [0.067, 0.35]], a.flat(0xf0ece0), 9); }); break;
     case 'cards': box(); for (const x of [0.03, 0.19, 0.35]) { a.block(x, BED, 0.05, x + 0.14, 0.33, 0.47, a.flat(0xd8dce4), a.flat(0xeef0f4), 0.006); a.box(x - 0.002, BED, 0.22, x + 0.142, 0.336, 0.3, a.flat(0x3a68a8)); } break;
     case 'shells': bin(0x5a6068); cells(5, 3, (x, z, i) => a.at(x, BED, z, (i % 3) * 0.2 - 0.2).block(-0.03, 0, -0.055, 0.03, 0.12 + (i % 4) * 0.016, 0.055, a.flat([0x2c2e33, 0xb8bcc4, 0x4a6a90][i % 3]), undefined, 0.012)); break;
-    case 'discs': box(); cells(3, 3, (x, z) => { const k = a.flat(0x222428); a.can(x, z, 0.066, BED, BED + 0.02, k, k, 9); a.lathe(x, z, [[0.062, BED + 0.02], [0.062, 0.36], [0.012, 0.362], [0.01, 0.41], [0, 0.415]], [a.flat(0xb8a8e0), a.flat(0xe4e0f4), k, k], 9); }); break;
+    case 'discs': {
+      box();
+      // One continuous spindle profile. The stack covers the base's lid.
+      const k = a.flat(0x222428), stack = a.flat(0xb8a8e0), face = a.flat(0xe4e0f4);
+      const profile = [[0.066, BED], [0.066, BED + 0.02], [0.062, 0.36], [0.012, 0.362], [0.01, 0.41], [0, 0.415]] as const;
+      cells(3, 3, (x, z) => a.lathe(x, z, profile, [k, stack, face, k, k], 9));
+      break;
+    }
     case 'weed': case 'shake': case 'parts': { const c = { weed: 0x6f9a48, shake: 0x9a8a48, parts: 0x6a8a70 }[item]; bin(item === 'parts' ? 0x3a5a88 : 0x2a2c30); cells(3, 2, (x, z, i) => { a.at(x, 0, z, (i % 3) * 0.3).cushion(-0.075, BED, -0.09, 0.075, 0.37 + (i % 2) * 0.04, 0.09, item === 'weed' || item === 'shake' ? a.tex('leaves', item === 'weed' ? 0xdcecb8 : 0xc8b070, 0.25) : a.flat(i % 2 ? c : M.shade(c, 0.85)), 0.05, 0.02); }); break; }
     // Clear zip bags of bud, each with its green strip.
     case 'baggies': bin(0x2a2c30); cells(3, 3, (x, z, i) => { const b = a.at(x, 0, z, (i % 3) * 0.25 - 0.2); b.cushion(-0.06, BED, -0.04, 0.06, 0.37 + (i % 3) * 0.012, 0.04, a.tex('leaves', 0xdcecb8, 0.25), 0.04, 0.015); b.box(-0.062, 0.35, -0.044, 0.062, 0.375, 0.044, a.flat(0x50d070)); }); break;

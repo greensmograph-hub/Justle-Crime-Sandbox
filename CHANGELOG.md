@@ -2,6 +2,11 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## Unreleased
+
+- Updated packaging, bottle labels and cover art on shop displays. Pavers, block walls and floorboards now meet more cleanly across repeats.
+- Reduced geometry on shelf units and disc cartons, and simplified register keys and under-bench props in crowded rooms. See [the object audit](docs/asset-audit.md).
+
 ## 0.92.10
 
 - **Shop Security Fixtures 3D Upgrade (PR #287)** ([securityFixtures.ts](file:///c:/Games/Justle-Gemini/src/render/securityFixtures.ts), [render/security.ts](file:///c:/Games/Justle-Gemini/src/render/security.ts), [infra.ts](file:///c:/Games/Justle-Gemini/src/game/infra.ts)):

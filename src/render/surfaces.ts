@@ -37,8 +37,27 @@ export class Fine {
     if (bars === 'sash') { this.fill(frame, x, y + (h >> 1) - 1, w, 4); this.fill('rgba(0,0,0,.35)', x, y + (h >> 1) + 3, w, 1); }
   }
   planks(rows: number, base: [number, number, number], vary: number, joints = true) {
-    const h = S / rows;
-    for (let y = 0; y < rows; y++) { const v = this.rng.range(-vary, vary), cut = this.rng.int(10, 118); const c = (d: number) => `rgb(${base[0] + v + d},${base[1] + v * 0.9 + d},${base[2] + v * 0.75 + d})`; this.fill(c(0), 0, y * h, S, h); if (joints) this.fill(c(this.rng.range(-8, 8)), 0, y * h, cut, h); for (let i = 0; i < 7; i++) this.fill(`rgba(${this.rng.chance(0.6) ? '40,20,5' : '255,230,190'},${this.rng.range(0.04, 0.16)})`, this.rng.int(0, 100), y * h + this.rng.next() * h, this.rng.int(16, 90), 0.7); this.fill('rgba(255,240,215,.16)', 0, y * h, S, 1); this.fill('rgba(30,16,6,.62)', 0, y * h + h - 1, S, 1); if (joints) this.fill('rgba(30,16,6,.55)', cut, y * h, 1, h); }
+    for (let y = 0; y < rows; y++) {
+      const top = Math.round(y * S / rows), h = Math.round((y + 1) * S / rows) - top;
+      const v = this.rng.range(-vary, vary);
+      const c = (d: number) => `rgb(${base[0] + v + d},${base[1] + v * 0.9 + d},${base[2] + v * 0.75 + d})`;
+      this.fill(c(0), 0, top, S, h);
+      // Two staggered joints leave one continuous board across the tile boundary.
+      const left = this.rng.int(6, 62), right = left + this.rng.int(40, 60);
+      if (joints) this.fill(c(this.rng.range(-9, 9)), left, top, right - left, h);
+      for (let i = 0; i < 7; i++) {
+        const tone = `rgba(${this.rng.chance(0.6) ? '40,20,5' : '255,230,190'},${this.rng.range(0.04, 0.16)})`;
+        const x = this.rng.int(0, S - 1), py = top + this.rng.next() * (h - 1), w = this.rng.int(16, 90);
+        this.fill(tone, x, py, w, 0.7);
+        if (x + w > S) this.fill(tone, x - S, py, w, 0.7);
+      }
+      this.fill('rgba(255,240,215,.16)', 0, top, S, 1);
+      this.fill('rgba(30,16,6,.55)', 0, top + h - 1, S, 1);
+      if (joints) for (const x of [left, right]) {
+        this.fill('rgba(30,16,6,.46)', x, top, 1, h);
+        this.fill('rgba(255,240,215,.16)', x + 1, top + 1, 1, h - 2);
+      }
+    }
   }
   ribs(n: number) { const w = S / n; for (let x = 0; x < S; x++) { const f = (x % w) / w, v = 150 + Math.sin(f * Math.PI * 2) * 34 + (f < 0.12 ? 18 : 0); this.fill(`rgb(${v},${v + 1},${v + 3})`, x, 0, 1, S); } this.mottle(0.07, 6, 3); for (let i = 0; i < 12; i++) this.stain(this.rng.int(0, 122), this.rng.int(0, 90), this.rng.int(2, 9), this.rng.int(14, 46), `rgba(128,66,28,${this.rng.range(0.15, 0.42)})`); for (let x = w / 2; x < S; x += w * 2) for (const y of [6, 70]) { this.fill('rgba(30,30,32,.6)', x, y, 2, 2); this.fill('rgba(255,255,255,.35)', x, y, 1, 1); } this.grain(0.03); }
 }
@@ -48,7 +67,22 @@ const GOODS = ['#b84a38', '#cf9a3a', '#4a7f80', '#ddd4c2', '#66864a', '#6f5280',
 export const FINE: Record<string, (f: Fine) => void> = {
   asphalt: f => { const { rng } = f; f.fill('#55565b'); f.mottle(0.1, 3, 3).mottle(0.08, 13, 13).grain(0.13); for (let i = 0; i < 260; i++) f.fill(rng.chance(0.5) ? 'rgba(205,205,200,.2)' : 'rgba(12,12,16,.34)', rng.int(0, 127), rng.int(0, 127), 1, 1); let x = 24; const pts: number[] = []; for (let y = 0; y <= 128; y += 8) { pts.push(y === 128 ? 24 : x, y); x += rng.range(-5, 5); } f.line(pts, 'rgba(16,16,20,.6)', 1.1); f.line([60, 74, 74, 82, 92, 80, 110, 90], 'rgba(16,16,20,.4)', 0.9); },
   sidewalk: f => { const { rng } = f; f.fill('#a3a09a'); f.mottle(0.06, 4, 4).mottle(0.05, 15, 15).grain(0.06); for (let i = 0; i < 5; i++) { f.g.fillStyle = 'rgba(40,36,34,.22)'; f.g.beginPath(); f.g.arc(rng.int(6, 122), rng.int(6, 122), rng.range(1, 2.4), 0, 7); f.g.fill(); } for (const a of [0, 64]) for (const b of [0, 64]) { f.fill(`rgba(${rng.chance(0.5) ? '0,0,0' : '255,255,255'},.045)`, a, b, 64, 64); f.fill('rgba(38,34,32,.6)', a, b, 64, 1.5); f.fill('rgba(38,34,32,.6)', a, b, 1.5, 64); f.fill('rgba(255,255,255,.22)', a, b + 1.5, 64, 1); f.fill('rgba(255,255,255,.16)', a + 1.5, b, 1, 64); } },
-  paving: f => { const { g, rng } = f; f.fill('#5c5650'); for (let y = 0; y < 8; y++) for (let x = -1; x < 8; x++) { const v = rng.int(96, 140), a = x * 16 + (y % 2) * 8 + 1, b = y * 16 + 1; g.fillStyle = `rgb(${v},${v - 6},${v - 11})`; g.beginPath(); g.roundRect(a, b, 14.5, 14.5, 4); g.fill(); g.fillStyle = 'rgba(255,250,240,.14)'; g.beginPath(); g.roundRect(a + 1, b + 1, 12, 5, 3); g.fill(); g.fillStyle = 'rgba(0,0,0,.16)'; g.beginPath(); g.roundRect(a + 1, b + 10, 13, 4, 3); g.fill(); } f.mottle(0.07, 6, 6).grain(0.08); },
+  paving: f => {
+    f.fill('#5c5650');
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const v = f.rng.int(102, 136), left = x * 16 + (y % 2) * 8, b = y * 16;
+      // A stone straddling the repeat must have the same wear on both halves.
+      const chip = f.rng.int(2, 12);
+      for (let a = left; a > -16; a -= S) {
+        f.fill(`rgb(${v},${v - 6},${v - 11})`, a + 1, b + 1, 15, 15);
+        f.fill('rgba(255,243,214,.24)', a + 2, b + 1, 13, 1);
+        f.fill('rgba(255,243,214,.11)', a + 1, b + 2, 1, 12);
+        f.fill('rgba(30,22,18,.25)', a + 1, b + 14, 15, 2);
+        f.fill('#5c5650', a + chip, b + 1, 2, 1);
+      }
+    }
+    f.mottle(0.065, 4, 5).grain(0.09);
+  },
   grass: f => { const { rng } = f; f.fill('#4b5d34'); f.mottle(0.07, 4, 4).mottle(0.1, 11, 11); for (let i = 0; i < 1500; i++) { const x = rng.range(0, 128), y = rng.range(0, 128); f.line([x, y, x + rng.range(-1.6, 1.6), y - rng.range(2, 5)], rng.pick(['rgba(110,138,72,.5)', 'rgba(56,74,38,.55)', 'rgba(134,150,84,.35)', 'rgba(96,86,54,.35)']), 0.8); } f.grain(0.06); },
   tower: f => { f.fill('#8b9097'); f.mottle(0.04, 4, 4).grain(0.03); f.fill('rgba(0,0,0,.25)', 0, 0, S, 3); f.fill('rgba(255,255,255,.2)', 0, 3, S, 1); for (let x = 0; x < 4; x++) { f.fill('#a4a9b0', x * 32, 4, 3, 124); f.fill('rgba(0,0,0,.28)', x * 32 + 3, 4, 1, 124); f.glass(x * 32 + 6, 24, 20, 80, '#5d626b', 'plain'); f.fill('#5d626b', x * 32 + 6, 74, 20, 2); } },
   metal: f => f.ribs(16),
@@ -58,12 +92,39 @@ export const FINE: Record<string, (f: Fine) => void> = {
   grain: f => { const { rng } = f; f.fill('#a57b52'); f.mottle(0.1, 2, 14); for (let i = 0; i < 120; i++) { const y = rng.range(0, 128), a = rng.range(0.4, 2.2); f.line([0, y, 32, y + a, 64, y, 96, y - a, 128, y], `rgba(${rng.chance(0.66) ? '62,34,14' : '235,200,150'},${rng.range(0.05, 0.2)})`, rng.range(0.5, 1.5)); } f.mottle(0.05, 3, 5).grain(0.03); },
   tiles: f => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const v = f.rng.range(-5, 5), [r, g, b] = (x + y) % 2 ? [203, 197, 182] : [142, 134, 121]; f.fill(`rgb(${r + v},${g + v},${b + v})`, x * 32, y * 32, 32, 32); f.fill('rgba(50,44,38,.5)', x * 32, y * 32, 32, 1); f.fill('rgba(50,44,38,.5)', x * 32, y * 32, 1, 32); f.fill('rgba(255,255,255,.22)', x * 32 + 1, y * 32 + 1, 31, 1); f.fill('rgba(255,255,255,.1)', x * 32 + 1, y * 32 + 1, 1, 31); } f.mottle(0.04, 6, 6).mottle(0.03, 17, 17).grain(0.02); },
   shelf: f => {
-    const { rng } = f; f.fill('#3a2d22');
-    for (let y = 0; y < 4; y++) {
-      const b = y * 32 + 28; f.stain(0, y * 32, S, 16, 'rgba(0,0,0,.5)'); let x = 3;
-      while (x < 118) { const w = rng.int(5, 15), h = rng.int(13, 24), c = rng.pick(GOODS); if (rng.chance(0.07)) { x += w; continue; } f.fill(c, x, b - h, w, h); f.fill('rgba(255,255,255,.2)', x, b - h, 1, h); f.fill('rgba(0,0,0,.3)', x + w - 1, b - h, 1, h); if (w > 8) { f.fill('rgba(245,238,220,.8)', x + 2, b - h + 4, w - 4, 4); f.fill('rgba(30,26,24,.6)', x + 3, b - h + 5.5, w - 7, 1); f.fill(rng.pick(GOODS), x + 3, b - h + 10, w - 6, Math.max(2, h - 14)); } else { f.fill('rgba(240,225,180,.65)', x + 1, b - h + 3, w - 2, 1); f.fill('rgba(240,225,180,.5)', x + 1, b - 5, w - 2, 1); } x += w + (rng.chance(0.2) ? 2 : 0); }
-      f.fill('#8a6a4a', 0, b, S, 4); f.fill('rgba(255,235,200,.35)', 0, b, S, 1); f.fill('rgba(0,0,0,.45)', 0, b + 3, S, 1);
+    const { rng } = f;
+    f.fill('#403630');
+    // The room trim sits over the bottom four pixels of each row.
+    for (let row = 0; row < 4; row++) {
+      const b = row * 32 + 28;
+      f.stain(0, b - 28, S, 18, 'rgba(0,0,0,.55)');
+      let x = [1, 5, 2, 0][row];
+      while (x <= S - 9) {
+        const tin = rng.chance(row === 2 ? 0.8 : 0.26);
+        const w = Math.min(S - x - 1, tin ? 8 : rng.int(9, 14));
+        const h = tin ? rng.int(12, 16) : rng.int(17, 25);
+        const c = rng.pick(GOODS), accent = rng.pick(GOODS);
+        const count = Math.min(rng.int(1, 3), Math.floor((S - x - 1) / w));
+        for (let i = 0; i < count; i++, x += w) {
+          const y = b - h, label = y + (tin ? 3 : 5);
+          f.fill(c, x, y, w, h);
+          f.fill(tin ? '#c2bfb0' : accent, x, y, w, tin ? 1 : 3);
+          f.fill('#f1dfb6', x + 1, label, w - 2, 4);
+          f.fill('#48352c', x + 2, label + 1, w - 4, 1);
+          f.fill(accent, x + 2, label + 5, w - 4, h - (label - y) - 7);
+          if (!tin) f.fill('#edd395', x + 3, label + 6, 2, 2);
+          f.fill(tin ? '#acaba2' : 'rgba(0,0,0,.3)', x, b - 1, w, 1);
+          f.fill('rgba(255,249,207,.28)', x + (tin ? 1 : 0), y, 1, h);
+          f.fill('rgba(20,12,16,.35)', x + w - 2, y, 2, h);
+          f.fill('rgba(20,12,16,.5)', x + w - 1, y, 1, h);
+        }
+        x += rng.int(0, 3);
+      }
+      f.fill('#937452', 0, b, S, 4);
+      f.fill('#c8ad83', 0, b, S, 1);
+      f.fill('#463225', 0, b + 3, S, 1);
     }
+    f.grain(0.045);
   },
   plaster: f => { f.fill('#cac1b0'); f.mottle(0.035, 3, 3).mottle(0.03, 9, 9).grain(0.022); for (let i = 0; i < 7; i++) f.fill(`rgba(90,76,58,${f.rng.range(0.04, 0.12)})`, f.rng.int(0, 116), f.rng.int(84, 108), f.rng.int(3, 14), 1); f.stain(0, 0, S, 14, 'rgba(0,0,0,.1)'); f.fill('#9a8c78', 0, 114, S, 14); f.fill('rgba(255,255,255,.4)', 0, 114, S, 1); f.fill('rgba(0,0,0,.24)', 0, 117, S, 1); f.fill('rgba(0,0,0,.4)', 0, 126, S, 2); f.stain(0, 104, S, 10, 'rgba(0,0,0,0)'); },
   awning: f => { for (let x = 0; x < 4; x++) { f.fill('#fbfbfa', x * 32, 0, 16, S); f.fill('#a4a4a4', x * 32 + 16, 0, 16, S); f.fill('rgba(0,0,0,.16)', x * 32, 0, 1, S); f.fill('rgba(0,0,0,.16)', x * 32 + 16, 0, 1, S); } f.mottle(0.05, 9, 3).grain(0.04); f.stain(0, 0, S, 22, 'rgba(0,0,0,.12)'); },
