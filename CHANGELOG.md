@@ -2,6 +2,13 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.93.2
+
+- **Stairwell Fob Lockout Hotfix** ([fob.ts](file:///c:/Games/Justle-Gemini/src/game/fob.ts), [locks.ts](file:///c:/Games/Justle-Gemini/src/game/locks.ts)):
+  - Floors you are admitted to during a building visit now stay unlocked for the duration of that visit (until you exit the building), preventing stairwell lockouts if you hire an introduced ped or a visit timer expires while inside.
+  - Widened stairwell threshold/elevation tolerance (`1.1m` vertical, `+0.15m` threshold margin) so the floor side of stair doors never falsely reports locked.
+  - Players carrying a Fob Scanner can now also scan locked stairwell fob readers directly.
+
 ## 0.93.1
 
 - **Expanded City Job Ecosystem (9 New Job Types)** ([sim/sidejobs.ts](file:///c:/Games/Justle-Gemini/src/sim/sidejobs.ts), [game/sidejobs.ts](file:///c:/Games/Justle-Gemini/src/game/sidejobs.ts), [ui/sidejobs.ts](file:///c:/Games/Justle-Gemini/src/ui/sidejobs.ts), [jobs.ts](file:///c:/Games/Justle-Gemini/src/ui/jobs.ts), [jobpane.ts](file:///c:/Games/Justle-Gemini/src/ui/jobpane.ts)):

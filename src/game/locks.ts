@@ -191,8 +191,21 @@ export function doorTargets(g: Game, near: Near, out: Target[]) {
   for (const d of g.doors.all.values()) {
     if (Math.abs(d.y - p.y) > 1.5 || !near(d.x, d.z, 2.2)) continue;
     const { type } = d.o, k = d.lock, locked = isLocked(g, d); if (type === 'shop' && !locked) continue; // these push open
-    // Nothing to pick on a reader, and the door shuts itself behind whoever goes through.
-    if (k?.kind === 'fob') { out.push({ ...g.doors.point(d), door: true, label: locked ? 'Try the stair door' : d.open ? 'Close the door' : 'Open the door', act: () => { if (locked) { g.sfx('tick'); g.hooks.toast(READER_SAYS, 'bad'); } else { g.doors.set(d, !d.open, p); if (d.open) g.sfx('latch'); } } }); continue; }
+    // A stair fob reader opens from the floor side, or via fob scanner if you carry one.
+    if (k?.kind === 'fob') {
+      const scan = locked && hasScanner(g.sim);
+      out.push({ ...g.doors.point(d), door: true, label: scan ? 'Scan stair fob reader' : locked ? 'Try the stair door' : d.open ? 'Close the door' : 'Open the door', act: () => {
+        if (!locked) { g.doors.set(d, !d.open, p); if (d.open) g.sfx('latch'); return; }
+        if (!scan) { g.sfx('tick'); g.hooks.toast(READER_SAYS, 'bad'); return; }
+        if (g.mini) return;
+        scanFob(g, 0.55, o => {
+          if (o === 'lost') { g.hooks.toast('The scanner lost the signal', 'bad'); g.commit(4); }
+          if (o !== 'won') return;
+          g.unlocked.add(k.id); g.doors.set(d, true, p); g.sfx('latch'); g.hooks.toast('Copied the fob signal. The stair door clicked open', 'good'); g.commit(5);
+        });
+      } });
+      continue;
+    }
     if (locked && k?.kind === 'entryFob') {
       const scan = hasScanner(g.sim);
       out.push({ ...g.doors.point(d), door: true, label: scan ? `Scan key fob reader (${type === 'back' ? 'back door' : 'entry'})` : `Locked · key fob required (${type === 'back' ? 'back door' : 'entry'})`, act: () => {

@@ -15,26 +15,42 @@ import { stashOpen } from './stash';
 
 /** Fob readers in the world: who gets onto a locked floor, and the spare fob in the caretaker's cabinet. */
 
+/** Floors the player was admitted to during their current visit inside a building, so hiring a ped or timing out mid-visit never locks them out of that floor or traps them in the stairwell. */
+const visited = new WeakMap<Game, { lot: number; floors: Set<number> }>();
+
+function trackVisit(g: Game, lot: number, n: number, open: boolean): boolean {
+  const l = g.city.lots[lot];
+  const inside = onLot(l, g.player.x, g.player.z);
+  let v = visited.get(g);
+  if (!inside) {
+    if (v && v.lot === lot) visited.delete(g);
+    return open;
+  }
+  if (!v || v.lot !== lot) { v = { lot, floors: new Set() }; visited.set(g, v); }
+  if (open) { v.floors.add(n); return true; }
+  return v.floors.has(n);
+}
+
 /** `sim/fobs.ts` knows most reasons to be let in. These few are only known out in the street. */
 export function admitted(g: Game, lot: number, n: number): boolean {
-  if (floorOpen(g.sim, lot, n) || isPowerCut(g.sim, lot)) return true;
   const sim = g.sim, d = sim.district(lot), w = wards(sim)[d];
-  return [...planOf(g.city, lot).units.values()].some(u => {
+  const open = floorOpen(sim, lot, n) || isPowerCut(sim, lot) || [...planOf(g.city, lot).units.values()].some(u => {
     if (u.level !== n) return false;
     const k: Lock = { id: u.place, kind: 'unit', place: u.place };
     // A rival's papers are in their home, and a sit-down or a pickup is wherever it was arranged.
     return expected(g, k) || stashOpen(g, k) || (!!w && w.back >= 0 && w.field.some(q => homeOf(sim, d, q) === u.place));
   });
+  return trackVisit(g, lot, n, open);
 }
 
 /** Whether a door with a reader on it is shut to somebody trying it now. It always opens from the floor it guards. */
 export function readerLocked(g: Game, door: Door): boolean {
   const n = levelAt(door.y), p = g.player, l = g.city.lots[door.lot];
-  if (admitted(g, door.lot, n)) return false;
-  if (!onLot(l, p.x, p.z) || Math.abs(p.y - door.y) > 0.6) return true;
+  if (admitted(g, door.lot, n) || (door.lock && g.unlocked.has(door.lock.id))) return false;
+  if (!onLot(l, p.x, p.z) || Math.abs(p.y - door.y) > 1.1) return true;
   // Anybody on the floor side of it gets out. The stairs are on the far side.
   const f = lotFrame(l), [ox, oz] = f.at(0, 0), v = (p.x - ox) * f.nx + (p.z - oz) * f.nz;
-  return v > door.o.v;
+  return v > door.o.v + 0.15;
 }
 export const READER_SAYS = 'The stair door has a fob reader, and it only opens from the other side';
 
