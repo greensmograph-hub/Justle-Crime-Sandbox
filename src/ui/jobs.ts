@@ -5,6 +5,8 @@
 import type { Game } from '../game/game';
 import { boardingSpot } from '../game/leaving';
 import { BULK_IDS, BULK_SPECS, bulkAccount, bulkPerson, type BulkId } from '../sim/bulkbuyers';
+import { SIDE_JOB_META, sideJobsOf, type SideJob } from '../sim/sidejobs';
+import { sideJobSpot } from './sidejobs';
 import { CARTELS, accountOf, type CartelId } from '../sim/cartel';
 import { of as carTroubleOf } from '../sim/cartrouble';
 import { DRY, buyerOf, dryBuyer } from '../sim/drybuyer';
@@ -43,7 +45,8 @@ export type Work =
   | { kind: 'storage'; wonCount: number; auction: boolean }
   | { kind: 'detective'; sleuth: Sleuth; lot: number; warn: boolean }
   | { kind: 'escape'; route: Route }
-  | { kind: 'bulk'; bulkId: BulkId };
+  | { kind: 'bulk'; bulkId: BulkId }
+  | { kind: 'side'; job: SideJob };
 export interface Entry { id: string; emoji: string; title: string; status: string; level: Level; stage: Stage; at?: Spot; work: Work }
 /** Hours left at which a job turns red. */
 export const SOON = 6;
@@ -177,6 +180,13 @@ export function entries(g: Game, going: ReadonlySet<string> = new Set()): Entry[
     if (!o) continue;
     const p = bulkPerson(sim, id), name = p ? p.first : BULK_SPECS[id].role;
     add(`bk_${id}`, '📦', `Bulk order · ${name} (${ITEMS[o.item].name})`, 'underway', clock(left(g, o.until), 'cash', `${o.got} / ${o.crates} crates`), { kind: 'bulk', bulkId: id }, { ...lotPoint(g.city.lots[o.lot], 0), label: `${name} · Bulk Buyer` });
+  }
+
+  // Expanded side jobs (clean, haul, flyer, watch, repo, sabotage, drop, papers, tail).
+  for (const j of sideJobsOf(sim).list) {
+    const meta = SIDE_JOB_META[j.kind];
+    const prog = j.kind === 'watch' || j.kind === 'tail' ? `${Math.floor(j.progress)}s / ${j.need}s` : j.need > 1 ? `${j.progress} / ${j.need}` : 'In progress';
+    add(`sj_${j.id}`, meta.emoji, j.title, j.done ? 'done' : 'underway', j.done ? ['cash', 'Ready to collect'] : clock(left(g, j.due), 'you', prog), { kind: 'side', job: j }, sideJobSpot(g, j));
   }
 
   return out.sort((a, b) => RANK[a.level] - RANK[b.level]);

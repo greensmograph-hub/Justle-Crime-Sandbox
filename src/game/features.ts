@@ -91,6 +91,7 @@ import { financePlay } from './finance';
 import { legalPlay } from './legal';
 import { conciergePlay } from './concierge';
 import { bulkBuyersPlay } from './bulkbuyers';
+import { sideJobsPlay } from './sidejobs';
 
 /** What a feature does at street level. Hooks run in the order of PLAYS. All are optional. */
 export interface Play {
@@ -121,7 +122,7 @@ export const PLAYS: Play[] = [needsPlay, flashPlay, detectivePlay, heistPlay, sc
   sitdownPlay, meetingPlay, nemesisPlay, deliveriesPlay,
   clubsPlay, nightlifePlay,
   routesPlay,
-  smugglingPlay, hallPlay, wholesalePlay, cartelPlay, sparklePlay, dryBuyerPlay, bulkBuyersPlay,
+  smugglingPlay, hallPlay, wholesalePlay, cartelPlay, sparklePlay, dryBuyerPlay, bulkBuyersPlay, sideJobsPlay,
   schemesPlay,
   upgradesPlay,
   storyPlay,

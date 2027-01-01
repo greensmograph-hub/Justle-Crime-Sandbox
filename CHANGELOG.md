@@ -2,6 +2,14 @@
 
 What has changed in Justle World, newest first. New changes go under `## Unreleased` until the next app update gives them a number.
 
+## 0.93.1
+
+- **Expanded City Job Ecosystem (9 New Job Types)** ([sim/sidejobs.ts](file:///c:/Games/Justle-Gemini/src/sim/sidejobs.ts), [game/sidejobs.ts](file:///c:/Games/Justle-Gemini/src/game/sidejobs.ts), [ui/sidejobs.ts](file:///c:/Games/Justle-Gemini/src/ui/sidejobs.ts), [jobs.ts](file:///c:/Games/Justle-Gemini/src/ui/jobs.ts), [jobpane.ts](file:///c:/Games/Justle-Gemini/src/ui/jobpane.ts)):
+  - **Honest / Early-Game Hustle Jobs**: **Clean-up shift (`clean`)** (scrub 4 mess spots inside a shop), **Crate haul (`haul`)** (pick up supply crates and haul them to the giver's shop), **Flyer run (`flyer`)** (wheatpaste 4 promo spots around the block), and **Door watch shift (`watch`)** (hold down a venue entrance for 45s and handle a rowdy troublemaker).
+  - **Gritty Street / Shady Jobs**: **Repo job (`repo`)** (locate and boost a debtor's parked car and drive it back to the garage/lot), **Quiet sabotage (`sabotage`)** (slip into a rival shop and cut security wiring without being seen), and **Alley dead drop (`drop`)** (stash a hot package in a marked alley spot out of sight of police).
+  - **Specialist / Social Web Jobs**: **Serve legal papers (`papers`)** (from Lawyers & Property Owners — track down a ped at home or a public venue and serve notice; `hothead` targets may swing on you) and **Tail & watch (`tail`)** (from Info Brokers & Mob Lawyers — follow a walking target at 5–36m for 25s without blowing cover).
+  - All 9 jobs track live progress, map markers, HUD timers, and one-click payouts inside the phone **Jobs** menu.
+
 ## 0.93.0
 
 - **Bulk Crate Buying Peds (Social Web Unlocked)** ([sim/bulkbuyers.ts](file:///c:/Games/Justle-Gemini/src/sim/bulkbuyers.ts), [game/bulkbuyers.ts](file:///c:/Games/Justle-Gemini/src/game/bulkbuyers.ts), [ui/bulkbuyers.ts](file:///c:/Games/Justle-Gemini/src/ui/bulkbuyers.ts), [jobs.ts](file:///c:/Games/Justle-Gemini/src/ui/jobs.ts), [jobpane.ts](file:///c:/Games/Justle-Gemini/src/ui/jobpane.ts)):

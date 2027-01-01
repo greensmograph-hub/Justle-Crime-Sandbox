@@ -78,6 +78,7 @@ import { financeScreen } from './finance';
 import { legalScreen } from './legal';
 import { conciergeScreen } from './concierge';
 import { bulkBuyersScreen } from './bulkbuyers';
+import { sideJobsScreen } from './sidejobs';
 
 export type Page = 'Map' | 'Bag' | 'Empire' | 'Online' | 'People' | 'News' | 'Help';
 /** A short section a feature puts beside the big map. */
@@ -112,7 +113,7 @@ export const SCREENS: Screen[] = [detectiveScreen, leaseScreen, namesScreen, nee
   clubsScreen, nightlifeScreen,
   cornersScreen, shineScreen, racesScreen, carstoreScreen, carlotsScreen, dealingScreen,
   routesScreen,
-  smugglingScreen, hallScreen, wholesaleScreen, cartelScreen, sparkleScreen, dryBuyerScreen, bulkBuyersScreen,
+  smugglingScreen, hallScreen, wholesaleScreen, cartelScreen, sparkleScreen, dryBuyerScreen, bulkBuyersScreen, sideJobsScreen,
   schemesScreen,
   upgradesScreen,
   storyScreen,

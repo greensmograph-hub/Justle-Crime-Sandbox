@@ -7,6 +7,7 @@ import { money, type Person, type Result } from '../sim/sim';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
 import { bulkReferralRows } from './bulkbuyers';
+import { specialistSideJobRows } from './sidejobs';
 import type { Row, View } from './panel';
 
 const go = (g: Game, lot: number, label: string) => {
@@ -66,7 +67,10 @@ function brokerView(g: Game, b: Broker): View {
       item('Storage auction peek', P.storage, 'Names the best unit and any trouble in the next sale', () => buyStoragePeek(sim)),
       item('Rival gang word', P.gang, 'Reveals an unknown gang\'s footprint and cash', () => buyGangWord(sim)),
     );
-    rows.push(...bulkReferralRows(g, ['green', 'rag'], { cost: 450, source: `${brokerName(b)} (Tier 1 Broker)`, heading: 'Bulk buyer leads' }));
+    rows.push(
+      ...bulkReferralRows(g, ['green', 'rag'], { cost: 450, source: `${brokerName(b)} (Tier 1 Broker)`, heading: 'Bulk buyer leads' }),
+      ...specialistSideJobRows(g, ['tail'], { giverName: brokerName(b), giverLot: b.lot, heading: 'Field work' }),
+    );
     if (t2 && !t2.known) {
       rows.push({ h: 'Moving up', tone: 'goal' }, {
         label: 'Introduce me to the city broker', note: b.deals >= BROKER_CONF[1].vouchAt ? 'Opens the Tier 2 upstairs office broker' : `Requires ${BROKER_CONF[1].vouchAt} deals (${b.deals} done)`,
@@ -83,7 +87,10 @@ function brokerView(g: Game, b: Broker): View {
       item('Citywide heat sheet', P.cityHeat, 'Reveals police heat across all districts for 4 days', () => buyCityHeat(sim)),
       item('Precinct sergeant file', P.precinct, 'Name, temper, and station room of an unknown sergeant', () => buyPrecinctFile(sim)),
     );
-    rows.push(...bulkReferralRows(g, ['bottle', 'night', 'wire'], { cost: 750, source: `${brokerName(b)} (Tier 2 Broker)`, heading: 'Bulk buyer leads' }));
+    rows.push(
+      ...bulkReferralRows(g, ['bottle', 'night', 'wire'], { cost: 750, source: `${brokerName(b)} (Tier 2 Broker)`, heading: 'Bulk buyer leads' }),
+      ...specialistSideJobRows(g, ['tail'], { giverName: brokerName(b), giverLot: b.lot, heading: 'Field work' }),
+    );
     if (t3 && !t3.known) {
       rows.push({ h: 'Moving up', tone: 'goal' }, {
         label: 'Introduce me to the high-roller broker', note: b.deals >= BROKER_CONF[2].vouchAt ? `Opens Tier 3 (needs Flash ${BROKER_CONF[3].flashMin}+ and ${money(BROKER_CONF[3].buyIn)} bank)` : `Requires ${BROKER_CONF[2].vouchAt} deals (${b.deals} done)`,

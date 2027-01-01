@@ -1,6 +1,7 @@
 /** The Jobs page of the new phone: a list, and beside it the one picked, laid out for its kind and how far along it is. */
 import type { Game } from '../game/game';
 import { BULK, BULK_SPECS, availableCrates, bulkAccount, bulkPerson } from '../sim/bulkbuyers';
+import { claimSideJob } from '../sim/sidejobs';
 import { BUST, claimBust, targetsAt, bustWhy } from '../sim/bust';
 import { accountOf, contactOf } from '../sim/cartel';
 import { of as carTroubleOf } from '../sim/cartrouble';
@@ -225,6 +226,19 @@ export function jobPane(g: Game, panel: Panel, plans: Planning, e: Entry, doors:
         card('cash', 'Next', `Bring ${rem} more full ${rem === 1 ? 'crate' : 'crates'} (${rem * per} ${ITEMS[o.item].name.toLowerCase()}) in your hands, hand truck, or car trunk. You currently have ${have} full ${have === 1 ? 'crate' : 'crates'} on you/in trunk.`)],
       mark(true, '📍 Mark buyer'),
     );
+  }
+  if (w.kind === 'side') {
+    const j = w.job;
+    const strip = [fact('Pays', money(j.pay), 'cash'), j.done ? fact('Status', 'Done', 'cash') : time(j.due), fact('Where', to?.label ?? sim.lotName(j.targetLot)), fact('From', j.giverName)];
+    if (j.done) {
+      return show(strip, [card('cash', 'Job complete', `Collect ${money(j.pay)} from ${j.giverName}${j.giver >= 0 ? ` (+${j.trust} trust)` : ''}.`)], [
+        { label: `Collect ${money(j.pay)}`, main: true, run: () => { const r = claimSideJob(sim, j.id); if (r.ok) g.sfx('cash'); return r; } },
+      ]);
+    }
+    const bar = el('span', 'hbar you'), fill = el('i'); fill.style.width = `${Math.min(100, (j.progress / Math.max(1, j.need)) * 100)}%`;
+    const label = j.kind === 'watch' || j.kind === 'tail' ? `${Math.floor(j.progress)}s / ${j.need}s` : `${j.progress} / ${j.need}`;
+    bar.append(fill, el('b', '', label));
+    return show(strip, [el('div', 'planstep', el('div', 'phead', el('b', '', 'Progress')), bar), card(e.level, 'Next', j.hint)], mark());
   }
   const q = w.gig, done = Math.floor(q.frames - q.left), bar = el('span', 'hbar you'), fill = el('i'); fill.style.width = `${(done / q.frames) * 100}%`; bar.append(fill, el('b', '', `${done} / ${q.frames} frames`));
   return show([fact('Pays', `${money(q.pay)} to bank`, 'cash'), time(q.due), fact('Where', 'Your render nodes'), fact('From', q.client)], [el('div', 'planstep', el('div', 'phead', el('b', '', 'Progress')), bar)], []);

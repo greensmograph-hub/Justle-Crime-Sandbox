@@ -26,6 +26,7 @@ import type { Person } from '../sim/sim';
 import { memoryText } from '../sim/trust';
 import { lotOf, lotPoint } from '../world/city';
 import type { Screen } from './features';
+import { specialistSideJobRows } from './sidejobs';
 import type { Row, View } from './panel';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n;
@@ -115,6 +116,12 @@ function lawyerView(g: Game, p: Person, role: LawyerRole): View {
   }
 
   // Federal Defense & Warrant Motions
+  rows.push(...specialistSideJobRows(g, role === 'mob' ? ['tail'] : ['papers'], {
+    giver: p,
+    giverName: sim.name(p),
+    giverLot: c.lot,
+    heading: 'Legal errands',
+  }));
   const f = s.x.feds;
   const isWarrant = f.indicted;
   const mCost = isWarrant ? (p.rel >= 18 ? conf.warrantTrustedCost : conf.warrantCost) : conf.motionCost;
